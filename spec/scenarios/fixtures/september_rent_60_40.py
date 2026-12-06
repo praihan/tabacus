@@ -1,7 +1,7 @@
-"""September rent before and after Jo records her payment."""
+"""Maya covers September's $1,000 rent. Maya's share is 60% and Jo's is 40%."""
 
-from scenarios.casebook import Fixture, bill, dollars, named_split, payment
-from scenarios.fixtures.household import home, jo, maya
+from scenarios.casebook import Fixture, circle, dollars, expense, named_split, payment
+from scenarios.fixtures.maya_and_jo import jo, maya
 
 rent = named_split("rent")
 september_rent_terms = rent.definition("rent-september")
@@ -9,7 +9,7 @@ september_rent_terms = rent.definition("rent-september")
 september_rent_agreed = Fixture(
     id="rent.september_agreed",
     title="Maya and Jo share rent three shares to two from September 1",
-    start=home,
+    start=circle("Home", members=(maya, jo)),
     steps=(
         september_rent_terms.starts_on("2026-09-01", shares={maya: 3, jo: 2}).recorded_by(
             maya, at="2026-09-01T16:00:00Z"
@@ -17,14 +17,14 @@ september_rent_agreed = Fixture(
     ),
 )
 
-september_bill = bill("september-rent")
+september_expense = expense("september-rent")
 september_rent_due = Fixture(
     id="rent.september_due",
     title="Maya paid September rent and Jo owes her $400",
     start=september_rent_agreed,
     steps=(
         maya.covers_bill(
-            september_bill.id, dollars(1_000), on="2026-09-28", split=rent
+            september_expense.id, dollars(1_000), on="2026-09-28", split=rent
         ).recorded_by(maya, at="2026-09-28T18:00:00Z"),
     ),
 )

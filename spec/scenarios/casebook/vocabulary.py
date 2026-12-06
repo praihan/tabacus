@@ -26,12 +26,7 @@ from tabacus import (
     Transfer,
 )
 
-
-def dollars(amount: int) -> int:
-    """Express a whole-dollar amount in cents."""
-    if type(amount) is not int:
-        raise TypeError("dollars() takes a whole number of dollars.")
-    return amount * 100
+from .amounts import Money
 
 
 @dataclass(frozen=True)
@@ -47,23 +42,23 @@ class Member:
     id: MemberId
     name: str
 
-    def pays(self, recipient: Member, cents: int, *, on: str, id: str) -> _Action:
+    def pays(self, recipient: Member, amount: Money, *, on: str, id: str) -> _Action:
         return _Action(
             RecordPayment(
                 payment_id=PaymentId(id),
                 date=CalendarDate(date.fromisoformat(on)),
                 sender=self.id,
                 recipient=recipient.id,
-                amount_cents=PositiveCents(cents),
+                amount_cents=PositiveCents(amount.cents),
             )
         )
 
-    def covers_bill(self, id: str, cents: int, *, on: str, split: NamedSplit) -> _Action:
+    def covers_bill(self, id: str, amount: Money, *, on: str, split: NamedSplit) -> _Action:
         return _Action(
             AddExpense(
                 expense_id=ExpenseId(id),
                 date=CalendarDate(date.fromisoformat(on)),
-                charge_cents=NonNegativeCents(cents),
+                charge_cents=NonNegativeCents(amount.cents),
                 paid_by=self.id,
                 split_id=split.id,
             )
@@ -74,9 +69,9 @@ def member(name: str, *, id: int) -> Member:
     return Member(MemberId(id), name)
 
 
-def transfer(sender: Member, recipient: Member, cents: int) -> Transfer:
+def transfer(sender: Member, recipient: Member, amount: Money) -> Transfer:
     """One expected transfer in a settlement plan."""
-    return Transfer(sender.id, recipient.id, PositiveCents(cents))
+    return Transfer(sender.id, recipient.id, PositiveCents(amount.cents))
 
 
 def circle(name: str, *, members: Sequence[Member]) -> Circle:

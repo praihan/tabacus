@@ -26,4 +26,5 @@ def pytest_pycollect_makeitem(
     def execute() -> None:
         run(obj)
 
+    execute.__doc__ = obj.title
     return pytest.Function.from_parent(collector, name=obj.id, callobj=execute)

@@ -1,31 +1,31 @@
-from scenarios.casebook import Scenario, dollars, expect, group, transfer
-from scenarios.fixtures.household import jo, maya
-from scenarios.fixtures.rent import september_rent_due
+from scenarios.casebook import Steps, dollars, expect, group, scenario, transfer
+from scenarios.fixtures.maya_and_jo import jo, maya
+from scenarios.fixtures.september_rent_60_40 import september_rent_due
 
-case_partial_payment = Scenario(
-    id="payments.partial_rent",
-    title="Paying $250 toward $400 of rent leaves $150 due",
-    start=september_rent_due,
-    steps=(
-        jo.pays(maya, dollars(250), on="2026-09-29", id="part-rent").recorded_by(
-            jo, at="2026-09-29T17:00:00Z"
-        ),
-        expect(jo).owes(dollars(150)),
-        expect(maya).can_collect(dollars(150)),
-        expect(group).suggests(transfer(jo, maya, dollars(150))),
-    ),
-)
 
-case_overpayment = Scenario(
-    id="payments.rent_overpayment",
-    title="Applying the full $420 to a $400 debt leaves Jo $20 to collect",
-    start=september_rent_due,
-    steps=(
-        jo.pays(maya, dollars(420), on="2026-09-29", id="rent-plus-credit").recorded_by(
-            jo, at="2026-09-29T17:00:00Z"
-        ),
-        expect(jo).can_collect(dollars(20)),
-        expect(maya).owes(dollars(20)),
-        expect(group).suggests(transfer(maya, jo, dollars(20))),
-    ),
-)
+@scenario(id="payments.partial_rent", start=september_rent_due)
+def case_partial_payment() -> Steps:
+    """Paying $250 toward $400 of rent leaves $150 due"""
+    yield expect(jo).owes(dollars(400))
+
+    yield jo.pays(maya, dollars(250), on="2026-09-29", id="part-rent").recorded_by(
+        jo, at="2026-09-29T17:00:00Z"
+    )
+
+    yield expect(jo).owes(dollars(150))
+    yield expect(maya).can_collect(dollars(150))
+    yield expect(group).suggests(transfer(jo, maya, dollars(150)))
+
+
+@scenario(id="payments.rent_overpayment", start=september_rent_due)
+def case_overpayment() -> Steps:
+    """Applying the full $420 to a $400 debt leaves Jo $20 to collect"""
+    yield expect(jo).owes(dollars(400))
+
+    yield jo.pays(maya, dollars(420), on="2026-09-29", id="rent-plus-credit").recorded_by(
+        jo, at="2026-09-29T17:00:00Z"
+    )
+
+    yield expect(jo).can_collect(dollars(20))
+    yield expect(maya).owes(dollars(20))
+    yield expect(group).suggests(transfer(maya, jo, dollars(20)))

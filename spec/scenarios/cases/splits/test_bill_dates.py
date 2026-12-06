@@ -1,64 +1,70 @@
 from scenarios.casebook import (
-    Scenario,
-    bill,
+    Steps,
     circle,
     dollars,
     equal_shares,
     expect,
+    expense,
     group,
     member,
     named_split,
+    scenario,
 )
-from scenarios.fixtures.household import maya
-from scenarios.fixtures.rent import rent, september_rent_agreed
+from scenarios.fixtures.maya_and_jo import jo, maya
 
 ana, ben = member("Ana", id=1), member("Ben", id=2)
 studio = circle("Studio", members=(ana, ben))
 studio_costs = named_split("studio-costs")
 may_terms, june_terms = studio_costs.definition("may"), studio_costs.definition("june")
-may_bill, june_bill = bill("may-visit"), bill("june-visit")
+may_expense, june_expense = expense("may-visit"), expense("june-visit")
 
-case_backdated_bill = Scenario(
-    id="splits.backdated_bill_uses_effective_terms",
-    title="A May bill entered after a June bill still uses May's agreement",
-    start=studio,
-    steps=(
-        may_terms.starts_on("2026-05-01", shares={ana: 2, ben: 1}).recorded_by(
-            ana, at="2026-05-01T14:00:00Z"
-        ),
-        june_terms.starts_on("2026-06-01", shares=equal_shares(ana, ben)).recorded_by(
-            ben, at="2026-06-01T14:00:00Z"
-        ),
-        ana.covers_bill(june_bill.id, dollars(90), on="2026-06-01", split=studio_costs).recorded_by(
-            ana, at="2026-06-01T17:00:00Z"
-        ),
-        ana.covers_bill(may_bill.id, dollars(90), on="2026-05-31", split=studio_costs).recorded_by(
-            ana, at="2026-06-02T17:00:00Z"
-        ),
-        expect(may_bill).uses_definition(may_terms),
-        expect(may_bill).has_shares({ana: dollars(60), ben: dollars(30)}),
-        expect(june_bill).uses_definition(june_terms),
-        expect(june_bill).has_shares({ana: dollars(45), ben: dollars(45)}),
-    ),
-)
 
-case_no_definition_on_bill_date = Scenario(
+@scenario(id="splits.backdated_bill_uses_effective_terms", start=studio)
+def case_backdated_bill() -> Steps:
+    """A May bill entered after a June bill still uses May's agreement"""
+    yield may_terms.starts_on("2026-05-01", shares={ana: 2, ben: 1}).recorded_by(
+        ana, at="2026-05-01T14:00:00Z"
+    )
+    yield june_terms.starts_on("2026-06-01", shares=equal_shares(ana, ben)).recorded_by(
+        ben, at="2026-06-01T14:00:00Z"
+    )
+    yield ana.covers_bill(
+        june_expense.id, dollars(90), on="2026-06-01", split=studio_costs
+    ).recorded_by(ana, at="2026-06-01T17:00:00Z")
+    yield ana.covers_bill(
+        may_expense.id, dollars(90), on="2026-05-31", split=studio_costs
+    ).recorded_by(ana, at="2026-06-02T17:00:00Z")
+
+    yield expect(may_expense).uses_definition(may_terms)
+    yield expect(may_expense).has_shares({ana: dollars(60), ben: dollars(30)})
+    yield expect(june_expense).uses_definition(june_terms)
+    yield expect(june_expense).has_shares({ana: dollars(45), ben: dollars(45)})
+
+
+@scenario(
     id="splits.rejection_identifies_each_backdated_bill",
-    title="Each rejected bill names its own ID, split, and bill date",
-    start=september_rent_agreed,
-    steps=(
-        expect(group).rejects(
-            lambda: maya.covers_bill(
-                "cabin-32", dollars(100), on="2026-08-31", split=rent
-            ).recorded_by(maya, at="2026-09-02T17:00:00Z"),
-            because="Bill 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
-        ),
-        expect(group).rejects(
-            lambda: maya.covers_bill(
-                "cabin-33", dollars(100), on="2026-08-31", split=rent
-            ).recorded_by(maya, at="2026-09-02T17:01:00Z"),
-            because="Bill 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
-        ),
-        expect(group).has_edit_count(1),
-    ),
+    start=circle("Home", members=(maya, jo)),
 )
+def case_no_definition_on_bill_date() -> Steps:
+    """Each August 31 bill names its own ID when the rent split starts September 1."""
+    rent = named_split("rent")
+    yield (
+        rent.definition("rent-september")
+        .starts_on("2026-09-01", shares={maya: 3, jo: 2})
+        .recorded_by(maya, at="2026-09-01T16:00:00Z")
+    )
+
+    yield expect(group).rejects(
+        lambda: maya.covers_bill("cabin-32", dollars(100), on="2026-08-31", split=rent).recorded_by(
+            maya, at="2026-09-02T17:00:00Z"
+        ),
+        because="Bill 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
+    )
+    yield expect(group).rejects(
+        lambda: maya.covers_bill("cabin-33", dollars(100), on="2026-08-31", split=rent).recorded_by(
+            maya, at="2026-09-02T17:01:00Z"
+        ),
+        because="Bill 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
+    )
+
+    yield expect(group).has_edit_count(1)

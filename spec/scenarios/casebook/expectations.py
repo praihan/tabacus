@@ -1,13 +1,15 @@
 """Expectations observe the current snapshot when the runner reaches their step."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from typing import overload
 
 from tabacus import CalendarDate, Circle, Instant, PositiveCents, RecordPayment, explore
 
+from .amounts import Money
 from .declarations import Expectation
-from .ledger import Bill, BillExpectations, CurrentGroup, GroupExpectations
+from .ledger import CurrentGroup, ExpenseExpectations, ExpenseRef, GroupExpectations
 from .vocabulary import Member, Payment
 
 
@@ -23,32 +25,51 @@ def _position(cents: int) -> str:
     return f"{verb} {_money(cents)}"
 
 
+def _positive_cents(amount: Money) -> int:
+    if amount.cents <= 0:
+        raise ValueError(
+            "owes() and can_collect() require a positive amount. "
+            "Use is_settled() for a zero balance."
+        )
+    return amount.cents
+
+
 @dataclass(frozen=True)
 class _MemberExpectations:
     person: Member
 
-    def _balance(self, expected: int) -> Expectation:
+    def _balance(self, expected: str, matches: Callable[[int], bool]) -> Expectation:
         def check(circle: Circle) -> None:
             balances = explore(circle).balances_cents
             if self.person.id not in balances:
                 raise AssertionError(f"{self.person.name} is missing from {circle.name}.")
             actual = balances[self.person.id]
-            if actual != expected:
+            if not matches(actual):
                 raise AssertionError(
-                    f"Expected '{self.person.name} {_position(expected)}', "
+                    f"Expected '{self.person.name} {expected}', "
                     f"observed '{self.person.name} {_position(actual)}'."
                 )
 
         return Expectation(check)
 
-    def owes(self, cents: int) -> Expectation:
-        return self._balance(-PositiveCents(cents))
+    def owes(self, amount: Money) -> Expectation:
+        """Check how much this member owes in the current group."""
+        expected = _positive_cents(amount)
+        return self._balance(
+            f"owes {_money(expected)}",
+            lambda balance: balance < 0 and abs(balance) == expected,
+        )
 
-    def can_collect(self, cents: int) -> Expectation:
-        return self._balance(PositiveCents(cents))
+    def can_collect(self, amount: Money) -> Expectation:
+        """Check how much this member can collect in the current group."""
+        expected = _positive_cents(amount)
+        return self._balance(
+            f"can collect {_money(expected)}",
+            lambda balance: balance > 0 and balance == expected,
+        )
 
     def is_settled(self) -> Expectation:
-        return self._balance(0)
+        return self._balance("is settled", lambda balance: balance == 0)
 
 
 @dataclass(frozen=True)
@@ -73,8 +94,8 @@ class _PaymentExpectations:
 
         return Expectation(check)
 
-    def has_amount(self, cents: int) -> Expectation:
-        expected = PositiveCents(cents)
+    def has_amount(self, amount: Money) -> Expectation:
+        expected = PositiveCents(amount.cents)
 
         def check(circle: Circle) -> None:
             actual = self._entry(circle).amount_cents
@@ -121,20 +142,28 @@ def expect(subject: Payment) -> _PaymentExpectations: ...
 
 
 @overload
-def expect(subject: Bill) -> BillExpectations: ...
+def expect(subject: ExpenseRef) -> ExpenseExpectations: ...
 
 
 @overload
-def expect(subject: CurrentGroup | Circle) -> GroupExpectations: ...
+def expect(subject: CurrentGroup) -> GroupExpectations: ...
 
 
 def expect(
-    subject: Member | Payment | Bill | CurrentGroup | Circle,
-) -> _MemberExpectations | _PaymentExpectations | BillExpectations | GroupExpectations:
-    if isinstance(subject, Member):
-        return _MemberExpectations(subject)
-    if isinstance(subject, Payment):
-        return _PaymentExpectations(subject)
-    if isinstance(subject, Bill):
-        return BillExpectations(subject)
-    return GroupExpectations(subject if isinstance(subject, Circle) else None)
+    subject: object,
+) -> _MemberExpectations | _PaymentExpectations | ExpenseExpectations | GroupExpectations:
+    """Select checks for a member, payment, expense reference, or the current group."""
+    match subject:
+        case Member():
+            return _MemberExpectations(subject)
+        case Payment():
+            return _PaymentExpectations(subject)
+        case ExpenseRef():
+            return ExpenseExpectations(subject)
+        case CurrentGroup():
+            return GroupExpectations()
+        case _:
+            raise TypeError(
+                f"expect() received {type(subject).__name__}. "
+                "Pass a member, payment, expense reference, or group."
+            )

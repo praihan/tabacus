@@ -1,21 +1,25 @@
-"""Observations of a Circle and its bill breakdowns for Casebook stories."""
+"""Observations of a Circle and its expense breakdowns for Casebook stories."""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from tabacus import Circle, Edit, ExpenseId, ExpenseView, RuleViolation, Transfer, explore
 
+from .amounts import Money
 from .declarations import Expectation
 from .vocabulary import DatedDefinition, Member
 
 
 @dataclass(frozen=True)
-class Bill:
+class ExpenseRef:
+    """An expense ID to look up in the current Circle."""
+
     id: ExpenseId
 
 
-def bill(id: str) -> Bill:
-    return Bill(ExpenseId(id))
+def expense(id: str) -> ExpenseRef:
+    """Refer to an expense by ID for use in expect(expense(...))."""
+    return ExpenseRef(ExpenseId(id))
 
 
 class CurrentGroup:
@@ -31,27 +35,29 @@ def _equal[T](label: str, expected: T, actual: T) -> None:
 
 
 @dataclass(frozen=True)
-class BillExpectations:
-    bill: Bill
+class ExpenseExpectations:
+    expense: ExpenseRef
 
     def _breakdown(self, circle: Circle) -> ExpenseView:
         expenses = explore(circle).expenses
-        if self.bill.id not in expenses:
-            raise AssertionError(f"Bill {self.bill.id!r} is missing from {circle.name}.")
-        return expenses[self.bill.id]
+        if self.expense.id not in expenses:
+            raise AssertionError(f"Expense {self.expense.id!r} is missing from {circle.name}.")
+        return expenses[self.expense.id]
 
-    def has_shares(self, shares: Mapping[Member, int]) -> Expectation:
-        expected = {person.id: cents for person, cents in shares.items()}
+    def has_shares(self, shares: Mapping[Member, Money]) -> Expectation:
+        expected = {person.id: amount.cents for person, amount in shares.items()}
 
         def check(circle: Circle) -> None:
-            _equal(f"shares for {self.bill.id!r}", expected, self._breakdown(circle).shares_cents)
+            _equal(
+                f"shares for {self.expense.id!r}", expected, self._breakdown(circle).shares_cents
+            )
 
         return Expectation(check)
 
     def uses_definition(self, definition: DatedDefinition) -> Expectation:
         def check(circle: Circle) -> None:
             _equal(
-                f"definition for {self.bill.id!r}",
+                f"definition for {self.expense.id!r}",
                 definition.id,
                 self._breakdown(circle).definition_id,
             )
@@ -59,21 +65,17 @@ class BillExpectations:
         return Expectation(check)
 
 
-@dataclass(frozen=True)
 class GroupExpectations:
-    """Use the active snapshot, or a particular Circle named by the author."""
-
-    snapshot: Circle | None = None
+    """Check the Circle selected for this step."""
 
     def _observes[T](self, label: str, expected: T, read: Callable[[Circle], T]) -> Expectation:
-        def check(active: Circle) -> None:
-            target = self.snapshot if self.snapshot is not None else active
+        def check(target: Circle) -> None:
             _equal(f"{target.name}'s {label}", expected, read(target))
 
         return Expectation(check)
 
-    def has_balances(self, balances: Mapping[Member, int]) -> Expectation:
-        expected = {person.id: cents for person, cents in balances.items()}
+    def has_balances(self, balances: Mapping[Member, Money]) -> Expectation:
+        expected = {person.id: amount.cents for person, amount in balances.items()}
         return self._observes("balances in cents", expected, lambda c: explore(c).balances_cents)
 
     def suggests(self, *payments: Transfer) -> Expectation:
@@ -90,8 +92,7 @@ class GroupExpectations:
     def rejects(self, attempt: Callable[[], Edit], *, because: str) -> Expectation:
         """Attempt the whole entry at this step, including its field validation."""
 
-        def check(active: Circle) -> None:
-            target = self.snapshot if self.snapshot is not None else active
+        def check(target: Circle) -> None:
             try:
                 edit = attempt()
                 target.with_change(edit.change, by=edit.by, recorded_at=edit.recorded_at)
