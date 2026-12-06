@@ -3,7 +3,7 @@
 import pytest
 
 from scenarios.casebook import Steps, cents, dollars, expect, group, in_group, run, scenario
-from scenarios.casebook.declarations import CircleStep
+from scenarios.casebook.steps import CircleStep
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 from .home_and_studio import home, home_utilities_due, studio_supplies_due

@@ -16,6 +16,8 @@ The [September rent correction scenario](rent_correction.py) follows a $1,000 bi
 
 ## Casebook scenarios
 
+The [Casebook framework guide](scenarios/casebook/README.md) explains steps, group scope, and where to add new actions or expectations.
+
 Casebook is the behavioral spec for the implemented Circle rules. Maya and Jo's [60/40 September rent fixtures](scenarios/fixtures/september_rent_60_40.py) let a story begin when the agreement exists, when Jo owes $400, or when she has paid. For example, [paying part of the rent](scenarios/cases/payments/test_amounts.py) starts with $400 due, and [correcting the split](scenarios/cases/splits/test_corrections.py) starts after settlement.
 
 | Catalog | What the stories cover |

@@ -81,6 +81,13 @@ def circle(name: str, *, members: Sequence[Member]) -> Circle:
     return Circle.create(name, names)
 
 
+class CurrentGroup:
+    """The Circle at the current step of a scenario."""
+
+
+group = CurrentGroup()
+
+
 def _weights(shares: Mapping[Member, int]) -> SplitWeights:
     return SplitWeights({person.id: ShareWeight(weight) for person, weight in shares.items()})
 
@@ -115,6 +122,18 @@ class NamedSplit:
 
 def named_split(id: str) -> NamedSplit:
     return NamedSplit(SplitId(id))
+
+
+@dataclass(frozen=True)
+class ExpenseRef:
+    """An expense ID to look up in the current Circle."""
+
+    id: ExpenseId
+
+
+def expense(id: str) -> ExpenseRef:
+    """Refer to an expense by ID for use in expect(expense(...))."""
+    return ExpenseRef(ExpenseId(id))
 
 
 @dataclass(frozen=True)

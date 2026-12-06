@@ -5,7 +5,8 @@ from typing import overload
 
 from tabacus import Circle, Edit
 
-from .declarations import CircleStart, CircleStep, Fixture, GroupStarts, Scenario, ScopedStep
+from .declarations import CircleStart, Fixture, GroupStarts, Scenario
+from .steps import CircleStep, ScopedStep
 
 
 def _build(start: CircleStart) -> Circle:
