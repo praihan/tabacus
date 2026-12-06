@@ -1,0 +1,29 @@
+"""Collect each case_* declaration as one independently selectable pytest item."""
+
+import pytest
+
+from scenarios.casebook import Scenario, run
+
+_case_locations = pytest.StashKey[dict[str, str]]()
+
+
+def pytest_pycollect_makeitem(
+    collector: pytest.Collector, name: str, obj: object
+) -> pytest.Function | None:
+    if not isinstance(collector, pytest.Module) or not name.startswith("case_"):
+        return None
+    if not isinstance(obj, Scenario):
+        return None
+
+    locations = collector.session.stash.setdefault(_case_locations, {})
+    location = f"{collector.nodeid}::{name}"
+    if obj.id in locations:
+        raise collector.CollectError(
+            f"Duplicate Casebook ID {obj.id!r} in {locations[obj.id]} and {location}."
+        )
+    locations[obj.id] = location
+
+    def execute() -> None:
+        run(obj)
+
+    return pytest.Function.from_parent(collector, name=obj.id, callobj=execute)
