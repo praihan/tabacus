@@ -14,6 +14,7 @@ from casebook import (
     group,
     instant,
     member,
+    named_split,
     scenario,
 )
 from casebook.declaration.steps import BalanceEquals
@@ -34,6 +35,48 @@ def test_render_a_result_without_running_a_story() -> None:
     trace = render_failure(RunResult("test.trace", "Jo has a balance.", groups, (step,), groups))
     assert "[Home] step 1" in trace
     assert "observed 'Jo owes $0.01'" in trace
+
+
+def test_unrecordable_payment_shows_expected_edit_and_empty_history() -> None:
+    jo, maya = member("Jo", id=1), member("Maya", id=2)
+    payment = jo.pays(maya, cents(0), on=day("2026-09-01"), id="lunch").recorded_by(
+        jo, at=instant("2026-09-01 09:00Z")
+    )
+
+    @scenario(id="test.zero_payment_history", start=circle("Home", members=(jo, maya)))
+    def story() -> Steps:
+        """Look for a zero-cent payment in an empty history."""
+        yield expect(group).has_history(payment)
+
+    result = run(story)
+    assert not result.passed
+    assert result.initial == result.final
+    trace = render_failure(result)
+    assert "expected lunch: Jo to Maya, $0.00" in trace
+    assert "invalid edit: A payment amount must be a positive number of whole cents." in trace
+    assert "found (none)" in trace
+
+
+def test_boolean_weight_in_expected_history_cannot_match_one_recorded_share() -> None:
+    jo = member("Jo", id=1)
+    terms = named_split("rent").definition("september")
+    on, at = day("2026-09-01"), instant("2026-09-01 09:00Z")
+    recorded = terms.starts_on(on, weights={jo: 1}).recorded_by(jo, at=at)
+    expected = terms.starts_on(on, weights={jo: True}).recorded_by(jo, at=at)
+
+    @scenario(id="test.boolean_weight_history", start=circle("Home", members=(jo,)))
+    def story() -> Steps:
+        """Compare a recorded share of one with an expected boolean weight."""
+        yield recorded
+        yield expect(group).has_history(expected)
+
+    result = run(story)
+    accepted, mismatch = result.steps
+    assert accepted.passed and not mismatch.passed
+    assert mismatch.before.history == mismatch.after.history == (recorded,)
+    trace = render_failure(result)
+    assert "invalid edit: A share weight must be a positive whole number." in trace
+    assert "found rent: define september" in trace
 
 
 def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:

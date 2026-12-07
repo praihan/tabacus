@@ -120,6 +120,14 @@ class Missing:
     subject: str
 
 
+@dataclass(frozen=True)
+class UnrecordableEdit:
+    """An expected history entry that the financial rules could never accept."""
+
+    edit: RecordedAction
+    reason: str
+
+
 type Fact = (
     Money
     | Member
@@ -131,7 +139,7 @@ type Fact = (
     | None
     | AmountsByMember
     | tuple[Transfer, ...]
-    | tuple[RecordedAction, ...]
+    | tuple[RecordedAction | UnrecordableEdit, ...]
 )
 """A value a check can compare, such as an amount, date, recorder, or sequence of edits. None
 is a valid value for an absent optional field.

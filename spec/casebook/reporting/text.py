@@ -8,7 +8,16 @@ from tabacus_rules.dates import CalendarDate, Instant
 from ..declaration import steps as s
 from ..declaration import vocabulary as v
 from ..declaration.amounts import Money
-from ..results import Accepted, Comparison, Missing, Recording, Rejected, RunResult, StepResult
+from ..results import (
+    Accepted,
+    Comparison,
+    Missing,
+    Recording,
+    Rejected,
+    RunResult,
+    StepResult,
+    UnrecordableEdit,
+)
 
 
 def _money(amount: Money) -> str:
@@ -77,6 +86,8 @@ def _value(value: object) -> str:
             return f"missing {value.subject!r}"
         case v.Transfer():
             return f"{value.sender.name} to {value.recipient.name} {_money(value.amount)}"
+        case UnrecordableEdit():
+            return f"{_action(value.edit)} (invalid edit: {value.reason})"
         case v.RecordedAction():
             return _action(value)
         case tuple():

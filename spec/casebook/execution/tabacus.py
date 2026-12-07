@@ -9,7 +9,7 @@ import tabacus_rules as model
 
 from ..declaration import vocabulary as v
 from ..declaration.amounts import cents
-from ..results import ExpenseFacts, PaymentFacts, Recording, Rejected, Snapshot
+from ..results import ExpenseFacts, PaymentFacts, Recording, Rejected, Snapshot, UnrecordableEdit
 
 
 def _weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
@@ -167,14 +167,18 @@ class Ledger:
             case _:
                 assert_never(change)
 
-    def canonical_edit(self, edit: v.RecordedAction) -> v.RecordedAction:
-        """Convert an expected action to the representation used by ledger history.
+    def canonical_edit(self, edit: v.RecordedAction) -> v.RecordedAction | UnrecordableEdit:
+        """Prepare an expected edit for comparison with the recorded history.
 
-        This puts amounts and split terms in the same form as
-        an accepted edit. The history check compares that value with the actual
-        ledger history. The conversion adds no edit to the group.
+        Valid actions use the same amounts and split terms as recorded edits. If the
+        rules reject the action during conversion, keep the original edit and reason
+        for the failure trace.
         """
-        return v.RecordedAction(self._action(_change(edit.action)), edit.recorder, edit.at)
+        try:
+            change = _change(edit.action)
+        except model.RuleViolation as error:
+            return UnrecordableEdit(edit, str(error))
+        return v.RecordedAction(self._action(change), edit.recorder, edit.at)
 
     @cached_property
     def snapshot(self) -> Snapshot:

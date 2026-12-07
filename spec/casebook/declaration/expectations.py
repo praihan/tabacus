@@ -48,8 +48,9 @@ class GroupExpectations:
         history.
 
         Each comparison includes the action, recorder, and recording instant.
-        Equivalent instants are compared in UTC. With no arguments, require an empty
-        history.
+        Equivalent instants are compared in UTC. An invalid expected amount or share
+        weight fails the check and appears in the trace with its reason. With no
+        arguments, require an empty history.
         """
         return steps.HistoryEquals(edits)
 
