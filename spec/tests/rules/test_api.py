@@ -161,7 +161,7 @@ class SnapshotRules(unittest.TestCase):
             corrected.history, (*original.history, Edit(maya, correction, RECORDED_AT))
         )
         self.assertEqual(correction.paid_by, {maya: 90, jo: 20})
-        self.assertIsNone(explore(corrected).expenses[bill.expense_id].definition_id)
+        self.assertEqual(explore(corrected).expenses[bill.expense_id].split, bill.split)
 
     def test_charge_correction_keeps_the_named_split_for_the_expense_date(self) -> None:
         home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
@@ -183,7 +183,7 @@ class SnapshotRules(unittest.TestCase):
 
         self.assertEqual(corrected.expenses[0].split, rent)
         breakdown = explore(corrected).expenses[expense.expense_id]
-        self.assertEqual(breakdown.definition_id, first.definition_id)
+        self.assertEqual(breakdown.split, first)
         self.assertEqual(breakdown.shares_cents, {maya: 100, jo: 100})
 
     def test_charge_correction_requires_an_existing_bill(self) -> None:

@@ -79,6 +79,14 @@ class SharesEqual:
 
 
 @dataclass(frozen=True)
+class ContributionsEqual:
+    """Compare the complete payer allocation for one expense, including zero contributions."""
+
+    expense: ExpenseRef
+    amounts: AmountsByMember
+
+
+@dataclass(frozen=True)
 class UsesDefinition:
     """Check the named split and dated definition that supplied the expense's weights."""
 
@@ -132,6 +140,7 @@ type Check = (
     | HistoryEquals
     | EditCountEquals
     | SharesEqual
+    | ContributionsEqual
     | UsesDefinition
     | PaymentAmount
     | PaymentDate

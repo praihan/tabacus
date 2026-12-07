@@ -85,7 +85,7 @@ class DefineSplit:
     split_id: SplitId
     definition_id: DefinitionId
     effective_on: CalendarDate
-    shares: SplitWeights
+    weights: SplitWeights
 
 
 @dataclass(frozen=True)
@@ -102,7 +102,7 @@ class EditSplitDefinition:
 
     split_id: SplitId
     definition_id: DefinitionId
-    shares: SplitWeights
+    weights: SplitWeights
 
 
 def _definition_for(

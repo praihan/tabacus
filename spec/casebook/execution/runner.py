@@ -12,20 +12,16 @@ from .tabacus import Ledger
 
 def _advance(ledger: Ledger, step: CircleStep, location: Location) -> tuple[Ledger, StepResult]:
     before = ledger.snapshot
-    if isinstance(step, (RecordedAction, Rejects)):
-        action = step.attempt if isinstance(step, Rejects) else step
-        attempt = ledger.attempt(action)
-        if isinstance(attempt, Rejected):
-            observation = attempt
-            passed = isinstance(step, Rejects) and attempt.reason == step.because
-        else:
-            observation = Accepted(attempt.snapshot.history[-1])
-            passed = isinstance(step, RecordedAction)
-            if passed:
-                ledger = attempt
-    else:
-        observation = observe(ledger, step)
-        passed = observation.matches
+    match step:
+        case RecordedAction():
+            ledger, observation = ledger.attempt(step)
+            passed = isinstance(observation, Accepted)
+        case Rejects():
+            _, observation = ledger.attempt(step.attempt)
+            passed = isinstance(observation, Rejected) and observation.reason == step.because
+        case _:
+            observation = observe(ledger, step)
+            passed = observation.matches
     return ledger, StepResult(location, step, observation, passed, before, ledger.snapshot)
 
 

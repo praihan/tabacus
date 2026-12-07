@@ -14,7 +14,7 @@ from .dates import Instant
 from .expenses import AddExpense, EditExpenseCharge
 from .ids import MemberId
 from .payments import RecordPayment
-from .splits import DefineSplit, EditSplitDefinition
+from .splits import DefineSplit, EditSplitDefinition, SplitWeights
 
 type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpenseCharge
 """A request to add an expense, record a payment, define a named split, or correct an existing
@@ -51,19 +51,40 @@ class _Ledger:
     payments: tuple[RecordPayment, ...] = ()
     history: tuple[Edit, ...] = ()
 
+    def correct_split_definition(self, change: EditSplitDefinition) -> _Ledger:
+        """Revise the matching split and definition in its original position."""
+        definitions = list(self.definitions)
+        for index, terms in enumerate(definitions):
+            if (terms.split_id, terms.definition_id) == (change.split_id, change.definition_id):
+                definitions[index] = replace(terms, weights=change.weights)
+                return replace(self, definitions=tuple(definitions))
+        raise RuleViolation(
+            f"Split {change.split_id!r} has no definition {change.definition_id!r}."
+        )
+
+    def correct_expense_charge(self, change: EditExpenseCharge) -> _Ledger:
+        """Replace the expense at its original position using the corrected charge and payers."""
+        expenses = list(self.expenses)
+        for index, expense in enumerate(expenses):
+            if expense.expense_id == change.expense_id:
+                expenses[index] = change._apply_to(expense)
+                return replace(self, expenses=tuple(expenses))
+        raise RuleViolation(f"Expense {change.expense_id!r} does not exist in this circle.")
+
     def validate(self, members: Mapping[MemberId, str]) -> None:
         _require_unique([d.definition_id for d in self.definitions], "definition ID")
         _require_unique([(d.split_id, d.effective_on) for d in self.definitions], "split and date")
         _require_unique([e.expense_id for e in self.expenses], "expense ID")
         _require_unique([p.payment_id for p in self.payments], "payment ID")
         for definition in self.definitions:
-            if not definition.shares.keys() <= members.keys():
+            if not definition.weights.keys() <= members.keys():
                 raise RuleViolation("Every split participant must belong to the circle.")
         for expense in self.expenses:
             if not expense.contributions.keys() <= members.keys():
                 raise RuleViolation("The payer must belong to the circle.")
-            _, weights = expense.split_terms(self.definitions)
-            if not weights.keys() <= members.keys():
+            split = expense.resolve_split(self.definitions)
+            # Named participants are checked on their definition above.
+            if isinstance(split, SplitWeights) and not split.keys() <= members.keys():
                 raise RuleViolation("Every split participant must belong to the circle.")
         for payment in self.payments:
             if payment.sender not in members or payment.recipient not in members:
@@ -149,35 +170,12 @@ class Circle:
         match change:
             case DefineSplit():
                 updated = replace(ledger, definitions=(*ledger.definitions, change))
-            case EditSplitDefinition(split_id=split_id, definition_id=target_id, shares=shares):
-                for index, current in enumerate(ledger.definitions):
-                    if current.split_id == split_id and current.definition_id == target_id:
-                        edited = replace(current, shares=shares)
-                        definitions = (
-                            *ledger.definitions[:index],
-                            edited,
-                            *ledger.definitions[index + 1 :],
-                        )
-                        updated = replace(ledger, definitions=definitions)
-                        break
-                else:
-                    raise RuleViolation(f"Split {split_id!r} has no definition {target_id!r}.")
+            case EditSplitDefinition():
+                updated = ledger.correct_split_definition(change)
             case AddExpense():
                 updated = replace(ledger, expenses=(*ledger.expenses, change))
             case EditExpenseCharge():
-                for index, bill in enumerate(ledger.expenses):
-                    if bill.expense_id == change.expense_id:
-                        expenses = (
-                            *ledger.expenses[:index],
-                            change._apply_to(bill),
-                            *ledger.expenses[index + 1 :],
-                        )
-                        updated = replace(ledger, expenses=expenses)
-                        break
-                else:
-                    raise RuleViolation(
-                        f"Expense {change.expense_id!r} does not exist in this circle."
-                    )
+                updated = ledger.correct_expense_charge(change)
             case RecordPayment():
                 updated = replace(ledger, payments=(*ledger.payments, change))
             case _:

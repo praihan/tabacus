@@ -86,6 +86,10 @@ class ExpenseExpectations:
         """
         return steps.SharesEqual(self.expense, frozendict(shares))
 
+    def has_contributions(self, amounts: Mapping[Member, Money]) -> steps.ContributionsEqual:
+        """Require the exact amount each payer paid the merchant for this expense."""
+        return steps.ContributionsEqual(self.expense, frozendict(amounts))
+
     def uses_definition(self, definition: DatedDefinition) -> steps.UsesDefinition:
         """Require both the named split and its dated definition to match the expense."""
         return steps.UsesDefinition(self.expense, definition)

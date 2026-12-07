@@ -74,6 +74,7 @@ def case_correction_stops_at_next_definition() -> Steps:
 
     yield expect(october_expense).uses_definition(october_terms)
     yield expect(october_expense).has_shares({maya: dollars(250), jo: dollars(750)})
+    yield expect(september_expense).uses_definition(september_rent_terms)
     yield expect(september_expense).has_shares({maya: dollars(500), jo: dollars(500)})
     yield expect(jo).owes(dollars(850))
 

@@ -60,9 +60,9 @@ def _action(edit: v.RecordedAction) -> str:
             if action.paid_by is not None:
                 detail += f", paid by {_payer_text(action.paid_by)}"
         case v.DefineTerms():
-            detail = f"{action.definition.split_id}: define {action.definition.id} from {_value(action.on)}, shares {_value(action.weights)}"
+            detail = f"{action.definition.split_id}: define {action.definition.id} from {_value(action.on)}, weights {_value(action.weights)}"
         case v.CorrectTerms():
-            detail = f"{_value(action.definition)}: correct shares to {_value(action.weights)}"
+            detail = f"{_value(action.definition)}: correct weights to {_value(action.weights)}"
         case _:
             assert_never(action)
     return f"{detail} (recorder {edit.recorder.name}, {_value(edit.at)})"
@@ -112,6 +112,8 @@ def _label(step: s.Check) -> str:
             return "Edit count"
         case s.SharesEqual(expense, _):
             return f"{expense.id} shares"
+        case s.ContributionsEqual(expense, _):
+            return f"{expense.id} contributions"
         case s.UsesDefinition(expense, _):
             return f"{expense.id} split definition"
         case s.PaymentAmount(payment, _):

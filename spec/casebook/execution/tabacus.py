@@ -9,7 +9,15 @@ import tabacus_rules as model
 
 from ..declaration import vocabulary as v
 from ..declaration.amounts import cents
-from ..results import ExpenseFacts, PaymentFacts, Recording, Rejected, Snapshot, UnrecordableEdit
+from ..results import (
+    Accepted,
+    ExpenseFacts,
+    PaymentFacts,
+    Recording,
+    Rejected,
+    Snapshot,
+    UnrecordableEdit,
+)
 
 
 def _weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
@@ -46,7 +54,7 @@ def _change(action: v.Action) -> model.Change:
             return model.EditSplitDefinition(
                 split_id=action.definition.split_id,
                 definition_id=action.definition.id,
-                shares=_weights(action.weights),
+                weights=_weights(action.weights),
             )
         case v.Charge():
             split = action.split
@@ -87,12 +95,12 @@ class Ledger:
             model.Circle.create(start.name, {model.MemberId(m.id): m.name for m in start.members})
         )
 
-    def attempt(self, action: v.RecordedAction) -> Ledger | Rejected:
-        """Try one recorded action against this ledger.
+    def attempt(self, action: v.RecordedAction) -> tuple[Ledger, Accepted | Rejected]:
+        """Return the candidate ledger and the outcome of attempting this action.
 
-        On acceptance, return a new Ledger containing the accepted edit. On a Tabacus
-        rule violation, return Rejected with the original reason. The current ledger
-        stays available in both cases. Other exceptions propagate.
+        Acceptance supplies the successor and its recorded edit. A rule violation
+        supplies the current ledger and the reason. The runner decides whether
+        to commit the candidate.
         """
         try:
             successor = self._circle.with_change(
@@ -101,8 +109,10 @@ class Ledger:
                 recorded_at=action.at,
             )
         except model.RuleViolation as error:
-            return Rejected(str(error))
-        return Ledger(successor)
+            return self, Rejected(str(error))
+
+        candidate = Ledger(successor)
+        return candidate, Accepted(candidate._recorded_edit(successor.history[-1]))
 
     def _member(self, id: model.MemberId) -> v.Member:
         # An expected history entry can name someone outside this group.
@@ -130,7 +140,7 @@ class Ledger:
         return v.DefineTerms(
             definition=v.DatedDefinition(split_id=terms.split_id, id=terms.definition_id),
             on=terms.effective_on,
-            weights=self._weights(terms.shares),
+            weights=self._weights(terms.weights),
         )
 
     def _action(self, change: model.Change) -> v.Action:
@@ -148,7 +158,7 @@ class Ledger:
             case model.EditSplitDefinition():
                 return v.CorrectTerms(
                     definition=v.DatedDefinition(change.split_id, change.definition_id),
-                    weights=self._weights(change.shares),
+                    weights=self._weights(change.weights),
                 )
             case model.AddExpense():
                 return v.Charge(
@@ -166,6 +176,9 @@ class Ledger:
                 )
             case _:
                 assert_never(change)
+
+    def _recorded_edit(self, edit: model.Edit) -> v.RecordedAction:
+        return v.RecordedAction(self._action(edit.change), self._member(edit.by), edit.recorded_at)
 
     def canonical_edit(self, edit: v.RecordedAction) -> v.RecordedAction | UnrecordableEdit:
         """Prepare an expected edit for comparison with the recorded history.
@@ -188,10 +201,7 @@ class Ledger:
         """
         circle = self._circle
         view = model.explore(circle)
-        history = tuple(
-            v.RecordedAction(self._action(e.change), self._member(e.by), e.recorded_at)
-            for e in circle.history
-        )
+        history = tuple(self._recorded_edit(edit) for edit in circle.history)
         recorders = {
             e.action.id: Recording(e.recorder, e.at) for e in history if isinstance(e.action, v.Pay)
         }
@@ -208,11 +218,11 @@ class Ledger:
         expenses: dict[str, ExpenseFacts] = {}
         for expense in circle.expenses:
             breakdown = view.expenses[expense.expense_id]
-            if isinstance(expense.split, model.SplitWeights):
-                split = self._weights(expense.split)
+            agreement = breakdown.split
+            if isinstance(agreement, model.DefineSplit):
+                split = v.DatedDefinition(agreement.split_id, agreement.definition_id)
             else:
-                assert breakdown.definition_id is not None
-                split = v.DatedDefinition(expense.split, breakdown.definition_id)
+                split = self._weights(agreement)
 
             expenses[expense.expense_id] = ExpenseFacts(
                 charge=cents(expense.charge_cents),

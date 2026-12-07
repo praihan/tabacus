@@ -68,6 +68,7 @@ def case_multiple_payers_must_cover_increase() -> Steps:
         because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
     )
     yield expect(group).has_history(original)
+    yield expect(parking).has_contributions({jo: dollars(60), maya: dollars(20)})
     yield expect(parking).has_shares({maya: dollars(40), leo: dollars(40)})
 
     correction = parking.correct_charge(
@@ -75,6 +76,7 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
     yield correction
 
+    yield expect(parking).has_contributions({jo: dollars(70), maya: dollars(20)})
     yield expect(parking).has_shares({maya: dollars(45), leo: dollars(45)})
     yield expect(jo).can_collect(dollars(70))
     yield expect(maya).owes(dollars(25))

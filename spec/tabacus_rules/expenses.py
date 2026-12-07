@@ -10,7 +10,7 @@ from dataclasses import dataclass, replace
 from ._amounts import NonNegativeCents
 from ._errors import RuleViolation
 from .dates import CalendarDate
-from .ids import DefinitionId, ExpenseId, MemberId, SplitId
+from .ids import ExpenseId, MemberId, SplitId
 from .splits import DefineSplit, SplitWeights, _definition_for
 
 type ExpensePayers = MemberId | Mapping[MemberId, NonNegativeCents]
@@ -65,14 +65,12 @@ class AddExpense:
             return self.paid_by
         return frozendict({self.paid_by: self.charge_cents})
 
-    def split_terms(
-        self, definitions: Sequence[DefineSplit]
-    ) -> tuple[DefinitionId | None, SplitWeights]:
-        """Return the definition ID and weights that apply on the expense date.
+    def resolve_split(self, definitions: Sequence[DefineSplit]) -> DefineSplit | SplitWeights:
+        """Return the dated definition or one-off weights used by this expense.
 
         For a named split, choose its latest definition effective on or before that
         date. If none applies, RuleViolation identifies the expense, split, and date.
-        A one-off split returns None for the definition ID and its stored weights.
+        A one-off split returns its stored weights.
 
         >>> from datetime import date
         >>> from tabacus_rules import AddExpense, CalendarDate, DefineSplit, DefinitionId
@@ -86,13 +84,12 @@ class AddExpense:
         >>> first = DefineSplit(rent, DefinitionId("may"), may, solo)
         >>> next_terms = DefineSplit(rent, DefinitionId("june"), june, equal)
         >>> expense = AddExpense(ExpenseId("studio"), june, NonNegativeCents(9000), maya, rent)
-        >>> expense.split_terms((next_terms, first)) == (next_terms.definition_id, equal)
+        >>> expense.resolve_split((next_terms, first)) == next_terms
         True
         """
         if isinstance(self.split, SplitWeights):
-            return None, self.split
-        definition = _definition_for(definitions, self.split, self.date, expense_id=self.expense_id)
-        return definition.definition_id, definition.shares
+            return self.split
+        return _definition_for(definitions, self.split, self.date, expense_id=self.expense_id)
 
 
 @dataclass(frozen=True)
@@ -150,8 +147,8 @@ class ExpenseView:
     leave this breakdown intact.
     """
 
-    definition_id: DefinitionId | None
-    """ID of the dated definition that supplied the weights, or None for a one-off split."""
+    split: DefineSplit | SplitWeights
+    """The dated definition in effect on the expense date, or the expense's one-off weights."""
 
     shares_cents: Mapping[MemberId, int]
     """Includes every participant, even one whose share rounds to zero."""

@@ -14,6 +14,7 @@ from ._errors import RuleViolation
 from .expenses import ExpenseView, _allocate
 from .groups import Circle
 from .ids import ExpenseId, MemberId
+from .splits import DefineSplit
 
 
 @dataclass(frozen=True, order=True)
@@ -137,11 +138,12 @@ def explore(group: Circle) -> GroupView:
     """
     balances = dict.fromkeys(group.members, 0)
     expenses: dict[ExpenseId, ExpenseView] = {}
-    for bill in group.expenses:
-        definition_id, weights = bill.split_terms(group.definitions)
-        shares = _allocate(bill.charge_cents, weights)
-        expenses[bill.expense_id] = ExpenseView(definition_id, shares)
-        for member, amount in bill.contributions.items():
+    for expense in group.expenses:
+        split = expense.resolve_split(group.definitions)
+        weights = split.weights if isinstance(split, DefineSplit) else split
+        shares = _allocate(expense.charge_cents, weights)
+        expenses[expense.expense_id] = ExpenseView(split, shares)
+        for member, amount in expense.contributions.items():
             balances[member] += amount
         for member, share in shares.items():
             balances[member] -= share
