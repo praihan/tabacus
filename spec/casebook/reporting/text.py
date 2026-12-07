@@ -53,7 +53,7 @@ def _action(edit: v.RecordedAction) -> str:
         case v.DefineTerms():
             detail = f"{action.definition.split_id}: define {action.definition.id} from {_value(action.on)}, shares {_value(action.weights)}"
         case v.CorrectTerms():
-            detail = f"{action.definition_id}: correct shares to {_value(action.weights)}"
+            detail = f"{_value(action.definition)}: correct shares to {_value(action.weights)}"
         case _:
             assert_never(action)
     return f"{detail} (recorder {edit.recorder.name}, {_value(edit.at)})"
@@ -67,6 +67,8 @@ def _value(value: object) -> str:
             return value.value.isoformat().replace("+00:00", "Z")
         case Money():
             return _money(value)
+        case v.DatedDefinition():
+            return f"{value.split_id}/{value.id}"
         case v.Member():
             return value.name
         case Recording():

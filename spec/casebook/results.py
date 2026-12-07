@@ -4,16 +4,16 @@ from dataclasses import dataclass
 from typing import Literal
 
 from tabacus_rules.dates import CalendarDate, Instant
-from tabacus_rules.ids import DefinitionId
 
 from .declaration.amounts import Money
 from .declaration.steps import CircleStep
 from .declaration.vocabulary import (
     AmountsByMember,
+    DatedDefinition,
     DefineTerms,
     Member,
     RecordedAction,
-    SplitAgreement,
+    ShareWeights,
     Transfer,
 )
 
@@ -57,12 +57,16 @@ class ExpenseFacts:
     paid_by: AmountsByMember
     """The amount each payer paid the merchant."""
 
-    split: SplitAgreement
-    definition_id: DefinitionId | None
-    """ID of the dated definition used for this expense, or None for a one-off split."""
+    split: DatedDefinition | ShareWeights
+    """The named definition in effect on the expense date, or the expense's one-off weights."""
 
     shares: AmountsByMember
     """The amount each participant is responsible for."""
+
+    @property
+    def definition(self) -> DatedDefinition | None:
+        """The named split and effective definition, or None for a one-off expense."""
+        return self.split if isinstance(self.split, DatedDefinition) else None
 
 
 @dataclass(frozen=True)
@@ -120,6 +124,7 @@ type Fact = (
     Money
     | Member
     | Recording
+    | DatedDefinition
     | CalendarDate
     | int
     | str

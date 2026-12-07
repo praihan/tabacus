@@ -5,7 +5,7 @@ A Circle member can pay for an expense without taking a share of it.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 
 from ._amounts import NonNegativeCents
 from ._errors import RuleViolation
@@ -39,8 +39,8 @@ def _checked_payers(payers: ExpensePayers, charge: NonNegativeCents) -> ExpenseP
 class AddExpense:
     """Record a shared expense with a Circle-local ID, calendar date, and charge in cents.
 
-    Choose one named split or one set of one-off weights. A named split uses the
-    definition effective on the expense date. One-off weights stay with the expense.
+    Pass a SplitId to use the named definition effective on the expense date.
+    Pass SplitWeights for a one-off agreement whose weights stay with the expense.
 
     A sole payer covers the full charge. Exact contributions from several payers
     must add up to the charge. A charge of zero is valid. Each payer gets credit
@@ -51,14 +51,9 @@ class AddExpense:
     date: CalendarDate
     charge_cents: NonNegativeCents
     paid_by: ExpensePayers
-    split_id: SplitId | None = None
-    one_off_shares: SplitWeights | None = field(default=None, kw_only=True)
+    split: SplitId | SplitWeights
 
     def __post_init__(self) -> None:
-        if (self.split_id is None) == (self.one_off_shares is None):
-            raise RuleViolation(
-                "Choose one named split or one set of one-off shares for the expense."
-            )
         object.__setattr__(self, "paid_by", _checked_payers(self.paid_by, self.charge_cents))
 
     @property
@@ -94,12 +89,9 @@ class AddExpense:
         >>> expense.split_terms((next_terms, first)) == (next_terms.definition_id, equal)
         True
         """
-        if self.one_off_shares is not None:
-            return None, self.one_off_shares
-        assert self.split_id is not None
-        definition = _definition_for(
-            definitions, self.split_id, self.date, expense_id=self.expense_id
-        )
+        if isinstance(self.split, SplitWeights):
+            return None, self.split
+        definition = _definition_for(definitions, self.split, self.date, expense_id=self.expense_id)
         return definition.definition_id, definition.shares
 
 

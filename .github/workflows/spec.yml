@@ -22,8 +22,10 @@ jobs:
         include:
           - check: type check
             command: ty check
-          - check: unit tests
-            command: python -m unittest discover -v
+          - check: tests and scenarios
+            command: python -m pytest
+          - check: doctests
+            command: python -m pytest --doctest-modules tabacus_rules casebook
           - check: Ruff lint
             command: ruff check .
           - check: Ruff format

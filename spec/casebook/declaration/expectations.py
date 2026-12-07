@@ -86,10 +86,8 @@ class ExpenseExpectations:
         return steps.SharesEqual(self.expense, frozendict(shares))
 
     def uses_definition(self, definition: DatedDefinition) -> steps.UsesDefinition:
-        """Require the expense's effective named split definition to have the supplied
-        definition ID. An expense using a one-off split has no definition ID.
-        """
-        return steps.UsesDefinition(self.expense, definition.id)
+        """Require both the named split and its dated definition to match the expense."""
+        return steps.UsesDefinition(self.expense, definition)
 
 
 def _positive(amount: Money) -> int:

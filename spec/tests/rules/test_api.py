@@ -7,6 +7,8 @@ from tabacus_rules import (
     AddExpense,
     CalendarDate,
     Circle,
+    DefineSplit,
+    DefinitionId,
     Edit,
     EditExpenseCharge,
     ExpenseId,
@@ -18,6 +20,7 @@ from tabacus_rules import (
     RecordPayment,
     RuleViolation,
     ShareWeight,
+    SplitId,
     SplitWeights,
     Transfer,
     explore,
@@ -142,7 +145,7 @@ class SnapshotRules(unittest.TestCase):
             CalendarDate(date(2026, 9, 1)),
             NonNegativeCents(100),
             amounts,
-            one_off_shares=SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)}),
+            split=SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)}),
         )
         original = home.with_change(bill, by=jo, recorded_at=RECORDED_AT)
         amounts[maya] = NonNegativeCents(90)
@@ -153,12 +156,35 @@ class SnapshotRules(unittest.TestCase):
         self.assertEqual(original.expenses[0].contributions, {maya: 80, jo: 20})
         self.assertEqual(corrected.expenses[0].contributions, {maya: 90, jo: 20})
         self.assertEqual(corrected.expenses[0].date, bill.date)
-        self.assertEqual(corrected.expenses[0].one_off_shares, bill.one_off_shares)
+        self.assertEqual(corrected.expenses[0].split, bill.split)
         self.assertEqual(
             corrected.history, (*original.history, Edit(maya, correction, RECORDED_AT))
         )
         self.assertEqual(correction.paid_by, {maya: 90, jo: 20})
         self.assertIsNone(explore(corrected).expenses[bill.expense_id].definition_id)
+
+    def test_charge_correction_keeps_the_named_split_for_the_expense_date(self) -> None:
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        rent = SplitId("rent")
+        september = CalendarDate(date(2026, 9, 1))
+        october = CalendarDate(date(2026, 10, 1))
+        equal = SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)})
+        first = DefineSplit(rent, DefinitionId("september"), september, equal)
+        solo = SplitWeights({jo: ShareWeight(1)})
+        later = DefineSplit(rent, DefinitionId("october"), october, solo)
+        expense = AddExpense(
+            ExpenseId("rent-september"), september, NonNegativeCents(100), maya, split=rent
+        )
+        for entry in (first, expense, later):
+            home = home.with_change(entry, by=maya, recorded_at=RECORDED_AT)
+
+        correction = EditExpenseCharge(expense.expense_id, NonNegativeCents(200))
+        corrected = home.with_change(correction, by=maya, recorded_at=RECORDED_AT)
+
+        self.assertEqual(corrected.expenses[0].split, rent)
+        breakdown = explore(corrected).expenses[expense.expense_id]
+        self.assertEqual(breakdown.definition_id, first.definition_id)
+        self.assertEqual(breakdown.shares_cents, {maya: 100, jo: 100})
 
     def test_charge_correction_requires_an_existing_bill(self) -> None:
         home = Circle.create("Home", {jo: "Jo"})
@@ -176,7 +202,7 @@ class SnapshotRules(unittest.TestCase):
             day,
             NonNegativeCents(400),
             maya,
-            one_off_shares=SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)}),
+            split=SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)}),
         )
 
         updated = paid.with_change(bill, by=maya, recorded_at=RECORDED_AT)

@@ -33,10 +33,10 @@ def observe(ledger: Ledger, check: s.Check) -> Comparison:
         case s.SharesEqual(expense, amounts):
             facts = state.expenses.get(expense.id)
             return Comparison(amounts, Missing(expense.id) if facts is None else facts.shares)
-        case s.UsesDefinition(expense, definition_id):
+        case s.UsesDefinition(expense, definition):
             facts = state.expenses.get(expense.id)
             return Comparison(
-                definition_id, Missing(expense.id) if facts is None else facts.definition_id
+                definition, Missing(expense.id) if facts is None else facts.definition
             )
         case s.PaymentAmount(payment, amount):
             entry = state.payments.get(payment.id)

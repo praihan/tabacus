@@ -145,29 +145,25 @@ class Circle:
         if by not in self.members:
             raise RuleViolation("The editor must belong to the circle.")
         ledger = self._ledger
-        edit = Edit(by=by, change=change, recorded_at=recorded_at)
-        history = (*ledger.history, edit)
 
         match change:
             case DefineSplit():
-                updated = replace(
-                    ledger, definitions=(*ledger.definitions, change), history=history
-                )
-            case EditSplitDefinition(definition_id=target_id, shares=shares):
+                updated = replace(ledger, definitions=(*ledger.definitions, change))
+            case EditSplitDefinition(split_id=split_id, definition_id=target_id, shares=shares):
                 for index, current in enumerate(ledger.definitions):
-                    if current.definition_id == target_id:
+                    if current.split_id == split_id and current.definition_id == target_id:
                         edited = replace(current, shares=shares)
                         definitions = (
                             *ledger.definitions[:index],
                             edited,
                             *ledger.definitions[index + 1 :],
                         )
-                        updated = replace(ledger, definitions=definitions, history=history)
+                        updated = replace(ledger, definitions=definitions)
                         break
                 else:
-                    raise RuleViolation("The split definition to edit does not exist.")
+                    raise RuleViolation(f"Split {split_id!r} has no definition {target_id!r}.")
             case AddExpense():
-                updated = replace(ledger, expenses=(*ledger.expenses, change), history=history)
+                updated = replace(ledger, expenses=(*ledger.expenses, change))
             case EditExpenseCharge():
                 for index, bill in enumerate(ledger.expenses):
                     if bill.expense_id == change.expense_id:
@@ -176,15 +172,17 @@ class Circle:
                             change._apply_to(bill),
                             *ledger.expenses[index + 1 :],
                         )
-                        updated = replace(ledger, expenses=expenses, history=history)
+                        updated = replace(ledger, expenses=expenses)
                         break
                 else:
                     raise RuleViolation(
                         f"Expense {change.expense_id!r} does not exist in this circle."
                     )
             case RecordPayment():
-                updated = replace(ledger, payments=(*ledger.payments, change), history=history)
+                updated = replace(ledger, payments=(*ledger.payments, change))
             case _:
                 assert_never(change)
 
+        edit = Edit(by=by, change=change, recorded_at=recorded_at)
+        updated = replace(updated, history=(*ledger.history, edit))
         return replace(self, _ledger=updated)

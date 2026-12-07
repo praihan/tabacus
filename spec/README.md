@@ -71,6 +71,10 @@ In the [parking story](scenarios/expenses/test_charge_corrections.py), Jo and Ma
 - Add an example when it answers a question the prose leaves open. Use the smallest example that demonstrates the rule. Make runnable examples deterministic with explicit dates, IDs, and recording times wherever they matter.
 - Keep multi-step stories in Casebook. A docstring should make sense to someone reading that type or function on its own.
 
+## Type checking and validation
+
+Rely on `ty` to check types. Use runtime checks for rules `ty` cannot enforce or when accepting untyped input.
+
 ## Run from this directory
 
 The reference model uses Python 3.15 or later and the standard library. For development, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following commands from `spec/`. The first command installs the local package, pytest, Ruff, and ty using `uv.lock`.

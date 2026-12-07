@@ -55,13 +55,20 @@ def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
 
     @cache
     def best_plan(remaining: frozendict[MemberId, int]) -> tuple[Transfer, ...]:
+        debtors = [(member, balance) for member, balance in remaining.items() if balance < 0]
+        creditors = [(member, balance) for member, balance in remaining.items() if balance > 0]
+
+        if len(debtors) == 1 or len(creditors) == 1:
+            transfers = (
+                Transfer(sender, recipient, PositiveCents(min(-debt, credit)))
+                for sender, debt in debtors
+                for recipient, credit in creditors
+            )
+            return tuple(sorted(transfers))
+
         best: tuple[Transfer, ...] | None = None
-        for sender, debt in remaining.items():
-            if debt >= 0:
-                continue
-            for recipient, credit in remaining.items():
-                if credit <= 0:
-                    continue
+        for sender, debt in debtors:
+            for recipient, credit in creditors:
                 amount = min(-debt, credit)
                 after_payment = remaining | {sender: debt + amount, recipient: credit - amount}
                 transfer = Transfer(sender, recipient, PositiveCents(amount))
@@ -117,8 +124,7 @@ def explore(group: Circle) -> GroupView:
     >>> day = CalendarDate(date(2026, 9, 12))
     >>> recorded = Instant(datetime(2026, 9, 12, 18, tzinfo=UTC))
     >>> equal = SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)})
-    >>> paint = AddExpense(ExpenseId("paint"), day, NonNegativeCents(1001), maya,
-    ...                    one_off_shares=equal)
+    >>> paint = AddExpense(ExpenseId("paint"), day, NonNegativeCents(1001), maya, split=equal)
     >>> view = explore(home.with_change(paint, by=maya, recorded_at=recorded))
     >>> shares = view.expenses[paint.expense_id].shares_cents
     >>> shares[jo], shares[maya]

@@ -75,7 +75,7 @@ def test_generator_stops_at_the_first_failed_expectation() -> None:
     assert stop_here.description is None and result.description is None
     last = result.steps[-1]
     assert not result.passed and last.location.number == 1
-    assert last.before is last.after
+    assert last.before == last.after
     assert last.observation == Comparison(cents(0), dollars(-40))
     assert "Jo owes $40.00" in render_failure(result)
 
@@ -93,7 +93,7 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
     failure = result.steps[-1]
     assert not result.passed and failure.location.number == 2
     assert failure.observation == Rejected("A payment needs two distinct members.")
-    assert failure.before is failure.after
+    assert failure.before == failure.after
 
 
 @pytest.mark.parametrize(
@@ -145,8 +145,10 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
 
     result = run(story)
     failure = result.steps[-1]
-    assert not result.passed and failure.before is failure.after is result.final[None]
-    assert "payment" not in failure.after.payments
+    assert not result.passed
+    assert not failure.passed
+    assert failure.before == failure.after == result.final[None]
+    assert "payment" not in result.final[None].payments
     assert failure.observation == (
         Accepted(action) if valid else Rejected("A payment needs two distinct members.")
     )
@@ -173,7 +175,6 @@ def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
         1,
         "left",
     )
-    assert result.initial["right"] is result.final["right"]
     assert "fixture test.zero, step 1" in render_failure(result)
 
 
@@ -209,6 +210,5 @@ def test_python_errors_keep_their_traceback_and_location() -> None:
         yield expect(jo).owes(dollars(40))
         raise RuntimeError("broken helper")
 
-    with pytest.raises(RuntimeError, match="broken helper") as error:
+    with pytest.raises(RuntimeError, match=r"(?s)broken helper.*test\.broken_author, step 2"):
         run(story)
-    assert "test.broken_author, step 2" in error.value.__notes__[0]

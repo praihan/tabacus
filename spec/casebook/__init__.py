@@ -7,7 +7,6 @@ from .declaration.steps import Steps, in_group
 from .declaration.stories import Fixture, Scenario, scenario
 from .declaration.vocabulary import (
     ExpenseRef,
-    add_expense,
     circle,
     equal_shares,
     expense,
@@ -24,7 +23,6 @@ __all__ = [
     "Money",
     "Scenario",
     "Steps",
-    "add_expense",
     "cents",
     "circle",
     "day",

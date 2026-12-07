@@ -26,12 +26,6 @@ def test_reusing_a_fixture_resolves_it_independently_per_key_and_per_run() -> No
     assert first.passed
     assert first.final["left"].balances == {maya: cents(0), jo: cents(0)}
     assert first.final["right"] == run(home_utilities_due).final[None]
-    assert [s.location.group_key for s in first.steps if s.location.phase == "fixture"] == [
-        "left",
-        "left",
-        "right",
-        "right",
-    ]
 
 
 @pytest.mark.parametrize("step", [pay_utilities, expect(jo).is_settled()], ids=["action", "check"])

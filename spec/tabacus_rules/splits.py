@@ -90,7 +90,7 @@ class DefineSplit:
 
 @dataclass(frozen=True)
 class EditSplitDefinition:
-    """Replace the participants and weights of one existing dated definition.
+    """Replace the participants and weights of a definition belonging to the named split.
 
     The definition keeps its ID, split ID, and effective date. Expenses using it
     recalculate their shares under the replacement terms. Other definitions,
@@ -100,6 +100,7 @@ class EditSplitDefinition:
     payment still counts. The correction leaves another $30 due on those entries.
     """
 
+    split_id: SplitId
     definition_id: DefinitionId
     shares: SplitWeights
 

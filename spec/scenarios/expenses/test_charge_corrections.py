@@ -78,4 +78,5 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     yield expect(parking).has_shares({maya: dollars(45), leo: dollars(45)})
     yield expect(jo).can_collect(dollars(70))
     yield expect(maya).owes(dollars(25))
+    yield expect(leo).owes(dollars(45))
     yield expect(group).has_history(original, correction)

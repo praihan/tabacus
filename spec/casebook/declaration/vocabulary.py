@@ -138,8 +138,8 @@ def named_split(id: str) -> NamedSplit:
 
 @dataclass(frozen=True)
 class DatedDefinition:
-    """A reference to a particular version of a named split. Its definition ID
-    identifies the terms a correction will revise.
+    """A reference to a particular version of a named split. A correction must match both
+    this split and the dated definition.
     """
 
     split_id: SplitId
@@ -155,7 +155,7 @@ class DatedDefinition:
         """Replace the participants and weights of this definition. When accepted, the
         edit affects expenses that use this definition, including expenses already entered.
         """
-        return Draft(CorrectTerms(definition_id=self.id, weights=frozendict(weights)))
+        return Draft(CorrectTerms(definition=self, weights=frozendict(weights)))
 
 
 type ExpenseSplit = NamedSplit | Mapping[Member, int]
@@ -218,15 +218,6 @@ def expense(id: str) -> ExpenseRef:
     return ExpenseRef(id)
 
 
-def add_expense(
-    id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit, paid_by: ExpensePayers
-) -> Draft:
-    """Describe a new expense by ID, date, payers, and split. This is the function
-    form of expense(id).charge(...).
-    """
-    return expense(id).charge(amount, on=on, paid_by=paid_by, split=split)
-
-
 @dataclass(frozen=True)
 class Payment:
     """A reference to one recorded transfer in the selected group. Use expect() to check
@@ -273,7 +264,7 @@ class CorrectTerms:
     ID and effective date.
     """
 
-    definition_id: DefinitionId
+    definition: DatedDefinition
     weights: ShareWeights
 
 

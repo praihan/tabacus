@@ -43,7 +43,11 @@ def _change(action: v.Action) -> model.Change:
                 _weights(action.weights),
             )
         case v.CorrectTerms():
-            return model.EditSplitDefinition(action.definition_id, _weights(action.weights))
+            return model.EditSplitDefinition(
+                split_id=action.definition.split_id,
+                definition_id=action.definition.id,
+                shares=_weights(action.weights),
+            )
         case v.Charge():
             split = action.split
             return model.AddExpense(
@@ -51,8 +55,7 @@ def _change(action: v.Action) -> model.Change:
                 action.on,
                 model.NonNegativeCents(action.amount.cents),
                 _payers(action.paid_by),
-                split_id=split.id if isinstance(split, v.NamedSplit) else None,
-                one_off_shares=None if isinstance(split, v.NamedSplit) else _weights(split),
+                split=split.id if isinstance(split, v.NamedSplit) else _weights(split),
             )
         case v.CorrectCharge():
             return model.EditExpenseCharge(
@@ -118,11 +121,10 @@ class Ledger:
             return self._amounts(value)
         return self._member(value)
 
-    def _split(self, expense: model.AddExpense) -> v.SplitAgreement:
-        if expense.one_off_shares is not None:
-            return self._weights(expense.one_off_shares)
-        assert expense.split_id is not None
-        return v.NamedSplit(expense.split_id)
+    def _split(self, split: model.SplitId | model.SplitWeights) -> v.SplitAgreement:
+        if isinstance(split, model.SplitWeights):
+            return self._weights(split)
+        return v.NamedSplit(split)
 
     def _definition(self, terms: model.DefineSplit) -> v.DefineTerms:
         return v.DefineTerms(
@@ -145,7 +147,7 @@ class Ledger:
                 return self._definition(change)
             case model.EditSplitDefinition():
                 return v.CorrectTerms(
-                    definition_id=change.definition_id,
+                    definition=v.DatedDefinition(change.split_id, change.definition_id),
                     weights=self._weights(change.shares),
                 )
             case model.AddExpense():
@@ -154,7 +156,7 @@ class Ledger:
                     cents(change.charge_cents),
                     change.date,
                     self._paid_by(change.paid_by),
-                    self._split(change),
+                    self._split(change.split),
                 )
             case model.EditExpenseCharge():
                 return v.CorrectCharge(
@@ -202,12 +204,17 @@ class Ledger:
         expenses: dict[str, ExpenseFacts] = {}
         for expense in circle.expenses:
             breakdown = view.expenses[expense.expense_id]
+            if isinstance(expense.split, model.SplitWeights):
+                split = self._weights(expense.split)
+            else:
+                assert breakdown.definition_id is not None
+                split = v.DatedDefinition(expense.split, breakdown.definition_id)
+
             expenses[expense.expense_id] = ExpenseFacts(
                 charge=cents(expense.charge_cents),
                 day=expense.date,
                 paid_by=self._amounts(expense.contributions),
-                split=self._split(expense),
-                definition_id=breakdown.definition_id,
+                split=split,
                 shares=self._amounts(breakdown.shares_cents),
             )
         suggestions = tuple(

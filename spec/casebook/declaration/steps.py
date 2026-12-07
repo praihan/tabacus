@@ -4,10 +4,17 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from tabacus_rules.dates import CalendarDate, Instant
-from tabacus_rules.ids import DefinitionId
 
 from .amounts import Money
-from .vocabulary import AmountsByMember, ExpenseRef, Member, Payment, RecordedAction, Transfer
+from .vocabulary import (
+    AmountsByMember,
+    DatedDefinition,
+    ExpenseRef,
+    Member,
+    Payment,
+    RecordedAction,
+    Transfer,
+)
 
 
 @dataclass(frozen=True)
@@ -73,12 +80,10 @@ class SharesEqual:
 
 @dataclass(frozen=True)
 class UsesDefinition:
-    """Check which dated definition supplied the expense's weights, using its definition
-    ID.
-    """
+    """Check the named split and dated definition that supplied the expense's weights."""
 
     expense: ExpenseRef
-    definition_id: DefinitionId
+    definition: DatedDefinition
 
 
 @dataclass(frozen=True)
