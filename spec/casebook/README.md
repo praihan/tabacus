@@ -1,6 +1,6 @@
 # Casebook
 
-Casebook describes Tabacus’s bill-splitting rules as stories you can read and run. A story starts with a group, describes what someone does, and checks the result.
+Casebook describes Tabacus’s rules for sharing expenses as stories you can read and run. A story starts with a group, describes what someone does, and checks the result.
 
 ```python
 from casebook import Steps, dollars, expect, scenario
@@ -20,7 +20,7 @@ def case_partial_payment() -> Steps:
     yield expect(jo).owes(dollars(150))
 ```
 
-The fixture supplies the rent bill. The opening check tells you what Jo owes, so you can follow the story without opening the fixture. Each `yield` is one step.
+The fixture supplies the rent expense. The opening check tells you what Jo owes, so you can follow the story without opening the fixture. Each `yield` is one step.
 
 ```mermaid
 flowchart LR

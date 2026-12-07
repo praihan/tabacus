@@ -1,9 +1,8 @@
-"""A named split describes how Circle members share a cost.
+"""A named split gives a Circle reusable, dated agreements for sharing expenses.
 
-- Each dated definition identifies the participants, their relative
-  shares, and the day those terms take effect.
-- A bill refers to the named split. Its date determines which definition
-  supplies the shares.
+Each definition sets a complete set of participants and relative weights.
+An expense's date selects which definition applies, including when someone
+enters the expense later.
 """
 
 from collections.abc import Iterator, Mapping, Sequence
@@ -18,10 +17,11 @@ from ._ids import DefinitionId, ExpenseId, MemberId, SplitId
 
 @final
 class ShareWeight(int):
-    """A weight is the number of shares one participant holds in a split.
+    """A positive whole number of shares assigned to one participant.
 
-    - Each participant has at least one whole share.
-    - A member omitted from the split has no share of its bills.
+    Two shares carry twice the weight of one before rounding. Leave a member out
+    of the split to give them no share. Construct a weight from a plain integer
+    of at least one or an existing ShareWeight. Other inputs raise RuleViolation.
     """
 
     def __new__(cls, value: int) -> Self:
@@ -36,11 +36,19 @@ class ShareWeight(int):
 @final
 @dataclass(frozen=True, slots=True, eq=False)
 class SplitWeights(Mapping[MemberId, ShareWeight]):
-    """The relative shares of the members who participate in a split.
+    """An immutable mapping from participating members to their ShareWeight values.
 
-    - At least one member participates.
-    - Each participant has a positive whole number of shares.
-    - Later changes to the input mapping leave these weights intact.
+    Supply at least one member. The mapping is copied when created. Its equality
+    and hash depend on the member IDs and weights regardless of insertion order.
+    Looking up an omitted member raises KeyError.
+
+    >>> from tabacus_rules import MemberId, ShareWeight, SplitWeights
+    >>> jo = MemberId(1)
+    >>> agreed = {jo: ShareWeight(2)}
+    >>> weights = SplitWeights(agreed)
+    >>> agreed.clear()
+    >>> weights[jo]
+    2
     """
 
     _weights: frozendict[MemberId, ShareWeight]
@@ -66,20 +74,12 @@ class SplitWeights(Mapping[MemberId, ShareWeight]):
 
 @dataclass(frozen=True)
 class DefineSplit:
-    """A split definition sets the terms of a named split from a particular date.
+    """Set a named split's terms from the beginning of effective_on.
 
-    - Each participant belongs to the Circle and has a positive whole
-      number of shares. At least one member participates. Before rounding,
-      two shares cover twice as much of the bill as one share.
-    - All definitions for the agreement share its split ID. Each definition
-      has its own ID. At most one starts on any given date for that split.
-    - The terms apply from the beginning of their start date until the next
-      definition takes effect, including to bills already entered for that
-      period.
-
-    Ana and Ben share studio costs two shares to one in May, then equally
-    from June 1. Ben's share of a $90 visit is $30 on May 31 and $45 on
-    June 1, even if they enter the June bill first.
+    split_id identifies the agreement. definition_id identifies this set of terms
+    and is unique among definitions in the Circle. A split has at most one
+    definition per start date. The terms apply through the day before the next
+    definition starts, including to expenses already entered for that period.
     """
 
     split_id: SplitId
@@ -90,17 +90,14 @@ class DefineSplit:
 
 @dataclass(frozen=True)
 class EditSplitDefinition:
-    """A split edit changes the participants and shares of one dated definition.
+    """Replace the participants and weights of one existing dated definition.
 
-    - The edit names the definition by ID and gives the full set of members
-      who share the cost. Anyone left out has no share under these terms.
-    - The definition keeps its ID, named split, and start date. Each bill
-      covered by that definition uses the edited shares.
-    - Payments already made still count at their recorded amounts.
+    The definition keeps its ID, split ID, and effective date. Expenses using it
+    recalculate their shares under the replacement terms. Other definitions,
+    one-off splits, and recorded payment amounts keep their values.
 
-    Ana paid $90 for a May visit, and Ben paid her his $30 share. They later
-    agree that Ben will cover two thirds of May's costs. Editing the May
-    definition makes his share $60. His $30 payment leaves $30 due.
+    If Jo's share of an expense rises from $30 to $60 after she paid $30, that
+    payment still counts. The correction leaves another $30 due on those entries.
     """
 
     definition_id: DefinitionId
@@ -114,18 +111,15 @@ def _definition_for(
     *,
     expense_id: ExpenseId,
 ) -> DefineSplit:
-    """Find the definition of the chosen split that applies on the bill date.
-
-    - The applicable definition has the latest start date on or before
-      the bill date. A definition applies on its own start date.
-    - If the split has no definition by that date, the lookup raises
-      `RuleViolation` identifying the bill, split, and bill date.
+    """Find the chosen split's latest definition effective on or before the expense
+    date. If none applies, raise RuleViolation identifying the expense, split,
+    and date.
     """
     eligible = (d for d in definitions if d.split_id == split_id and d.effective_on <= bill_date)
     definition = max(eligible, key=lambda d: d.effective_on, default=None)
     if definition is None:
         raise RuleViolation(
-            f"Bill {expense_id!r} uses split {split_id!r}, which has no definition "
+            f"Expense {expense_id!r} uses split {split_id!r}, which has no definition "
             f"on or before {bill_date.value.isoformat()}."
         )
     return definition

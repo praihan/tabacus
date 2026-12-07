@@ -1,11 +1,11 @@
-class RuleViolation(ValueError):
-    """A `RuleViolation` explains why Tabacus rejected a record or change.
+"""Errors raised when a value, record, or proposed change breaks a Tabacus rule."""
 
-    - A record checks its own fields when it is created. For example,
-      a payment requires two different people as sender and recipient.
-    - A Circle checks rules that depend on its membership and records.
-      For example, both people in a payment must belong to that Circle.
-    - The error message identifies the rule that failed.
-    - If `circle.with_change` raises this error, the Circle keeps its prior records
-      and edit history.
+
+class RuleViolation(ValueError):
+    """A financial or group rule prevented the requested value, record, or change.
+
+    A record can reject invalid fields at construction, such as identical sender
+    and recipient IDs. A Circle checks rules that depend on its ledger, such as
+    whether the members belong to it. When with_change raises RuleViolation, the
+    original snapshot and its history are preserved.
     """

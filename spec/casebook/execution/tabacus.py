@@ -9,7 +9,7 @@ from typing import assert_never
 import tabacus_rules as model
 
 from ..declaration import vocabulary as v
-from ..declaration.amounts import Money, cents
+from ..declaration.amounts import cents
 from ..results import ExpenseFacts, PaymentFacts, Recording, Rejected, Snapshot
 
 
@@ -26,10 +26,20 @@ def _utc(instant: model.Instant) -> str:
 
 
 def canonical_instant(value: str) -> str:
+    """Return the supplied recording instant in UTC using the Z suffix.
+
+    Supply an ISO timestamp with a time-zone offset. A timestamp with no offset
+    raises a rule violation. Malformed timestamp text raises ValueError.
+
+    >>> from casebook.execution.tabacus import canonical_instant
+    >>> canonical_instant("2026-09-13T01:00:00-08:00")
+    '2026-09-13T09:00:00Z'
+    """
     return _utc(_instant(value))
 
 
 def _weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
+    """Build Tabacus split weights from the counts supplied in a declaration."""
     return model.SplitWeights(
         {model.MemberId(m.id): model.ShareWeight(w) for m, w in weights.items()}
     )
@@ -56,11 +66,11 @@ def _change(action: v.Action) -> model.Change:
                 model.SplitId(action.definition.split_id),
                 model.DefinitionId(action.definition.id),
                 _day(action.on),
-                _weights(action.shares),
+                _weights(action.weights),
             )
         case v.CorrectTerms():
             return model.EditSplitDefinition(
-                model.DefinitionId(action.definition_id), _weights(action.shares)
+                model.DefinitionId(action.definition_id), _weights(action.weights)
             )
         case v.Charge():
             split = action.split
@@ -84,17 +94,31 @@ def _change(action: v.Action) -> model.Change:
 
 @dataclass(frozen=True)
 class Ledger:
-    """One execution-only handle. Project each immutable snapshot at most once."""
+    """The execution adapter for one immutable Tabacus Circle.
+
+    An attempt uses the real financial rules and returns either a successor ledger or
+    a rejection. The snapshot exposes the resulting facts in Casebook's read-only
+    result types.
+    """
 
     _circle: model.Circle
 
     @classmethod
     def create(cls, start: v.CircleSpec) -> Ledger:
+        """Create the initial ledger for the declared Circle. It contains the founding
+        members, all with zero balances, and an empty history.
+        """
         return cls(
             model.Circle.create(start.name, {model.MemberId(m.id): m.name for m in start.members})
         )
 
     def attempt(self, action: v.RecordedAction) -> Ledger | Rejected:
+        """Try one recorded action against this ledger.
+
+        On acceptance, return a new Ledger containing the accepted edit. On a Tabacus
+        rule violation, return Rejected with the original reason. The current ledger
+        stays available in both cases. Other exceptions propagate.
+        """
         try:
             successor = self._circle.with_change(
                 _change(action.action),
@@ -109,10 +133,12 @@ class Ledger:
         # An expected history entry can name someone outside this group.
         return v.Member(id, self._circle.members.get(id, str(id)))
 
-    def _shares(self, weights: model.SplitWeights) -> frozendict[v.Member, int]:
+    def _weights(self, weights: model.SplitWeights) -> v.ShareWeights:
+        """Read the agreed weight for each participant using Casebook member references."""
         return frozendict((self._member(m), int(w)) for m, w in weights.items())
 
-    def _amounts(self, amounts: Mapping[model.MemberId, int]) -> frozendict[v.Member, Money]:
+    def _amounts(self, amounts: Mapping[model.MemberId, int]) -> v.AmountsByMember:
+        """Read each member's amount in cents as Money, preserving its sign."""
         return frozendict((self._member(m), cents(a)) for m, a in amounts.items())
 
     def _paid_by(self, value: model.ExpensePayers) -> v.Payers:
@@ -120,17 +146,17 @@ class Ledger:
             return self._amounts(value)
         return self._member(value)
 
-    def _split(self, bill: model.AddExpense) -> v.NamedSplit | frozendict[v.Member, int]:
-        if bill.one_off_shares is not None:
-            return self._shares(bill.one_off_shares)
-        assert bill.split_id is not None
-        return v.NamedSplit(bill.split_id)
+    def _split(self, expense: model.AddExpense) -> v.SplitAgreement:
+        if expense.one_off_shares is not None:
+            return self._weights(expense.one_off_shares)
+        assert expense.split_id is not None
+        return v.NamedSplit(expense.split_id)
 
     def _definition(self, terms: model.DefineSplit) -> v.DefineTerms:
         return v.DefineTerms(
-            v.DatedDefinition(terms.split_id, terms.definition_id),
-            terms.effective_on.value.isoformat(),
-            self._shares(terms.shares),
+            definition=v.DatedDefinition(split_id=terms.split_id, id=terms.definition_id),
+            on=terms.effective_on.value.isoformat(),
+            weights=self._weights(terms.shares),
         )
 
     def _action(self, change: model.Change) -> v.Action:
@@ -146,7 +172,10 @@ class Ledger:
             case model.DefineSplit():
                 return self._definition(change)
             case model.EditSplitDefinition():
-                return v.CorrectTerms(change.definition_id, self._shares(change.shares))
+                return v.CorrectTerms(
+                    definition_id=change.definition_id,
+                    weights=self._weights(change.shares),
+                )
             case model.AddExpense():
                 return v.Charge(
                     v.expense(change.expense_id),
@@ -165,13 +194,22 @@ class Ledger:
                 assert_never(change)
 
     def canonical_edit(self, edit: v.RecordedAction) -> v.RecordedAction:
-        """Normalize an expected edit for value comparison with actual history."""
+        """Convert an expected action to the representation used by ledger history.
+
+        This puts amounts, split terms, and the recording instant in the same form as
+        an accepted edit. The history check compares that value with the actual
+        ledger history. The conversion adds no edit to the group.
+        """
         return v.RecordedAction(
             self._action(_change(edit.action)), edit.recorder, canonical_instant(edit.at)
         )
 
     @cached_property
     def snapshot(self) -> Snapshot:
+        """Read the current Circle's financial facts as an immutable Casebook snapshot.
+        The projection is computed once per ledger and reused by later checks on that
+        state.
+        """
         circle = self._circle
         view = model.explore(circle)
         history = tuple(
@@ -183,35 +221,35 @@ class Ledger:
         }
         payments: dict[str, PaymentFacts] = {
             p.payment_id: PaymentFacts(
-                self._member(p.sender),
-                self._member(p.recipient),
-                cents(p.amount_cents),
-                p.date.value.isoformat(),
-                recorders[p.payment_id],
+                sender=self._member(p.sender),
+                recipient=self._member(p.recipient),
+                amount=cents(p.amount_cents),
+                day=p.date.value.isoformat(),
+                recording=recorders[p.payment_id],
             )
             for p in circle.payments
         }
         expenses: dict[str, ExpenseFacts] = {}
-        for bill in circle.expenses:
-            breakdown = view.expenses[bill.expense_id]
-            expenses[bill.expense_id] = ExpenseFacts(
-                cents(bill.charge_cents),
-                bill.date.value.isoformat(),
-                self._amounts(bill.contributions),
-                self._split(bill),
-                breakdown.definition_id,
-                self._amounts(breakdown.shares_cents),
+        for expense in circle.expenses:
+            breakdown = view.expenses[expense.expense_id]
+            expenses[expense.expense_id] = ExpenseFacts(
+                charge=cents(expense.charge_cents),
+                day=expense.date.value.isoformat(),
+                paid_by=self._amounts(expense.contributions),
+                split=self._split(expense),
+                definition_id=breakdown.definition_id,
+                shares=self._amounts(breakdown.shares_cents),
             )
         suggestions = tuple(
             v.Transfer(self._member(t.sender), self._member(t.recipient), cents(t.amount_cents))
             for t in view.suggested_payments
         )
         return Snapshot(
-            circle.name,
-            self._amounts(view.balances_cents),
-            tuple(self._definition(d) for d in circle.definitions),
-            frozendict(expenses),
-            frozendict(payments),
-            suggestions,
-            history,
+            name=circle.name,
+            balances=self._amounts(view.balances_cents),
+            definitions=tuple(self._definition(d) for d in circle.definitions),
+            expenses=frozendict(expenses),
+            payments=frozendict(payments),
+            suggestions=suggestions,
+            history=history,
         )

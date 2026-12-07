@@ -28,7 +28,7 @@ def case_one_cent_split() -> Steps:
     """Jo pays one cent and Maya's lower ID gives her the entire share"""
     yield (
         halves.definition("equal")
-        .starts_on("2026-09-01", shares=equal_shares(jo, maya))
+        .starts_on("2026-09-01", weights=equal_shares(jo, maya))
         .recorded_by(jo, at="2026-09-01T16:00:00Z")
     )
     yield jo.pays_for(one_cent_expense.id, cents(1), on="2026-09-01", split=halves).recorded_by(
@@ -45,7 +45,7 @@ def case_rounding_tie_and_nonparticipant_payer() -> Steps:
     """Lee covers $10.01 for Bo and Ana, and Ana's lower ID gets the odd cent"""
     yield (
         paint.definition("may")
-        .starts_on("2026-05-01", shares=equal_shares(bo, ana))
+        .starts_on("2026-05-01", weights=equal_shares(bo, ana))
         .recorded_by(bo, at="2026-05-01T10:00:00Z")
     )
     yield lee.pays_for(paint_expense.id, cents(1_001), on="2026-05-01", split=paint).recorded_by(
@@ -63,7 +63,7 @@ def case_largest_remainder_first() -> Steps:
     """Bo gets the last cent for a larger remainder even though Ana has the lower ID"""
     yield (
         paint.definition("june")
-        .starts_on("2026-06-01", shares={ana: 1, bo: 2})
+        .starts_on("2026-06-01", weights={ana: 1, bo: 2})
         .recorded_by(bo, at="2026-06-01T10:00:00Z")
     )
     yield lee.pays_for(paint_expense.id, cents(100), on="2026-06-01", split=paint).recorded_by(

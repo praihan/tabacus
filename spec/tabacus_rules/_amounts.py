@@ -1,3 +1,5 @@
+"""Whole-cent amounts distinguish expense charges and contributions from member payments."""
+
 from typing import Self, final
 
 from ._errors import RuleViolation
@@ -14,10 +16,10 @@ def _validated_int[T: int](cls: type[T], value: int, *, minimum: int, error: str
 
 @final
 class NonNegativeCents(int):
-    """A bill total is a whole number of cents greater than or equal to zero.
+    """A whole-cent expense amount. Zero is valid for a charge or payer contribution.
 
-    - A zero-cent bill is valid.
-    - Booleans, fractional amounts, and negative amounts are invalid.
+    Supply a plain integer of at least zero or an existing NonNegativeCents.
+    Booleans, fractional values, and other amount types raise RuleViolation.
     """
 
     def __new__(cls, value: int) -> Self:
@@ -25,16 +27,16 @@ class NonNegativeCents(int):
             cls,
             value,
             minimum=0,
-            error="A bill total must be a nonnegative number of whole cents.",
+            error="An expense amount must be a nonnegative number of whole cents.",
         )
 
 
 @final
 class PositiveCents(int):
-    """A payment amount is a whole number of cents greater than zero.
+    """A whole-cent payment amount of at least one cent, used for recorded and suggested payments.
 
-    - The smallest valid amount is one cent.
-    - Booleans, fractional amounts, zero, and negative amounts are invalid.
+    Supply a positive plain integer or an existing PositiveCents. Zero, booleans,
+    fractional values, and other amount types raise RuleViolation.
     """
 
     def __new__(cls, value: int) -> Self:

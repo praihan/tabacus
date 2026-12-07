@@ -82,7 +82,27 @@ class _Run:
 
 
 def run(story: Fixture | Scenario) -> RunResult:
-    """Return executed setup and story steps through the first failed verdict."""
+    """Run a fixture or scenario and return its group states and executed steps.
+
+    A run creates independent groups, applies their fixtures in order from oldest to
+    newest within each group, then opens a fresh story iterator. The runner applies
+    one yielded step before requesting the next. A failed verdict ends the run and is
+    included in the result.
+
+    A Tabacus rejection is a step outcome. A Python error in the story or an invalid
+    group scope propagates with the step location.
+
+    >>> from casebook import Steps, circle, expect, group, member, scenario
+    >>> from casebook.execution import run
+    >>> jo = member("Jo", id=1)
+    >>> @scenario(id="groups.start_settled", start=circle("Home", members=(jo,)))
+    ... def story() -> Steps:
+    ...     "The founding member starts settled."
+    ...     yield expect(group).everyone_is_settled()
+    >>> result = run(story)
+    >>> result.passed, len(result.steps), result.initial == result.final
+    (True, 1, True)
+    """
     if isinstance(story, Fixture):
         starts: Mapping[str | None, CircleStart] = {None: story}
     elif isinstance(story.start, Mapping):
@@ -103,4 +123,11 @@ def run(story: Fixture | Scenario) -> RunResult:
     else:
         if isinstance(story, Scenario):
             state.play(story)
-    return RunResult(story.id, story.title, initial, tuple(state.steps), state.snapshots())
+    return RunResult(
+        story_id=story.id,
+        title=story.title,
+        initial=initial,
+        steps=tuple(state.steps),
+        final=state.snapshots(),
+        description=story.description if isinstance(story, Scenario) else None,
+    )

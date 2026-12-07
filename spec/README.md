@@ -26,7 +26,7 @@ Casebook is the behavioral spec for the implemented Circle rules. Maya and Jo's 
 | [Named splits](scenarios/splits/) | Bill dates, backdated entries, corrections, and rejected changes |
 | [Settlement](scenarios/settlement/) | The fewest payments and the member-ID tie-break |
 
-To add a story, write a module-level `case_*` generator in a `test_*.py` file under `scenarios/`. Give `@scenario` a unique ID and a starting fixture. Use the function docstring as the title. Yield one action or `expect(subject)` assertion per step. Express money with `dollars(40)` or `cents(1)`. Share weights and edit counts use plain integers.
+To add a story, write a module-level `case_*` generator in a `test_*.py` file under `scenarios/`. Give `@scenario` a unique ID and a starting fixture. Use the first docstring line as the title and any following paragraphs as a description. The [scenario authoring guide](scenarios/README.md) covers naming, fixtures, and checks. Yield one action or `expect(subject)` assertion per step. Express money with `dollars(40)` or `cents(1)`. Share weights and edit counts use plain integers.
 
 ```python
 from casebook import Steps, dollars, expect, group, payment, scenario
@@ -57,7 +57,15 @@ Use `expect(group)` for the active Circle's history, complete balances, or order
 
 A story that changes several Circles gives each starting Circle or fixture a local key. Use `in_group(key)(step)` for an action or expectation. When several steps use the same key, bind the helper once with `studio = in_group("studio")`. Then `yield studio(expect(maya).owes(dollars(30)))` checks Studio after its latest payment. Each run tracks the Circles independently and exposes immutable final snapshots under their original keys in `RunResult.final`. In the [Home and Studio story](scenarios/groups/test_opposite_debts.py), Maya pays $80 for electricity at Home and Jo pays $80 for paint in Studio. The story revisits Home after Maya records her Studio payment.
 
-In the [parking story](scenarios/expenses/test_multiple_payers.py), Jo and Maya pay the merchant and Maya and Leo share the bill equally. Correcting the charge from $80 to $90 keeps the equal split. The correction takes effect once the payer amounts cover the full $90.
+In the [parking story](scenarios/expenses/test_charge_corrections.py), Jo and Maya pay the merchant and Maya and Leo share the bill equally. Correcting the charge from $80 to $90 keeps the equal split. The correction takes effect once the payer amounts cover the full $90.
+
+## Writing documentation
+
+- Document every public type and function where it is defined. When a public alias or value needs explanation, put a short triple-quoted string immediately after its complete declaration.
+- Start with what the caller can rely on. For a change, say when it takes effect and what it preserves. For a check, say exactly what passes and which group or snapshot it reads. One sentence is enough for a simple contract.
+- Use the names people encounter in Tabacus. An **expense** records a shared cost. A **payment** records money transferred between members. Keep those terms consistent across code, docstrings, and scenarios.
+- Add an example when it answers a question the prose leaves open. Use the smallest example that demonstrates the rule. Make runnable examples deterministic with explicit dates, IDs, and recording times wherever they matter.
+- Keep multi-step stories in Casebook. A docstring should make sense to someone reading that type or function on its own.
 
 ## Run from this directory
 

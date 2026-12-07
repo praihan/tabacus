@@ -1,8 +1,8 @@
-"""A Circle's balances show what each member owes or can collect.
+"""Balances describe one Circle at one snapshot, in whole cents.
 
-- `explore` calculates bill shares and balances from one Circle snapshot.
-- `GroupView` holds those results and the suggested transfers that would
-  settle the Circle.
+explore derives expense shares, balances, and a settlement plan from the
+current records. A suggestion describes a possible payment. Recording a
+transfer is a separate change to the Circle.
 """
 
 from collections.abc import Mapping
@@ -18,15 +18,11 @@ from .groups import Circle
 
 @dataclass(frozen=True, order=True)
 class Transfer:
-    """A transfer is one suggested payment in the Circle's settlement plan.
+    """One suggested payment from a member who owes money to one who can collect.
 
-    - The sender and recipient are different members of the Circle.
-      The sender owes money. The recipient has money to collect and may
-      differ from the person who paid the original bill.
-    - The suggested amount is a `PositiveCents` value.
-    - Members can make the suggested payments in any order. Each sender
-      can pay directly without first collecting from another member.
-    - A suggestion affects balances only when someone records the payment.
+    In a settlement plan the sender and recipient are distinct. They can settle
+    directly, even when someone else covered the expense. A suggestion affects
+    the ledger only when a member records the transfer as a payment.
     """
 
     sender: MemberId
@@ -79,15 +75,17 @@ def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
 
 @dataclass(frozen=True)
 class GroupView:
-    """A group view shows the financial position of one Circle at one snapshot.
+    """The expense breakdowns, member balances, and settlement suggestions for one snapshot.
 
-    - `expenses` gives each participant's share of each bill, along with
-      the definition ID when the bill uses a named split.
-    - `balances_cents` includes every member. A positive balance means the
-      member can collect money. A negative balance means they owe money.
-      A member at zero is settled, even if others still owe money.
-    - `suggested_payments` lists the transfers that would bring every
-      balance to zero. It is empty when everyone is settled.
+    expenses is keyed by expense ID. balances_cents includes every Circle member.
+    A positive balance is money to collect, a negative balance is money owed, and
+    zero means settled in this Circle.
+
+    suggested_payments contains a plan with the fewest direct payments. For each
+    chosen pair, the amount covers the smaller of the remaining debt and credit.
+    Among equally short plans, compare the sorted transfers by sender ID, recipient
+    ID, and cents. The first plan in that order wins. The transfers can be made in
+    any order. A settled Circle has an empty plan.
     """
 
     expenses: Mapping[ExpenseId, ExpenseView]
@@ -100,19 +98,36 @@ class GroupView:
 
 
 def explore(group: Circle) -> GroupView:
-    """Calculate bill shares, member balances, and a settlement plan for one Circle.
+    """Calculate expense shares, balances, and suggested payments for one Circle snapshot.
 
-    - A bill uses its one-off weights or the named split in effect on its bill date.
-      Each participant's share is a whole number of cents.
-    - A member's balance equals what they paid merchants, minus their
-      shares of bills, plus payments they sent, minus payments they received.
-    - Across the Circle, member balances add up to zero.
-    - The same snapshot produces the same shares, balances, and suggestions
-      every time.
+    The calculation includes every expense and payment in the supplied snapshot.
+    Each member's balance equals their merchant contributions minus their expense
+    shares, plus payments sent and minus payments received. The balances sum to
+    zero. Repeated calls on the same snapshot give the same result.
 
-    Ari pays $18 for a meal shared equally with Lin. After Lin pays Ari $4
-    and they record it, Lin owes $5 and Ari has $5 to collect. The meal
-    breakdown still shows $9 each.
+    Shares are in whole cents. Round each proportional share down and give the
+    remaining cents to the largest fractional remainders. A lower group-member ID
+    wins a tie. Here Jo and Maya share $10.01 equally and Maya pays the merchant.
+
+    >>> from datetime import UTC, date, datetime
+    >>> from tabacus_rules import AddExpense, CalendarDate, Circle, ExpenseId, Instant
+    >>> from tabacus_rules import MemberId, NonNegativeCents, ShareWeight, SplitWeights, explore
+    >>> jo, maya = MemberId(2), MemberId(5)
+    >>> home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+    >>> day = CalendarDate(date(2026, 9, 12))
+    >>> recorded = Instant(datetime(2026, 9, 12, 18, tzinfo=UTC))
+    >>> equal = SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)})
+    >>> paint = AddExpense(ExpenseId("paint"), day, NonNegativeCents(1001), maya,
+    ...                    one_off_shares=equal)
+    >>> view = explore(home.with_change(paint, by=maya, recorded_at=recorded))
+    >>> shares = view.expenses[paint.expense_id].shares_cents
+    >>> shares[jo], shares[maya]
+    (501, 500)
+    >>> view.balances_cents[jo], view.balances_cents[maya]
+    (-501, 501)
+    >>> (payment,) = view.suggested_payments
+    >>> (payment.sender, payment.recipient, payment.amount_cents) == (jo, maya, 501)
+    True
     """
     balances = dict.fromkeys(group.members, 0)
     expenses: dict[ExpenseId, ExpenseView] = {}

@@ -35,17 +35,30 @@ def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> No
 
     @scenario(id="test.pay_utilities_share", start=home_utilities_due)
     def pay_utilities_share() -> Steps:
-        """Jo pays her share."""
+        """Jo pays her share.
+
+        Jo starts with $40 due.
+
+        Her payment settles the bill.
+        """
         starts.append("started")
         yield expect(jo).owes(dollars(40))
         yield pay_utilities
         yield expect(jo).is_settled()
 
     assert pay_utilities_share.title == "Jo pays her share."
+    assert (
+        pay_utilities_share.description
+        == "Jo starts with $40 due.\n\nHer payment settles the bill."
+    )
     assert starts == []
     first = run(pay_utilities_share)
     assert first.passed and first == run(pay_utilities_share)
-    assert first.final == run(home_utilities_settled).final
+    assert first.title == pay_utilities_share.title
+    assert first.description == pay_utilities_share.description
+    settled = run(home_utilities_settled)
+    assert settled.description is None
+    assert first.final == settled.final
     assert starts == ["started", "started"]
 
 
@@ -57,6 +70,7 @@ def test_generator_stops_at_the_first_failed_expectation() -> None:
         pytest.fail("The runner advanced past the failed expectation.")
 
     result = run(stop_here)
+    assert stop_here.description is None and result.description is None
     last = result.steps[-1]
     assert not result.passed and last.location.number == 1
     assert last.before is last.after

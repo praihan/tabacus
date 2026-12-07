@@ -10,8 +10,13 @@ def _reject_bool(value: int) -> None:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Money:
-    """A signed monetary value expressed in whole cents.
+    """A signed amount expressed in whole cents.
 
+    Supply an integer. Zero and negative amounts are valid declaration inputs.
+    Execution decides which amounts a particular action accepts. A boolean raises
+    TypeError.
+
+    >>> from casebook import cents, dollars
     >>> dollars(5) == cents(500)
     True
     """
@@ -23,21 +28,21 @@ class Money:
 
 
 def dollars(value: int) -> Money:
-    """Express a whole-dollar amount.
+    """Express a whole number of dollars as Money. Each dollar is 100 cents.
 
-    >>> dollars(40)
-    Money(cents=4000)
+    >>> from casebook import dollars
+    >>> dollars(-4).cents
+    -400
     """
     _reject_bool(value)
     return Money(cents=value * 100)
 
 
 def cents(value: int) -> Money:
-    """Express an exact number of cents.
+    """Express an integer number of cents as Money, preserving its sign.
 
-    >>> cents(1)
-    Money(cents=1)
-    >>> cents(-1)
-    Money(cents=-1)
+    >>> from casebook import cents
+    >>> cents(1).cents
+    1
     """
     return Money(cents=value)

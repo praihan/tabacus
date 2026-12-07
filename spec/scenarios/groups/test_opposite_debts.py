@@ -27,7 +27,7 @@ def case_opposite_debts_settle_separately() -> Steps:
     utilities = named_split("utilities")
     yield home(
         utilities.definition("september")
-        .starts_on("2026-09-01", shares=equal_shares(maya, jo))
+        .starts_on("2026-09-01", weights=equal_shares(maya, jo))
         .recorded_by(maya, at="2026-09-01T09:00:00Z")
     )
     yield home(
@@ -40,7 +40,7 @@ def case_opposite_debts_settle_separately() -> Steps:
     supplies = named_split("supplies")
     yield studio(
         supplies.definition("september")
-        .starts_on("2026-09-01", shares=equal_shares(maya, jo))
+        .starts_on("2026-09-01", weights=equal_shares(maya, jo))
         .recorded_by(jo, at="2026-09-01T10:00:00Z")
     )
     yield studio(

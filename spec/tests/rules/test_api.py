@@ -163,7 +163,7 @@ class SnapshotRules(unittest.TestCase):
     def test_charge_correction_requires_an_existing_bill(self) -> None:
         home = Circle.create("Home", {jo: "Jo"})
         correction = EditExpenseCharge(ExpenseId("parking"), NonNegativeCents(100))
-        with self.assertRaisesRegex(RuleViolation, "Bill 'parking' does not exist"):
+        with self.assertRaisesRegex(RuleViolation, "Expense 'parking' does not exist"):
             home.with_change(correction, by=jo, recorded_at=RECORDED_AT)
 
     def test_reapplying_a_bill_reproduces_the_snapshot_and_preserves_amount_types(self) -> None:

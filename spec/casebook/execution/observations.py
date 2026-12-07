@@ -10,6 +10,13 @@ from .tabacus import Ledger, canonical_instant
 
 
 def observe(ledger: Ledger, check: s.Check) -> Comparison:
+    """Read a value check against the ledger's current snapshot and return both sides of
+    the comparison.
+
+    A missing subject appears as Missing in the actual value. Expected edits and
+    recording instants are normalized before comparison. Reading the check preserves
+    the ledger.
+    """
     state = ledger.snapshot
     match check:
         case s.BalanceEquals(member, amount):
@@ -25,12 +32,12 @@ def observe(ledger: Ledger, check: s.Check) -> Comparison:
         case s.SuggestionsEqual(transfers):
             return Comparison(transfers, state.suggestions)
         case s.SharesEqual(expense, amounts):
-            bill = state.expenses.get(expense.id)
-            return Comparison(amounts, Missing(expense.id) if bill is None else bill.shares)
+            facts = state.expenses.get(expense.id)
+            return Comparison(amounts, Missing(expense.id) if facts is None else facts.shares)
         case s.UsesDefinition(expense, definition_id):
-            bill = state.expenses.get(expense.id)
+            facts = state.expenses.get(expense.id)
             return Comparison(
-                definition_id, Missing(expense.id) if bill is None else bill.definition_id
+                definition_id, Missing(expense.id) if facts is None else facts.definition_id
             )
         case s.PaymentAmount(payment, amount):
             entry = state.payments.get(payment.id)

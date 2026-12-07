@@ -49,9 +49,9 @@ def _action(edit: v.RecordedAction) -> str:
             if action.paid_by is not None:
                 detail += f", paid by {_payer_text(action.paid_by)}"
         case v.DefineTerms():
-            detail = f"{action.definition.split_id}: define {action.definition.id} from {action.on}, shares {_value(action.shares)}"
+            detail = f"{action.definition.split_id}: define {action.definition.id} from {action.on}, shares {_value(action.weights)}"
         case v.CorrectTerms():
-            detail = f"{action.definition_id}: correct shares to {_value(action.shares)}"
+            detail = f"{action.definition_id}: correct shares to {_value(action.weights)}"
         case _:
             assert_never(action)
     return f"{detail} (recorder {edit.recorder.name}, {edit.at})"
@@ -134,12 +134,12 @@ def _describe(result: StepResult) -> str:
         message = f"Expected '{expected}', observed '{actual}'."
         state = result.before
         if len(state.expenses) == 1 and not state.payments and isinstance(obs.actual, Money):
-            bill_id, bill = next(iter(state.expenses.items()))
-            if step.member in bill.shares or step.member in bill.paid_by:
+            expense_id, expense = next(iter(state.expenses.items()))
+            if step.member in expense.shares or step.member in expense.paid_by:
                 zero = Money(cents=0)
-                share = _money(bill.shares.get(step.member, zero))
-                paid = _money(bill.paid_by.get(step.member, zero))
-                message += f" {bill_id}: {step.member.name}'s share {share}, paid {paid}."
+                share = _money(expense.shares.get(step.member, zero))
+                paid = _money(expense.paid_by.get(step.member, zero))
+                message += f" {expense_id}: {step.member.name}'s share {share}, paid {paid}."
         return message
     if isinstance(step, s.EveryoneSettled):
         if result.passed:
@@ -158,7 +158,12 @@ def _describe(result: StepResult) -> str:
 
 
 def render_failure(result: RunResult) -> str:
-    """Show the steps that actually ran, including the first failed verdict."""
+    """Render a failed run as a text trace, using only its recorded results.
+
+    Steps appear in execution order, including fixture setup and the final failed
+    step. Each line identifies the selected group and step. Failed comparisons show
+    the expected and observed values. A passing RunResult raises ValueError.
+    """
     if result.passed:
         raise ValueError("A failure trace requires a failed run.")
     lines = [f"{result.story_id} · {result.title}"]

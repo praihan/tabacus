@@ -1,9 +1,8 @@
-"""A Circle keeps its own members, records, and edit history.
+"""A Circle keeps its current records and the history of how they changed.
 
-- `Circle.create(name, members)` starts a Circle with its founding members
-  and no ledger entries.
-- A member submits a `Change` through `circle.with_change`. Each accepted change
-  produces a new snapshot with an `Edit` naming the recorder and recording time.
+An expense's date selects its split terms. A payment's date records when money
+changed hands. Edits appear in the order the Circle accepted them, including
+when a member records an earlier expense or payment today.
 """
 
 from collections.abc import Hashable, Mapping, Sequence
@@ -18,27 +17,18 @@ from .payments import RecordPayment
 from .splits import DefineSplit, EditSplitDefinition
 
 type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpenseCharge
-"""A change is one member's request to update a Circle.
-
-- An expense or payment records money a member paid.
-- A charge correction revises an existing bill and its payer amounts.
-- A split definition sets terms from a given date. An edit to an
-  existing definition changes the terms for the period it covers.
+"""A request to add an expense, record a payment, define a named split, or correct an existing
+expense charge or split definition.
 """
 
 
 @dataclass(frozen=True)
 class Edit:
-    """An edit records one accepted change and the member who submitted it.
+    """One accepted change, its recorder, and its caller-supplied recording instant.
 
-    - `by` identifies the recorder. `change` holds what they submitted.
-      If Jo records a payment Sol sent to Uma, Jo is the recorder, Sol is
-      the sender, and Uma is the recipient.
-    - `recorded_at` is the caller-supplied instant when this change was
-      accepted. Two edits can have the same recording time.
-    - History follows the order in which the Circle accepted its changes.
-      A May bill entered in June appears at the end of the history when
-      entered. Its May bill date still determines which split applies.
+    by identifies the Circle member who submitted the change. For a payment, the
+    recorder can differ from both the sender and the recipient. change preserves
+    the request as it was accepted, including when a later edit corrects its terms.
     """
 
     by: MemberId
@@ -82,17 +72,11 @@ class _Ledger:
 
 @dataclass(frozen=True)
 class Circle:
-    """A Circle is an ongoing group with fixed membership and its own balances.
+    """An immutable snapshot of one Circle with fixed members and its own ledger.
 
-    - Membership is fixed at creation. Every bill payer, split participant,
-      payment sender, and payment recipient belongs to the Circle.
-    - Each definition, expense, and payment has a unique ID within its kind
-      in this Circle.
-    - A named split has at most one definition starting on a given date.
-      Each bill using a named split has a definition in effect on the bill date.
-
-    Sol and Uma belong to both Garden and Kitchen. A $4 payment from Sol
-    to Uma in Garden counts only toward their Garden balances.
+    All payers, split participants, payment parties, and recorders belong to this
+    Circle. Expense, payment, and definition IDs are each unique within their own
+    kind here. Two Circles can use the same IDs and settle independently.
     """
 
     name: str
@@ -101,7 +85,9 @@ class Circle:
 
     @staticmethod
     def create(name: str, members: Mapping[MemberId, str]) -> Circle:
-        """Start a Circle with the supplied members and no entries or edit history."""
+        """Start a Circle with its founding members and an empty history. The Circle copies
+        the mapping of member IDs to display names and fixes membership at creation.
+        """
         return Circle(name, frozendict(members), _ledger=_Ledger())
 
     def __post_init__(self) -> None:
@@ -109,31 +95,52 @@ class Circle:
 
     @property
     def definitions(self) -> tuple[DefineSplit, ...]:
+        """The current dated definitions in the order they were added. Correcting a
+        definition updates its terms in the same position.
+        """
         return self._ledger.definitions
 
     @property
     def expenses(self) -> tuple[AddExpense, ...]:
+        """The current expenses in the order they were added. A correction keeps the
+        expense in its original position and supplies the revised charge and payers.
+        """
         return self._ledger.expenses
 
     @property
     def payments(self) -> tuple[RecordPayment, ...]:
+        """The transfers recorded in this Circle, in acceptance order. An expense or split
+        correction preserves each payment's recorded amount.
+        """
         return self._ledger.payments
 
     @property
     def history(self) -> tuple[Edit, ...]:
+        """Every accepted change in acceptance order, including corrections. Two edits with
+        the same recording instant still occupy separate positions.
+        """
         return self._ledger.history
 
     def with_change(self, change: Change, *, by: MemberId, recorded_at: Instant) -> Circle:
-        """Record one change and return the resulting Circle snapshot.
+        """Return a new snapshot with one accepted change appended to its history.
 
-        - `by` identifies the Circle member submitting the change. Any member
-          can submit any supported change.
-        - The caller supplies `recorded_at`. Applying the same change to the
-          same snapshot with the same recorder and instant gives the same result.
-        - An accepted change adds exactly one edit to the new snapshot. The
-          original snapshot keeps its earlier records and history.
-        - A change that breaks a rule raises `RuleViolation`. Only accepted
-          changes appear in the Circle's records and history.
+        Any Circle member can submit a supported change. by identifies that member and
+        recorded_at supplies the recording instant. If a rule fails, the call raises
+        RuleViolation and the original snapshot keeps its records and history.
+
+        >>> from datetime import UTC, date, datetime
+        >>> from tabacus_rules import CalendarDate, Circle, Instant, MemberId
+        >>> from tabacus_rules import PaymentId, PositiveCents, RecordPayment
+        >>> jo, maya = MemberId(1), MemberId(2)
+        >>> home = Circle.create("Home", {jo: "Jo", maya: "Maya"})
+        >>> day = CalendarDate(date(2026, 9, 12))
+        >>> sent = RecordPayment(PaymentId("rent"), day, jo, maya, PositiveCents(400))
+        >>> recorded = Instant(datetime(2026, 9, 13, 9, tzinfo=UTC))
+        >>> updated = home.with_change(sent, by=maya, recorded_at=recorded)
+        >>> len(home.history), len(updated.history)
+        (0, 1)
+        >>> updated.payments[0].sender == jo and updated.history[0].by == maya
+        True
         """
         if by not in self.members:
             raise RuleViolation("The editor must belong to the circle.")
@@ -173,7 +180,7 @@ class Circle:
                         break
                 else:
                     raise RuleViolation(
-                        f"Bill {change.expense_id!r} does not exist in this circle."
+                        f"Expense {change.expense_id!r} does not exist in this circle."
                     )
             case RecordPayment():
                 updated = replace(ledger, payments=(*ledger.payments, change), history=history)

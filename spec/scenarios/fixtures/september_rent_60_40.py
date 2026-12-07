@@ -11,7 +11,7 @@ september_rent_agreed = Fixture(
     title="Maya and Jo share rent three shares to two from September 1",
     start=circle("Home", members=(maya, jo)),
     steps=(
-        september_rent_terms.starts_on("2026-09-01", shares={maya: 3, jo: 2}).recorded_by(
+        september_rent_terms.starts_on("2026-09-01", weights={maya: 3, jo: 2}).recorded_by(
             maya, at="2026-09-01T16:00:00Z"
         ),
     ),

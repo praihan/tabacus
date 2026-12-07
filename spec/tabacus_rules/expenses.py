@@ -1,8 +1,7 @@
-"""An expense records a merchant bill that a Circle shares.
+"""An expense records the merchant charge, payer contributions, and split agreement.
 
-- `AddExpense` records the charge, who paid it, and the agreement for sharing it.
-- `EditExpenseCharge` corrects the same bill and keeps its split agreement.
-- `ExpenseView` shows how much of that charge each participant covers.
+Contributions say who covered the charge. Shares say who bears the cost.
+A Circle member can pay for an expense without taking a share of it.
 """
 
 from collections.abc import Mapping, Sequence
@@ -15,6 +14,9 @@ from ._ids import DefinitionId, ExpenseId, MemberId, SplitId
 from .splits import DefineSplit, SplitWeights, _definition_for
 
 type ExpensePayers = MemberId | Mapping[MemberId, NonNegativeCents]
+"""One member who covers the full charge, or a mapping from payers to the exact cents each
+contributed.
+"""
 
 
 def _checked_payers(payers: ExpensePayers, charge: NonNegativeCents) -> ExpensePayers:
@@ -22,11 +24,11 @@ def _checked_payers(payers: ExpensePayers, charge: NonNegativeCents) -> ExpenseP
         return payers
     amounts = frozendict((person, NonNegativeCents(cents)) for person, cents in payers.items())
     if not amounts:
-        raise RuleViolation("A bill needs at least one payer.")
+        raise RuleViolation("An expense needs at least one payer.")
     total = sum(amounts.values())
     if total != charge:
         raise RuleViolation(
-            f"Payer amounts total {total} cents. The bill charge is {charge} cents."
+            f"Payer amounts total {total} cents. The expense charge is {charge} cents."
         )
     if len(amounts) == 1:
         return next(iter(amounts))
@@ -35,20 +37,14 @@ def _checked_payers(payers: ExpensePayers, charge: NonNegativeCents) -> ExpenseP
 
 @dataclass(frozen=True)
 class AddExpense:
-    """An expense records one merchant bill and the agreement for sharing it.
+    """Record a shared expense with a Circle-local ID, calendar date, and charge in cents.
 
-    - Each bill has an expense ID unique within its Circle, a bill date,
-      and a `NonNegativeCents` total. A bill can cost zero cents.
-    - Use `split_id` for a named split. Its definition on the bill date
-      supplies the weights. Use `one_off_shares` to keep weights on this bill.
-    - A sole payer covers the full charge. With several payers, record the
-      exact amount each paid the merchant. Those amounts add up to the charge.
-    - Each payer receives credit for what they paid. Their own share, if
-      any, reduces what they can collect.
+    Choose one named split or one set of one-off weights. A named split uses the
+    definition effective on the expense date. One-off weights stay with the expense.
 
-    Lee pays $12 for paint. If only Ana and Bo share the cost equally, each
-    owes $6 and Lee has $12 to collect. If all three share it equally, Lee
-    covers $4 personally and has $8 to collect.
+    A sole payer covers the full charge. Exact contributions from several payers
+    must add up to the charge. A charge of zero is valid. Each payer gets credit
+    for their contribution even if they have no share.
     """
 
     expense_id: ExpenseId
@@ -60,12 +56,16 @@ class AddExpense:
 
     def __post_init__(self) -> None:
         if (self.split_id is None) == (self.one_off_shares is None):
-            raise RuleViolation("Choose one named split or one set of one-off shares for the bill.")
+            raise RuleViolation(
+                "Choose one named split or one set of one-off shares for the expense."
+            )
         object.__setattr__(self, "paid_by", _checked_payers(self.paid_by, self.charge_cents))
 
     @property
     def contributions(self) -> Mapping[MemberId, NonNegativeCents]:
-        """The cents each member paid toward the current charge."""
+        """The amount each payer paid the merchant, in cents. For a sole payer this is the
+        full current charge. The amounts add up to the expense total.
+        """
         if isinstance(self.paid_by, Mapping):
             return self.paid_by
         return frozendict({self.paid_by: self.charge_cents})
@@ -73,6 +73,27 @@ class AddExpense:
     def split_terms(
         self, definitions: Sequence[DefineSplit]
     ) -> tuple[DefinitionId | None, SplitWeights]:
+        """Return the definition ID and weights that apply on the expense date.
+
+        For a named split, choose its latest definition effective on or before that
+        date. If none applies, RuleViolation identifies the expense, split, and date.
+        A one-off split returns None for the definition ID and its stored weights.
+
+        >>> from datetime import date
+        >>> from tabacus_rules import AddExpense, CalendarDate, DefineSplit, DefinitionId
+        >>> from tabacus_rules import ExpenseId, MemberId, NonNegativeCents, ShareWeight
+        >>> from tabacus_rules import SplitId, SplitWeights
+        >>> jo, maya = MemberId(1), MemberId(2)
+        >>> rent = SplitId("rent")
+        >>> may, june = CalendarDate(date(2026, 5, 1)), CalendarDate(date(2026, 6, 1))
+        >>> solo = SplitWeights({maya: ShareWeight(1)})
+        >>> equal = SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)})
+        >>> first = DefineSplit(rent, DefinitionId("may"), may, solo)
+        >>> next_terms = DefineSplit(rent, DefinitionId("june"), june, equal)
+        >>> expense = AddExpense(ExpenseId("studio"), june, NonNegativeCents(9000), maya, rent)
+        >>> expense.split_terms((next_terms, first)) == (next_terms.definition_id, equal)
+        True
+        """
         if self.one_off_shares is not None:
             return None, self.one_off_shares
         assert self.split_id is not None
@@ -84,11 +105,15 @@ class AddExpense:
 
 @dataclass(frozen=True)
 class EditExpenseCharge:
-    """Correct a bill's charge while keeping its ID, date and split agreement.
+    """Revise an existing expense's charge while preserving its ID, date, and split.
 
-    A sole payer automatically covers the revised charge. For multiple payers,
-    supply exact amounts that add up to the revised charge. A failed correction
-    leaves the original bill and its history intact.
+    Omit paid_by to keep the existing payer arrangement. A sole payer covers the
+    new charge automatically. With several payers, the saved contributions must
+    still add up to the charge. Supply a replacement payer or allocation when
+    needed. The next snapshot recalculates shares and keeps recorded payments.
+
+    If Jo paid $60 and Maya paid $20, raising the charge to $90 requires a new
+    allocation. Recording $70 from Jo and $20 from Maya accounts for the full $90.
     """
 
     expense_id: ExpenseId
@@ -108,18 +133,11 @@ class EditExpenseCharge:
 
 
 def _allocate(cents: NonNegativeCents, weights: SplitWeights) -> dict[MemberId, int]:
-    """Divide a bill in proportion to the agreed weights and return each
-    participant's share in whole cents.
+    """Allocate the expense charge in whole cents using the agreed weights.
 
-    - Each participant starts with their exact portion rounded down to
-      whole cents.
-    - Participants with the largest fractional remainders take one extra
-      cent each until the shares add up to the bill total.
-    - When fractional remainders tie, the lower group-member ID comes first.
-
-    Ana (ID 2) and Bo (ID 5) split $10.01 equally. Each exact portion is
-    500.5 cents. Ana's lower ID breaks the tie, so her share is $5.01
-    and Bo's is $5.00.
+    Round each exact share down, then give the remaining cents to the largest
+    fractional remainders. Break equal remainders by ascending group-member ID.
+    Return a share for every participant, including those allocated zero.
     """
     total_weight = sum(weights.values())
     shares: dict[MemberId, int] = {}
@@ -134,14 +152,12 @@ def _allocate(cents: NonNegativeCents, weights: SplitWeights) -> dict[MemberId, 
 
 @dataclass(frozen=True)
 class ExpenseView:
-    """A bill's breakdown shows how its split divides its cost.
+    """One expense's shares as calculated by explore for this snapshot.
 
-    - `definition_id` identifies the split definition that supplied the
-      participants and their weights. It is `None` for a one-off split.
-    - `shares_cents` gives each participant's share, including a share that
-      rounds to zero. The shares add up to the bill total.
-    - A payment between members changes their balances. Each participant's
-      share of the original purchase stays the same.
+    definition_id identifies the dated definition used, or is None for a one-off
+    split. shares_cents includes every participant, even one whose share rounds
+    to zero. Shares add up to the charge. Payments between members leave this
+    breakdown intact.
     """
 
     definition_id: DefinitionId | None

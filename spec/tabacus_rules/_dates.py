@@ -1,4 +1,6 @@
-"""Value types for effective calendar days and edit history instants."""
+"""CalendarDate describes when a financial entry takes effect. Instant describes
+when an edit was recorded.
+"""
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
@@ -10,7 +12,11 @@ from ._errors import RuleViolation
 @final
 @dataclass(frozen=True, order=True)
 class CalendarDate:
-    """A calendar day used for a bill, payment, or split definition."""
+    """A calendar day for an expense, payment, or split definition.
+
+    Supply a datetime.date. Days compare in calendar order. Passing a datetime,
+    even at midnight, raises RuleViolation. The caller chooses the intended day.
+    """
 
     value: date
 
@@ -22,7 +28,18 @@ class CalendarDate:
 @final
 @dataclass(frozen=True)
 class Instant:
-    """A caller-supplied instant, stored in UTC."""
+    """A caller-supplied recording instant. Supply a timezone-aware datetime.
+
+    value holds the equivalent UTC time. A datetime without an offset raises
+    RuleViolation. History keeps acceptance order even when instants compare equal.
+
+    >>> from datetime import UTC, datetime, timedelta, timezone
+    >>> from tabacus_rules import Instant
+    >>> west = timezone(timedelta(hours=-8))
+    >>> local = Instant(datetime(2026, 9, 12, 17, tzinfo=west))
+    >>> local == Instant(datetime(2026, 9, 13, 1, tzinfo=UTC))
+    True
+    """
 
     value: datetime
 

@@ -22,10 +22,10 @@ may_expense, june_expense = expense("may-visit"), expense("june-visit")
 @scenario(id="splits.backdated_bill_uses_effective_terms", start=studio)
 def case_backdated_bill() -> Steps:
     """A May bill entered after a June bill still uses May's agreement"""
-    yield may_terms.starts_on("2026-05-01", shares={ana: 2, ben: 1}).recorded_by(
+    yield may_terms.starts_on("2026-05-01", weights={ana: 2, ben: 1}).recorded_by(
         ana, at="2026-05-01T14:00:00Z"
     )
-    yield june_terms.starts_on("2026-06-01", shares=equal_shares(ana, ben)).recorded_by(
+    yield june_terms.starts_on("2026-06-01", weights=equal_shares(ana, ben)).recorded_by(
         ben, at="2026-06-01T14:00:00Z"
     )
     yield ana.pays_for(
@@ -50,7 +50,7 @@ def case_no_definition_on_bill_date() -> Steps:
     rent = named_split("rent")
     yield (
         rent.definition("rent-september")
-        .starts_on("2026-09-01", shares={maya: 3, jo: 2})
+        .starts_on("2026-09-01", weights={maya: 3, jo: 2})
         .recorded_by(maya, at="2026-09-01T16:00:00Z")
     )
 
@@ -58,13 +58,13 @@ def case_no_definition_on_bill_date() -> Steps:
         maya.pays_for("cabin-32", dollars(100), on="2026-08-31", split=rent).recorded_by(
             maya, at="2026-09-02T17:00:00Z"
         ),
-        because="Bill 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
+        because="Expense 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
     )
     yield expect(group).rejects(
         maya.pays_for("cabin-33", dollars(100), on="2026-08-31", split=rent).recorded_by(
             maya, at="2026-09-02T17:01:00Z"
         ),
-        because="Bill 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
+        because="Expense 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
     )
 
     yield expect(group).has_edit_count(1)
