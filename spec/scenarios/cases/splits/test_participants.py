@@ -8,14 +8,14 @@ def case_participants_need_positive_shares() -> Steps:
     september_rent_terms = named_split("rent").definition("rent-september")
 
     yield expect(group).rejects(
-        lambda: september_rent_terms.starts_on("2026-09-01", shares={}).recorded_by(
+        september_rent_terms.starts_on("2026-09-01", shares={}).recorded_by(
             maya, at="2026-09-01T16:00:00Z"
         ),
-        because="A named split needs at least one participant.",
+        because="A split needs at least one participant.",
     )
 
     yield expect(group).rejects(
-        lambda: september_rent_terms.starts_on("2026-09-01", shares={jo: 0, maya: 2}).recorded_by(
+        september_rent_terms.starts_on("2026-09-01", shares={jo: 0, maya: 2}).recorded_by(
             maya, at="2026-09-01T16:01:00Z"
         ),
         because="A share weight must be a positive whole number.",

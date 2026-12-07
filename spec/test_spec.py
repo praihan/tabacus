@@ -5,9 +5,12 @@ from datetime import UTC, date, datetime, timedelta, timezone
 
 import rent_correction as example
 from tabacus import (
+    AddExpense,
     CalendarDate,
     Circle,
     Edit,
+    EditExpenseCharge,
+    ExpenseId,
     Instant,
     NonNegativeCents,
     PaymentId,
@@ -134,6 +137,39 @@ class SettlementRules(unittest.TestCase):
 
 
 class SnapshotRules(unittest.TestCase):
+    def test_payer_inputs_cannot_change_a_bill_or_its_edit_history(self) -> None:
+        maya, jo = example.MAYA, example.JO
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        amounts = {maya: NonNegativeCents(80), jo: NonNegativeCents(20)}
+        bill = AddExpense(
+            ExpenseId("coffee"),
+            CalendarDate(date(2026, 9, 1)),
+            NonNegativeCents(100),
+            amounts,
+            one_off_shares=SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)}),
+        )
+        original = home.with_change(bill, by=jo, recorded_at=RECORDED_AT)
+        amounts[maya] = NonNegativeCents(90)
+        correction = EditExpenseCharge(bill.expense_id, NonNegativeCents(110), amounts)
+        corrected = original.with_change(correction, by=maya, recorded_at=RECORDED_AT)
+        amounts.clear()
+
+        self.assertEqual(original.expenses[0].contributions, {maya: 80, jo: 20})
+        self.assertEqual(corrected.expenses[0].contributions, {maya: 90, jo: 20})
+        self.assertEqual(corrected.expenses[0].date, bill.date)
+        self.assertEqual(corrected.expenses[0].one_off_shares, bill.one_off_shares)
+        self.assertEqual(
+            corrected.history, (*original.history, Edit(maya, correction, RECORDED_AT))
+        )
+        self.assertEqual(correction.paid_by, {maya: 90, jo: 20})
+        self.assertIsNone(explore(corrected).expenses[bill.expense_id].definition_id)
+
+    def test_charge_correction_requires_an_existing_bill(self) -> None:
+        home = Circle.create("Home", {example.JO: "Jo"})
+        correction = EditExpenseCharge(ExpenseId("parking"), NonNegativeCents(100))
+        with self.assertRaisesRegex(RuleViolation, "Bill 'parking' does not exist"):
+            home.with_change(correction, by=example.JO, recorded_at=RECORDED_AT)
+
     def test_rent_snapshots_and_history_reproduce_and_preserve_amount_types(self) -> None:
         settled, corrected = example.rent_correction()
         self.assertEqual((settled, corrected), example.rent_correction())

@@ -2,8 +2,9 @@
 
 import pytest
 
-from scenarios.casebook import Steps, cents, dollars, expect, group, in_group, run, scenario
-from scenarios.casebook.steps import CircleStep
+from scenarios.casebook import Steps, cents, dollars, expect, group, in_group, scenario
+from scenarios.casebook.declaration.steps import CircleStep
+from scenarios.casebook.execution import run
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 from .home_and_studio import home, home_utilities_due, studio_supplies_due
@@ -27,8 +28,15 @@ def test_reusing_a_fixture_resolves_it_independently_per_key_and_per_run() -> No
     starts.clear()
     first, second = run(pay_on_left), run(pay_on_left)
     assert first == second
-    expect(group).has_balances({maya: cents(0), jo: cents(0)}).check(first["left"])
-    assert first["right"] == run(home_utilities_due)
+    assert first.passed
+    assert first.final["left"].balances == {maya: cents(0), jo: cents(0)}
+    assert first.final["right"] == run(home_utilities_due).final[None]
+    assert [s.location.group_key for s in first.steps if s.location.phase == "fixture"] == [
+        "left",
+        "left",
+        "right",
+        "right",
+    ]
 
 
 @pytest.mark.parametrize("step", [pay_utilities, expect(jo).is_settled()], ids=["action", "check"])

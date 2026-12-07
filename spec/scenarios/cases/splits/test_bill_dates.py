@@ -28,10 +28,10 @@ def case_backdated_bill() -> Steps:
     yield june_terms.starts_on("2026-06-01", shares=equal_shares(ana, ben)).recorded_by(
         ben, at="2026-06-01T14:00:00Z"
     )
-    yield ana.covers_bill(
+    yield ana.pays_for(
         june_expense.id, dollars(90), on="2026-06-01", split=studio_costs
     ).recorded_by(ana, at="2026-06-01T17:00:00Z")
-    yield ana.covers_bill(
+    yield ana.pays_for(
         may_expense.id, dollars(90), on="2026-05-31", split=studio_costs
     ).recorded_by(ana, at="2026-06-02T17:00:00Z")
 
@@ -55,13 +55,13 @@ def case_no_definition_on_bill_date() -> Steps:
     )
 
     yield expect(group).rejects(
-        lambda: maya.covers_bill("cabin-32", dollars(100), on="2026-08-31", split=rent).recorded_by(
+        maya.pays_for("cabin-32", dollars(100), on="2026-08-31", split=rent).recorded_by(
             maya, at="2026-09-02T17:00:00Z"
         ),
         because="Bill 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
     )
     yield expect(group).rejects(
-        lambda: maya.covers_bill("cabin-33", dollars(100), on="2026-08-31", split=rent).recorded_by(
+        maya.pays_for("cabin-33", dollars(100), on="2026-08-31", split=rent).recorded_by(
             maya, at="2026-09-02T17:01:00Z"
         ),
         because="Bill 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",

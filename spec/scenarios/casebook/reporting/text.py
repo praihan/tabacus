@@ -1,0 +1,171 @@
+"""Human-readable pytest trace built entirely from a completed run."""
+
+from collections.abc import Mapping
+from typing import assert_never
+
+from ..declaration import steps as s
+from ..declaration import vocabulary as v
+from ..declaration.amounts import Money
+from ..results import Accepted, Comparison, Missing, Recording, Rejected, RunResult, StepResult
+
+
+def _money(amount: Money) -> str:
+    units, coins = divmod(abs(amount.cents), 100)
+    sign = "-" if amount.cents < 0 else ""
+    return f"{sign}${units:,}.{coins:02d}"
+
+
+def _position(amount: Money) -> str:
+    if amount.cents == 0:
+        return "is settled"
+    if amount.cents < 0:
+        return f"owes {_money(Money(cents=-amount.cents))}"
+    return f"can collect {_money(amount)}"
+
+
+def _amounts(values: Mapping[v.Member, Money]) -> str:
+    return ", ".join(f"{m.name} {_money(values[m])}" for m in sorted(values, key=lambda m: m.id))
+
+
+def _payer_text(payers: v.Payers) -> str:
+    return payers.name if isinstance(payers, v.Member) else _amounts(payers)
+
+
+def _action(edit: v.RecordedAction) -> str:
+    action = edit.action
+    match action:
+        case v.Pay():
+            detail = f"{action.id}: {action.sender.name} to {action.recipient.name}, {_money(action.amount)} on {action.on}"
+        case v.Charge():
+            split = (
+                action.split.id if isinstance(action.split, v.NamedSplit) else _value(action.split)
+            )
+            detail = (
+                f"{action.expense.id}: charge {_money(action.amount)} on {action.on}, "
+                f"paid by {_payer_text(action.paid_by)}, split {split}"
+            )
+        case v.CorrectCharge():
+            detail = f"{action.expense.id}: correct charge to {_money(action.amount)}"
+            if action.paid_by is not None:
+                detail += f", paid by {_payer_text(action.paid_by)}"
+        case v.DefineTerms():
+            detail = f"{action.definition.split_id}: define {action.definition.id} from {action.on}, shares {_value(action.shares)}"
+        case v.CorrectTerms():
+            detail = f"{action.definition_id}: correct shares to {_value(action.shares)}"
+        case _:
+            assert_never(action)
+    return f"{detail} (recorder {edit.recorder.name}, {edit.at})"
+
+
+def _value(value: object) -> str:
+    match value:
+        case Money():
+            return _money(value)
+        case v.Member():
+            return value.name
+        case Recording():
+            return f"{value.member.name} at {value.at}"
+        case Missing():
+            return f"missing {value.subject!r}"
+        case v.Transfer():
+            return f"{value.sender.name} to {value.recipient.name} {_money(value.amount)}"
+        case v.RecordedAction():
+            return _action(value)
+        case tuple():
+            return ", ".join(_value(item) for item in value) or "(none)"
+        case Mapping():
+            return ", ".join(f"{_value(k)} {_value(vv)}" for k, vv in value.items()) or "(none)"
+        case _:
+            return str(value)
+
+
+def _label(step: s.Check) -> str:
+    match step:
+        case s.BalanceEquals(member, _):
+            return f"{member.name}'s balance"
+        case s.BalancesEqual() | s.EveryoneSettled():
+            return "Group balances"
+        case s.SuggestionsEqual():
+            return "Suggested payments"
+        case s.HistoryEquals():
+            return "Edit history"
+        case s.EditCountEquals():
+            return "Edit count"
+        case s.SharesEqual(expense, _):
+            return f"{expense.id} shares"
+        case s.UsesDefinition(expense, _):
+            return f"{expense.id} split definition"
+        case s.PaymentAmount(payment, _):
+            return f"{payment.id} amount"
+        case s.PaymentDate(payment, _):
+            return f"{payment.id} payment date"
+        case s.PaymentRecorder(payment, _, _):
+            return f"{payment.id} recorder"
+        case _:
+            assert_never(step)
+
+
+def _describe(result: StepResult) -> str:
+    step, obs = result.step, result.observation
+    if isinstance(step, s.Rejects):
+        if isinstance(obs, Accepted):
+            reason = f"expected rejection ({step.because}), accepted"
+        elif isinstance(obs, Rejected) and result.passed:
+            reason = f"rejected as expected. {obs.reason}"
+        else:
+            assert isinstance(obs, Rejected)
+            reason = f"expected rejection ({step.because}), observed rejection ({obs.reason})"
+        return f"{_action(step.attempt)} — {reason}"
+    if isinstance(step, v.RecordedAction):
+        if isinstance(obs, Accepted):
+            return _action(obs.edit)
+        assert isinstance(obs, Rejected)
+        return f"{_action(step)} — rejected. {obs.reason}"
+    assert isinstance(obs, Comparison)
+    if isinstance(step, s.BalanceEquals):
+        expected = f"{step.member.name} {_position(step.amount)}"
+        if result.passed:
+            return expected
+        actual = (
+            f"{step.member.name} {_position(obs.actual)}"
+            if isinstance(obs.actual, Money)
+            else _value(obs.actual)
+        )
+        message = f"Expected '{expected}', observed '{actual}'."
+        state = result.before
+        if len(state.expenses) == 1 and not state.payments and isinstance(obs.actual, Money):
+            bill_id, bill = next(iter(state.expenses.items()))
+            if step.member in bill.shares or step.member in bill.paid_by:
+                zero = Money(cents=0)
+                share = _money(bill.shares.get(step.member, zero))
+                paid = _money(bill.paid_by.get(step.member, zero))
+                message += f" {bill_id}: {step.member.name}'s share {share}, paid {paid}."
+        return message
+    if isinstance(step, s.EveryoneSettled):
+        if result.passed:
+            return "Everyone is settled."
+        balances = result.before.balances
+        return "Expected everyone to be settled. " + ", ".join(
+            f"{m.name} {_position(balances[m])}"
+            for m in sorted(balances, key=lambda m: m.id)
+            if balances[m].cents
+        )
+    if result.passed:
+        if isinstance(step, s.HistoryEquals):
+            return f"Edit history matches ({len(step.actions)} entries)."
+        return f"{_label(step)}: {_value(obs.actual)}"
+    return f"{_label(step)}: expected {_value(obs.expected)}, found {_value(obs.actual)}."
+
+
+def render_failure(result: RunResult) -> str:
+    """Show the steps that actually ran, including the first failed verdict."""
+    if result.passed:
+        raise ValueError("A failure trace requires a failed run.")
+    lines = [f"{result.story_id} · {result.title}"]
+    for item in result.steps:
+        loc = item.location
+        group = loc.group_key if loc.group_key is not None else item.before.name
+        origin = f"fixture {loc.story_id}, " if loc.phase == "fixture" else ""
+        marker = "✓" if item.passed else "✗"
+        lines.append(f"{marker} [{group}] {origin}step {loc.number} · {_describe(item)}")
+    return "\n".join(lines)

@@ -1,6 +1,5 @@
 from scenarios.casebook import (
     Steps,
-    cents,
     circle,
     dollars,
     equal_shares,
@@ -32,7 +31,7 @@ def case_opposite_debts_settle_separately() -> Steps:
         .recorded_by(maya, at="2026-09-01T09:00:00Z")
     )
     yield home(
-        maya.covers_bill("electricity", dollars(80), on="2026-09-10", split=utilities).recorded_by(
+        maya.pays_for("electricity", dollars(80), on="2026-09-10", split=utilities).recorded_by(
             maya, at="2026-09-10T18:00:00Z"
         )
     )
@@ -45,7 +44,7 @@ def case_opposite_debts_settle_separately() -> Steps:
         .recorded_by(jo, at="2026-09-01T10:00:00Z")
     )
     yield studio(
-        jo.covers_bill("paint", dollars(80), on="2026-09-11", split=supplies).recorded_by(
+        jo.pays_for("paint", dollars(80), on="2026-09-11", split=supplies).recorded_by(
             jo, at="2026-09-11T18:00:00Z"
         )
     )
@@ -56,7 +55,7 @@ def case_opposite_debts_settle_separately() -> Steps:
             jo, at="2026-09-12T12:00:00Z"
         )
     )
-    yield home(expect(group).has_balances({jo: cents(0), maya: cents(0)}))
+    yield home(expect(group).everyone_is_settled())
     yield studio(expect(maya).owes(dollars(40)))
 
     yield studio(
@@ -66,4 +65,4 @@ def case_opposite_debts_settle_separately() -> Steps:
     )
     yield studio(expect(maya).owes(dollars(30)))
     yield studio(expect(jo).can_collect(dollars(30)))
-    yield home(expect(group).has_balances({jo: cents(0), maya: cents(0)}))
+    yield home(expect(group).everyone_is_settled())

@@ -23,9 +23,9 @@ The `tabacus` package exports its public types and functions directly.
 - `splits` defines `DefineSplit` and `EditSplitDefinition`. Both use
   `SplitWeights` to hold one `ShareWeight` per participant. The bill
   date determines which terms apply.
-- `expenses` defines `AddExpense` and `ExpenseView` and calculates
-  each participant's share of a bill in whole cents. A bill total uses
-  `NonNegativeCents` from `_amounts`.
+- `expenses` defines `AddExpense`, `EditExpenseCharge`, and `ExpenseView`.
+  The bill keeps its payer contributions and its one-off or named split.
+  The charge and each payer's merchant payment use `NonNegativeCents`.
 - `payments` defines `RecordPayment` for transfers between members.
   Recorded payments and suggested transfers both use `PositiveCents`
   from `_amounts` for their amounts.
@@ -41,7 +41,7 @@ from ._dates import CalendarDate, Instant
 from ._errors import RuleViolation
 from ._ids import DefinitionId, ExpenseId, MemberId, PaymentId, SplitId
 from .balances import GroupView, Transfer, explore
-from .expenses import AddExpense, ExpenseView
+from .expenses import AddExpense, EditExpenseCharge, ExpensePayers, ExpenseView
 from .groups import Change, Circle, Edit
 from .payments import RecordPayment
 from .splits import DefineSplit, EditSplitDefinition, ShareWeight, SplitWeights
@@ -54,8 +54,10 @@ __all__ = [
     "DefineSplit",
     "DefinitionId",
     "Edit",
+    "EditExpenseCharge",
     "EditSplitDefinition",
     "ExpenseId",
+    "ExpensePayers",
     "ExpenseView",
     "GroupView",
     "Instant",

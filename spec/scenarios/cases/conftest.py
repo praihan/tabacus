@@ -2,7 +2,9 @@
 
 import pytest
 
-from scenarios.casebook import Scenario, run
+from scenarios.casebook import Scenario
+from scenarios.casebook.execution import run
+from scenarios.casebook.reporting import render_failure
 
 _case_locations = pytest.StashKey[dict[str, str]]()
 
@@ -24,7 +26,9 @@ def pytest_pycollect_makeitem(
     locations[obj.id] = location
 
     def execute() -> None:
-        run(obj)
+        result = run(obj)
+        if not result.passed:
+            pytest.fail(render_failure(result), pytrace=False)
 
     execute.__doc__ = obj.title
     return pytest.Function.from_parent(collector, name=obj.id, callobj=execute)

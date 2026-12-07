@@ -13,14 +13,15 @@ from typing import assert_never
 from ._dates import Instant
 from ._errors import RuleViolation
 from ._ids import MemberId
-from .expenses import AddExpense
+from .expenses import AddExpense, EditExpenseCharge
 from .payments import RecordPayment
-from .splits import DefineSplit, EditSplitDefinition, _definition_for
+from .splits import DefineSplit, EditSplitDefinition
 
-type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition
+type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpenseCharge
 """A change is one member's request to update a Circle.
 
 - An expense or payment records money a member paid.
+- A charge correction revises an existing bill and its payer amounts.
 - A split definition sets terms from a given date. An edit to an
   existing definition changes the terms for the period it covers.
 """
@@ -69,11 +70,11 @@ class _Ledger:
             if not definition.shares.keys() <= members.keys():
                 raise RuleViolation("Every split participant must belong to the circle.")
         for expense in self.expenses:
-            if expense.paid_by not in members:
+            if not expense.contributions.keys() <= members.keys():
                 raise RuleViolation("The payer must belong to the circle.")
-            _definition_for(
-                self.definitions, expense.split_id, expense.date, expense_id=expense.expense_id
-            )
+            _, weights = expense.split_terms(self.definitions)
+            if not weights.keys() <= members.keys():
+                raise RuleViolation("Every split participant must belong to the circle.")
         for payment in self.payments:
             if payment.sender not in members or payment.recipient not in members:
                 raise RuleViolation("Both payment members must belong to the circle.")
@@ -88,7 +89,7 @@ class Circle:
     - Each definition, expense, and payment has a unique ID within its kind
       in this Circle.
     - A named split has at most one definition starting on a given date.
-      Each bill has a definition of its chosen split in effect on the bill date.
+      Each bill using a named split has a definition in effect on the bill date.
 
     Sol and Uma belong to both Garden and Kitchen. A $4 payment from Sol
     to Uma in Garden counts only toward their Garden balances.
@@ -160,6 +161,20 @@ class Circle:
                     raise RuleViolation("The split definition to edit does not exist.")
             case AddExpense():
                 updated = replace(ledger, expenses=(*ledger.expenses, change), history=history)
+            case EditExpenseCharge():
+                for index, bill in enumerate(ledger.expenses):
+                    if bill.expense_id == change.expense_id:
+                        expenses = (
+                            *ledger.expenses[:index],
+                            change._apply_to(bill),
+                            *ledger.expenses[index + 1 :],
+                        )
+                        updated = replace(ledger, expenses=expenses, history=history)
+                        break
+                else:
+                    raise RuleViolation(
+                        f"Bill {change.expense_id!r} does not exist in this circle."
+                    )
             case RecordPayment():
                 updated = replace(ledger, payments=(*ledger.payments, change), history=history)
             case _:

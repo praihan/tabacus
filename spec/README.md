@@ -24,7 +24,7 @@ Casebook is the behavioral spec for the implemented Circle rules. Maya and Jo's 
 |---|---|
 | [Groups and history](scenarios/cases/groups/) | Founding balances, separate Circles, membership, and acceptance order |
 | [Payments](scenarios/cases/payments/) | Partial, exact, and excess payments, who can record them, and rejected amounts |
-| [Bills and rounding](scenarios/cases/expenses/) | Zero-cost bills, paying for others, fractional shares, and odd cents |
+| [Bills and rounding](scenarios/cases/expenses/) | Single and multiple payers, charge corrections, one-off shares, zero-cost bills, and rounding |
 | [Named splits](scenarios/cases/splits/) | Bill dates, backdated entries, corrections, and rejected changes |
 | [Settlement](scenarios/cases/settlement/) | The fewest payments and the member-ID tie-break |
 
@@ -55,9 +55,11 @@ def case_recipient_records_rent() -> Steps:
 
 Pytest collects each scenario by its ID and reads its title from the declaration. Each execution builds the starting fixture, creates a fresh iterator, and processes each yielded step against the current snapshot before asking for the next. A failed expectation ends the story at that step. Shared fixtures are declarations that other fixtures and scenarios can use as starting points.
 
-Use `expect(group)` for the active Circle's history, complete balances, or ordered suggestions. Use `expect(expense("september-rent"))` for the expense's shares and effective definition. For a [rejected entry](scenarios/cases/payments/test_rejections.py), pass a `lambda` to `expect(group).rejects(..., because=...)` so both field validation and recording happen at that step.
+Use `expect(group)` for the active Circle's history, complete balances, or ordered suggestions. Use `expect(expense("september-rent"))` for the expense's shares and effective definition. For a [rejected entry](scenarios/cases/payments/test_rejections.py), pass the recorded action directly to `expect(group).rejects(action, because=...)`. Field and ledger validation both run when execution reaches the step.
 
-A story that changes several Circles gives each starting Circle or fixture a local key. Use `in_group(key)(step)` for an action or expectation. When several steps use the same key, bind the helper once with `studio = in_group("studio")`. Then `yield studio(expect(maya).owes(dollars(30)))` checks Studio after its latest payment. Each run tracks the Circles independently and returns the final snapshots under their original keys. In the [Home and Studio story](scenarios/cases/groups/test_opposite_debts.py), Maya pays $80 for electricity at Home and Jo pays $80 for paint in Studio. The story revisits Home after Maya records her Studio payment.
+A story that changes several Circles gives each starting Circle or fixture a local key. Use `in_group(key)(step)` for an action or expectation. When several steps use the same key, bind the helper once with `studio = in_group("studio")`. Then `yield studio(expect(maya).owes(dollars(30)))` checks Studio after its latest payment. Each run tracks the Circles independently and exposes immutable final snapshots under their original keys in `RunResult.final`. In the [Home and Studio story](scenarios/cases/groups/test_opposite_debts.py), Maya pays $80 for electricity at Home and Jo pays $80 for paint in Studio. The story revisits Home after Maya records her Studio payment.
+
+In the [parking story](scenarios/cases/expenses/test_multiple_payers.py), Jo and Maya pay the merchant and Maya and Leo share the bill equally. Correcting the charge from $80 to $90 keeps the equal split. The correction takes effect once the payer amounts cover the full $90.
 
 ## Run from this directory
 

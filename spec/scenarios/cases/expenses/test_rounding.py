@@ -31,7 +31,7 @@ def case_one_cent_split() -> Steps:
         .starts_on("2026-09-01", shares=equal_shares(jo, maya))
         .recorded_by(jo, at="2026-09-01T16:00:00Z")
     )
-    yield jo.covers_bill(one_cent_expense.id, cents(1), on="2026-09-01", split=halves).recorded_by(
+    yield jo.pays_for(one_cent_expense.id, cents(1), on="2026-09-01", split=halves).recorded_by(
         jo, at="2026-09-01T17:00:00Z"
     )
 
@@ -48,7 +48,7 @@ def case_rounding_tie_and_nonparticipant_payer() -> Steps:
         .starts_on("2026-05-01", shares=equal_shares(bo, ana))
         .recorded_by(bo, at="2026-05-01T10:00:00Z")
     )
-    yield lee.covers_bill(paint_expense.id, cents(1_001), on="2026-05-01", split=paint).recorded_by(
+    yield lee.pays_for(paint_expense.id, cents(1_001), on="2026-05-01", split=paint).recorded_by(
         lee, at="2026-05-01T11:00:00Z"
     )
 
@@ -66,7 +66,7 @@ def case_largest_remainder_first() -> Steps:
         .starts_on("2026-06-01", shares={ana: 1, bo: 2})
         .recorded_by(bo, at="2026-06-01T10:00:00Z")
     )
-    yield lee.covers_bill(paint_expense.id, cents(100), on="2026-06-01", split=paint).recorded_by(
+    yield lee.pays_for(paint_expense.id, cents(100), on="2026-06-01", split=paint).recorded_by(
         lee, at="2026-06-01T11:00:00Z"
     )
 

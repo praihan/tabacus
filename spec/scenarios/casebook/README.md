@@ -1,6 +1,6 @@
 # Casebook
 
-Casebook expresses Tabacus rules as stories you can read from top to bottom and run with pytest. Each `yield` is one step. A recorded action advances the selected Circle to its next snapshot. An expectation checks the snapshot at that point in the story.
+Casebook describes Tabacus’s bill-splitting rules as stories you can read and run. A story starts with a group, describes what someone does, and checks the result.
 
 ```python
 from scenarios.casebook import Steps, dollars, expect, scenario
@@ -20,22 +20,37 @@ def case_partial_payment() -> Steps:
     yield expect(jo).owes(dollars(150))
 ```
 
-**Scenarios and fixtures.** `@scenario` gives a story its ID and starting point. The function’s docstring is its title. A fixture supplies reusable starting history. Here, the fixture supplies the rent bill, and the opening check shows that Jo owes $400.
+The fixture supplies the rent bill. The opening check tells you what Jo owes, so you can follow the story without opening the fixture. Each `yield` is one step.
 
-**Actions and expectations.** `jo.pays(...)` describes a payment. Calling `.recorded_by(...)` supplies the recorder and recording time, producing a Tabacus `Edit`. Each run builds the starting snapshot and creates a fresh story iterator. The runner processes each step before requesting the next one, so the first balance check sees $400 and the second sees $150.
+```mermaid
+flowchart LR
+    D["Declaration"]
 
-**Group scope.** A story that starts with one Circle applies every step to that Circle. For several Circles, give each one a key in the `start` mapping. With a `"home"` key, `home = in_group("home")` lets you write `yield home(expect(jo).is_settled())` to check Jo’s balance in Home’s latest snapshot.
+    subgraph E["Execution"]
+        direction TB
+        Runner["Casebook runner"]
+        Runner -->|"Attempts actions and reads group state"| Tabacus["Tabacus model"]
+    end
 
-## Where does a change belong?
+    R["Reporting"]
+    D -->|"Declared steps"| E
+    E -->|"RunResult"| R
+```
 
-| I want to… | Start in |
-|---|---|
-| Add a verb such as `jo.pays(...)` or a reference such as `expense(...)` | [Vocabulary](vocabulary.py), alongside the object the author uses |
-| Add a check for an existing subject | Its expectation module for [members](expectations/members.py), [payments](expectations/payments.py), [expenses](expectations/expenses.py), or [groups](expectations/groups.py) |
-| Teach `expect()` about a new subject | Its [typed overloads and dispatcher](expectations/__init__.py) |
-| Change how monetary amounts are expressed | [Amounts](amounts.py) |
-| Change how a scenario or fixture is declared | [Declarations](declarations.py) |
-| Change what a story can yield or how a step selects its group | [Steps](steps.py) |
-| Change how steps execute or failures identify their position | [Runner](runner.py) |
+## Declaration
 
-For the complete payment story and instructions on running it, see the [rent payment cases](../cases/payments/test_amounts.py) and the [spec guide](../../README.md).
+Declaration captures **what the author wants to try and what they expect to happen**. It describes the starting groups, actions, and checks as immutable data. A fixture is a reusable declaration of how a group reached its starting state.
+
+Keeping this stage separate lets authors use the same vocabulary for actions they expect to succeed and actions they expect Tabacus to reject. Both are ordinary steps to declare. Deciding whether an action is valid belongs to execution.
+
+## Execution
+
+Execution determines **what actually happened**. The runner sets up each group, takes one step at a time, and selects the group that step belongs to. Only this stage calls Tabacus. Tabacus owns the financial rules and calculates the balances. The runner owns the order of the story and decides whether each outcome matches the declared expectation.
+
+The runner records the outcome and the verdict separately. A rejected action can be a passing step when the story expected that rejection. At the first failed step, the runner stops. Its `RunResult` contains the steps that ran, what each observed, and the group snapshots before and after.
+
+## Reporting
+
+Reporting turns **a completed run into something a reader can understand**. Its input is the `RunResult`. A report can identify the group and step, show the expected and observed values, and use the surrounding snapshots to explain a change.
+
+Keeping reporting separate means each presentation uses the facts from the same execution. Pytest can show a short failure trace. A visualizer could let someone move through the story one step at a time. Both can do their work from the recorded result alone.

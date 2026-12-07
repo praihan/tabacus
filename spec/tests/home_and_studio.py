@@ -13,7 +13,7 @@ home_utilities_due = Fixture(
         utilities.definition("september")
         .starts_on("2026-09-01", shares=equal_shares(maya, jo))
         .recorded_by(maya, at="2026-09-01T09:00:00Z"),
-        maya.covers_bill("electricity", dollars(80), on="2026-09-10", split=utilities).recorded_by(
+        maya.pays_for("electricity", dollars(80), on="2026-09-10", split=utilities).recorded_by(
             maya, at="2026-09-10T18:00:00Z"
         ),
     ),
@@ -29,7 +29,7 @@ studio_supplies_due = Fixture(
         supplies.definition("september")
         .starts_on("2026-09-01", shares=equal_shares(maya, jo))
         .recorded_by(jo, at="2026-09-01T10:00:00Z"),
-        jo.covers_bill("paint", dollars(80), on="2026-09-11", split=supplies).recorded_by(
+        jo.pays_for("paint", dollars(80), on="2026-09-11", split=supplies).recorded_by(
             jo, at="2026-09-11T18:00:00Z"
         ),
     ),

@@ -1,12 +1,12 @@
-"""Casebook's public vocabulary for declaring and running Tabacus scenarios."""
+"""Casebook's public vocabulary for declaring Tabacus scenarios."""
 
-from .amounts import Money, cents, dollars
-from .declarations import Fixture, Scenario, scenario
-from .expectations import expect
-from .runner import run
-from .steps import Steps, in_group
-from .vocabulary import (
+from .declaration.amounts import Money, cents, dollars
+from .declaration.expectations import expect
+from .declaration.steps import Steps, in_group
+from .declaration.stories import Fixture, Scenario, scenario
+from .declaration.vocabulary import (
     ExpenseRef,
+    add_expense,
     circle,
     equal_shares,
     expense,
@@ -23,6 +23,7 @@ __all__ = [
     "Money",
     "Scenario",
     "Steps",
+    "add_expense",
     "cents",
     "circle",
     "dollars",
@@ -34,7 +35,6 @@ __all__ = [
     "member",
     "named_split",
     "payment",
-    "run",
     "scenario",
     "transfer",
 ]

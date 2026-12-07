@@ -23,7 +23,7 @@ september_rent_due = Fixture(
     title="Maya paid September rent and Jo owes her $400",
     start=september_rent_agreed,
     steps=(
-        maya.covers_bill(
+        maya.pays_for(
             september_expense.id, dollars(1_000), on="2026-09-28", split=rent
         ).recorded_by(maya, at="2026-09-28T18:00:00Z"),
     ),

@@ -41,7 +41,7 @@ def case_payment_stays_in_its_circle() -> Steps:
 
     yield garden(expect(sol).can_collect(dollars(4)))
     yield garden(expect(uma).owes(dollars(4)))
-    yield kitchen(expect(group).has_balances({sol: cents(0), uma: cents(0)}))
+    yield kitchen(expect(group).everyone_is_settled())
     yield kitchen(expect(group).has_history())
 
 
@@ -49,9 +49,9 @@ def case_payment_stays_in_its_circle() -> Steps:
 def case_outsider_cannot_record() -> Steps:
     """Only a member of Garden can record its payment"""
     yield expect(group).rejects(
-        lambda: advance.recorded_by(guest, at="2026-05-01T13:00:00Z"),
+        advance.recorded_by(guest, at="2026-05-01T13:00:00Z"),
         because="The editor must belong to the circle.",
     )
 
     yield expect(group).has_history()
-    yield expect(group).has_balances({sol: cents(0), uma: cents(0)})
+    yield expect(group).everyone_is_settled()

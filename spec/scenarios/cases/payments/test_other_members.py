@@ -27,7 +27,7 @@ def case_third_member_records_payment() -> Steps:
         .starts_on("2026-05-01", shares={lin: 1})
         .recorded_by(lin, at="2026-05-01T12:00:00Z")
     )
-    yield ari.covers_bill("ticket", dollars(18), on="2026-05-01", split=tickets).recorded_by(
+    yield ari.pays_for("ticket", dollars(18), on="2026-05-01", split=tickets).recorded_by(
         ari, at="2026-05-01T13:00:00Z"
     )
 
@@ -54,5 +54,5 @@ def case_third_member_records_payment() -> Steps:
     )
 
     yield expect(payment("return-credit")).was_recorded_by(pat)
-    yield expect(group).has_balances({lin: cents(0), ari: cents(0), pat: cents(0)})
+    yield expect(group).everyone_is_settled()
     yield expect(group).suggests()

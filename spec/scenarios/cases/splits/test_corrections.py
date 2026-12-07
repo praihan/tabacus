@@ -54,7 +54,7 @@ def case_correction_stops_at_next_definition() -> Steps:
     yield october_terms.starts_on("2026-10-01", shares={maya: 1, jo: 3}).recorded_by(
         jo, at="2026-10-01T18:00:00Z"
     )
-    yield maya.covers_bill(
+    yield maya.pays_for(
         october_expense.id, dollars(1_000), on="2026-10-01", split=rent
     ).recorded_by(maya, at="2026-10-01T19:00:00Z")
 
@@ -83,7 +83,7 @@ def case_rejected_edit_preserves_settlement() -> Steps:
     yield expect(jo).is_settled()
 
     yield expect(group).rejects(
-        lambda: september_rent_terms.correct_to(equal_shares(maya, guest)).recorded_by(
+        september_rent_terms.correct_to(equal_shares(maya, guest)).recorded_by(
             maya, at="2026-11-03T18:15:00Z"
         ),
         because="Every split participant must belong to the circle.",

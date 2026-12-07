@@ -2,7 +2,10 @@
 
 import pytest
 
-from scenarios.casebook import Money, cents, dollars, expect, run
+from scenarios.casebook import Money, Steps, cents, dollars, expect, group, scenario
+from scenarios.casebook.declaration.steps import Check
+from scenarios.casebook.execution import run
+from scenarios.casebook.reporting import render_failure
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 
@@ -30,9 +33,20 @@ def test_directional_expectations_require_a_positive_amount(amount: Money) -> No
             check(amount)
 
 
-def test_same_amount_in_the_wrong_direction_fails() -> None:
-    circle = run(september_rent_due)
-    with pytest.raises(AssertionError, match=r"observed 'Maya can collect \$400\.00'"):
-        expect(maya).owes(dollars(400)).check(circle)
-    with pytest.raises(AssertionError, match=r"observed 'Jo owes \$400\.00'"):
-        expect(jo).can_collect(dollars(400)).check(circle)
+@pytest.mark.parametrize(
+    ("check", "observed"),
+    [
+        (expect(maya).owes(dollars(400)), "observed 'Maya can collect $400.00'"),
+        (expect(jo).can_collect(dollars(400)), "observed 'Jo owes $400.00'"),
+        (expect(group).everyone_is_settled(), "Maya can collect $400.00, Jo owes $400.00"),
+    ],
+)
+def test_balance_failures_report_the_observed_position(check: Check, observed: str) -> None:
+    @scenario(id="test.balance_direction", start=september_rent_due)
+    def story() -> Steps:
+        """Read the balances before Jo pays."""
+        yield check
+
+    result = run(story)
+    assert not result.passed
+    assert observed in render_failure(result)

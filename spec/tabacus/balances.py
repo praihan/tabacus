@@ -14,7 +14,6 @@ from ._errors import RuleViolation
 from ._ids import ExpenseId, MemberId
 from .expenses import ExpenseView, _allocate
 from .groups import Circle
-from .splits import _definition_for
 
 
 @dataclass(frozen=True, order=True)
@@ -82,8 +81,8 @@ def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
 class GroupView:
     """A group view shows the financial position of one Circle at one snapshot.
 
-    - `expenses` gives each bill's split definition and each participant's
-      share of that bill.
+    - `expenses` gives each participant's share of each bill, along with
+      the definition ID when the bill uses a named split.
     - `balances_cents` includes every member. A positive balance means the
       member can collect money. A negative balance means they owe money.
       A member at zero is settled, even if others still owe money.
@@ -103,7 +102,7 @@ class GroupView:
 def explore(group: Circle) -> GroupView:
     """Calculate bill shares, member balances, and a settlement plan for one Circle.
 
-    - Each bill uses the split definition in effect on its bill date.
+    - A bill uses its one-off weights or the named split in effect on its bill date.
       Each participant's share is a whole number of cents.
     - A member's balance equals what they paid merchants, minus their
       shares of bills, plus payments they sent, minus payments they received.
@@ -118,12 +117,11 @@ def explore(group: Circle) -> GroupView:
     balances = dict.fromkeys(group.members, 0)
     expenses: dict[ExpenseId, ExpenseView] = {}
     for bill in group.expenses:
-        definition = _definition_for(
-            group.definitions, bill.split_id, bill.date, expense_id=bill.expense_id
-        )
-        shares = _allocate(bill.charge_cents, definition.shares)
-        expenses[bill.expense_id] = ExpenseView(definition.definition_id, shares)
-        balances[bill.paid_by] += bill.charge_cents
+        definition_id, weights = bill.split_terms(group.definitions)
+        shares = _allocate(bill.charge_cents, weights)
+        expenses[bill.expense_id] = ExpenseView(definition_id, shares)
+        for member, amount in bill.contributions.items():
+            balances[member] += amount
         for member, share in shares.items():
             balances[member] -= share
     for payment in group.payments:

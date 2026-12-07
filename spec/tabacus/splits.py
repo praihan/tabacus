@@ -48,7 +48,7 @@ class SplitWeights(Mapping[MemberId, ShareWeight]):
     def __init__(self, shares: Mapping[MemberId, ShareWeight]) -> None:
         weights = frozendict(shares)
         if not weights:
-            raise RuleViolation("A named split needs at least one participant.")
+            raise RuleViolation("A split needs at least one participant.")
         object.__setattr__(self, "_weights", weights)
 
     def __getitem__(self, member: MemberId) -> ShareWeight:
