@@ -1,1 +1,0 @@
-"""The executable behavioral catalog."""

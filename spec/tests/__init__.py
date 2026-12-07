@@ -1,1 +1,1 @@
-"""Casebook framework tests and their shared examples."""
+"""Tests for the financial rules API and the Casebook framework."""

@@ -1,6 +1,6 @@
 """Maya covers September's $1,000 rent. Maya's share is 60% and Jo's is 40%."""
 
-from scenarios.casebook import Fixture, circle, dollars, expense, named_split, payment
+from casebook import Fixture, circle, dollars, expense, named_split, payment
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 rent = named_split("rent")

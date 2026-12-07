@@ -14,11 +14,11 @@ requires = ["uv_build>=0.13,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "tabacus"
+module-name = "tabacus_rules"
 module-root = ""
 
 [tool.pytest.ini_options]
-testpaths = ["test_spec.py", "tests", "scenarios/cases"]
+testpaths = ["tests", "scenarios"]
 pythonpath = ["."]
 
 [tool.ruff]
@@ -30,4 +30,4 @@ extend-select = ["ANN", "I"]
 [tool.mypy]
 python_version = "3.15"
 strict = true
-files = ["tabacus", "rent_correction.py", "test_spec.py", "scenarios", "tests"]
+files = ["tabacus_rules", "casebook", "scenarios", "tests"]

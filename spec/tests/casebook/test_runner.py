@@ -1,0 +1,188 @@
+"""Regression tests for the Casebook runner."""
+
+import pytest
+
+from casebook import (
+    Fixture,
+    Steps,
+    cents,
+    circle,
+    dollars,
+    equal_shares,
+    expect,
+    expense,
+    group,
+    member,
+    scenario,
+)
+from casebook.declaration.steps import Check
+from casebook.execution import run
+from casebook.reporting import render_failure
+from casebook.results import Accepted, Comparison, Missing, Rejected
+
+from .home_and_studio import (
+    home_utilities_due,
+    home_utilities_settled,
+    jo,
+    maya,
+    pay_utilities,
+    utilities_payment,
+)
+
+
+def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> None:
+    starts = []
+
+    @scenario(id="test.pay_utilities_share", start=home_utilities_due)
+    def pay_utilities_share() -> Steps:
+        """Jo pays her share."""
+        starts.append("started")
+        yield expect(jo).owes(dollars(40))
+        yield pay_utilities
+        yield expect(jo).is_settled()
+
+    assert pay_utilities_share.title == "Jo pays her share."
+    assert starts == []
+    first = run(pay_utilities_share)
+    assert first.passed and first == run(pay_utilities_share)
+    assert first.final == run(home_utilities_settled).final
+    assert starts == ["started", "started"]
+
+
+def test_generator_stops_at_the_first_failed_expectation() -> None:
+    @scenario(id="test.stop_here", start=home_utilities_due)
+    def stop_here() -> Steps:
+        """Stop while Jo still owes for electricity."""
+        yield expect(jo).is_settled()
+        pytest.fail("The runner advanced past the failed expectation.")
+
+    result = run(stop_here)
+    last = result.steps[-1]
+    assert not result.passed and last.location.number == 1
+    assert last.before is last.after
+    assert last.observation == Comparison(cents(0), dollars(-40))
+    assert "Jo owes $40.00" in render_failure(result)
+
+
+def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
+    @scenario(id="test.invalid_payment", start=home_utilities_due)
+    def invalid_payment() -> Steps:
+        """Jo cannot pay herself."""
+        yield expect(jo).owes(dollars(40))
+        yield jo.pays(jo, cents(1), on="2026-10-01", id="self").recorded_by(
+            jo, at="2026-10-01T17:00:00Z"
+        )
+
+    result = run(invalid_payment)
+    failure = result.steps[-1]
+    assert not result.passed and failure.location.number == 2
+    assert failure.observation == Rejected("A payment needs two distinct members.")
+    assert failure.before is failure.after
+
+
+@pytest.mark.parametrize(
+    ("start", "check", "actual"),
+    [
+        (
+            home_utilities_due,
+            expect(utilities_payment).has_amount(dollars(40)),
+            Missing(utilities_payment.id),
+        ),
+        (home_utilities_settled, expect(utilities_payment).has_amount(dollars(39)), dollars(40)),
+        (home_utilities_settled, expect(utilities_payment).was_recorded_by(maya), jo),
+    ],
+)
+def test_payment_observations_report_actual_values(
+    start: Fixture, check: Check, actual: object
+) -> None:
+    @scenario(id="test.payment", start=start)
+    def story() -> Steps:
+        """Read the payment in this fixture."""
+        yield check
+
+    result = run(story)
+    observed = result.steps[-1].observation
+    assert not result.passed and isinstance(observed, Comparison)
+    assert observed.actual == actual
+
+
+@pytest.mark.parametrize("valid", [True, False], ids=["unexpected_acceptance", "wrong_reason"])
+def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
+    action = jo.pays(maya if valid else jo, cents(1), on="2026-09-29", id="payment").recorded_by(
+        jo, at="2026-10-01T17:00:00Z"
+    )
+
+    @scenario(id="test.rejection", start=home_utilities_due)
+    def story() -> Steps:
+        """Test a different outcome from the real one."""
+        yield expect(group).rejects(action, because="A different rule.")
+
+    result = run(story)
+    failure = result.steps[-1]
+    assert not result.passed and failure.before is failure.after is result.final[None]
+    assert "payment" not in failure.after.payments
+    assert failure.observation == (
+        Accepted(action) if valid else Rejected("A payment needs two distinct members.")
+    )
+    assert "A different rule." in render_failure(result)
+
+
+def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
+    zero = jo.pays(maya, cents(0), on="2026-09-29", id="zero").recorded_by(
+        jo, at="2026-10-01T17:00:00Z"
+    )
+    bad = Fixture("test.zero", "Invalid setup", home_utilities_due, (zero,))
+
+    @scenario(id="test.setup_fails", start={"left": bad, "right": home_utilities_due})
+    def story() -> Steps:
+        """Stop before opening the story."""
+        pytest.fail("The story started after setup failed.")
+        yield expect(jo).is_settled()
+
+    result = run(story)
+    failure = result.steps[-1]
+    assert not result.passed and failure.location.phase == "fixture"
+    assert (failure.location.story_id, failure.location.number, failure.location.group_key) == (
+        "test.zero",
+        1,
+        "left",
+    )
+    assert result.initial["right"] is result.final["right"]
+    assert "fixture test.zero, step 1" in render_failure(result)
+
+
+def test_input_mappings_are_captured_before_execution() -> None:
+    leo = member("Leo", id=3)
+    payers = {jo: dollars(60), maya: dollars(20)}
+    split = dict(equal_shares(maya, leo))
+    shares = {maya: dollars(40), leo: dollars(40)}
+    parking = expense("parking")
+    charge = parking.charge(dollars(80), on="2026-09-12", paid_by=payers, split=split).recorded_by(
+        jo, at="2026-09-12T18:00:00Z"
+    )
+    check = expect(parking).has_shares(shares)
+    payers.clear()
+    split.clear()
+    shares.clear()
+
+    @scenario(id="test.frozen", start=circle("Parking", members=(jo, maya, leo)))
+    def story() -> Steps:
+        """The original values travel with each declaration."""
+        yield charge
+        yield check
+
+    result = run(story)
+    assert result.passed
+    assert result.final[None].expenses["parking"].paid_by == {jo: dollars(60), maya: dollars(20)}
+
+
+def test_python_errors_keep_their_traceback_and_location() -> None:
+    @scenario(id="test.broken_author", start=home_utilities_due)
+    def story() -> Steps:
+        """Surface the actual Python error."""
+        yield expect(jo).owes(dollars(40))
+        raise RuntimeError("broken helper")
+
+    with pytest.raises(RuntimeError, match="broken helper") as error:
+        run(story)
+    assert "test.broken_author, step 2" in error.value.__notes__[0]
