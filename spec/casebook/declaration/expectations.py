@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import overload
 
+from tabacus_rules.dates import CalendarDate, Instant
+
 from . import steps
 from .amounts import Money, cents
 from .vocabulary import (
@@ -139,13 +141,15 @@ class PaymentExpectations:
         """
         return steps.PaymentAmount(self.payment, amount)
 
-    def was_paid_on(self, day: str) -> steps.PaymentDate:
-        """Require the payment to have taken place on the given ISO calendar date. The
+    def was_paid_on(self, day: CalendarDate) -> steps.PaymentDate:
+        """Require the payment to have taken place on the given calendar date. The
         day comes from the payment entry.
         """
         return steps.PaymentDate(self.payment, day)
 
-    def was_recorded_by(self, person: Member, *, at: str | None = None) -> steps.PaymentRecorder:
+    def was_recorded_by(
+        self, person: Member, *, at: Instant | None = None
+    ) -> steps.PaymentRecorder:
         """Require this member to have recorded the payment. Supplying at also checks
         the recording instant. Different time-zone offsets can describe the same
         instant.

@@ -10,9 +10,9 @@ from dataclasses import dataclass
 from typing import Self, final
 
 from ._amounts import _validated_int
-from ._dates import CalendarDate
 from ._errors import RuleViolation
-from ._ids import DefinitionId, ExpenseId, MemberId, SplitId
+from .dates import CalendarDate
+from .ids import DefinitionId, ExpenseId, MemberId, SplitId
 
 
 @final

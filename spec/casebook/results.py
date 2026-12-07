@@ -3,6 +3,9 @@
 from dataclasses import dataclass
 from typing import Literal
 
+from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.ids import DefinitionId
+
 from .declaration.amounts import Money
 from .declaration.steps import CircleStep
 from .declaration.vocabulary import (
@@ -17,27 +20,27 @@ from .declaration.vocabulary import (
 
 @dataclass(frozen=True)
 class Recording:
-    """The group member who entered an accepted payment and the instant they recorded
-    it. at is expressed in UTC.
-    """
+    """Who recorded an accepted payment and when they recorded it."""
 
     member: Member
-    at: str
+    at: Instant
+    """The instant the member recorded the payment, normalized to UTC."""
 
 
 @dataclass(frozen=True)
 class PaymentFacts:
     """A recorded transfer as it appears in one snapshot.
 
-    sender, recipient, amount, and day describe the transfer. recording identifies
-    who entered it and when. Correcting an expense can change the group's balances while
-    this transfer keeps its recorded amount.
+    The recorder can differ from both parties. Correcting an expense can change
+    their balances while the transfer keeps its recorded amount.
     """
 
     sender: Member
     recipient: Member
     amount: Money
-    day: str
+    day: CalendarDate
+    """The calendar day the money changed hands."""
+
     recording: Recording
 
 
@@ -45,37 +48,43 @@ class PaymentFacts:
 class ExpenseFacts:
     """One expense's current charge, contributions, and allocated shares.
 
-    paid_by gives the exact amount each payer covered. shares gives the amount each
-    participant is responsible for. split preserves the agreement used to calculate
-    those shares. definition_id identifies the effective definition of a named split
-    and is None for a one-off.
+    The split determines the shares. Both the payer contributions and the
+    allocated shares add up to the charge.
     """
 
     charge: Money
-    day: str
+    day: CalendarDate
     paid_by: AmountsByMember
+    """The amount each payer paid the merchant."""
+
     split: SplitAgreement
-    definition_id: str | None
+    definition_id: DefinitionId | None
+    """ID of the dated definition used for this expense, or None for a one-off split."""
+
     shares: AmountsByMember
+    """The amount each participant is responsible for."""
 
 
 @dataclass(frozen=True)
 class Snapshot:
     """The state of one group at one point in a run. Later steps preserve this snapshot.
 
-    balances includes every member. Positive means money to collect, negative means
-    money owed, and zero means settled. Expense and payment IDs are local to this group.
-    history lists its accepted edits in order. suggestions describes the settlement
-    plan at this point in time.
+    Expense and payment IDs are local to this group. Settlement suggestions
+    use the balances at this point in the run.
     """
 
     name: str
     balances: AmountsByMember
+    """Every member's balance. Positive means they can collect, negative means they owe,
+    and zero means they are settled in this group.
+    """
+
     definitions: tuple[DefineTerms, ...]
     expenses: frozendict[str, ExpenseFacts]
     payments: frozendict[str, PaymentFacts]
     suggestions: tuple[Transfer, ...]
     history: tuple[RecordedAction, ...]
+    """All edits accepted by this group, in acceptance order."""
 
 
 @dataclass(frozen=True)
@@ -111,6 +120,7 @@ type Fact = (
     Money
     | Member
     | Recording
+    | CalendarDate
     | int
     | str
     | None
@@ -142,18 +152,17 @@ class Comparison:
 
 @dataclass(frozen=True)
 class Location:
-    """Where an executed step came from.
-
-    story_id identifies the fixture or scenario that supplied the step. number starts
-    at one for each execution of that fixture or scenario. phase tells which kind of
-    declaration was running. group_key holds the local group key, or None for a
-    single unkeyed start.
-    """
+    """Where an executed step came from within a fixture or scenario."""
 
     story_id: str
+    """The ID of the fixture or scenario that supplied this step."""
+
     phase: Literal["fixture", "scenario"]
     number: int
+    """Starts at one for each execution of the fixture or scenario."""
+
     group_key: str | None
+    """The local group key, or None for a single unkeyed start."""
 
 
 @dataclass(frozen=True)

@@ -29,3 +29,7 @@ behavior its own case.
 Use `weights={jo: 2, maya: 1}` to define or correct how a named split divides
 an expense. Use `has_shares({jo: dollars(60), maya: dollars(30)})` to check
 what that agreement assigns each member on a $90 expense.
+
+Use `day("2026-09-29")` for a calendar date and `instant("2026-10-01 17:00Z")`
+for a recording time. Include the offset. Give the two values local names when
+the difference between the event date and the recording time matters to the story.

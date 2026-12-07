@@ -1,11 +1,15 @@
+"""Opposite debts in two Circles stay separate as members pay down each balance."""
+
 from casebook import (
     Steps,
     circle,
+    day,
     dollars,
     equal_shares,
     expect,
     group,
     in_group,
+    instant,
     named_split,
     scenario,
 )
@@ -27,40 +31,40 @@ def case_opposite_debts_settle_separately() -> Steps:
     utilities = named_split("utilities")
     yield home(
         utilities.definition("september")
-        .starts_on("2026-09-01", weights=equal_shares(maya, jo))
-        .recorded_by(maya, at="2026-09-01T09:00:00Z")
+        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .recorded_by(maya, at=instant("2026-09-01 09:00Z"))
     )
     yield home(
-        maya.pays_for("electricity", dollars(80), on="2026-09-10", split=utilities).recorded_by(
-            maya, at="2026-09-10T18:00:00Z"
-        )
+        maya.pays_for(
+            "electricity", dollars(80), on=day("2026-09-10"), split=utilities
+        ).recorded_by(maya, at=instant("2026-09-10 18:00Z"))
     )
     yield home(expect(jo).owes(dollars(40)))
 
     supplies = named_split("supplies")
     yield studio(
         supplies.definition("september")
-        .starts_on("2026-09-01", weights=equal_shares(maya, jo))
-        .recorded_by(jo, at="2026-09-01T10:00:00Z")
+        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .recorded_by(jo, at=instant("2026-09-01 10:00Z"))
     )
     yield studio(
-        jo.pays_for("paint", dollars(80), on="2026-09-11", split=supplies).recorded_by(
-            jo, at="2026-09-11T18:00:00Z"
+        jo.pays_for("paint", dollars(80), on=day("2026-09-11"), split=supplies).recorded_by(
+            jo, at=instant("2026-09-11 18:00Z")
         )
     )
     yield studio(expect(maya).owes(dollars(40)))
 
     yield home(
-        jo.pays(maya, dollars(40), on="2026-09-12", id="utilities-payment").recorded_by(
-            jo, at="2026-09-12T12:00:00Z"
+        jo.pays(maya, dollars(40), on=day("2026-09-12"), id="utilities-payment").recorded_by(
+            jo, at=instant("2026-09-12 12:00Z")
         )
     )
     yield home(expect(group).everyone_is_settled())
     yield studio(expect(maya).owes(dollars(40)))
 
     yield studio(
-        maya.pays(jo, dollars(10), on="2026-09-13", id="supplies-payment").recorded_by(
-            maya, at="2026-09-13T12:00:00Z"
+        maya.pays(jo, dollars(10), on=day("2026-09-13"), id="supplies-payment").recorded_by(
+            maya, at=instant("2026-09-13 12:00Z")
         )
     )
     yield studio(expect(maya).owes(dollars(30)))

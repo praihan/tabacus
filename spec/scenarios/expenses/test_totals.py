@@ -1,11 +1,15 @@
+"""An expense can cost zero cents. A negative charge is rejected before it enters history."""
+
 from casebook import (
     Steps,
     cents,
     circle,
+    day,
     dollars,
     expect,
     expense,
     group,
+    instant,
     named_split,
     scenario,
 )
@@ -16,16 +20,16 @@ free_expense = expense("free-rent")
 
 @scenario(id="expenses.zero_cost", start=circle("Home", members=(maya, jo)))
 def case_zero_cost() -> Steps:
-    """A zero-cost bill gives each participant a zero share"""
+    """A zero-cost expense gives each participant a zero share."""
     rent = named_split("rent")
     yield (
         rent.definition("rent-september")
-        .starts_on("2026-09-01", weights={maya: 3, jo: 2})
-        .recorded_by(maya, at="2026-09-01T16:00:00Z")
+        .starts_on(day("2026-09-01"), weights={maya: 3, jo: 2})
+        .recorded_by(maya, at=instant("2026-09-01 16:00Z"))
     )
 
-    yield maya.pays_for(free_expense.id, cents(0), on="2026-09-01", split=rent).recorded_by(
-        maya, at="2026-09-01T18:00:00Z"
+    yield maya.pays_for(free_expense.id, cents(0), on=day("2026-09-01"), split=rent).recorded_by(
+        maya, at=instant("2026-09-01 18:00Z")
     )
 
     yield expect(free_expense).has_shares({maya: cents(0), jo: cents(0)})
@@ -42,14 +46,14 @@ def case_negative_charge() -> Steps:
     rent_split = named_split("rent")
     agreement = (
         rent_split.definition("rent-september")
-        .starts_on("2026-09-01", weights={maya: 3, jo: 2})
-        .recorded_by(maya, at="2026-09-01T16:00:00Z")
+        .starts_on(day("2026-09-01"), weights={maya: 3, jo: 2})
+        .recorded_by(maya, at=instant("2026-09-01 16:00Z"))
     )
     yield agreement
 
     yield expect(group).rejects(
-        maya.pays_for("negative", dollars(-1), on="2026-09-01", split=rent_split).recorded_by(
-            maya, at="2026-09-01T18:00:00Z"
+        maya.pays_for("negative", dollars(-1), on=day("2026-09-01"), split=rent_split).recorded_by(
+            maya, at=instant("2026-09-01 18:00Z")
         ),
         because="An expense amount must be a nonnegative number of whole cents.",
     )

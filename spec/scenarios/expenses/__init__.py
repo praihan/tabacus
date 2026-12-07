@@ -1,1 +1,1 @@
-"""Bill totals, participants, and rounded shares."""
+"""Expense totals, participants, and rounded shares."""

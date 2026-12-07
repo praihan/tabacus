@@ -1,20 +1,19 @@
 """Read expected and actual values for a check at a single snapshot."""
 
-from datetime import date
 from typing import assert_never
 
 from ..declaration import steps as s
 from ..declaration.amounts import cents
 from ..results import Comparison, Missing, Recording
-from .tabacus import Ledger, canonical_instant
+from .tabacus import Ledger
 
 
 def observe(ledger: Ledger, check: s.Check) -> Comparison:
     """Read a value check against the ledger's current snapshot and return both sides of
     the comparison.
 
-    A missing subject appears as Missing in the actual value. Expected edits and
-    recording instants are normalized before comparison. Reading the check preserves
+    A missing subject appears as Missing in the actual value. Expected edits are
+    normalized before comparison. Reading the check preserves
     the ledger.
     """
     state = ledger.snapshot
@@ -45,7 +44,7 @@ def observe(ledger: Ledger, check: s.Check) -> Comparison:
         case s.PaymentDate(payment, day):
             entry = state.payments.get(payment.id)
             return Comparison(
-                date.fromisoformat(day).isoformat(),
+                day,
                 Missing(payment.id) if entry is None else entry.day,
             )
         case s.PaymentRecorder(payment, member, at):
@@ -55,7 +54,7 @@ def observe(ledger: Ledger, check: s.Check) -> Comparison:
                     member, Missing(payment.id) if entry is None else entry.recording.member
                 )
             return Comparison(
-                Recording(member, canonical_instant(at)),
+                Recording(member, at),
                 Missing(payment.id) if entry is None else entry.recording,
             )
         case _:

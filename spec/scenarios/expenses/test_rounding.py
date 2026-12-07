@@ -1,10 +1,14 @@
+"""Give leftover cents to the largest fractional remainders. Lower member IDs break ties."""
+
 from casebook import (
     Steps,
     cents,
     circle,
+    day,
     equal_shares,
     expect,
     expense,
+    instant,
     member,
     named_split,
     scenario,
@@ -28,12 +32,12 @@ def case_one_cent_split() -> Steps:
     """Jo pays one cent and Maya's lower ID gives her the entire share"""
     yield (
         halves.definition("equal")
-        .starts_on("2026-09-01", weights=equal_shares(jo, maya))
-        .recorded_by(jo, at="2026-09-01T16:00:00Z")
+        .starts_on(day("2026-09-01"), weights=equal_shares(jo, maya))
+        .recorded_by(jo, at=instant("2026-09-01 16:00Z"))
     )
-    yield jo.pays_for(one_cent_expense.id, cents(1), on="2026-09-01", split=halves).recorded_by(
-        jo, at="2026-09-01T17:00:00Z"
-    )
+    yield jo.pays_for(
+        one_cent_expense.id, cents(1), on=day("2026-09-01"), split=halves
+    ).recorded_by(jo, at=instant("2026-09-01 17:00Z"))
 
     yield expect(one_cent_expense).has_shares({maya: cents(1), jo: cents(0)})
     yield expect(maya).owes(cents(1))
@@ -45,12 +49,12 @@ def case_rounding_tie_and_nonparticipant_payer() -> Steps:
     """Lee covers $10.01 for Bo and Ana, and Ana's lower ID gets the odd cent"""
     yield (
         paint.definition("may")
-        .starts_on("2026-05-01", weights=equal_shares(bo, ana))
-        .recorded_by(bo, at="2026-05-01T10:00:00Z")
+        .starts_on(day("2026-05-01"), weights=equal_shares(bo, ana))
+        .recorded_by(bo, at=instant("2026-05-01 10:00Z"))
     )
-    yield lee.pays_for(paint_expense.id, cents(1_001), on="2026-05-01", split=paint).recorded_by(
-        lee, at="2026-05-01T11:00:00Z"
-    )
+    yield lee.pays_for(
+        paint_expense.id, cents(1_001), on=day("2026-05-01"), split=paint
+    ).recorded_by(lee, at=instant("2026-05-01 11:00Z"))
 
     yield expect(paint_expense).has_shares({ana: cents(501), bo: cents(500)})
     yield expect(ana).owes(cents(501))
@@ -63,11 +67,11 @@ def case_largest_remainder_first() -> Steps:
     """Bo gets the last cent for a larger remainder even though Ana has the lower ID"""
     yield (
         paint.definition("june")
-        .starts_on("2026-06-01", weights={ana: 1, bo: 2})
-        .recorded_by(bo, at="2026-06-01T10:00:00Z")
+        .starts_on(day("2026-06-01"), weights={ana: 1, bo: 2})
+        .recorded_by(bo, at=instant("2026-06-01 10:00Z"))
     )
-    yield lee.pays_for(paint_expense.id, cents(100), on="2026-06-01", split=paint).recorded_by(
-        lee, at="2026-06-01T11:00:00Z"
+    yield lee.pays_for(paint_expense.id, cents(100), on=day("2026-06-01"), split=paint).recorded_by(
+        lee, at=instant("2026-06-01 11:00Z")
     )
 
     yield expect(paint_expense).has_shares({ana: cents(33), bo: cents(67)})

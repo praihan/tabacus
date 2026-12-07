@@ -1,11 +1,15 @@
+"""A Circle starts settled. Only its members can add entries to its ledger."""
+
 from casebook import (
     Steps,
     cents,
     circle,
+    day,
     dollars,
     expect,
     group,
     in_group,
+    instant,
     member,
     scenario,
 )
@@ -13,7 +17,7 @@ from casebook import (
 sol, uma, guest = member("Sol", id=1), member("Uma", id=2), member("Guest", id=99)
 garden = circle("Garden", members=(sol, uma))
 kitchen = circle("Kitchen", members=(sol, uma))
-advance = sol.pays(uma, dollars(4), on="2026-05-01", id="seeds")
+advance = sol.pays(uma, dollars(4), on=day("2026-05-01"), id="seeds")
 
 
 @scenario(id="groups.new_circle", start=garden)
@@ -34,8 +38,8 @@ def case_payment_stays_in_its_circle() -> Steps:
     kitchen = in_group("kitchen")
 
     yield garden(
-        sol.pays(uma, dollars(4), on="2026-05-01", id="seeds").recorded_by(
-            uma, at="2026-05-01T13:00:00Z"
+        sol.pays(uma, dollars(4), on=day("2026-05-01"), id="seeds").recorded_by(
+            uma, at=instant("2026-05-01 13:00Z")
         )
     )
 
@@ -49,7 +53,7 @@ def case_payment_stays_in_its_circle() -> Steps:
 def case_outsider_cannot_record() -> Steps:
     """Only a member of Garden can record its payment"""
     yield expect(group).rejects(
-        advance.recorded_by(guest, at="2026-05-01T13:00:00Z"),
+        advance.recorded_by(guest, at=instant("2026-05-01 13:00Z")),
         because="The editor must belong to the circle.",
     )
 

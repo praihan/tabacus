@@ -7,16 +7,16 @@ of several expenses.
 from dataclasses import dataclass
 
 from ._amounts import PositiveCents
-from ._dates import CalendarDate
 from ._errors import RuleViolation
-from ._ids import MemberId, PaymentId
+from .dates import CalendarDate
+from .ids import MemberId, PaymentId
 
 
 @dataclass(frozen=True)
 class RecordPayment:
     """Record how much of a transfer between distinct members counts toward this Circle.
 
-    date is the day the money changed hands. Any Circle member can record it.
+    Any Circle member can record the payment.
     The positive amount increases the sender's balance and decreases the recipient's
     balance by the same number of cents. The actual transfer can differ from a
     suggestion. Later corrections to expenses or splits preserve the payment.
@@ -27,9 +27,12 @@ class RecordPayment:
 
     payment_id: PaymentId
     date: CalendarDate
+    """The calendar day the money changed hands."""
+
     sender: MemberId
     recipient: MemberId
     amount_cents: PositiveCents
+    """The portion of the transfer the members intend to count toward this Circle."""
 
     def __post_init__(self) -> None:
         if self.sender == self.recipient:

@@ -2,7 +2,6 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
 from functools import cached_property
 from typing import assert_never
 
@@ -11,31 +10,6 @@ import tabacus_rules as model
 from ..declaration import vocabulary as v
 from ..declaration.amounts import cents
 from ..results import ExpenseFacts, PaymentFacts, Recording, Rejected, Snapshot
-
-
-def _day(value: str) -> model.CalendarDate:
-    return model.CalendarDate(date.fromisoformat(value))
-
-
-def _instant(value: str) -> model.Instant:
-    return model.Instant(datetime.fromisoformat(value))
-
-
-def _utc(instant: model.Instant) -> str:
-    return instant.value.isoformat().replace("+00:00", "Z")
-
-
-def canonical_instant(value: str) -> str:
-    """Return the supplied recording instant in UTC using the Z suffix.
-
-    Supply an ISO timestamp with a time-zone offset. A timestamp with no offset
-    raises a rule violation. Malformed timestamp text raises ValueError.
-
-    >>> from casebook.execution.tabacus import canonical_instant
-    >>> canonical_instant("2026-09-13T01:00:00-08:00")
-    '2026-09-13T09:00:00Z'
-    """
-    return _utc(_instant(value))
 
 
 def _weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
@@ -56,30 +30,28 @@ def _change(action: v.Action) -> model.Change:
         case v.Pay():
             return model.RecordPayment(
                 model.PaymentId(action.id),
-                _day(action.on),
+                action.on,
                 model.MemberId(action.sender.id),
                 model.MemberId(action.recipient.id),
                 model.PositiveCents(action.amount.cents),
             )
         case v.DefineTerms():
             return model.DefineSplit(
-                model.SplitId(action.definition.split_id),
-                model.DefinitionId(action.definition.id),
-                _day(action.on),
+                action.definition.split_id,
+                action.definition.id,
+                action.on,
                 _weights(action.weights),
             )
         case v.CorrectTerms():
-            return model.EditSplitDefinition(
-                model.DefinitionId(action.definition_id), _weights(action.weights)
-            )
+            return model.EditSplitDefinition(action.definition_id, _weights(action.weights))
         case v.Charge():
             split = action.split
             return model.AddExpense(
                 model.ExpenseId(action.expense.id),
-                _day(action.on),
+                action.on,
                 model.NonNegativeCents(action.amount.cents),
                 _payers(action.paid_by),
-                split_id=model.SplitId(split.id) if isinstance(split, v.NamedSplit) else None,
+                split_id=split.id if isinstance(split, v.NamedSplit) else None,
                 one_off_shares=None if isinstance(split, v.NamedSplit) else _weights(split),
             )
         case v.CorrectCharge():
@@ -123,7 +95,7 @@ class Ledger:
             successor = self._circle.with_change(
                 _change(action.action),
                 by=model.MemberId(action.recorder.id),
-                recorded_at=_instant(action.at),
+                recorded_at=action.at,
             )
         except model.RuleViolation as error:
             return Rejected(str(error))
@@ -155,7 +127,7 @@ class Ledger:
     def _definition(self, terms: model.DefineSplit) -> v.DefineTerms:
         return v.DefineTerms(
             definition=v.DatedDefinition(split_id=terms.split_id, id=terms.definition_id),
-            on=terms.effective_on.value.isoformat(),
+            on=terms.effective_on,
             weights=self._weights(terms.shares),
         )
 
@@ -167,7 +139,7 @@ class Ledger:
                     self._member(change.sender),
                     self._member(change.recipient),
                     cents(change.amount_cents),
-                    change.date.value.isoformat(),
+                    change.date,
                 )
             case model.DefineSplit():
                 return self._definition(change)
@@ -180,7 +152,7 @@ class Ledger:
                 return v.Charge(
                     v.expense(change.expense_id),
                     cents(change.charge_cents),
-                    change.date.value.isoformat(),
+                    change.date,
                     self._paid_by(change.paid_by),
                     self._split(change),
                 )
@@ -196,13 +168,11 @@ class Ledger:
     def canonical_edit(self, edit: v.RecordedAction) -> v.RecordedAction:
         """Convert an expected action to the representation used by ledger history.
 
-        This puts amounts, split terms, and the recording instant in the same form as
+        This puts amounts and split terms in the same form as
         an accepted edit. The history check compares that value with the actual
         ledger history. The conversion adds no edit to the group.
         """
-        return v.RecordedAction(
-            self._action(_change(edit.action)), edit.recorder, canonical_instant(edit.at)
-        )
+        return v.RecordedAction(self._action(_change(edit.action)), edit.recorder, edit.at)
 
     @cached_property
     def snapshot(self) -> Snapshot:
@@ -213,7 +183,7 @@ class Ledger:
         circle = self._circle
         view = model.explore(circle)
         history = tuple(
-            v.RecordedAction(self._action(e.change), self._member(e.by), _utc(e.recorded_at))
+            v.RecordedAction(self._action(e.change), self._member(e.by), e.recorded_at)
             for e in circle.history
         )
         recorders = {
@@ -224,7 +194,7 @@ class Ledger:
                 sender=self._member(p.sender),
                 recipient=self._member(p.recipient),
                 amount=cents(p.amount_cents),
-                day=p.date.value.isoformat(),
+                day=p.date,
                 recording=recorders[p.payment_id],
             )
             for p in circle.payments
@@ -234,7 +204,7 @@ class Ledger:
             breakdown = view.expenses[expense.expense_id]
             expenses[expense.expense_id] = ExpenseFacts(
                 charge=cents(expense.charge_cents),
-                day=expense.date.value.isoformat(),
+                day=expense.date,
                 paid_by=self._amounts(expense.contributions),
                 split=self._split(expense),
                 definition_id=breakdown.definition_id,

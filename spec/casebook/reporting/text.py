@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 from typing import assert_never
 
+from tabacus_rules.dates import CalendarDate, Instant
+
 from ..declaration import steps as s
 from ..declaration import vocabulary as v
 from ..declaration.amounts import Money
@@ -35,13 +37,13 @@ def _action(edit: v.RecordedAction) -> str:
     action = edit.action
     match action:
         case v.Pay():
-            detail = f"{action.id}: {action.sender.name} to {action.recipient.name}, {_money(action.amount)} on {action.on}"
+            detail = f"{action.id}: {action.sender.name} to {action.recipient.name}, {_money(action.amount)} on {_value(action.on)}"
         case v.Charge():
             split = (
                 action.split.id if isinstance(action.split, v.NamedSplit) else _value(action.split)
             )
             detail = (
-                f"{action.expense.id}: charge {_money(action.amount)} on {action.on}, "
+                f"{action.expense.id}: charge {_money(action.amount)} on {_value(action.on)}, "
                 f"paid by {_payer_text(action.paid_by)}, split {split}"
             )
         case v.CorrectCharge():
@@ -49,22 +51,26 @@ def _action(edit: v.RecordedAction) -> str:
             if action.paid_by is not None:
                 detail += f", paid by {_payer_text(action.paid_by)}"
         case v.DefineTerms():
-            detail = f"{action.definition.split_id}: define {action.definition.id} from {action.on}, shares {_value(action.weights)}"
+            detail = f"{action.definition.split_id}: define {action.definition.id} from {_value(action.on)}, shares {_value(action.weights)}"
         case v.CorrectTerms():
             detail = f"{action.definition_id}: correct shares to {_value(action.weights)}"
         case _:
             assert_never(action)
-    return f"{detail} (recorder {edit.recorder.name}, {edit.at})"
+    return f"{detail} (recorder {edit.recorder.name}, {_value(edit.at)})"
 
 
 def _value(value: object) -> str:
     match value:
+        case CalendarDate():
+            return value.value.isoformat()
+        case Instant():
+            return value.value.isoformat().replace("+00:00", "Z")
         case Money():
             return _money(value)
         case v.Member():
             return value.name
         case Recording():
-            return f"{value.member.name} at {value.at}"
+            return f"{value.member.name} at {_value(value.at)}"
         case Missing():
             return f"missing {value.subject!r}"
         case v.Transfer():

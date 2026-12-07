@@ -3,6 +3,9 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
+from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.ids import DefinitionId
+
 from .amounts import Money
 from .vocabulary import AmountsByMember, ExpenseRef, Member, Payment, RecordedAction, Transfer
 
@@ -75,7 +78,7 @@ class UsesDefinition:
     """
 
     expense: ExpenseRef
-    definition_id: str
+    definition_id: DefinitionId
 
 
 @dataclass(frozen=True)
@@ -91,7 +94,7 @@ class PaymentDate:
     """Check the calendar date when the referenced payment took place."""
 
     payment: Payment
-    day: str
+    day: CalendarDate
 
 
 @dataclass(frozen=True)
@@ -102,7 +105,7 @@ class PaymentRecorder:
 
     payment: Payment
     member: Member
-    at: str | None
+    at: Instant | None
 
 
 @dataclass(frozen=True)

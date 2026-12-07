@@ -11,9 +11,9 @@ from functools import cache
 
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
-from ._ids import ExpenseId, MemberId
 from .expenses import ExpenseView, _allocate
 from .groups import Circle
+from .ids import ExpenseId, MemberId
 
 
 @dataclass(frozen=True, order=True)
@@ -77,10 +77,6 @@ def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
 class GroupView:
     """The expense breakdowns, member balances, and settlement suggestions for one snapshot.
 
-    expenses is keyed by expense ID. balances_cents includes every Circle member.
-    A positive balance is money to collect, a negative balance is money owed, and
-    zero means settled in this Circle.
-
     suggested_payments contains a plan with the fewest direct payments. For each
     chosen pair, the amount covers the smaller of the remaining debt and credit.
     Among equally short plans, compare the sorted transfers by sender ID, recipient
@@ -90,6 +86,10 @@ class GroupView:
 
     expenses: Mapping[ExpenseId, ExpenseView]
     balances_cents: Mapping[MemberId, int]
+    """Every member's balance. Positive means they can collect, negative means they owe,
+    and zero means they are settled in this Circle.
+    """
+
     suggested_payments: tuple[Transfer, ...]
 
     def __post_init__(self) -> None:

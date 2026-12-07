@@ -1,4 +1,6 @@
-from casebook import Steps, cents, circle, dollars, expect, group, scenario
+"""Payments require a positive amount and two distinct members. Rejected payments leave no edit."""
+
+from casebook import Steps, cents, circle, day, dollars, expect, group, instant, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 home = circle("Home", members=(maya, jo))
@@ -8,8 +10,8 @@ home = circle("Home", members=(maya, jo))
 def case_self_payment() -> Steps:
     """Recording a payment to yourself is rejected"""
     yield expect(group).rejects(
-        maya.pays(maya, dollars(1), on="2026-09-01", id="self").recorded_by(
-            maya, at="2026-09-01T12:00:00Z"
+        maya.pays(maya, dollars(1), on=day("2026-09-01"), id="self").recorded_by(
+            maya, at=instant("2026-09-01 12:00Z")
         ),
         because="A payment needs two distinct members.",
     )
@@ -21,15 +23,15 @@ def case_self_payment() -> Steps:
 def case_nonpositive_payment() -> Steps:
     """Both zero and negative payments are rejected"""
     yield expect(group).rejects(
-        jo.pays(maya, cents(0), on="2026-09-01", id="zero").recorded_by(
-            jo, at="2026-09-01T12:00:00Z"
+        jo.pays(maya, cents(0), on=day("2026-09-01"), id="zero").recorded_by(
+            jo, at=instant("2026-09-01 12:00Z")
         ),
         because="A payment amount must be a positive number of whole cents.",
     )
 
     yield expect(group).rejects(
-        jo.pays(maya, cents(-1), on="2026-09-01", id="negative").recorded_by(
-            jo, at="2026-09-01T12:01:00Z"
+        jo.pays(maya, cents(-1), on=day("2026-09-01"), id="negative").recorded_by(
+            jo, at=instant("2026-09-01 12:01Z")
         ),
         because="A payment amount must be a positive number of whole cents.",
     )

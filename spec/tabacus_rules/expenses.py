@@ -8,9 +8,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from ._amounts import NonNegativeCents
-from ._dates import CalendarDate
 from ._errors import RuleViolation
-from ._ids import DefinitionId, ExpenseId, MemberId, SplitId
+from .dates import CalendarDate
+from .ids import DefinitionId, ExpenseId, MemberId, SplitId
 from .splits import DefineSplit, SplitWeights, _definition_for
 
 type ExpensePayers = MemberId | Mapping[MemberId, NonNegativeCents]
@@ -152,16 +152,17 @@ def _allocate(cents: NonNegativeCents, weights: SplitWeights) -> dict[MemberId, 
 
 @dataclass(frozen=True)
 class ExpenseView:
-    """One expense's shares as calculated by explore for this snapshot.
+    """One expense's allocated shares in this snapshot.
 
-    definition_id identifies the dated definition used, or is None for a one-off
-    split. shares_cents includes every participant, even one whose share rounds
-    to zero. Shares add up to the charge. Payments between members leave this
-    breakdown intact.
+    The shares add up to the expense charge. Payments between members
+    leave this breakdown intact.
     """
 
     definition_id: DefinitionId | None
+    """ID of the dated definition that supplied the weights, or None for a one-off split."""
+
     shares_cents: Mapping[MemberId, int]
+    """Includes every participant, even one whose share rounds to zero."""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shares_cents", frozendict(self.shares_cents))

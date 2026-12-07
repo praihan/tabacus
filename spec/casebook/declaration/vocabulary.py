@@ -3,6 +3,9 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
+from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.ids import DefinitionId, SplitId
+
 from .amounts import Money
 
 
@@ -17,7 +20,7 @@ class Member:
     id: int
     name: str = field(compare=False)
 
-    def pays(self, recipient: Member, amount: Money, *, on: str, id: str) -> Draft:
+    def pays(self, recipient: Member, amount: Money, *, on: CalendarDate, id: str) -> Draft:
         """Describe money this member sent to another member in the selected group.
 
         on is the day the payment took place. Add the recorder and the time of entry
@@ -25,7 +28,7 @@ class Member:
         """
         return Draft(Pay(id, self, recipient, amount, on))
 
-    def pays_for(self, id: str, amount: Money, *, on: str, split: ExpenseSplit) -> Draft:
+    def pays_for(self, id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit) -> Draft:
         """Describe an expense this member paid in full. The supplied split
         determines who shares the cost.
         """
@@ -117,20 +120,20 @@ class NamedSplit:
     which dated definition supplies its weights.
     """
 
-    id: str
+    id: SplitId
 
     def definition(self, id: str) -> DatedDefinition:
         """Refer to one dated definition of this split by its own ID. Use starts_on() to
         enter its terms or correct_to() to edit them.
         """
-        return DatedDefinition(split_id=self.id, id=id)
+        return DatedDefinition(split_id=self.id, id=DefinitionId(id))
 
 
 def named_split(id: str) -> NamedSplit:
     """Refer to a named split by ID in the selected group. Its dated definitions can be
     shared by multiple expenses.
     """
-    return NamedSplit(id)
+    return NamedSplit(id=SplitId(id))
 
 
 @dataclass(frozen=True)
@@ -139,10 +142,10 @@ class DatedDefinition:
     identifies the terms a correction will revise.
     """
 
-    split_id: str
-    id: str
+    split_id: SplitId
+    id: DefinitionId
 
-    def starts_on(self, day: str, *, weights: Mapping[Member, int]) -> Draft:
+    def starts_on(self, day: CalendarDate, *, weights: Mapping[Member, int]) -> Draft:
         """Describe the terms that take effect at the start of day. The supplied mapping
         gives the complete set of participants and their relative weights.
         """
@@ -185,7 +188,7 @@ class ExpenseRef:
     id: str
 
     def charge(
-        self, amount: Money, *, on: str, paid_by: ExpensePayers, split: ExpenseSplit
+        self, amount: Money, *, on: CalendarDate, paid_by: ExpensePayers, split: ExpenseSplit
     ) -> Draft:
         """Describe a new expense. paid_by gives the money paid to the merchant.
         split gives the agreement for sharing the expense.
@@ -216,7 +219,7 @@ def expense(id: str) -> ExpenseRef:
 
 
 def add_expense(
-    id: str, amount: Money, *, on: str, split: ExpenseSplit, paid_by: ExpensePayers
+    id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit, paid_by: ExpensePayers
 ) -> Draft:
     """Describe a new expense by ID, date, payers, and split. This is the function
     form of expense(id).charge(...).
@@ -250,7 +253,7 @@ class Pay:
     sender: Member
     recipient: Member
     amount: Money
-    on: str
+    on: CalendarDate
 
 
 @dataclass(frozen=True)
@@ -260,7 +263,7 @@ class DefineTerms:
     """
 
     definition: DatedDefinition
-    on: str
+    on: CalendarDate
     weights: ShareWeights
 
 
@@ -270,7 +273,7 @@ class CorrectTerms:
     ID and effective date.
     """
 
-    definition_id: str
+    definition_id: DefinitionId
     weights: ShareWeights
 
 
@@ -282,7 +285,7 @@ class Charge:
 
     expense: ExpenseRef
     amount: Money
-    on: str
+    on: CalendarDate
     paid_by: Payers
     split: SplitAgreement
 
@@ -315,7 +318,7 @@ class RecordedAction:
 
     action: Action
     recorder: Member
-    at: str
+    at: Instant
 
 
 @dataclass(frozen=True)
@@ -326,20 +329,20 @@ class Draft:
 
     action: Action
 
-    def recorded_by(self, editor: Member, *, at: str) -> RecordedAction:
+    def recorded_by(self, editor: Member, *, at: Instant) -> RecordedAction:
         """Name the member who entered this action and when they recorded it.
 
         Jo pays Maya on Saturday. Maya records the payment on Sunday.
 
-        >>> from casebook import dollars, member
+        >>> from casebook import day, dollars, instant, member
         >>> jo = member("Jo", id=1)
         >>> maya = member("Maya", id=2)
-        >>> payment = jo.pays(maya, dollars(10), on="2026-09-12", id="lunch")
-        >>> entry = payment.recorded_by(maya, at="2026-09-13T09:00:00Z")
+        >>> payment = jo.pays(maya, dollars(10), on=day("2026-09-12"), id="lunch")
+        >>> entry = payment.recorded_by(maya, at=instant("2026-09-13 09:00Z"))
         >>> entry.recorder == maya
         True
 
-        Supply an ISO timestamp with a time zone. The runner attempts the action when
+        Supply the recording instant. The runner attempts the action when
         the story yields it.
         """
         return RecordedAction(self.action, editor, at)

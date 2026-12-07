@@ -1,10 +1,17 @@
+"""Correcting a dated split recalculates shares only for expenses that use that definition.
+
+Recorded payments keep their amounts, even when a correction reopens a settled balance.
+"""
+
 from casebook import (
     Steps,
+    day,
     dollars,
     equal_shares,
     expect,
     expense,
     group,
+    instant,
     member,
     scenario,
     transfer,
@@ -26,11 +33,11 @@ def case_correct_settled_rent() -> Steps:
     yield expect(maya).is_settled()
     yield expect(group).suggests()
     yield expect(september_expense).has_shares({maya: dollars(600), jo: dollars(400)})
-    yield expect(rent_payment).was_paid_on("2026-09-29")
-    yield expect(rent_payment).was_recorded_by(jo, at="2026-10-01T17:00:00Z")
+    yield expect(rent_payment).was_paid_on(day("2026-09-29"))
+    yield expect(rent_payment).was_recorded_by(jo, at=instant("2026-10-01 17:00Z"))
 
     yield september_rent_terms.correct_to(weights=equal_shares(maya, jo)).recorded_by(
-        maya, at="2026-11-03T18:15:00Z"
+        maya, at=instant("2026-11-03 18:15Z")
     )
 
     yield expect(jo).owes(dollars(100))
@@ -51,18 +58,18 @@ def case_correction_stops_at_next_definition() -> Steps:
     yield expect(rent_payment).has_amount(dollars(400))
     yield expect(jo).is_settled()
 
-    yield october_terms.starts_on("2026-10-01", weights={maya: 1, jo: 3}).recorded_by(
-        jo, at="2026-10-01T18:00:00Z"
+    yield october_terms.starts_on(day("2026-10-01"), weights={maya: 1, jo: 3}).recorded_by(
+        jo, at=instant("2026-10-01 18:00Z")
     )
     yield maya.pays_for(
-        october_expense.id, dollars(1_000), on="2026-10-01", split=rent
-    ).recorded_by(maya, at="2026-10-01T19:00:00Z")
+        october_expense.id, dollars(1_000), on=day("2026-10-01"), split=rent
+    ).recorded_by(maya, at=instant("2026-10-01 19:00Z"))
 
     yield expect(october_expense).has_shares({maya: dollars(250), jo: dollars(750)})
     yield expect(jo).owes(dollars(750))
 
     yield september_rent_terms.correct_to(weights=equal_shares(maya, jo)).recorded_by(
-        maya, at="2026-11-03T18:15:00Z"
+        maya, at=instant("2026-11-03 18:15Z")
     )
 
     yield expect(october_expense).uses_definition(october_terms)
@@ -76,7 +83,7 @@ guest = member("Guest", id=99)
 
 @scenario(id="splits.rejected_edit_preserves_settlement", start=settled_september_rent)
 def case_rejected_edit_preserves_settlement() -> Steps:
-    """A rejected outsider edit preserves the rent agreement, bill, and Jo's payment."""
+    """Trying to add a nonmember leaves the rent agreement, expense, and Jo's payment intact."""
     yield expect(group).has_edit_count(3)
     yield expect(september_expense).has_shares({maya: dollars(600), jo: dollars(400)})
     yield expect(rent_payment).has_amount(dollars(400))
@@ -84,7 +91,7 @@ def case_rejected_edit_preserves_settlement() -> Steps:
 
     yield expect(group).rejects(
         september_rent_terms.correct_to(weights=equal_shares(maya, guest)).recorded_by(
-            maya, at="2026-11-03T18:15:00Z"
+            maya, at=instant("2026-11-03 18:15Z")
         ),
         because="Every split participant must belong to the circle.",
     )

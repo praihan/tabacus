@@ -1,6 +1,16 @@
 """Maya and Jo share electricity at Home and paint at the Studio."""
 
-from casebook import Fixture, circle, dollars, equal_shares, member, named_split, payment
+from casebook import (
+    Fixture,
+    circle,
+    day,
+    dollars,
+    equal_shares,
+    instant,
+    member,
+    named_split,
+    payment,
+)
 
 maya, jo = member("Maya", id=1), member("Jo", id=2)
 
@@ -12,18 +22,18 @@ home_utilities_due = Fixture(
     start=home,
     steps=(
         utilities.definition("september")
-        .starts_on("2026-09-01", weights=equal_shares(maya, jo))
-        .recorded_by(maya, at="2026-09-01T09:00:00Z"),
-        maya.pays_for("electricity", dollars(80), on="2026-09-10", split=utilities).recorded_by(
-            maya, at="2026-09-10T18:00:00Z"
-        ),
+        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .recorded_by(maya, at=instant("2026-09-01 09:00Z")),
+        maya.pays_for(
+            "electricity", dollars(80), on=day("2026-09-10"), split=utilities
+        ).recorded_by(maya, at=instant("2026-09-10 18:00Z")),
     ),
 )
 
 utilities_payment = payment("utilities")
-pay_utilities = jo.pays(maya, dollars(40), on="2026-09-12", id=utilities_payment.id).recorded_by(
-    jo, at="2026-09-12T12:00:00Z"
-)
+pay_utilities = jo.pays(
+    maya, dollars(40), on=day("2026-09-12"), id=utilities_payment.id
+).recorded_by(jo, at=instant("2026-09-12 12:00Z"))
 home_utilities_settled = Fixture(
     id="home.utilities_settled",
     title="Jo pays Maya her $40 share of electricity",
@@ -39,10 +49,10 @@ studio_supplies_due = Fixture(
     start=studio,
     steps=(
         supplies.definition("september")
-        .starts_on("2026-09-01", weights=equal_shares(maya, jo))
-        .recorded_by(jo, at="2026-09-01T10:00:00Z"),
-        jo.pays_for("paint", dollars(80), on="2026-09-11", split=supplies).recorded_by(
-            jo, at="2026-09-11T18:00:00Z"
+        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .recorded_by(jo, at=instant("2026-09-01 10:00Z")),
+        jo.pays_for("paint", dollars(80), on=day("2026-09-11"), split=supplies).recorded_by(
+            jo, at=instant("2026-09-11 18:00Z")
         ),
     ),
 )

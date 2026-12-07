@@ -1,6 +1,6 @@
 """Maya covers September's $1,000 rent. Maya's share is 60% and Jo's is 40%."""
 
-from casebook import Fixture, circle, dollars, expense, named_split, payment
+from casebook import Fixture, circle, day, dollars, expense, instant, named_split, payment
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 rent = named_split("rent")
@@ -11,8 +11,8 @@ september_rent_agreed = Fixture(
     title="Maya and Jo share rent three shares to two from September 1",
     start=circle("Home", members=(maya, jo)),
     steps=(
-        september_rent_terms.starts_on("2026-09-01", weights={maya: 3, jo: 2}).recorded_by(
-            maya, at="2026-09-01T16:00:00Z"
+        september_rent_terms.starts_on(day("2026-09-01"), weights={maya: 3, jo: 2}).recorded_by(
+            maya, at=instant("2026-09-01 16:00Z")
         ),
     ),
 )
@@ -24,17 +24,17 @@ september_rent_due = Fixture(
     start=september_rent_agreed,
     steps=(
         maya.pays_for(
-            september_expense.id, dollars(1_000), on="2026-09-28", split=rent
-        ).recorded_by(maya, at="2026-09-28T18:00:00Z"),
+            september_expense.id, dollars(1_000), on=day("2026-09-28"), split=rent
+        ).recorded_by(maya, at=instant("2026-09-28 18:00Z")),
     ),
 )
 
 rent_payment = payment("jo-paid-september-rent")
-jo_pays_rent = jo.pays(maya, dollars(400), on="2026-09-29", id=rent_payment.id)
+jo_pays_rent = jo.pays(maya, dollars(400), on=day("2026-09-29"), id=rent_payment.id)
 
 settled_september_rent = Fixture(
     id="rent.september_settled",
     title="Jo paid her $400 share and recorded it on October 1",
     start=september_rent_due,
-    steps=(jo_pays_rent.recorded_by(jo, at="2026-10-01T17:00:00Z"),),
+    steps=(jo_pays_rent.recorded_by(jo, at=instant("2026-10-01 17:00Z")),),
 )

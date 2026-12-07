@@ -17,12 +17,12 @@ expenses, payments, and balances modules explain the corresponding rules.
 """
 
 from ._amounts import NonNegativeCents, PositiveCents
-from ._dates import CalendarDate, Instant
 from ._errors import RuleViolation
-from ._ids import DefinitionId, ExpenseId, MemberId, PaymentId, SplitId
 from .balances import GroupView, Transfer, explore
+from .dates import CalendarDate, Instant
 from .expenses import AddExpense, EditExpenseCharge, ExpensePayers, ExpenseView
 from .groups import Change, Circle, Edit
+from .ids import DefinitionId, ExpenseId, MemberId, PaymentId, SplitId
 from .payments import RecordPayment
 from .splits import DefineSplit, EditSplitDefinition, ShareWeight, SplitWeights
 

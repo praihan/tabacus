@@ -9,10 +9,10 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import assert_never
 
-from ._dates import Instant
 from ._errors import RuleViolation
-from ._ids import MemberId
+from .dates import Instant
 from .expenses import AddExpense, EditExpenseCharge
+from .ids import MemberId
 from .payments import RecordPayment
 from .splits import DefineSplit, EditSplitDefinition
 

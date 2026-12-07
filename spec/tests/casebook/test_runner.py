@@ -7,18 +7,20 @@ from casebook import (
     Steps,
     cents,
     circle,
+    day,
     dollars,
     equal_shares,
     expect,
     expense,
     group,
+    instant,
     member,
     scenario,
 )
 from casebook.declaration.steps import Check
 from casebook.execution import run
 from casebook.reporting import render_failure
-from casebook.results import Accepted, Comparison, Missing, Rejected
+from casebook.results import Accepted, Comparison, Missing, Recording, Rejected
 
 from .home_and_studio import (
     home_utilities_due,
@@ -39,7 +41,7 @@ def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> No
 
         Jo starts with $40 due.
 
-        Her payment settles the bill.
+        Her payment settles her balance.
         """
         starts.append("started")
         yield expect(jo).owes(dollars(40))
@@ -49,7 +51,7 @@ def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> No
     assert pay_utilities_share.title == "Jo pays her share."
     assert (
         pay_utilities_share.description
-        == "Jo starts with $40 due.\n\nHer payment settles the bill."
+        == "Jo starts with $40 due.\n\nHer payment settles her balance."
     )
     assert starts == []
     first = run(pay_utilities_share)
@@ -83,8 +85,8 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
     def invalid_payment() -> Steps:
         """Jo cannot pay herself."""
         yield expect(jo).owes(dollars(40))
-        yield jo.pays(jo, cents(1), on="2026-10-01", id="self").recorded_by(
-            jo, at="2026-10-01T17:00:00Z"
+        yield jo.pays(jo, cents(1), on=day("2026-10-01"), id="self").recorded_by(
+            jo, at=instant("2026-10-01 17:00Z")
         )
 
     result = run(invalid_payment)
@@ -103,7 +105,17 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
             Missing(utilities_payment.id),
         ),
         (home_utilities_settled, expect(utilities_payment).has_amount(dollars(39)), dollars(40)),
+        (
+            home_utilities_settled,
+            expect(utilities_payment).was_paid_on(day("2026-09-13")),
+            day("2026-09-12"),
+        ),
         (home_utilities_settled, expect(utilities_payment).was_recorded_by(maya), jo),
+        (
+            home_utilities_settled,
+            expect(utilities_payment).was_recorded_by(jo, at=instant("2026-09-12 11:59Z")),
+            Recording(jo, instant("2026-09-12 05:00-07:00")),
+        ),
     ],
 )
 def test_payment_observations_report_actual_values(
@@ -122,9 +134,9 @@ def test_payment_observations_report_actual_values(
 
 @pytest.mark.parametrize("valid", [True, False], ids=["unexpected_acceptance", "wrong_reason"])
 def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
-    action = jo.pays(maya if valid else jo, cents(1), on="2026-09-29", id="payment").recorded_by(
-        jo, at="2026-10-01T17:00:00Z"
-    )
+    action = jo.pays(
+        maya if valid else jo, cents(1), on=day("2026-09-29"), id="payment"
+    ).recorded_by(jo, at=instant("2026-10-01 17:00Z"))
 
     @scenario(id="test.rejection", start=home_utilities_due)
     def story() -> Steps:
@@ -142,8 +154,8 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
 
 
 def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
-    zero = jo.pays(maya, cents(0), on="2026-09-29", id="zero").recorded_by(
-        jo, at="2026-10-01T17:00:00Z"
+    zero = jo.pays(maya, cents(0), on=day("2026-09-29"), id="zero").recorded_by(
+        jo, at=instant("2026-10-01 17:00Z")
     )
     bad = Fixture("test.zero", "Invalid setup", home_utilities_due, (zero,))
 
@@ -171,9 +183,9 @@ def test_input_mappings_are_captured_before_execution() -> None:
     split = dict(equal_shares(maya, leo))
     shares = {maya: dollars(40), leo: dollars(40)}
     parking = expense("parking")
-    charge = parking.charge(dollars(80), on="2026-09-12", paid_by=payers, split=split).recorded_by(
-        jo, at="2026-09-12T18:00:00Z"
-    )
+    charge = parking.charge(
+        dollars(80), on=day("2026-09-12"), paid_by=payers, split=split
+    ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
     check = expect(parking).has_shares(shares)
     payers.clear()
     split.clear()

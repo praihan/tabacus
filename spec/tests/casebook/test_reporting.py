@@ -1,8 +1,4 @@
-"""The declaration and rendering APIs also work in a process without the model."""
-
-import subprocess
-import sys
-from pathlib import Path
+"""Reporting renders the observations and snapshots captured in a RunResult."""
 
 import pytest
 
@@ -10,11 +6,13 @@ from casebook import (
     Steps,
     cents,
     circle,
+    day,
     dollars,
     equal_shares,
     expect,
     expense,
     group,
+    instant,
     member,
     scenario,
 )
@@ -38,27 +36,6 @@ def test_render_a_result_without_running_a_story() -> None:
     assert "observed 'Jo owes $0.01'" in trace
 
 
-def test_declaration_and_reporting_have_no_execution_dependency() -> None:
-    script = """
-import sys
-from casebook import cents, circle, expect, group, member
-from casebook.reporting import render_failure
-from scenarios.expenses.test_charge_corrections import case_multiple_payers_must_cover_increase
-jo = member("Jo", id=1)
-maya = member("Maya", id=2)
-start = circle("Home", members=(jo, maya))
-invalid = jo.pays(maya, cents(0), on="2026-09-01", id="zero").recorded_by(jo, at="2026-09-01T12:00:00Z")
-expect(group).rejects(invalid, because="Expected reason")
-assert case_multiple_payers_must_cover_increase.description
-assert "tabacus_rules" not in sys.modules
-assert "casebook.execution" not in sys.modules
-assert "pytest" not in sys.modules
-"""
-    subprocess.run(
-        [sys.executable, "-B", "-c", script], cwd=Path(__file__).resolve().parents[2], check=True
-    )
-
-
 def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
     jo, maya = member("Jo", id=1), member("Maya", id=2)
     parking = expense("parking")
@@ -71,17 +48,17 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
         """
         yield parking.charge(
             dollars(80),
-            on="2026-09-12",
+            on=day("2026-09-12"),
             paid_by={jo: dollars(60), maya: dollars(20)},
             split=equal_shares(jo, maya),
-        ).recorded_by(jo, at="2026-09-12T18:00:00Z")
+        ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
         yield expect(group).rejects(
-            parking.correct_charge(dollars(90)).recorded_by(maya, at="2026-09-13T10:00:00Z"),
+            parking.correct_charge(dollars(90)).recorded_by(maya, at=instant("2026-09-13 10:00Z")),
             because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
         )
         yield parking.correct_charge(
             dollars(90), paid_by={jo: dollars(70), maya: dollars(20)}
-        ).recorded_by(maya, at="2026-09-13T10:05:00Z")
+        ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
         yield expect(maya).owes(dollars(45))
         pytest.fail("The runner resumed after the wrong balance.")
 
@@ -99,6 +76,7 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
     text = render_failure(result)
     assert text.splitlines()[0] == f"{story.id} · {story.title}"
     assert result.description and result.description not in text
+    assert "on 2026-09-12" in text and "recorder Jo, 2026-09-12T18:00:00Z" in text
     assert "rejected as expected" in text and "correct charge to $90.00" in text
     assert "Expected 'Maya owes $45.00', observed 'Maya owes $25.00'." in text
     assert "parking: Maya's share $45.00, paid $20.00." in text
