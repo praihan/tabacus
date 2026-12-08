@@ -75,3 +75,70 @@ def case_no_definition_on_bill_date() -> Steps:
     )
 
     yield expect(group).has_edit_count(1)
+
+
+@scenario(
+    id="splits.late_terms_reprice_only_named_expenses",
+    start=circle("Home", members=(maya, jo)),
+)
+def case_saturday_meals() -> Steps:
+    """Saturday's Meals terms change breakfast. Lunch keeps its one-off agreement."""
+    meals = named_split("meals")
+    november_terms = meals.definition("november")
+    halves = equal_shares(maya, jo)
+    yield november_terms.starts_on(day("2026-11-01"), weights=halves).recorded_by(
+        maya, at=instant("2026-11-01 09:00Z")
+    )
+
+    saturday = day("2026-11-07")
+    noon = instant("2026-11-07 12:00Z")
+    breakfast, lunch = expense("breakfast"), expense("lunch")
+    yield maya.pays_for(breakfast.id, dollars(30), on=saturday, split=meals).recorded_by(
+        maya, at=noon
+    )
+    yield maya.pays_for(lunch.id, dollars(30), on=saturday, split=halves).recorded_by(maya, at=noon)
+    yield expect(breakfast).has_shares({maya: dollars(15), jo: dollars(15)})
+    yield expect(lunch).has_shares({maya: dollars(15), jo: dollars(15)})
+
+    saturday_terms = meals.definition("from-saturday")
+    yield saturday_terms.starts_on(saturday, weights={jo: 1}).recorded_by(
+        jo, at=instant("2026-11-07 18:00Z")
+    )
+    yield expect(breakfast).uses_definition(saturday_terms)
+    yield expect(breakfast).has_shares({jo: dollars(30)})
+    yield expect(lunch).has_shares({maya: dollars(15), jo: dollars(15)})
+    yield expect(jo).owes(dollars(45))
+
+
+@scenario(
+    id="splits.correct_the_existing_start_date",
+    start=circle("Home", members=(maya, jo)),
+)
+def case_one_definition_per_start_date() -> Steps:
+    """Changing Saturday's rent agreement means correcting the definition already there."""
+    saturday = day("2026-11-07")
+    evening = instant("2026-11-07 18:00Z")
+    rent = named_split("rent")
+    original = rent.definition("original")
+    agreed = original.starts_on(saturday, weights={maya: 3, jo: 1}).recorded_by(
+        maya, at=instant("2026-11-07 12:00Z")
+    )
+    yield agreed
+
+    duplicate = rent.definition("another").starts_on(saturday, weights={jo: 1})
+    yield expect(group).rejects(
+        duplicate.recorded_by(jo, at=evening),
+        because="Duplicate split and date in this circle.",
+    )
+    yield expect(group).has_history(agreed)
+
+    corrected = original.correct_to(weights={jo: 1}).recorded_by(jo, at=evening)
+    yield corrected
+    yield expect(group).has_history(agreed, corrected)
+
+    rent_expense = expense("november-rent")
+    yield maya.pays_for(rent_expense.id, dollars(80), on=saturday, split=rent).recorded_by(
+        maya, at=evening
+    )
+    yield expect(rent_expense).uses_definition(original)
+    yield expect(jo).owes(dollars(80))

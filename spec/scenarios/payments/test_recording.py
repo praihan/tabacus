@@ -1,4 +1,4 @@
-"""Any group member can record a payment between its members."""
+"""Any member can record a transfer. Each payment has its own ID in the group."""
 
 from casebook import Steps, circle, day, dollars, expect, group, instant, member, payment, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya
@@ -49,3 +49,27 @@ def case_third_member_records_transfer() -> Steps:
     yield expect(lin).owes(dollars(8))
     yield expect(ari).can_collect(dollars(8))
     yield expect(pat).is_settled()
+
+
+@scenario(id="payments.two_identical_amounts", start=circle("Home", members=(maya, jo)))
+def case_two_twenty_dollar_payments() -> Steps:
+    """Jo sends $20 twice. A retry of the first entry leaves the second $20 due."""
+    saturday = day("2026-11-07")
+    noon = instant("2026-11-07 12:00Z")
+    ticket = maya.pays_for("ticket", dollars(40), on=saturday, split={jo: 1}).recorded_by(
+        maya, at=noon
+    )
+    yield ticket
+
+    first = jo.pays(maya, dollars(20), on=saturday, id="first").recorded_by(jo, at=noon)
+    yield first
+    yield expect(group).rejects(first, because="Duplicate payment ID in this circle.")
+    yield expect(group).has_history(ticket, first)
+    yield expect(jo).owes(dollars(20))
+
+    second = jo.pays(maya, dollars(20), on=saturday, id="second").recorded_by(
+        jo, at=instant("2026-11-07 18:00Z")
+    )
+    yield second
+    yield expect(group).has_history(ticket, first, second)
+    yield expect(group).everyone_is_settled()

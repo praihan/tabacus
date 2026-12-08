@@ -14,7 +14,9 @@ from casebook import (
     group,
     instant,
     member,
+    payment,
     scenario,
+    transfer,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -82,3 +84,62 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     yield expect(maya).owes(dollars(25))
     yield expect(leo).owes(dollars(45))
     yield expect(group).has_history(original, correction)
+
+
+@scenario(id="expenses.lower_charge_after_settlement", start=circle("Home", members=(maya, jo)))
+def case_receipt_was_sixteen() -> Steps:
+    """Correcting a $24 typo to $16 leaves Maya owing Jo $4."""
+    saturday = day("2026-11-07")
+    noon = instant("2026-11-07 12:00Z")
+    lunch = expense("lunch")
+    lunch_payment = payment("lunch-payment")
+    yield maya.pays_for(
+        lunch.id, dollars(24), on=saturday, split=equal_shares(maya, jo)
+    ).recorded_by(maya, at=noon)
+    yield jo.pays(maya, dollars(12), on=saturday, id=lunch_payment.id).recorded_by(jo, at=noon)
+    yield expect(group).everyone_is_settled()
+
+    yield lunch.correct_charge(dollars(16)).recorded_by(jo, at=instant("2026-11-07 18:00Z"))
+    yield expect(lunch).has_shares({maya: dollars(8), jo: dollars(8)})
+    yield expect(lunch_payment).has_amount(dollars(12))
+    yield expect(group).suggests(transfer(maya, jo, dollars(4)))
+
+
+@scenario(
+    id="expenses.outsider_cannot_take_over_a_charge",
+    start=circle("Home", members=(maya, jo)),
+)
+def case_outsider_in_payer_correction() -> Steps:
+    """Crediting Leo, who is outside Home, leaves the original $40 expense intact."""
+    parking = expense("parking")
+    original = maya.pays_for(
+        parking.id, dollars(40), on=day("2026-11-07"), split={jo: 1}
+    ).recorded_by(maya, at=instant("2026-11-07 12:00Z"))
+    yield original
+
+    revised = parking.correct_charge(dollars(50), paid_by={maya: dollars(40), leo: dollars(10)})
+    yield expect(group).rejects(
+        revised.recorded_by(jo, at=instant("2026-11-07 18:00Z")),
+        because="The payer must belong to the circle.",
+    )
+    yield expect(group).has_history(original)
+    yield expect(parking).has_contributions({maya: dollars(40)})
+    yield expect(parking).has_shares({jo: dollars(40)})
+    yield expect(group).suggests(transfer(jo, maya, dollars(40)))
+
+
+@scenario(
+    id="expenses.charge_corrections.unequal_one_off_weights",
+    start=circle("Home", members=(maya, jo)),
+)
+def case_one_quarter_and_three_quarters() -> Steps:
+    """Jo's quarter share rises from $5 to $6 when the expense goes from $20 to $24."""
+    supplies = expense("supplies")
+    yield maya.pays_for(
+        supplies.id, dollars(20), on=day("2026-11-07"), split={jo: 1, maya: 3}
+    ).recorded_by(maya, at=instant("2026-11-07 12:00Z"))
+    yield expect(supplies).has_shares({jo: dollars(5), maya: dollars(15)})
+
+    yield supplies.correct_charge(dollars(24)).recorded_by(maya, at=instant("2026-11-07 18:00Z"))
+    yield expect(supplies).has_shares({jo: dollars(6), maya: dollars(18)})
+    yield expect(jo).owes(dollars(6))

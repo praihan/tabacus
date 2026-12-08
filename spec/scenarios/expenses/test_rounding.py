@@ -75,3 +75,17 @@ def case_largest_remainder_first() -> Steps:
     )
 
     yield expect(paint_expense).has_shares({ana: cents(33), bo: cents(67)})
+
+
+@scenario(id="expenses.two_leftover_cents", start=studio)
+def case_two_extra_cents() -> Steps:
+    """Five cents split three ways gives Ana and Bo two cents each and Lee one.
+
+    Lee is listed first. Ana and Bo get the extra cents because their member IDs are lower.
+    """
+    fee = expense("fee")
+    yield lee.pays_for(
+        fee.id, cents(5), on=day("2026-11-07"), split=equal_shares(lee, bo, ana)
+    ).recorded_by(lee, at=instant("2026-11-07 12:00Z"))
+
+    yield expect(fee).has_shares({ana: cents(2), bo: cents(2), lee: cents(1)})

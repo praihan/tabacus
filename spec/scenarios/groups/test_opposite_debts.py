@@ -1,4 +1,4 @@
-"""Opposite debts in two Circles stay separate as members pay down each balance."""
+"""The same people can share expenses in two Circles. Each Circle keeps its own entries and balances."""
 
 from casebook import (
     Steps,
@@ -7,6 +7,7 @@ from casebook import (
     dollars,
     equal_shares,
     expect,
+    expense,
     group,
     in_group,
     instant,
@@ -70,3 +71,30 @@ def case_opposite_debts_settle_separately() -> Steps:
     yield studio(expect(maya).owes(dollars(30)))
     yield studio(expect(jo).can_collect(dollars(30)))
     yield home(expect(group).everyone_is_settled())
+
+
+@scenario(
+    id="groups.same_expense_id_in_two_circles",
+    start={
+        "home": circle("Home", members=(maya, jo)),
+        "studio": circle("Studio", members=(maya, jo)),
+    },
+)
+def case_two_receipts_named_paint() -> Steps:
+    """Correcting Home's paint receipt leaves Studio's receipt with the same ID intact."""
+    home, studio = in_group("home"), in_group("studio")
+    paint = expense("paint")
+    saturday = day("2026-11-07")
+    noon = instant("2026-11-07 12:00Z")
+    yield home(
+        maya.pays_for(paint.id, dollars(20), on=saturday, split={jo: 1}).recorded_by(maya, at=noon)
+    )
+    yield studio(
+        jo.pays_for(paint.id, dollars(50), on=saturday, split={maya: 1}).recorded_by(jo, at=noon)
+    )
+
+    yield home(paint.correct_charge(dollars(12)).recorded_by(jo, at=instant("2026-11-07 18:00Z")))
+    yield home(expect(paint).has_shares({jo: dollars(12)}))
+    yield home(expect(jo).owes(dollars(12)))
+    yield studio(expect(paint).has_shares({maya: dollars(50)}))
+    yield studio(expect(maya).owes(dollars(50)))
