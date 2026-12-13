@@ -1,8 +1,9 @@
 # Tabacus research map
 
-Updated 2026-12-12 in the working tree based on `a5a4fb6`. The accepted
+Updated 2026-12-13 in the working tree based on `588b7ce`. The accepted
 Casebook contains 38 scenarios. Findings 001 and 002 contain eight cases.
-Run `just inbox` for live review status.
+Routine candidate 004 contains three electricity cases.
+Ask `$tabacus-review` for the current inbox.
 
 ## Behavioral coverage
 
@@ -16,8 +17,8 @@ a question worth asking, even when nearby rules already have tests.
 | [Expense totals](../scenarios/expenses/test_totals.py) and [contributions](../scenarios/expenses/test_contributions.py) | 3 | Existing examples cover zero and negative charges and a payer covering their share. | What if several payers change their contributions after someone settles? |
 | [Charge corrections](../scenarios/expenses/test_charge_corrections.py) | 5 | The cabin example tested an edit while people were paying. | Corrections after an intentional overpayment. |
 | [Rounding](../scenarios/expenses/test_rounding.py) | 4 | Probed a one-cent increase and its effects on shares and suggestions. | Cumulative impact of repeated ties on everyday bills. |
-| [Named splits](../scenarios/splits/) | 8 | Existing rent examples isolate the effect of correcting a dated agreement. | Removing a member from an earlier split after they paid, with a later bill still due. |
-| [Payments](../scenarios/payments/) | 7 | Compared partial and full payments in four-member groups. | What if a correction changes who should collect an existing credit? |
+| [Named splits](../scenarios/splits/) | 8 | Rent examples isolate dated edits. [004](coverage/004-electricity/finding.md) tracks a removed participant’s payment across two bills. | A correction affecting several bills under the same definition. |
+| [Payments](../scenarios/payments/) | 7 | Compared partial and full payments in four-member groups. In 004, a September payment covers an October share and leaves a credit. | What happens to an intentional credit when several payers correct a bill? |
 | [Settlement](../scenarios/settlement/) | 5 | Tested changes of recipient, outdated instructions and reverse order. | Does a full suggested payment ever redirect another sender in a larger group? |
 
 To refresh counts, run `python -m pytest --collect-only -q scenarios` from
@@ -75,14 +76,15 @@ larger groups and different member orderings open.
 - In the [accepted rent cases](../scenarios/splits/test_corrections.py),
   a September correction reopens a settled balance, preserves Jo's
   payment and leaves October's separately dated agreement in effect.
-  The two-person example does not exercise removing a paid participant.
+  In the [three-person electricity case](coverage/004-electricity/finding.md),
+  removing Leo from September leaves his $40 payment on record. His $30
+  October share leaves him $10 to collect from Jo. At $40 each in October,
+  Leo is settled. Both bills were in the same Circle.
 
 ## Open questions
 
 **Breadth**
 
-- How do an earlier payment and a later unpaid bill interact when three
-  housemates correct who shared the earlier expense?
 - Can an ordinary entry mistake leave a surprising balance after the
   member corrects everything the current simulator lets them change?
 - What happens to an intentional credit if several payers correct a bill?
@@ -122,16 +124,8 @@ would make the suggestion depend on the group's earlier plan.
 | --- | --- | --- | --- |
 | 2026-12-08 | `0c74cae` | Depth | Settlement stability. Findings 001 and 002, coverage 003. All six candidates replayed. No independent member predictions were collected. |
 | 2026-12-12 | `a5a4fb6` | Review | Compared entry order and refreshed suggestions in 001. Added two replays. Changed-recipient warnings remain open. |
+| 2026-12-13 | `588b7ce` | Breadth | [004, electricity](coverage/004-electricity/finding.md). At $90 in October, Jo pays Leo $10. Routing it through Maya also settles in two transfers. At $120, Leo breaks even. Three replays, one Circle and one independent model prediction. |
 
-**Suggested next direction — breadth.** The settlement pilot focused on
-recipient changes. A three-person household would extend the existing
-two-person rent cases and test a different source of confusion.
-
-Maya pays September's $120 electricity bill. Jo and Leo each send Maya $40
-and record it. Maya also pays October's $90 bill. Nobody has paid her back
-for October. In November the three remember Leo was away in September.
-They correct September's split to include only Maya and Jo. A separate
-equal split for all three was already effective October 1.
-
-What would each housemate expect to owe or collect, which payments would
-they make next, and what would they expect to stay the same?
+**Suggested next direction — challenge.** Compare a shared shopping receipt
+entered as one total with the same purchases entered item by item. This tests
+whether rounding across repeated items changes what a housemate actually pays.

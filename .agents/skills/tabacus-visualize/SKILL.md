@@ -32,29 +32,24 @@ before/after comparison in conversation.
 Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 `.venv/bin/python` on POSIX, or `uv run --locked python`).
 
-- **For a finding or an interesting contrast**, read
-  [the walkthrough recipe](references/viewer.md) and follow the
-  [rent example](examples/rent.py). Use a temporary Python driver outside
-  the repo. Run the selected declarations once, or reuse the reviewer's
-  existing results. Supply a short shared title and a distinct **Case**
-  label naming the changed fact for each story. Use `Focus` to align the
-  corresponding event and member across cases. Include setup actions and
-  rejected attempts in the event count. Event zero is the founding ledger.
-- **For an ordinary replay**, the existing exporter can generate a factual
-  view without guidance. A number selects every variation, including
-  closed items. An exact accepted ID selects a single story. Omit
-  `--viewer` for JSON on stdout. Optional `--label` arguments follow
-  declaration order.
+Read [the walkthrough recipe](references/viewer.md). Reuse the reviewer's
+`RunResult` values when available. Otherwise call
+`exploration.replay.run_source("001")` for all variations of a numbered
+item, including closed items, or pass an exact accepted scenario ID.
+Run each declaration once. Use a temporary driver outside the repo.
 
-```sh
-python -B -m exploration.visuals 001 --viewer "/absolute/output/cabin.html"
-python -B -m exploration.visuals splits.correct_settled_rent --viewer "/absolute/output/rent.html"
-```
+Call `exploration.evidence.capture` for each result and pass the captured
+stories to `exploration.viewer.render`. For an ordinary replay, omit the
+guidance. For a finding or an interesting contrast, follow the
+[rent example](examples/rent.py). Supply a short shared title and distinct
+**Case** labels in declaration order. Use `Focus` to align the corresponding
+event and member across cases. Include setup actions and rejected attempts
+in the event count. Event zero is the founding ledger.
 
-Check verdicts before presenting the result. The exporter preserves failed
-runs and exits nonzero. Point out the failed step, expected result and
-observation. A rejected edit or failed trial never changes the ledger. If
-assembly fails, report the error and discard stale output.
+Check each result's `passed` flag. Preserve failed runs and point out the
+failed step, expected result and observation. A rejected edit or failed
+trial never changes the ledger. If assembly fails, report the error and
+discard stale output.
 
 ## Explain only what needs explaining
 

@@ -7,7 +7,8 @@ present the result and stop. A useful negative result is a valid outcome.
 
 ## 1. Choose a question
 
-Start with [the research map](research.md), `just inbox` and `just decisions`.
+Start with [the research map](research.md) and read the numbered
+`finding.md` files in [findings](findings/) and [coverage](coverage/).
 Check the relevant cases, review notes and recent changes to
 `../tabacus_rules/`, `../casebook/` and `../scenarios/`. Reconsider deferred
 questions when both the simulator and Casebook can express them. If the map
@@ -104,9 +105,10 @@ Keep variations that explain one effect together. Follow the existing format.
 - Write deterministic `case_*` scenarios in `cases.py` following the
   [authoring guide](../scenarios/README.md). State whether checks capture
   observed behavior or an intended behavior that currently fails.
-- Run `just validate`, `just replay NUMBER` twice, then `just replay` for the
-  open cases. Report failures and retain meaningful assertions. Leave
-  product judgments for review.
+- Follow the [agent checks](README.md#agent-checks). Validate the records,
+  replay the new item twice to check reproducibility, then run the open
+  cases. Report failures and retain meaningful assertions. Leave product
+  judgments for review.
 
 ## 5. Update the map and stop
 
@@ -121,6 +123,7 @@ catalog counts from pytest collection when the catalog changes. Link to the orig
 [decision record](decisions/README.md) or review notes for any summary.
 Keep the map concise enough to read in full, ideally under 200 lines.
 
-Present the highest-value consequence, the review command and the count of
-routine candidates. If nothing merits review, report the tested boundary.
+Present the highest-value consequence, the item number for `$tabacus-review`
+and the count of open routine candidates. If nothing merits review, report
+the tested boundary.
 Leave all decisions to the reviewer. Do not start another session.

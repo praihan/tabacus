@@ -27,11 +27,12 @@ here as the source of truth. The findings need no matching metadata.
   reasoning stays in the finding's notes.
 - If the decision changes, retain the original, mark it `superseded` and
   link the replacement in both records. Never silently rewrite history.
-- Run `just decisions` to see accepted decisions awaiting a spec update.
+- Accepted decisions with an absent or empty `folded_into` await a spec update.
   When the reviewer asks for a documentation pass, reconcile related decisions,
   flag conflicts, and update the requested documents. Only after integration
   list the actual paths relative to `spec/` in `folded_into`, for example
   `["tabacus-rules-of-engagement.md"]`. Link the section in the prose.
   Leave the list empty while any part is still outstanding.
-- Keep the record here after incorporation. Run `just validate` to check
-  metadata, referenced finding numbers and target documents.
+- Keep the record here after incorporation. Follow the
+  [agent checks](../README.md#agent-checks) to verify metadata, referenced
+  finding numbers and target documents.

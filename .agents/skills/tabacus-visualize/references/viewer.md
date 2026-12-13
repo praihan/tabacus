@@ -24,24 +24,40 @@ Only the example knows the scenario IDs and the explanation for Jo.
 
 ## Guide a review
 
-For a numbered item, select it from `exploration.candidates.catalog()` and
-call `exploration.replay.run_cases(item, set())` once. For an accepted story,
-import the declaration and call `casebook.execution.run(story)`. Reuse
-`RunResult` values when an experiment has already executed.
+Use `exploration.replay.run_source` for a numbered item or an exact accepted
+scenario ID. Reuse `RunResult` values when an experiment has already executed.
+For a simple walkthrough the following is sufficient. Set `output` to a new
+absolute `Path` outside the checkout.
+
+```python
+from casebook.reporting import render_failure
+from exploration import replay
+from exploration.evidence import capture
+from exploration.viewer import render
+
+source = "splits.correct_settled_rent"
+runs = replay.run_source(source)
+for result in runs:
+    print(result.title if result.passed else render_failure(result))
+
+fragment = render(source, [capture(result) for result in runs])
+with output.open("x", encoding="utf-8", newline="\n") as stream:
+    stream.write(fragment)
+```
 
 Here is a complete example for finding 002. Set `output` to a fresh absolute
 `Path` as above. Read the declarations first and check that the order, member
 IDs and event numbers still match the question.
 
 ```python
-from exploration import candidates, replay
+from casebook.reporting import render_failure
+from exploration import replay
 from exploration.evidence import capture
 from exploration.viewer import Focus, Interpretation, render
 
-item = next(item for item in candidates.catalog() if item.number == 2)
-runs = replay.run_cases(item, set())
+runs = replay.run_source("002")
 for result in runs:
-    print(replay.render(result, detail=True))
+    print(result.title if result.passed else render_failure(result))
 
 half, below, full, original = runs
 note = Interpretation(
@@ -92,7 +108,7 @@ but cannot tell whether an existing event still means the same thing.
 
 | Responsibility | Source |
 | --- | --- |
-| Execute trusted declarations and export one item or ID | [visuals.py](../../../../spec/exploration/visuals.py) |
+| Resolve a number or accepted ID and execute trusted declarations | [replay.py](../../../../spec/exploration/replay.py) |
 | Serialize [RunResult](../../../../spec/casebook/results.py) into local snapshot indices and tagged records | [evidence.py](../../../../spec/exploration/evidence.py) |
 | Validate focus and links, then embed escaped data and readable assets | [viewer.py](../../../../spec/exploration/viewer.py) |
 | Define semantic regions, native controls and scoped light/dark layouts | [viewer.html](../assets/viewer.html) and [viewer.css](../assets/viewer.css) |

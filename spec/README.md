@@ -77,7 +77,7 @@ Rely on `ty` to check types. Use runtime checks for rules `ty` cannot enforce or
 
 ## Run from this directory
 
-The reference model uses Python 3.15 or later and the standard library. For development, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following commands from `spec/`. The first command installs the local package, Click for the [exploration commands](exploration/README.md), pytest, Ruff, and ty using `uv.lock`.
+The reference model uses Python 3.15 or later and the standard library. For development, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following commands from `spec/`. The first command installs the local package, pytest, Ruff, and ty using `uv.lock`.
 
 ```console
 uv sync --locked
@@ -98,3 +98,5 @@ uv run --locked python -m pytest scenarios/groups/test_opposite_debts.py::groups
 ```
 
 The first three commands run the rules API tests, Casebook framework tests, and behavioral catalog respectively. Use `--collect-only -q` to list the available cases.
+
+See [Explore and review Tabacus](exploration/README.md) for the agent workflow and research records.

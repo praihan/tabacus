@@ -28,7 +28,12 @@ If the owner supplies a finding number, scenario or specific question,
 go directly to it. Read the relevant evidence, previous discussion,
 product decisions and written rules.
 
-Otherwise, consult the research map, `just inbox` and `just decisions`.
+Otherwise, read the [research map](../../../spec/exploration/research.md).
+Look for `status = "open"` in the numbered `finding.md` files under
+[findings](../../../spec/exploration/findings/) and
+[coverage](../../../spec/exploration/coverage/). Check the relevant notes
+and [decisions](../../../spec/exploration/decisions/) before choosing a topic.
+Reading the inbox never requires executing a scenario.
 
 Prioritize unfinished discussions and findings with meaningful
 consequences for ordinary users. Keep routine coverage quiet.
@@ -128,8 +133,9 @@ Never persist generated visualizations or conversation transcripts.
 
 ## Leave the discussion easy to resume
 
-After changing research records, validate them and replay any
-modified evidence.
+After changing research records, follow the
+[record checks](../../../spec/exploration/README.md#agent-checks) and
+replay modified evidence.
 
 Briefly communicate meaningful conclusions, decisions recorded and
 questions still open. Keep routine bookkeeping silent.

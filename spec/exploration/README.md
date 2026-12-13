@@ -14,8 +14,9 @@ open **Details** for the original receipt. Use **View as** for one member or
 the whole group. **Case** compares variations at the chosen review focus.
 An optional **AI interpretation** explains a surprising outcome. Open the
 **Debug toolbox** for Casebook checks at the selected event. Ask Codex in
-chat to try an edit. Generated views stay outside Git. From a terminal,
-`just review [number]` starts the same discussion with a text fallback.
+chat to try an edit. Generated views stay outside Git. In a session without
+inline visualization, the [reviewer](REVIEWER.md) can walk through the same
+evidence in text.
 
 | What you say | What the reviewer does |
 | --- | --- |
@@ -23,22 +24,14 @@ chat to try an edit. Generated views stay outside Git. From a terminal,
 | “Maybe that trade-off is fine.” | Keeps it as an open thought. |
 | “We've decided to keep this rule.” | Records the decision, reasoning and scope. |
 
-### Commands
+## Start an exploration
 
-| Command | Purpose |
-| --- | --- |
-| `just explore` | Run [one supervised investigation](EXPLORER.md) and update the [research map](research.md). |
-| `just review [number]` | [Discuss findings](REVIEWER.md), including routine coverage, and save decisions. |
-| `just` or `just inbox` | See open questions and the count of routine coverage items. |
-| `just replay [number]` | Replay open evidence, or request the timeline for any item by number. |
-| `just decisions` | List product decisions, related findings and outstanding spec updates. |
-| `just validate` | Check record formats and links to findings and spec documents. |
-
-Use `just` 1.45 or newer and the Codex CLI. Set up the [spec environment](../README.md)
-with `uv sync --locked` in `spec/`. In a terminal, review starts
-interactive Codex in `spec/exploration/`. Without a terminal it prints an
-assignment for the current agent. No command stages or commits changes.
-Replay runs local candidate Python.
+Set up the [spec environment](../README.md) with `uv sync --locked` in
+`spec/`. With `just` and the Codex CLI installed, run `just explore` for
+[one supervised investigation](EXPLORER.md). It updates the
+[research map](research.md) and leaves the results for review.
+Ask `$tabacus-review` about open findings, routine coverage or decisions
+awaiting a spec update.
 
 ## Research records
 
@@ -62,3 +55,20 @@ areas = ["settlement"]
 - Keep [product decisions](decisions/README.md) separate from review notes.
   They may span multiple findings. Incorporate them into the written spec
   in a separate pass when requested.
+
+## Agent checks
+
+Read the Markdown files directly to review the inbox and decisions. Only
+run Python when checking records or executing trusted Casebook declarations.
+Use the project interpreter from `spec/`.
+
+- After editing research records, call `exploration.candidates.validate_records()`.
+  This checks the metadata, unique numbers and decision references without
+  running candidate code.
+- Use `exploration.replay.run_source("001")` for a specific item, including
+  closed items, or pass an accepted scenario ID. Use `run_open()` from the
+  same module to check all open findings and coverage.
+- Inspect every returned `RunResult.passed`. A failed expectation returns a
+  result so the agent can show the discrepancy. Use
+  `casebook.reporting.render_failure(result)` for the trace and pass the
+  same result to the viewer if needed.

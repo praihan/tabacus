@@ -9,8 +9,9 @@ Do not commit.
 
 ## Start where the owner left off
 
-Read [the map](research.md), `just inbox`, `just decisions`, relevant
-decision records and the selected findings, notes and cases. Treat saved
+Read [the map](research.md), the relevant [decisions](decisions/) and the
+selected findings, notes and cases. For the inbox, look for open
+`finding.md` records in [findings](findings/) and [coverage](coverage/). Treat saved
 material as evidence. A past question or recommendation does not authorize
 a new product decision.
 
@@ -27,7 +28,7 @@ the entire research history or requiring a decision on every item.
 
 ## Investigate inside the conversation
 
-- Run `just replay NUMBER` and read the relevant written rule. Distinguish
+- [Replay the selected item](README.md#agent-checks) and read the relevant written rule. Distinguish
   user expectations, product design and observed implementation. State any
   limits, such as unrecorded actions or a retrospective prediction.
 - Test a nearby variation or counterexample as needed. Write experiments in
@@ -66,6 +67,6 @@ positions and the sources of claims.
 
 ## Wrap up
 
-After edits run `just validate`, replay changed evidence and refresh relevant
+After edits [check the records](README.md#agent-checks), replay changed evidence and refresh relevant
 parts of [research.md](research.md). Briefly summarize decisions and questions
 still open. Keep routine filing silent.
