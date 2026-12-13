@@ -23,9 +23,11 @@ def test_record_checks_and_open_replays_skip_closed_code(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(research, "_ROOT", tmp_path)
-    closed = tmp_path / "coverage" / "001-rent"
+    closed = tmp_path / "findings" / "001-rent"
     closed.mkdir(parents=True)
-    (closed / "finding.md").write_text('+++\nstatus = "resolved"\n+++\n# Rent\n', encoding="utf-8")
+    (closed / "finding.md").write_text(
+        '+++\nstatus = "resolved"\npriority = "routine"\n+++\n# Rent\n', encoding="utf-8"
+    )
     cases = closed / "cases.py"
     cases.write_text('raise AssertionError("Executed closed evidence")', encoding="utf-8")
 
@@ -36,6 +38,7 @@ def test_record_checks_and_open_replays_skip_closed_code(
         encoding="utf-8",
     )
     research.validate_records()
+    assert not research.case_files(open_only=True, priority="routine")
     assert not catalog.run_open()
 
     cases.write_text(
@@ -43,6 +46,42 @@ def test_record_checks_and_open_replays_skip_closed_code(
         encoding="utf-8",
     )
     assert catalog.run_finding(1) == [run(case_correct_settled_rent)]
+
+
+def test_changing_priority_preserves_the_finding_and_open_replay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(research, "_ROOT", tmp_path)
+    folder = tmp_path / "findings" / "004-rent"
+    folder.mkdir(parents=True)
+    cases = folder / "cases.py"
+    cases.write_text(
+        "from scenarios.splits.test_corrections import case_correct_settled_rent\n",
+        encoding="utf-8",
+    )
+    record = folder / "finding.md"
+    record.write_text('+++\nstatus = "open"\n+++\n# Rent\n', encoding="utf-8")
+    assert research.case_files(priority="normal") == {4: cases}
+    assert not research.case_files(priority="routine")
+
+    record.write_text('+++\nstatus = "open"\npriority = "routine"\n+++\n# Rent\n', encoding="utf-8")
+    assert research.case_files(open_only=True, priority="routine") == {4: cases}
+    assert not research.case_files(priority="normal")
+    assert catalog.run_open() == catalog.run_finding(4) == [run(case_correct_settled_rent)]
+
+
+def test_filtered_lookup_still_checks_priority_on_closed_findings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(research, "_ROOT", tmp_path)
+    folder = tmp_path / "findings" / "003-rent"
+    folder.mkdir(parents=True)
+    (folder / "cases.py").touch()
+    (folder / "finding.md").write_text(
+        '+++\nstatus = "resolved"\npriority = "rotuine"\n+++\n# Rent\n', encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="finding.md: priority"):
+        research.case_files(open_only=True, priority="normal")
 
 
 def test_accepted_comparison_follows_requested_order() -> None:

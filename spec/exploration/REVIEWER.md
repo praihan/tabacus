@@ -11,15 +11,16 @@ Do not commit.
 
 Read [the map](research.md), the relevant [decisions](decisions/) and the
 selected findings, notes and cases. For the inbox, look for open
-`finding.md` records in [findings](findings/) and [coverage](coverage/). Treat saved
-material as evidence. A past question or recommendation does not authorize
-a new product decision.
+`finding.md` records in [findings](findings/). Treat saved material as
+evidence. A past question or recommendation does not authorize a new
+product decision.
 
-With a number, start with that item, even if already resolved. Otherwise
-prioritize an unfinished conversation, then significant surprises. Group
-related findings when the comparison helps. Keep routine coverage quiet
-unless requested or there are no higher-priority items. If the inbox is
-empty, say so briefly. Never manufacture work.
+With a number, start with that finding, even if routine or already resolved.
+Otherwise, start with open findings of normal priority (the default).
+Prioritize unfinished conversations, then significant surprises. Group
+related findings when the comparison helps. Offer `priority = "routine"`
+findings only on request or when all remaining open findings are routine.
+If the inbox is empty, say so briefly.
 
 Open with one short member story and the actual question at stake. If the
 owner already asked a question, investigate it and lead with an answer.
@@ -57,6 +58,8 @@ positions and the sources of claims.
   related findings only to the extent settled by that choice.
 - Keep a question open while the owner is deliberating. Mark it resolved
   when a conclusion is reached, or dismissed if the owner sets it aside.
+- If the importance of a finding changes, edit its priority in place.
+  Keep its number and discussion status independent of priority.
 - If the desired rule differs from current behavior, preserve the discrepancy
   and its evidence. Do not change the simulator to resolve it.
 - If an ambiguity affects what should be recorded, ask the smallest

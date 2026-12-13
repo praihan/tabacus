@@ -7,6 +7,7 @@ from pathlib import Path
 
 _ROOT = Path(__file__).resolve().parents[1] / "exploration"
 _FINDING_STATUSES = ("open", "resolved", "dismissed")
+_FINDING_PRIORITIES = ("normal", "routine")
 _DECISION_STATUSES = ("accepted", "superseded")
 
 
@@ -40,29 +41,38 @@ def _string_list(path: Path, fields: dict[str, object], key: str) -> list[str]:
     return values
 
 
-def case_files(*, open_only: bool = False) -> dict[int, Path]:
-    """Return paths to cases.py in number order across findings and coverage.
+def case_files(*, open_only: bool = False, priority: str | None = None) -> dict[int, Path]:
+    """Return finding case files in number order without executing them.
 
-    Check every item's number and metadata before filtering by status.
-    Closed items still reserve their numbers and can be cited by decisions.
+    An omitted priority in a finding means normal. An unfiltered lookup
+    includes both priorities. Check every record even when filtering so
+    closed and routine findings still reserve their numbers.
     """
+    if priority is not None and priority not in _FINDING_PRIORITIES:
+        raise ValueError(f"priority must be one of {', '.join(_FINDING_PRIORITIES)}.")
+
     files: dict[int, Path] = {}
-    for queue in ("findings", "coverage"):
-        for folder in sorted((_ROOT / queue).glob("[0-9]*-*")):
-            if not folder.is_dir():
-                continue
-            number = int(folder.name.partition("-")[0])
-            path = folder / "cases.py"
-            if number < 1 or not path.is_file():
-                raise ValueError(f"{folder}: expected a positive number and cases.py.")
-            if number in files:
-                raise ValueError(f"Duplicate inbox number {number}: {folder.name}")
-            files[number] = path
+    for folder in sorted((_ROOT / "findings").glob("[0-9]*-*")):
+        if not folder.is_dir():
+            continue
+        number = int(folder.name.partition("-")[0])
+        path = folder / "cases.py"
+        if number < 1 or not path.is_file():
+            raise ValueError(f"{folder}: expected a positive number and cases.py.")
+        if number in files:
+            raise ValueError(f"Duplicate inbox number {number}: {folder.name}")
+        files[number] = path
 
     selected: dict[int, Path] = {}
     for number, path in sorted(files.items()):
-        fields = _read_metadata(path.with_name("finding.md"), _FINDING_STATUSES)
-        if not open_only or fields["status"] == "open":
+        record = path.with_name("finding.md")
+        fields = _read_metadata(record, _FINDING_STATUSES)
+        level = fields.get("priority", "normal")
+        if level not in _FINDING_PRIORITIES:
+            raise ValueError(f"{record}: priority must be one of {', '.join(_FINDING_PRIORITIES)}.")
+        if open_only and fields["status"] != "open":
+            continue
+        if priority is None or level == priority:
             selected[number] = path
     return selected
 
@@ -83,7 +93,7 @@ def _validate_decision(path: Path, numbers: Collection[int]) -> None:
 
 
 def validate_records() -> None:
-    """Check both research queues, decision IDs and links without loading cases.py."""
+    """Check findings, decision IDs and links without loading cases.py."""
     files = case_files()
     seen: set[str] = set()
     for path in sorted((_ROOT / "decisions").glob("*.md")):

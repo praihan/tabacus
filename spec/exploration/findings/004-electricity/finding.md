@@ -1,5 +1,6 @@
 +++
 status = "open"
+priority = "routine"
 areas = ["splits", "payments", "settlement"]
 +++
 

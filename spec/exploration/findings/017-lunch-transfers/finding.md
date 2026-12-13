@@ -40,4 +40,4 @@ comparison. [Workload grid](../../experiments/lunch_effort.py) · [Refresh exper
 
 **Review question.** Would showing a second equally short route be worth
 the extra choice? Simply preferring a more even workload at each refresh
-gives up the full-payment stability measured in [007](../../coverage/007-full-payment/finding.md).
+gives up the full-payment stability measured in [007](../007-full-payment/finding.md).

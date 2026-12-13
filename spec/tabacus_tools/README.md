@@ -8,7 +8,7 @@ should be reproducible across reviews.
 ## Inspect and show the same evidence
 
 ```python
-from tabacus_tools import catalog, viewer
+from tabacus_tools import catalog, research, viewer
 
 runs = catalog.run_scenarios(
     "splits.correct_settled_rent",
@@ -22,11 +22,15 @@ for result in runs:
 fragment = viewer.render(runs, title="Correcting September rent")
 ```
 
-- For a numbered finding or coverage item, use `runs = catalog.run_finding(1)`
+- For a numbered finding, use `runs = catalog.run_finding(1)`
   and `viewer.render(runs, source="001")`. The optional source labels the
   walkthrough and scopes saved selections. Omit it to use the story IDs.
-  An item lookup checks the numbers and metadata of both queues, including
-  closed items. Only the selected item's `cases.py` is executed.
+  A lookup checks the numbers and metadata of all findings, including
+  closed ones. Only the selected finding's `cases.py` is executed.
+- To list open routine findings without running them, use
+  `research.case_files(open_only=True, priority="routine")`. An omitted
+  priority in a finding means `"normal"`. `catalog.run_open()` runs
+  open findings of both priorities.
 - Read `result.steps` in execution order, including fixture setup. For each
   step, compare `before` and `after` to see what changed. A failed expectation
   returns a result ending on that step. A missing or ambiguous selection
@@ -51,8 +55,8 @@ so it also works without any research records or Codex session.
 
 | Responsibility | Source |
 | --- | --- |
-| Index findings and coverage with `case_files()`, check metadata and decision links with `validate_records()` | [research.py](research.py) |
-| Execute a finding, the open queues (`run_open()`) or selected accepted stories | [catalog.py](catalog.py) |
+| Index findings with `case_files()`, check metadata and decision links with `validate_records()` | [research.py](research.py) |
+| Execute a finding, all open findings (`run_open()`) or selected accepted stories | [catalog.py](catalog.py) |
 | Convert results into local snapshot indices and tagged records | [_capture.py](viewer/_capture.py) |
 | Validate guidance, capture the runs and assemble the HTML fragment | [_render.py](viewer/_render.py) |
 | Set the script order shared by the renderer and the Node tests | [scripts.json](viewer/assets/scripts.json) |

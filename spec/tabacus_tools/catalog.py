@@ -1,4 +1,4 @@
-"""Run trusted declarations from the research queues or the accepted Casebook.
+"""Run trusted declarations from research findings or the accepted Casebook.
 
 Discovery executes Python files to collect declarations. The catalog checks
 the full selection before running any scenario. A failed expectation returns
@@ -62,10 +62,9 @@ def _accepted_scenarios(story_ids: tuple[str, ...]) -> list[Scenario]:
 
 
 def run_finding(number: int) -> list[RunResult]:
-    """Run a numbered finding or coverage item in declaration order.
+    """Run a numbered finding in declaration order, regardless of status or priority.
 
-    Both queues share one numbering scheme. Closed items remain available
-    for replay. An unknown number raises ValueError. A failed expectation
+    An unknown number raises ValueError. A failed expectation
     returns a result with the failed step as its last step.
     """
     if type(number) is not int or number < 1:
@@ -77,7 +76,10 @@ def run_finding(number: int) -> list[RunResult]:
 
 
 def run_open() -> list[RunResult]:
-    """Run open items in number order, preserving declaration order within each item."""
+    """Run all open findings in number order, including routine ones.
+
+    Preserve declaration order within each finding.
+    """
     paths = research.case_files(open_only=True).values()
     return [run(case) for case in _candidate_scenarios(paths)]
 

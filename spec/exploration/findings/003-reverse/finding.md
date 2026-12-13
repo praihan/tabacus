@@ -1,5 +1,6 @@
 +++
 status = "resolved"
+priority = "routine"
 areas = ["settlement"]
 +++
 

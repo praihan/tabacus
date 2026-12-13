@@ -11,7 +11,7 @@ this skill. Keep the viewer read-only. Selections are never decisions.
 
 ## Choose what to show
 
-Read the [finding or coverage candidate](../../../spec/exploration/), relevant
+Read the [numbered finding](../../../spec/exploration/findings/), relevant
 [scenarios](../../../spec/scenarios/), fixtures, prior notes and
 [written rules](../../../spec/tabacus-rules-of-engagement.md). When invoked
 during a review, use the product question and contrasts from
@@ -35,8 +35,8 @@ Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 Read [the walkthrough recipe](references/viewer.md). Import `catalog` and
 `viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
 Reuse any `RunResult` values from the review. Otherwise, run the declarations
-once with `catalog.run_finding(1)` for a numbered item, including closed
-items, or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
+once with `catalog.run_finding(1)` for a numbered finding of any priority
+or status, or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
 
 Pass those results straight to `viewer.render(runs)`. For a numbered item,
 supply its identifier as `source="001"`. Keep any temporary driver outside

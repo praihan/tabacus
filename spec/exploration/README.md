@@ -30,15 +30,21 @@ Set up the [spec environment](../README.md) with `uv sync --locked` in
 `spec/`. With `just` and the Codex CLI installed, run `just explore` for
 [one supervised investigation](EXPLORER.md). It updates the
 [research map](research.md) and leaves the results for review.
-Ask `$tabacus-review` about open findings, routine coverage or decisions
+Ask `$tabacus-review` about open findings, routine examples or decisions
 awaiting a spec update.
+
+Keep reusable searches and short reports in [experiments/](experiments/)
+under version control. Include the question, how to rerun the search and
+the limits of its results. Leave drafts and one-off probes in `scratch/`
+and generated output in `runs/`. Both directories are ignored. A useful
+counterexample should also stand on its own as a deterministic finding.
 
 ## Research records
 
 Agents maintain Markdown with TOML between `+++` lines. Each numbered
-folder in `findings/` or `coverage/` contains a `finding.md` and executable
-`cases.py`. The folder number is unique across both queues. Start new
-findings with this header, followed by the title and member story.
+folder in [findings/](findings/) contains a `finding.md` and executable
+`cases.py`. Give each finding a unique, permanent number. Start with this
+header, followed by the title and member story.
 
 ```markdown
 +++
@@ -49,7 +55,12 @@ areas = ["settlement"]
 # A sentence describing the member's question
 ```
 
-- **Discussion** can be `open`, `resolved` or `dismissed`.
+- **Status** tracks the discussion and can be `open`, `resolved` or `dismissed`.
+- **Priority** guides review. The default is `"normal"`. Set
+  `priority = "routine"` for a useful example with no pressing product
+  question. Review routine findings on request or when the remaining
+  open findings are all routine. Change priority in place without
+  renumbering the finding or changing its status.
 - Keep the original evidence and use a dated `notes.md` for reasoning,
   follow-ups and links to relevant Casebook examples.
 - Keep [product decisions](decisions/README.md) separate from review notes.
@@ -72,9 +83,11 @@ runs = catalog.run_open()
 
 - After editing records, use `research.validate_records()` to check metadata,
   unique numbers and decision references without running candidate code.
-- Execute just the item under review with `catalog.run_finding(1)`, including
-  closed findings and coverage. Use `catalog.run_open()` after exploration
-  to check all open items. For accepted stories use
+- Count open routine findings without executing them with
+  `len(research.case_files(open_only=True, priority="routine"))`.
+- Use `catalog.run_finding(1)` for a single finding, even a closed one.
+  Use `catalog.run_open()` after exploration to check all open findings
+  of both priorities. For accepted stories use
   `catalog.run_scenarios("splits.correct_settled_rent")`.
 - Inspect every returned `RunResult.passed`. When a check fails, inspect
   `result.steps[-1]` for the declaration, observation and snapshots. Pass

@@ -2,13 +2,42 @@
 
 Work inside `spec/exploration/`. You may read the surrounding project and run
 the local simulator. Leave the rules, Casebook runner, accepted scenarios,
-review decisions and Git state untouched. Run one supervised investigation,
-present the result and stop. A useful negative result is a valid outcome.
+review decisions and Git state untouched. By default, run one supervised
+investigation, present the result and stop. When the owner asks to keep
+exploring for a duration, use the timed-run guidance below. A useful
+negative result is a valid outcome.
+
+## When the owner gives a time window
+
+Repeat steps 1–5 one question at a time until the requested window ends.
+Read the map and all findings at the start. For each later question, check
+the relevant cases, decisions and anything added since that first pass.
+
+- Keep a short list of leads from different rule families. Phrase each as
+  something a member might actually do. Start with the one where a wrong
+  expectation would change who pays, how much, or what the member does next.
+- Aim to spend about two-thirds of the requested window trying fresh stories.
+  Give a first probe roughly ten minutes. Then pursue a specific consequence,
+  record a useful negative result, or move on. Keep the independent member
+  prediction before the promising story’s replay, as in step 2.
+- Once a minimal replay and a nearby control explain the consequence,
+  record it. Before widening a search, name a result that would change
+  the finding or the reviewer’s choice. Give the search a stopping condition
+  and a deadline. While it runs, start the next independent story. If the
+  deadline arrives first, record the tested boundary.
+- At each hour boundary, jot down the distinct questions tried, their
+  outcomes and where the hour went. If most of it went to one known effect,
+  take the next lead from a different rule family. Count background compute
+  separately from time the investigator spent waiting.
+- Save each result as it is established and run the checks in step 4 when
+  the evidence changes. Reserve the end of the window for final verification.
+  Report the strongest consequences, useful leads ruled out, and approximate
+  time spent on fresh stories, follow-up, verification and waiting.
 
 ## 1. Choose a question
 
 Start with [the research map](research.md) and read the numbered
-`finding.md` files in [findings](findings/) and [coverage](coverage/).
+`finding.md` files in [findings](findings/), including routine findings.
 Check the relevant cases, review notes and recent changes to
 `../tabacus_rules/`, `../casebook/` and `../scenarios/`. Reconsider deferred
 questions when both the simulator and Casebook can express them. If the map
@@ -29,8 +58,9 @@ two in ten challenge. Use this as a tie-breaker. Favor a serious lead over
 the target mix. After two sessions on the same topic, switch areas unless
 you can name a new consequence worth pursuing. The map's suggestion is advisory.
 
-Check for duplicates by user consequence across both queues and accepted
-scenarios. An accepted product decision takes precedence over a summary. Reopen a settled question only for a relevant rule change or a
+Check for duplicates by user consequence across all findings and accepted
+scenarios. An accepted product decision takes precedence over a summary.
+Reopen a settled question only for a relevant rule change or a
 materially different consequence. Leave the human decision itself intact.
 
 Under **Recent work** in the map, write a single in-progress line with the
@@ -85,7 +115,7 @@ experiments for wider searches. Record the bounds and what you measured.
 | Directory | Contents |
 | --- | --- |
 | `scratch/` | Ignored drafts, notes and one-off scripts. Start experiments here. |
-| `experiments/` | Reusable scripts. Document how to run each and what it measures. |
+| `experiments/` | Reusable scripts and concise reports worth keeping in Git. Document how to run each search and what it measures. |
 | `runs/` | Ignored logs, raw trial results and generated exports. |
 
 Create directories as needed. Reusable experiments and cases must work
@@ -93,13 +123,15 @@ without scratch files or saved run output.
 
 ## 4. Record the evidence
 
-Use `findings/` for a consequential surprise or possible defect. Use
-`coverage/` for an ordinary missing example that catches a plausible mistake.
-Keep variations that explain one effect together. Follow the existing format.
+Record every reviewable story in `findings/`. Keep variations that explain
+one effect together.
 
-- Choose the next unused number across both queues and a short slug.
+- Choose the next unused finding number and a short slug.
 - Use the [Markdown header](README.md#research-records) with `status = "open"`.
-  Write a one-screen `finding.md` with the story,
+  Leave priority at its normal default for a consequential surprise, product
+  question or possible defect. Add `priority = "routine"` for an ordinary
+  missing example that catches a plausible mistake.
+- Write a one-screen `finding.md` with the story,
   user expectations and their source, design, implementation and recommendation.
   Leave existing review notes, statuses and product decisions to the reviewer.
 - Write deterministic `case_*` scenarios in `cases.py` following the
@@ -123,7 +155,8 @@ catalog counts from pytest collection when the catalog changes. Link to the orig
 [decision record](decisions/README.md) or review notes for any summary.
 Keep the map concise enough to read in full, ideally under 200 lines.
 
-Present the highest-value consequence, the item number for `$tabacus-review`
-and the count of open routine candidates. If nothing merits review, report
-the tested boundary.
-Leave all decisions to the reviewer. Do not start another session.
+For a single investigation, stop here. During a timed run, pick the next
+question while time remains. At the end, present the highest-value consequence,
+the finding number for `$tabacus-review` and the count of open routine findings.
+If nothing merits review, report the tested boundary. Leave all decisions
+to the reviewer.

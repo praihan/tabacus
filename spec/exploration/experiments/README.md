@@ -11,7 +11,7 @@ the size to 5, 6 or 7 for the other grids. Each member has a nonzero balance
 of $10, $20 or $30 in either direction. Each labeled, balanced group with at
 least two debtors and two creditors is tested. Apply each starting transfer
 on its own and compare every unpaid sender, recipient and cent.
-[Story 007](../coverage/007-full-payment/finding.md)
+[Story 007](../findings/007-full-payment/finding.md)
 
 | Members | Groups | Full payments | Both parties still had a balance | Unpaid list changed |
 | ---: | ---: | ---: | ---: | ---: |
@@ -130,7 +130,7 @@ modulo the sum of the weights. Adding that sum to a price adds exactly its
 weight in cents to each member’s share in every layout. Among lists where
 every member’s totals match for whole and fully itemized receipts, measure
 how far the last listed member’s share can move with contiguous subtotals.
-[Related receipt candidate](../coverage/005-receipt/finding.md)
+[Related receipt finding](../findings/005-receipt/finding.md)
 
 | Weights in member-ID order | Lines | Lists | All shares agree at endpoints | Last member can differ | Largest difference |
 | --- | ---: | ---: | ---: | ---: | ---: |

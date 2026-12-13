@@ -30,13 +30,14 @@ product decisions and written rules.
 
 Otherwise, read the [research map](../../../spec/exploration/research.md).
 Look for `status = "open"` in the numbered `finding.md` files under
-[findings](../../../spec/exploration/findings/) and
-[coverage](../../../spec/exploration/coverage/). Check the relevant notes
+[findings](../../../spec/exploration/findings/). Check the relevant notes
 and [decisions](../../../spec/exploration/decisions/) before choosing a topic.
 Reading the inbox never requires executing a scenario.
 
-Prioritize unfinished discussions and findings with meaningful
-consequences for ordinary users. Keep routine coverage quiet.
+Start with unfinished discussions and meaningful consequences for ordinary
+users. An omitted `priority` means `"normal"`. Keep `priority = "routine"`
+findings out of the initial review unless requested or all remaining
+open findings are routine.
 
 When several findings merit attention, use the host Visualize skill
 to present a compact, interactive inbox. Help the owner choose what
@@ -124,6 +125,8 @@ Follow the review protocol as the conversation progresses.
 
 Preserve substantive discoveries, useful experiments, reasoning,
 alternatives and outstanding questions. Keep the research map current.
+When a routine example reveals a consequential question, update its
+priority in place. Keep the number, status and links intact.
 
 Distinguish tentative opinions from settled product decisions.
 Record a clear decision without repeatedly asking for confirmation.
