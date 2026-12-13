@@ -1,9 +1,23 @@
 """Observed balances when two housemates enter the same receipt in different ways."""
 
+from collections.abc import Mapping
+
 from casebook import (
-    Steps, cents, circle, day, equal_shares, expect, expense, group, instant, member,
-    scenario, transfer,
+    Money,
+    Steps,
+    cents,
+    circle,
+    day,
+    equal_shares,
+    expect,
+    expense,
+    group,
+    instant,
+    member,
+    scenario,
+    transfer,
 )
+from casebook.declaration.vocabulary import Member
 
 maya, jo = member("Maya", id=1), member("Jo", id=2)
 home = circle("Household shopping", members=(maya, jo))
@@ -16,7 +30,9 @@ def case_combined() -> Steps:
     """One $9.98 receipt leaves both housemates settled."""
     receipt = expense("household-supplies")
     yield receipt.charge(
-        cents(998), on=saturday, paid_by={maya: cents(499), jo: cents(499)},
+        cents(998),
+        on=saturday,
+        paid_by={maya: cents(499), jo: cents(499)},
         split=equal_shares(maya, jo),
     ).recorded_by(maya, at=recorded)
     yield expect(receipt).has_shares({maya: cents(499), jo: cents(499)})
@@ -24,7 +40,9 @@ def case_combined() -> Steps:
     yield expect(group).suggests()
 
 
-def _enter_items(soap_payer, detergent_payer, price, shares) -> Steps:
+def _enter_items(
+    soap_payer: Member, detergent_payer: Member, price: Money, shares: Mapping[Member, Money]
+) -> Steps:
     split = equal_shares(soap_payer, detergent_payer)
     for name, payer in (("dish-soap", soap_payer), ("laundry-detergent", detergent_payer)):
         item = expense(name)
