@@ -1,7 +1,6 @@
 # Tabacus research map
 
-Updated 2026-12-13 in the working tree based on `d6616ed`. The accepted
-Casebook contains 38 scenarios.
+Updated 2026-12-13 on `a111e5c` with 38 accepted Casebook scenarios.
 Six routine findings are open. They cover [electricity](findings/004-electricity/finding.md),
 [receipt entry](findings/005-receipt/finding.md), [full payments](findings/007-full-payment/finding.md),
 [a dinner agreement](findings/012-dinner-agreement/finding.md), [two card slips](findings/020-card-slips/finding.md)
@@ -16,17 +15,15 @@ a question worth asking, even when nearby rules already have tests.
 
 | Area | Accepted | Investigation so far | Gap worth exploring |
 | --- | ---: | --- | --- |
-| [Groups and history](../scenarios/groups/) | 6 | [009](findings/009-net-between-circles/finding.md) shows why applying the agreed $20 net payment to Home leaves $50 owed each way across Home and Studio. Re-entering a wrong-Circle payment also leaves the first ledger outstanding. | Replay deletion and re-entry when supported. |
+| [Groups and history](../scenarios/groups/) | 6 | [009](findings/009-net-between-circles/finding.md) shows why applying the agreed $20 net payment to Home leaves $50 owed each way across Home and Studio. Re-entry leaves a wrong-Circle payment outstanding. [034](findings/034-two-accounts/finding.md) shows both Circles settled with $60 still missing. | Replay deletion and re-entry when supported. |
 | [Expense totals](../scenarios/expenses/test_totals.py) and [contributions](../scenarios/expenses/test_contributions.py) | 3 | [006](findings/006-grocery-advance/finding.md) covers an advance, [010](findings/010-zero-contributor/finding.md) a $0 payer row, and [011](findings/011-stale-payer-edit/finding.md) a payer correction carrying an outdated total. [020](findings/020-card-slips/finding.md) keeps both actual card contributions. Two genuine equal-price orders and one entered twice can have identical saved histories. | How does an entry screen handle a stale total? The rules runner cannot observe it. |
 | [Charge corrections](../scenarios/expenses/test_charge_corrections.py) | 5 | [013](findings/013-unrelated-receipt/finding.md) reroutes a nonparticipant’s $100. [014](findings/014-swapped-payers/finding.md) shows $120 changing hands between offsetting corrections. [015](findings/015-return-routes/finding.md) covers zeroing a duplicate. [032](findings/032-room-pledges/finding.md) changes who gets $20 back after a lower room charge. | How do members recognize which original payment a return covers? |
 | [Rounding](../scenarios/expenses/test_rounding.py) | 4 | [005](findings/005-receipt/finding.md) covers repeated ties. For a 2:1 split, intermediate [receipt subtotals](findings/005-receipt/notes.md) can change a share even when both extreme layouts agree. | Evidence that accumulated rounding has a larger practical cost in a household. |
-| [Named splits](../scenarios/splits/) | 8 | [004](findings/004-electricity/finding.md) tracks an earlier payment. [012](findings/012-dinner-agreement/finding.md) isolates a new agreement between two same-day bills. | [018](findings/018-class-rosters/finding.md) traced a wrong roster through settlement. How much history does a member need to recognize the related receipts? |
+| [Named splits](../scenarios/splits/) | 8 | [004](findings/004-electricity/finding.md) tracks an earlier payment. [012](findings/012-dinner-agreement/finding.md) isolates a new agreement between two same-day bills. [033](findings/033-storage-gap/finding.md) shows a $120 debt that appears only when a late receipt falls between checked bills. [035](findings/035-electricity-days/finding.md) reverses a $10 payment when the household counts days of residence instead of dividing each day’s cost. | [018](findings/018-class-rosters/finding.md) traced a wrong roster through settlement. How much history does a member need to recognize the related receipts? |
 | [Payments](../scenarios/payments/) | 7 | Returning a $10 advance in [006](findings/006-grocery-advance/finding.md) adds two weekend transfers. [008](findings/008-scheduled-payment/finding.md) covers a scheduled installment and [016](findings/016-future-payment/finding.md) a future-dated entry that settles immediately. A gift can require a change to the [ticket share](findings/021-birthday-ticket/finding.md). | Two amounts to the same recipient can work while the [amount between them costs a transfer](findings/031-amount-to-cy/finding.md). How should a member compare those choices? |
 | [Settlement](../scenarios/settlement/) | 5 | [007](findings/007-full-payment/finding.md) checks full payments. 008 and 013 mix payment lists. [017](findings/017-lunch-transfers/finding.md) compares who makes the transfers in equally short plans. | [019](findings/019-market-receipts/finding.md) isolates a trade-off between sends and receipts. Which workload limits matter to a group with several options? |
 
-To refresh counts, run `python -m pytest --collect-only -q scenarios` from
-`spec/` in the spec environment. Count each collected ID once by file.
-Keep inbox candidates separate.
+From `spec/` run `python -m pytest --collect-only -q scenarios` and count each ID once by file.
 
 ## What we learned
 
@@ -118,8 +115,12 @@ for a $30 correction. In [026](findings/026-rehearsal-payments/finding.md),
 correcting the later receipt first makes Jo pay twice. Waiting or entering
 Saturday first lets Jo pay $60 once. In the [two-date grid](experiments/save_sequences.py),
 earlier-first saved transfers at equal cash in 252 of 6,156 three-member
-roster changes with weights through two and $60 bookings. In [028](findings/028-shuttle-shares/finding.md),
-two saved shuttle rosters fit different agreements about Maya’s $24 share.
+roster changes with weights through two and $60 bookings. For three $60
+bookings, 9,768 of 41,160 four-person histories let one member handle
+fewer transfers by paying between saves. In [028](findings/028-shuttle-shares/finding.md),
+the same two shuttle edits leave Leo collecting $12 for five seats or
+settled under two $60 pledges. With [three classes](findings/021-birthday-ticket/notes.md#what-leo-needs-to-check),
+Leo needs the gift used before his class to tell whether he pays or collects.
 
 [019](findings/019-market-receipts/finding.md) compares a two-transfer
 limit for diners and shoppers. The [search results](findings/019-market-receipts/notes.md)
@@ -130,9 +131,13 @@ is the minimum for extra transfers to attain both sides’ separate optima.
 [024](findings/024-pending-excess/finding.md)
 and [025](findings/025-two-bank-installments/finding.md) distinguish money
 that moved from possible bank outcomes. One early payment can cost up
-to [two extra transfers](findings/025-two-bank-installments/notes.md).
+to [two extra transfers](findings/025-two-bank-installments/notes.md). In the team order,
+Ana’s early $20 to Fay turns one $50 reimbursement into three even though
+that same $20 appears before any bank clears and after all three do.
 [Bank comparisons](findings/024-pending-excess/notes.md). In [027](findings/027-pastry-payments/finding.md),
 separately usable $10 instructions compete for the same place in a shortest plan.
+Even when [any pair works](findings/027-pastry-payments/notes.md), all three
+can cost an extra transfer. [Joint checks](experiments/joint_bank_choice.py)
 [030](findings/030-cardholder-order/finding.md) compares ordinary group settlement
 with paying each cardholder out of the money available that day.
 
@@ -140,18 +145,18 @@ with paying each cardholder out of the money available that day.
 
 **Breadth**
 
-- If two housemates each record the same bank transfer in a different
-  Circle, can both groups look settled while one person is still short?
+- Jo sends $20 for an $18 share and says “keep the change.” When the
+  receipt is corrected, what happens to the $2 she meant as a thank-you?
 
 **Depth**
 
-- Which parts of a sponsor’s priority agreement would a member need
-  to check why [someone else’s class fee](findings/021-birthday-ticket/notes.md) changed what they owe?
+- If a housemate asks to keep a [credit](findings/006-grocery-advance/finding.md)
+  for groceries, can she pay for dinner without using it?
 
 **Challenge**
 
-- How much can a correction to one dated household agreement change earlier
-  receipts that the household already checked?
+- Can a housemate’s share of the bill they are correcting stay unchanged
+  while their share of an earlier bill on the same terms changes materially?
 
 **Deferred.** Wrong-Circle recovery needs the written delete-and-re-enter
 path. The [rules vocabulary](../tabacus_rules/groups.py) and
@@ -176,17 +181,17 @@ would make the suggestion depend on the group's earlier plan.
 
 | Date | Revision | Strategy | Scope and result |
 | --- | --- | --- | --- |
-| 2026-12-13 | `800c619` | Challenge | [026, two solo sessions](findings/026-rehearsal-payments/finding.md). Waiting minimizes total transfers and money moved, but Maya collects two $60 payments. Paying after each edit gives her one $120 transfer and leaves Jo collecting $60 from Leo. Two new replays and a fresh prediction. Among 41,160 four-person histories with three $60 bookings, 9,768 had a member who could handle fewer transfers by paying between saves. [Save-order comparison](experiments/save_sequences.py) |
-| 2026-12-13 | `800c619` | Depth | [025, team clothing order](findings/025-two-bank-installments/finding.md). Ana’s early $20 to Fay can turn her one $50 reimbursement into three. The same instruction appears if no bank clears or all three do. Two extra transfers is the maximum for one payment that still fits both balances. Three new replays, a fresh prediction, [argument](findings/025-two-bank-installments/notes.md) and [three-bank grids](findings/025-two-bank-installments/notes.md#intermediate-outcomes). |
-| 2026-12-13 | `800c619` | Challenge | [027, bakery order](findings/027-pastry-payments/finding.md). Either pastry buyer can use the original $10 instruction without lengthening settlement. If both do, Ana pays twice. In the three-box order every pair works but all three together cost an extra transfer. Six replays, two fresh predictions, [25,420 pairs](experiments/joint_bank_choice.py) in the five-member grid and [508 subset checks](findings/027-pastry-payments/notes.md). |
-| 2026-12-13 | `800c619` | Breadth | [028, family shuttle](findings/028-shuttle-shares/finding.md). Identical $60 share edits, bank transfers and a settled screen fit five passengers sharing by seat or two $60 sponsorships. Confirming both guests makes Jo reimburse Leo $12. Confirming both pledges leaves Leo settled. Four replays and two separate independent predictions. The fare stays $120 and the submitted rosters are explicit. |
 | 2026-12-13 | `800c619` | Breadth | [029, museum discount](findings/029-museum-discount/finding.md). Two $50 tickets cost more than the $90 three-person quote. With free cancellation Nia gets $30 back. If she covers the other two fare increases, she owes $10 more despite receiving no ticket. Five replays and two fresh predictions. Only the final $100 was paid to the merchant. |
 | 2026-12-13 | `800c619` | Challenge | [030, outing receipts](findings/030-cardholder-order/finding.md). Ana’s $20 to Bo belongs to the group plan and pays her bus receipt. Doing it first leaves only $10 available for three other receipts, so matching every card takes eight transfers instead of four. Netting takes two. Four replays, a fresh prediction, 600 transfer-count checks and [73,152 reachable cash states](findings/030-cardholder-order/notes.md). Cash budgets and matching individual receipts are assumptions. |
 | 2026-12-13 | `800c619` | Breadth | [021, one gift across two classes](findings/021-birthday-ticket/notes.md). Both receipt orders spend Maya’s $60 but can charge opposite pupils $40. Raising Saturday’s fee by $10 leaves everyone shown settled until the gift is reapplied, when Leo owes the whole $10 for the change to Jo’s class. At $20 extra, Jo owes $5 and Leo $15. Five new replays and two separate independent predictions. Priority is the family’s explicit agreement. |
 | 2026-12-13 | `800c619` | Challenge | [031, amount to Cy](findings/031-amount-to-cy/finding.md). After Bo’s $20 installment, Ana can keep her $30 payment to Cy or use the new $10. Sending $20 instead costs the group a transfer. Three replays, one fresh prediction and [every cent through $30](experiments/recipient_amounts.py). In the four-person grid through $80, 1,680 of 8,256 payer-recipient pairs had a gap even at $10 increments. |
 | 2026-12-13 | `800c619` | Depth | Eight-hour audit, 10:11–18:11 UTC. The [market grid](findings/019-market-receipts/notes.md) completed 13,630,352 distinct allocations across eight group sizes. Both individual limits conflicted on a shortest plan in 36,648 cases. Extra transfers met both in 353. The [one- and two-commitment grids](findings/024-pending-excess/notes.md) checked when a member has to forward money. The [three-bank comparison](findings/025-two-bank-installments/notes.md#intermediate-outcomes) checked every intermediate outcome. [025](findings/025-two-bank-installments/finding.md) shows the two-extra upper bound is attainable. |
 | 2026-12-13 | `d6616ed` | Breadth | [032, room pledges](findings/032-room-pledges/finding.md). An $80 room and $40 pizza use both $60 advances. Keeping equal room shares can send $20 to Maya and back. With $20 pizza, only the room split has to change to redirect the whole $20 return from Maya to Jo. [Four replays](findings/032-room-pledges/cases.py), one fresh prediction for the $40 order. The family supplies the spending limits. |
+| 2026-12-13 | `a111e5c` | Challenge | [033, storage gap](findings/033-storage-gap/finding.md). Backdating solo terms from November 30 to the agreed 15th by adding a definition changed neither checked bill. A late $240 bill dated the 15th otherwise makes Maya pay $120 and collect it back. On the 14th she really owes $120. [Three replays](findings/033-storage-gap/cases.py) and one fresh prediction. The dates come from the household. |
+| 2026-12-13 | `a111e5c` | Breadth | [034, two accounts](findings/034-two-accounts/finding.md). Counting Friday’s $60 in both Circles makes Studio ask Maya to return Saturday’s genuine $60. Sending it back leaves both settled and Maya short $60. [Three replays](findings/034-two-accounts/cases.py) and one fresh prediction. Bank counts come from the story. Deletion remains unavailable. |
+| 2026-12-13 | `a111e5c` | Breadth | [035, electricity days](findings/035-electricity-days/finding.md). With a $70 advance, a $240 month and a move halfway through, the dated split returns all $70. Counting days in residence asks Jo for $10. Dividing each day equally among its residents returns $10 as agreed. [Three replays](findings/035-electricity-days/cases.py) and a fresh prediction. The household specifies equal daily cost. |
+| 2026-12-13 | `a111e5c` | Depth | [021, three classes](findings/021-birthday-ticket/notes.md#what-leo-needs-to-check). Each pupil has $60 in fees and paid $30. Jo’s $50 Friday class makes Leo pay her $20. At $10 for Friday he collects $20 from her. The $60 gift is applied in class order. Three [new replays](findings/021-birthday-ticket/cases.py) and a fresh prediction for $50 Friday. |
 
-**Suggested next direction — challenge.** A housemate corrects what looks
-like one bill by changing a dated agreement. How far back do settled bills
-reopen? Check the totals at both date boundaries before anyone pays again.
+**Suggested next direction — breadth.** Revisit “keep the change” after
+a receipt correction. A payment that seemed to settle the first bill can
+leave the household disagreeing about how much of the transfer still counts.

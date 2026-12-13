@@ -229,3 +229,89 @@ def case_twenty_more_for_saturday() -> Steps:
     yield expect(sat_class).has_shares({maya: dollars(60), jo: dollars(5)})
     yield expect(sun_class).has_shares({leo: dollars(55)})
     yield expect(group).suggests(transfer(jo, maya, dollars(5)), transfer(leo, maya, dollars(15)))
+
+
+friday_class = expense("friday-class")
+
+
+def three_classes(friday_price: int) -> Steps:
+    # Jo's two classes always total $60. Leo's $60 class falls between them.
+    yield maya.pays_for(friday_class.id, dollars(30), on=friday, split={maya: 1}).recorded_by(
+        maya, at=instant("2026-12-11 09:00Z")
+    )
+    yield sat_gift.starts_on(saturday, weights={maya: 1, leo: 1}).recorded_by(
+        maya, at=instant("2026-12-12 09:00Z")
+    )
+    yield maya.pays_for(sat_class.id, dollars(60), on=saturday, split=weekend).recorded_by(
+        maya, at=instant("2026-12-12 09:05Z")
+    )
+    yield maya.pays_for(sun_class.id, dollars(30), on=sunday, split={jo: 1}).recorded_by(
+        maya, at=instant("2026-12-13 09:00Z")
+    )
+    yield expect(group).suggests(transfer(jo, maya, dollars(30)), transfer(leo, maya, dollars(30)))
+    yield jo.pays(maya, dollars(30), on=monday, id="jo-fees").recorded_by(
+        jo, at=instant("2026-12-14 10:00Z")
+    )
+    yield leo.pays(maya, dollars(30), on=monday, id="leo-fees").recorded_by(
+        leo, at=instant("2026-12-14 11:00Z")
+    )
+    yield expect(group).everyone_is_settled()
+
+    yield friday_class.correct_charge(dollars(friday_price)).recorded_by(
+        maya, at=instant("2026-12-15 09:00Z")
+    )
+    yield sun_class.correct_charge(dollars(60 - friday_price)).recorded_by(
+        maya, at=instant("2026-12-15 09:05Z")
+    )
+    yield expect(friday_class).has_shares({maya: dollars(friday_price)})
+    yield expect(sun_class).has_shares({jo: dollars(60 - friday_price)})
+    yield expect(sat_class).has_shares({maya: dollars(30), leo: dollars(30)})
+    yield expect(leo).is_settled()
+
+
+def restore_saturday_gift(remaining: int) -> Steps:
+    yield sat_gift.correct_to(weights={maya: remaining, leo: 60 - remaining}).recorded_by(
+        maya, at=instant("2026-12-15 10:00Z")
+    )
+    yield expect(sat_class).has_contributions({maya: dollars(60)})
+    yield expect(sat_class).has_shares({maya: dollars(remaining), leo: dollars(60 - remaining)})
+    yield expect(payment("jo-fees")).has_amount(dollars(30))
+    yield expect(payment("leo-fees")).has_amount(dollars(30))
+
+
+@scenario(id="gift.earlier_fee_uses_more", start=family)
+def case_friday_cost_more() -> Steps:
+    """A $50 Friday class leaves Leo paying Jo $20 even though their class totals never change."""
+    yield from three_classes(50)
+    yield expect(group).suggests(transfer(maya, jo, dollars(20)))
+    yield from restore_saturday_gift(10)
+    yield expect(maya).is_settled()
+    yield expect(group).suggests(transfer(leo, jo, dollars(20)))
+
+
+@scenario(id="gift.earlier_fee_uses_less", start=family)
+def case_friday_cost_less() -> Steps:
+    """At $10 for Friday and $50 for Sunday the same $20 goes from Jo to Leo."""
+    yield from three_classes(10)
+    yield expect(group).suggests(transfer(jo, maya, dollars(20)))
+    yield from restore_saturday_gift(50)
+    yield expect(maya).is_settled()
+    yield expect(group).suggests(transfer(jo, leo, dollars(20)))
+
+
+@scenario(id="gift.early_return_through_maya", start=family)
+def case_maya_returns_before_checking_gift() -> Steps:
+    """If Maya already returned $20 to Jo, Leo pays Maya instead."""
+    yield from three_classes(50)
+    yield expect(group).suggests(transfer(maya, jo, dollars(20)))
+    tuesday = day("2026-12-15")
+    yield maya.pays(jo, dollars(20), on=tuesday, id="return-jo").recorded_by(
+        maya, at=instant("2026-12-15 09:30Z")
+    )
+    yield expect(group).everyone_is_settled()
+    yield from restore_saturday_gift(10)
+    yield expect(group).suggests(transfer(leo, maya, dollars(20)))
+    yield leo.pays(maya, dollars(20), on=tuesday, id="repay-maya").recorded_by(
+        leo, at=instant("2026-12-15 11:00Z")
+    )
+    yield expect(group).everyone_is_settled()

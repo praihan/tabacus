@@ -43,7 +43,13 @@ moves no money. If Saturday later costs $10 more, restoring the $60
 limit makes Leo cover that whole increase even though Jo’s bill changed.
 [Receipt order and price corrections](notes.md)
 
+**Which part of the gift matters?** With Jo in a class before Leo and
+one after him, both pupils can have $60 of fees and $30 already paid.
+Moving $20 of Jo’s fees from Sunday to Friday makes Leo pay Jo $20.
+Moving it the other way makes Jo pay Leo $20. Leo needs to check how
+much of the gift was used before his class. [Three-class comparison](notes.md#what-leo-needs-to-check)
+
 **Review question.** When someone pays for another member, would it help
 to explain the difference between advancing the money and taking on the
 cost? Changing who bears this ticket’s cost settles the gift. Applying that
-change to a reused agreement can affect other tickets. [Ten replays](cases.py)
+change to a reused agreement can affect other tickets. [Thirteen replays](cases.py)
