@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tabacus Visualize"
+  short_description: "Explore a Casebook story with interactive replays"
+  default_prompt: "Use $tabacus-visualize to show what happens in Tabacus finding 001."

@@ -1,7 +1,7 @@
 # Tabacus research map
 
-Updated 2026-12-12 in the working tree based on `0c74cae`. The accepted
-Casebook contains 38 scenarios. Findings 001 and 002 contain six cases.
+Updated 2026-12-12 in the working tree based on `a5a4fb6`. The accepted
+Casebook contains 38 scenarios. Findings 001 and 002 contain eight cases.
 Run `just inbox` for live review status.
 
 ## Behavioral coverage
@@ -34,9 +34,12 @@ Following the original instructions left one cent outstanding. When Ana
 followed the original plan and Bo followed the revision, Cy had to forward
 $100 to Dev. Both transfers happened before either was recorded.
 
-The [two cases](findings/001-cabin/cases.py) verify the ledger outcomes.
-Who saw which screen is an assumption in the story. Keeping both original
-recipients would require a third transfer to settle exactly.
+The [four cases](findings/001-cabin/cases.py) verify the ledger outcomes.
+Reversing entry order alone still leaves Cy forwarding $100. If the second
+sender follows the suggestion after the first entry, Cy owes nothing in
+either order. [Who saw which screen](findings/001-cabin/notes.md) is an
+assumption in the story. Keeping both original recipients after the edit
+would require a third transfer to settle exactly.
 
 ### A tie alone can also switch recipients
 
@@ -118,6 +121,7 @@ would make the suggestion depend on the group's earlier plan.
 | Date | Revision | Strategy | Scope and result |
 | --- | --- | --- | --- |
 | 2026-12-08 | `0c74cae` | Depth | Settlement stability. Findings 001 and 002, coverage 003. All six candidates replayed. No independent member predictions were collected. |
+| 2026-12-12 | `a5a4fb6` | Review | Compared entry order and refreshed suggestions in 001. Added two replays. Changed-recipient warnings remain open. |
 
 **Suggested next direction — breadth.** The settlement pilot focused on
 recipient changes. A three-person household would extend the existing

@@ -73,7 +73,7 @@ def _select(number: int | None) -> list[Candidate]:
 @click.argument("number", type=int, required=False)
 def review(number: int | None) -> None:
     """Start a conversation about the whole inbox or one NUMBER."""
-    focus = "Read the inbox and resume the most useful discussion."
+    focus = "Show the open inbox or resume the unfinished discussion."
     if number is not None:
         item = _select(number)[0]
         click.echo(item.title)
@@ -82,7 +82,8 @@ def review(number: int | None) -> None:
         )
     launch(
         candidates.ROOT,
-        f"Follow REVIEWER.md from spec/exploration/ for an interactive review. {focus}",
+        "Use $tabacus-review (../../.agents/skills/tabacus-review/SKILL.md) "
+        f"and follow REVIEWER.md here in spec/exploration/. {focus}",
     )
 
 

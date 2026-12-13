@@ -1,9 +1,21 @@
 # Explore and review Tabacus
 
-From the repository root, run **`just review`** to talk through the inbox,
-or **`just review 2`** to pick up a particular discussion. Ask questions,
-try another amount, disagree with the reasoning or decide what to keep.
-The reviewer runs experiments and maintains the records as you talk.
+Open this checkout in Codex and ask [`$tabacus-review`](../../.agents/skills/tabacus-review/SKILL.md)
+to walk through the inbox, or start with `$tabacus-review 001`. Ask questions,
+try another amount or disagree with the reasoning. The reviewer runs experiments
+and maintains the records as you talk. A clear product choice can become a
+decision. Exploring a view leaves the question open.
+
+For a read-only walkthrough, ask [`$tabacus-visualize`](../../.agents/skills/tabacus-visualize/SKILL.md)
+about a number or an accepted ID such as `splits.correct_settled_rent`.
+Both skills use the same read-only [group viewer](../../.agents/skills/tabacus-visualize/references/viewer.md)
+when Visualize is available. Select an event to see **What changed?** and
+open **Details** for the original receipt. Use **View as** for one member or
+the whole group. **Case** compares variations at the chosen review focus.
+An optional **AI interpretation** explains a surprising outcome. Open the
+**Debug toolbox** for Casebook checks at the selected event. Ask Codex in
+chat to try an edit. Generated views stay outside Git. From a terminal,
+`just review [number]` starts the same discussion with a text fallback.
 
 | What you say | What the reviewer does |
 | --- | --- |

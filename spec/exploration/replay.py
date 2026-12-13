@@ -1,5 +1,7 @@
 """Execute trusted Casebook candidates and render evidence from the captured runs."""
 
+from collections.abc import Iterator
+from pathlib import Path
 from runpy import run_path
 
 from casebook import Money, Scenario
@@ -11,12 +13,17 @@ from casebook.results import Accepted, Rejected, RunResult
 from .candidates import Candidate
 
 
+def stories(path: Path) -> Iterator[Scenario]:
+    """Read the same case_* declarations that Casebook collects in the accepted suite."""
+    for name, case in run_path(str(path)).items():
+        if name.startswith("case_") and isinstance(case, Scenario):
+            yield case
+
+
 def run_cases(candidate: Candidate, seen: set[str]) -> list[RunResult]:
     """Run each case_* story once. Share seen across a batch to detect duplicate IDs."""
     results = []
-    for name, case in run_path(str(candidate.folder / "cases.py")).items():
-        if not name.startswith("case_") or not isinstance(case, Scenario):
-            continue
+    for case in stories(candidate.folder / "cases.py"):
         if case.id in seen:
             raise ValueError(f"Duplicate candidate ID {case.id}")
         seen.add(case.id)

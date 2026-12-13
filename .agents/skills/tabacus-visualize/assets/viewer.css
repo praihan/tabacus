@@ -1,0 +1,1193 @@
+/* The replay is embedded in a host page. Keep theme colors and element resets local. */
+#tabacus-replay {
+  --page: light-dark(#f6f7f5, #181e1d);
+  --paper: light-dark(#ffffff, #212928);
+  --ink: light-dark(#1a302d, #f0f5f2);
+  --sub: light-dark(#586964, #b4c3bf);
+  --line: light-dark(#dce3df, #384541);
+  --ghost: light-dark(#eff3f1, #2d3836);
+  --tint: light-dark(#def2e9, #21493f);
+  --ring: light-dark(#89c4ae, #438975);
+  --green: light-dark(#075d49, #9ce4cb);
+  --pine: light-dark(#0f4e43, #12493f);
+  --pale: light-dark(#c1e6da, #c2eddf);
+  --snow: light-dark(#ffffff, #f7fffc);
+  --honey: light-dark(#fff6df, #382e1e);
+  --gold: light-dark(#864c0a, #ffcf83);
+  --amber: light-dark(#e6ae50, #d8a552);
+  --lilac: light-dark(#f3f0ff, #312e4a);
+  --violet: light-dark(#584695, #d6c7ff);
+  --shade: light-dark(#13372d0a, #00000024);
+  color: var(--ink);
+  font: 14px/1.43 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+#tabacus-replay * {
+  box-sizing: border-box;
+}
+
+#tabacus-replay [hidden] {
+  display: none !important;
+}
+
+#tabacus-replay :is(h1, h2, h3, p) {
+  margin: 0;
+  color: inherit;
+}
+
+#tabacus-replay :is(button, select) {
+  border: 0;
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  background: transparent;
+}
+
+#tabacus-replay summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+#tabacus-replay summary::-webkit-details-marker {
+  display: none;
+}
+
+#tabacus-replay :is(button, select, summary):focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+
+#tabacus-replay .shell {
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+
+#tabacus-replay .across,
+#tabacus-replay .together {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+#tabacus-replay .across {
+  justify-content: space-between;
+}
+
+#tabacus-replay .muted {
+  color: var(--sub);
+  font-size: 12.5px;
+}
+
+#tabacus-replay .caps {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.35px;
+  text-transform: uppercase;
+}
+
+#tabacus-replay .reject {
+  color: light-dark(#9d392f, #fbb5ab);
+  font-weight: 650;
+  margin-right: 7px;
+}
+
+#tabacus-replay #notice {
+  padding: 14px 22px;
+}
+
+#tabacus-replay .transfer-party,
+#tabacus-replay .together,
+#tabacus-replay .app-facts > div {
+  min-width: 0;
+}
+
+/* Case and Circle selectors */
+#tabacus-replay .top {
+  border-radius: 20px 20px 0 0;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 19px 25px;
+  background: var(--paper);
+}
+
+#tabacus-replay .brand {
+  color: var(--green);
+  margin-bottom: 4px;
+}
+
+#tabacus-replay h1 {
+  font-size: 25px;
+  font-weight: 660;
+  letter-spacing: -0.85px;
+  line-height: 1.2;
+}
+
+#tabacus-replay .case-field {
+  font-weight: 600;
+  font-size: 13px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#tabacus-replay .case-field select {
+  font-size: 14px;
+  font-weight: 500;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  min-width: 0;
+  max-width: min(100%, 340px);
+  box-shadow: 0 2px 5px var(--shade);
+}
+
+#tabacus-replay .top > div {
+  flex: 1 1 275px;
+}
+
+/* What changed? Amber marks a review focus and violet marks editorial context. */
+#tabacus-replay .change {
+  background: var(--honey);
+  border-block: 1px solid color-mix(in srgb, var(--amber) 50%, transparent);
+  padding: 20px 25px;
+}
+
+#tabacus-replay .change-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+
+#tabacus-replay .change.routine {
+  --honey: var(--paper);
+  --amber: var(--line);
+  --gold: var(--green);
+}
+
+#tabacus-replay .change .caps {
+  color: var(--gold);
+  margin-bottom: 6px;
+}
+
+#tabacus-replay .change h2 {
+  font-size: 21px;
+  line-height: 1.24;
+  letter-spacing: -0.5px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+#tabacus-replay .change .reason {
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 6px;
+}
+
+#tabacus-replay .duo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23px minmax(0, 1fr);
+  gap: 7px;
+  align-items: center;
+}
+
+#tabacus-replay .state {
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 13px 15px;
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+#tabacus-replay .state.after {
+  border-color: var(--amber);
+  box-shadow: 0 2px 5px var(--shade);
+}
+
+#tabacus-replay .state h3 {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--sub);
+  font-weight: 550;
+}
+
+#tabacus-replay .arrow {
+  font-size: 22px;
+  text-align: center;
+  color: var(--gold);
+}
+
+#tabacus-replay .interpret {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  margin-top: 11px;
+  color: var(--violet);
+  border: 1px solid color-mix(in srgb, var(--violet) 23%, transparent);
+  background: var(--lilac);
+  border-radius: 20px;
+  padding: 6px 11px;
+}
+
+#tabacus-replay .note {
+  font-size: 14px;
+  line-height: 1.55;
+  background: var(--lilac);
+  border-radius: 14px;
+  padding: 17px 19px;
+  margin-top: 16px;
+}
+
+#tabacus-replay .note .caps {
+  color: var(--violet);
+  margin-bottom: 6px;
+}
+
+#tabacus-replay .note strong {
+  font-weight: 630;
+}
+
+#tabacus-replay .note .plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 13px 0;
+}
+
+#tabacus-replay .pairing {
+  background: var(--paper);
+  border-radius: 11px;
+  padding: 13px 15px;
+}
+
+#tabacus-replay .pairing h3 {
+  font-size: 14px;
+  line-height: 1.35;
+  font-weight: 640;
+  margin-bottom: 10px;
+}
+
+#tabacus-replay .route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  font-weight: 500;
+}
+
+#tabacus-replay .route + .route {
+  margin-top: 7px;
+}
+
+#tabacus-replay .route > span:first-child,
+#tabacus-replay .route > span:nth-child(3) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+#tabacus-replay .route .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+#tabacus-replay .route > span:nth-child(2) {
+  color: var(--sub);
+}
+
+#tabacus-replay .note .verify {
+  color: var(--violet);
+  font-size: 13px;
+  font-weight: 640;
+  margin-top: 7px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#tabacus-replay .state .person {
+  font-weight: 650;
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  line-height: 1.1;
+  margin-block: 9px 4px;
+}
+
+#tabacus-replay .state .money {
+  color: var(--sub);
+  font-size: 13px;
+}
+
+#tabacus-replay .state.after .person {
+  color: var(--green);
+}
+
+#tabacus-replay .state .instruction {
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.25px;
+}
+
+#tabacus-replay .proof {
+  width: 100%;
+  table-layout: fixed;
+  background: var(--paper);
+  border-radius: 12px;
+  font-size: 14px;
+  padding: 10px 12px;
+  margin-block: 13px;
+}
+
+#tabacus-replay .proof :is(td, th) {
+  padding: 4px;
+  text-align: right;
+  vertical-align: top;
+}
+
+#tabacus-replay .proof th:first-child {
+  text-align: left;
+  width: 40%;
+}
+
+#tabacus-replay .proof tbody th {
+  font-weight: 500;
+}
+
+#tabacus-replay .proof tbody tr:last-child > * {
+  color: var(--violet);
+  font-weight: 650;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+/* The timeline and member view share a two-column layout on wider screens. */
+#tabacus-replay .body {
+  padding: 20px 25px 23px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.1fr);
+  gap: 26px;
+  align-items: start;
+}
+
+#tabacus-replay .heading {
+  min-height: 43px;
+  margin-bottom: 13px;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#tabacus-replay .heading h2 {
+  font-size: 17px;
+  letter-spacing: -0.35px;
+  font-weight: 640;
+}
+
+#tabacus-replay .story {
+  display: grid;
+  gap: 5px;
+}
+
+#tabacus-replay .event {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 30px minmax(0, 1fr);
+  padding: 14px 87px 14px 12px;
+  border: 1px solid transparent;
+  align-items: start;
+  border-radius: 14px;
+  min-height: 75px;
+  width: 100%;
+}
+
+#tabacus-replay .moment {
+  position: relative;
+  min-width: 0;
+}
+
+#tabacus-replay .moment:not(:last-child) .event::after {
+  content: "";
+  width: 1px;
+  position: absolute;
+  background: var(--line);
+  left: 27px;
+  top: 51px;
+  height: calc(100% - 33px);
+}
+
+#tabacus-replay .moment:has(.show-detail[aria-expanded=true]) .event::after {
+  display: none;
+}
+
+#tabacus-replay .show-detail {
+  position: absolute;
+  right: 8px;
+  top: 9px;
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 610;
+  min-height: 41px;
+  padding: 5px 8px;
+  border-radius: 9px;
+}
+
+#tabacus-replay .show-detail:is(:hover,[aria-expanded=true]) {
+  background: var(--paper);
+  box-shadow: 0 1px 3px var(--shade);
+}
+
+#tabacus-replay .receipt {
+  display: grid;
+  gap: 9px;
+  margin: 6px 0 6px 20px;
+  padding: 14px 15px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  box-shadow: 0 3px 7px var(--shade);
+  font-size: 13px;
+}
+
+#tabacus-replay .receipt .date {
+  margin-top: 2px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  color: var(--sub);
+  font-size: 12px;
+}
+
+#tabacus-replay .number {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--sub);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  font-weight: 620;
+  font-size: 13px;
+}
+
+#tabacus-replay .event:hover {
+  background: var(--ghost);
+}
+
+#tabacus-replay .event.future {
+  color: var(--sub);
+}
+
+#tabacus-replay .event.future .number {
+  background: transparent;
+  border-style: dashed;
+}
+
+#tabacus-replay .event[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--ring);
+}
+
+#tabacus-replay .event[aria-pressed="true"] .number {
+  color: var(--snow);
+  background: var(--pine);
+  border-color: var(--pine);
+}
+
+#tabacus-replay .action {
+  display: block;
+  font-size: 15.5px;
+  line-height: 1.36;
+  font-weight: 610;
+  letter-spacing: -0.22px;
+}
+
+#tabacus-replay .meta {
+  margin-top: 5px;
+  display: flex;
+  gap: 5px 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+#tabacus-replay .focus-tag {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--gold);
+  background: var(--honey);
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+
+#tabacus-replay .focus-tag::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+#tabacus-replay .event.start {
+  min-height: 40px;
+  padding-block: 4px;
+  align-items: center;
+}
+
+#tabacus-replay .event.start .action {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+#tabacus-replay .receipt > .across {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+/* Payment receipts, member initials and share proportions */
+#tabacus-replay .allocation {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  table-layout: fixed;
+}
+
+#tabacus-replay .allocation :is(th, td) {
+  vertical-align: middle;
+  text-align: right;
+  font-weight: 500;
+  padding: 5px 0;
+}
+
+#tabacus-replay .allocation th {
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 470;
+}
+
+#tabacus-replay .allocation :is(td, th):first-child {
+  text-align: left;
+  width: 40%;
+}
+
+#tabacus-replay .allocation .together {
+  gap: 6px;
+}
+
+#tabacus-replay .allocation .avatar,
+#tabacus-replay .transfer-party .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+#tabacus-replay .transfer {
+  background: var(--ghost);
+  border-radius: 10px;
+  padding: 10px 13px;
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 9px;
+}
+
+#tabacus-replay .transfer-party {
+  display: grid;
+  gap: 5px;
+  justify-items: start;
+  font-weight: 600;
+}
+
+#tabacus-replay .transfer-party:last-child {
+  justify-items: end;
+}
+
+#tabacus-replay .transfer-party .muted {
+  font-weight: 400;
+  font-size: 12px;
+}
+
+#tabacus-replay .transfer-party .together {
+  gap: 5px;
+}
+
+#tabacus-replay .avatar {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+#tabacus-replay .a0 {
+  background: light-dark(#f8dca8, #7a522d);
+  color: light-dark(#743d13, #ffe5c1);
+}
+
+#tabacus-replay .a1 {
+  background: light-dark(#e3ddfc, #4b4171);
+  color: light-dark(#524389, #e8e1ff);
+}
+
+#tabacus-replay .a2 {
+  background: light-dark(#bcecdf, #275d4e);
+  color: light-dark(#115b4a, #d8fff1);
+}
+
+#tabacus-replay .a3 {
+  background: light-dark(#d6e6ff, #365079);
+  color: light-dark(#2b5187, #e2eeff);
+}
+
+#tabacus-replay .planline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  line-height: 1.45;
+}
+
+#tabacus-replay .key {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+#tabacus-replay .key::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--series);
+  flex: none;
+}
+
+#tabacus-replay .share-bar {
+  display: flex;
+  gap: 3px;
+  margin-block: 9px 8px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+#tabacus-replay .ratio {
+  display: block;
+}
+
+#tabacus-replay .series-0 {
+  --series: light-dark(#c68a39, #f1be79);
+}
+
+#tabacus-replay .series-1 {
+  --series: light-dark(#8ca7d9, #97b4e7);
+}
+
+#tabacus-replay .series-2 {
+  --series: light-dark(#157764, #56c0a8);
+}
+
+#tabacus-replay .series-3 {
+  --series: light-dark(#957bcb, #b7a6ea);
+}
+
+#tabacus-replay .share-bar span {
+  background: var(--series);
+  flex-basis: 0;
+}
+
+/* Member balances and the four ledger sections */
+#tabacus-replay .identity {
+  flex-wrap: wrap;
+}
+
+#tabacus-replay .identity .caption {
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 550;
+}
+
+#tabacus-replay .people {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+#tabacus-replay .people button {
+  border: 1px solid transparent;
+  border-radius: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 5px 9px 5px 5px;
+  min-height: 38px;
+}
+
+#tabacus-replay .people button:hover {
+  background: var(--ghost);
+}
+
+#tabacus-replay .people button[aria-pressed=true] {
+  background: var(--paper);
+  border-color: var(--ring);
+  box-shadow: 0 2px 4px var(--shade);
+}
+
+#tabacus-replay .app {
+  border-radius: 17px;
+  background: var(--paper);
+  box-shadow: 0 4px 14px var(--shade);
+  border: 1px solid var(--line);
+}
+
+#tabacus-replay .app-top {
+  background: var(--pine);
+  color: var(--snow);
+  padding: 17px 19px 19px;
+  border-radius: 16px 16px 0 0;
+}
+
+#tabacus-replay .app-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 620;
+  font-size: 16px;
+  letter-spacing: -0.3px;
+}
+
+#tabacus-replay .app-user {
+  font-weight: 550;
+  font-size: 13px;
+  gap: 7px;
+}
+
+#tabacus-replay .app-facts {
+  margin-top: 17px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#tabacus-replay .app-label {
+  color: var(--pale);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+#tabacus-replay .app-amount {
+  font-size: 26px;
+  letter-spacing: -0.85px;
+  font-weight: 630;
+  line-height: 1.2;
+}
+
+#tabacus-replay .app-recipient {
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 610;
+  letter-spacing: -0.3px;
+}
+
+#tabacus-replay .tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  gap: 13px;
+  padding-inline: 17px;
+  flex-wrap: wrap;
+}
+
+#tabacus-replay .tabs button {
+  font-size: 13px;
+  font-weight: 570;
+  padding: 13px 0 10px;
+  border-bottom: 2px solid transparent;
+  color: var(--sub);
+}
+
+#tabacus-replay .tabs button[aria-pressed=true] {
+  color: var(--green);
+  border-color: var(--green);
+}
+
+#tabacus-replay .entries {
+  padding-inline: 17px;
+}
+
+#tabacus-replay .entries details + details {
+  border-top: 1px solid var(--line);
+}
+
+#tabacus-replay .entries summary {
+  padding-block: 13px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 12px;
+  align-items: center;
+  gap: 10px;
+  row-gap: 9px;
+}
+
+#tabacus-replay .entries summary:hover {
+  color: var(--green);
+}
+
+#tabacus-replay .entries summary::after,
+#tabacus-replay .toolbox summary::after {
+  content: "+";
+  font-weight: 450;
+  font-size: 17px;
+  color: var(--sub);
+}
+
+#tabacus-replay .entries strong {
+  font-weight: 620;
+  font-size: 14px;
+}
+
+#tabacus-replay .entries .muted {
+  display: block;
+  margin-top: 2px;
+}
+
+#tabacus-replay .item-detail {
+  font-size: 13px;
+  background: var(--ghost);
+  border-radius: 10px;
+  padding: 12px 13px;
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+#tabacus-replay .item-detail .across {
+  align-items: center;
+}
+
+#tabacus-replay .item-detail .across span:last-child {
+  text-align: right;
+  font-weight: 550;
+}
+
+#tabacus-replay .empty {
+  color: var(--sub);
+  font-size: 13px;
+  padding-block: 20px;
+}
+
+#tabacus-replay .entries .expense-row {
+  grid-column: 1 / -1;
+}
+
+#tabacus-replay .entries .expense-row .share-bar {
+  margin-top: 1px;
+}
+
+#tabacus-replay .entries .expense-row .key {
+  font-size: 13px;
+}
+
+#tabacus-replay .entries summary:has(.expense-row)::after {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+#tabacus-replay .people button.group-view {
+  padding-inline: 9px;
+}
+
+#tabacus-replay .entries summary > strong {
+  text-align: right;
+}
+
+#tabacus-replay .entries .item-detail > .across {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+/* Per-event checks */
+#tabacus-replay .toolbox {
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 0 0 20px 20px;
+  padding: 0 25px;
+}
+
+#tabacus-replay .toolbox summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  font-size: 13px;
+  color: var(--sub);
+}
+
+#tabacus-replay .toolbox summary span:first-child {
+  font-weight: 600;
+}
+
+#tabacus-replay .toolbox summary span:nth-child(2) {
+  margin-left: auto;
+  text-align: right;
+}
+
+#tabacus-replay .checks {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 16px;
+}
+
+#tabacus-replay .pass {
+  color: var(--green);
+  font-weight: 600;
+  font-size: 12px;
+  margin-right: 10px;
+}
+
+#tabacus-replay .check {
+  display: grid;
+  gap: 4px;
+}
+
+#tabacus-replay details[open] > summary::after {
+  content: "−";
+}
+
+@container (max-width: 820px) {
+  #tabacus-replay .top,
+  #tabacus-replay .change,
+  #tabacus-replay .body {
+    padding: 17px;
+  }
+
+  #tabacus-replay .body {
+    grid-template-columns: minmax(0, 0.91fr) minmax(0, 1.09fr);
+    gap: 14px;
+  }
+
+  #tabacus-replay .event {
+    padding-inline: 8px 72px;
+    gap: 8px;
+  }
+
+  #tabacus-replay .show-detail {
+    right: 3px;
+    padding-inline: 6px;
+  }
+
+  #tabacus-replay .moment:not(:last-child) .event::after {
+    left: 23px;
+  }
+
+  #tabacus-replay .receipt {
+    margin-left: 0;
+    padding: 12px;
+  }
+
+  #tabacus-replay .change-main {
+    gap: 15px;
+    grid-template-columns: 1fr minmax(265px, 0.97fr);
+  }
+
+  #tabacus-replay .state {
+    padding: 11px;
+  }
+
+  #tabacus-replay .state .person {
+    font-size: 20px;
+  }
+
+  #tabacus-replay .duo {
+    gap: 5px;
+  }
+
+  #tabacus-replay .identity {
+    justify-content: start;
+    gap: 6px;
+  }
+
+  #tabacus-replay .people button {
+    padding: 4px 6px;
+    gap: 5px;
+  }
+
+  #tabacus-replay .people .avatar {
+    width: 23px;
+    height: 23px;
+    font-size: 11px;
+  }
+
+  #tabacus-replay .app-top {
+    padding-inline: 14px;
+  }
+
+  #tabacus-replay .app-recipient {
+    font-size: 16px;
+  }
+
+  #tabacus-replay .tabs {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+
+  #tabacus-replay .receipt .allocation td {
+    font-size: 12px;
+  }
+}
+
+@container (max-width: 640px) {
+  #tabacus-replay .top,
+  #tabacus-replay .change,
+  #tabacus-replay .body {
+    padding: 15px;
+  }
+
+  #tabacus-replay .body,
+  #tabacus-replay .change-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #tabacus-replay .case-field {
+    width: 100%;
+  }
+
+  #tabacus-replay .case-field select {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #tabacus-replay .state .person {
+    margin-top: 5px;
+  }
+
+  #tabacus-replay .body {
+    gap: 19px;
+  }
+
+  #tabacus-replay .identity {
+    justify-content: space-between;
+  }
+
+  #tabacus-replay .heading {
+    min-height: 0;
+    margin-bottom: 8px;
+  }
+
+  #tabacus-replay .event {
+    min-height: 64px;
+    padding-block: 10px;
+  }
+
+  #tabacus-replay .moment:not(:last-child) .event::after {
+    top: 44px;
+    height: calc(100% - 28px);
+  }
+
+  #tabacus-replay .note {
+    padding: 13px;
+  }
+
+  #tabacus-replay .note .plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #tabacus-replay .pairing {
+    padding: 12px;
+  }
+
+  #tabacus-replay .route {
+    gap: 6px;
+  }
+
+  #tabacus-replay .story {
+    gap: 5px;
+  }
+
+  #tabacus-replay .toolbox {
+    padding: 0 15px;
+  }
+
+  #tabacus-replay .tabs {
+    padding-inline: 10px;
+    gap: 6px;
+    justify-content: space-between;
+  }
+
+  #tabacus-replay .entries summary {
+    gap: 6px;
+  }
+
+  #tabacus-replay .entries {
+    padding-inline: 12px;
+  }
+
+  #tabacus-replay .toolbox summary {
+    gap: 6px;
+  }
+
+  #tabacus-replay .tabs button {
+    font-size: 12px;
+  }
+
+  #tabacus-replay .state h3 {
+    font-size: 11.5px;
+    min-height: 2.6em;
+  }
+
+  #tabacus-replay .receipt .transfer {
+    gap: 5px;
+  }
+
+  #tabacus-replay .proof {
+    font-size: 13px;
+    padding: 8px;
+  }
+
+  #tabacus-replay .state .instruction {
+    font-size: 15px;
+  }
+
+  #tabacus-replay .app-amount {
+    font-size: 23px;
+  }
+
+  #tabacus-replay .receipt .allocation .avatar {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  #tabacus-replay .shell :is(button, select, summary) {
+    min-height: 44px;
+  }
+
+  #tabacus-replay .shell select {
+    font-size: 16px;
+  }
+}

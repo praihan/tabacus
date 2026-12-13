@@ -1,6 +1,10 @@
 """Exercise the operator commands against a temporary inbox."""
 
+import json
+from dataclasses import replace
+from html import unescape
 from pathlib import Path
+from runpy import run_path
 from shutil import copytree
 from unittest.mock import patch
 
@@ -8,7 +12,7 @@ import pytest
 from click.testing import CliRunner
 
 from exploration import __main__ as commands
-from exploration import candidates, replay, session
+from exploration import candidates, replay, session, viewer, visuals
 from exploration.__main__ import cli
 
 
@@ -73,6 +77,7 @@ def test_conversation_uses_spec_without_writing_decisions(
     launch.assert_called_once()
     directory, prompt = launch.call_args.args
     assert directory == candidates.ROOT
+    assert "$tabacus-review" in prompt
     assert "REVIEWER.md" in prompt
     assert ("item 001" in prompt) == (len(args) == 2)
     assert (entry / "finding.md").read_bytes() == original
@@ -177,6 +182,170 @@ def test_failed_replay_reports_the_mismatch(runner: CliRunner, entry: Path) -> N
     result = runner.invoke(cli, ["replay"])
     assert result.exit_code == 1
     assert "$9.00" in result.output and "$10.00" in result.output
+
+
+def test_visual_evidence_uses_recorded_states(runner: CliRunner, entry: Path) -> None:
+    """Amounts are integer cents, with names resolved inside the selected group."""
+    result = runner.invoke(visuals.export, ["001"])
+    assert result.exit_code == 0
+    (story,) = json.loads(result.stdout)
+    assert story["story_id"] == "sample" and story["passed"]
+    action, check = story["steps"]
+    assert action["before"] == story["initial"][0]["state"]
+    assert action["after"] == check["before"] == check["after"] == story["final"][0]["state"]
+    assert action["observation"]["kind"] == "Accepted"
+    assert action["observation"]["edit"]["at"] == "2026-01-01T12:00:00+00:00"
+    state = story["states"][action["after"]]
+    assert state["members"] == {"1": "A", "2": "B"}
+    assert state["balances"] == {"1": 1000, "2": -1000}
+    assert state["expenses"]["lunch"]["shares"] == {"2": 1000}
+    (transfer,) = state["suggestions"]
+    assert (transfer["sender"]["name"], transfer["recipient"]["name"], transfer["amount"]) == (
+        "B",
+        "A",
+        1000,
+    )
+
+
+def test_visual_evidence_reports_failed_checks(runner: CliRunner, entry: Path) -> None:
+    """An unsuccessful story still supplies the mismatch as machine-readable evidence."""
+    path = entry / "cases.py"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("owes(dollars(10))", "owes(dollars(9))"),
+        encoding="utf-8",
+    )
+    result = runner.invoke(visuals.export, ["1"])
+    assert result.exit_code == 1
+    (story,) = json.loads(result.stdout)
+    assert not story["passed"]
+    check = story["steps"][-1]
+    assert not check["passed"] and check["before"] == check["after"]
+    assert check["observation"] == {"kind": "Comparison", "expected": -900, "actual": -1000}
+    output = entry.parent / "failure.html"
+    result = runner.invoke(visuals.export, ["1", "--viewer", str(output)])
+    assert result.exit_code == 1 and "FAIL  sample" in result.output
+    assert '"actual": -1000' in output.read_text(encoding="utf-8")
+
+
+def test_visual_source_is_an_exact_id_or_item(runner: CliRunner, entry: Path) -> None:
+    """Use one accepted declaration, rejecting ambiguous IDs, partial names and paths."""
+    directory = candidates.ROOT.parent / "scenarios" / "payments"
+    directory.mkdir(parents=True)
+    body = (entry / "cases.py").read_text(encoding="utf-8").replace('"sample"', '"payment.one"')
+    (directory / "test_one.py").write_text(body, encoding="utf-8")
+    result = runner.invoke(visuals.export, ["payment.one"])
+    assert result.exit_code == 0
+    assert json.loads(result.stdout)[0]["story_id"] == "payment.one"
+    for unknown in ("404", "payment", str(entry / "cases.py")):
+        assert runner.invoke(visuals.export, [unknown]).exit_code == 2
+    (directory / "test_two.py").write_text(body, encoding="utf-8")
+    assert runner.invoke(visuals.export, ["payment.one"]).exit_code == 2
+
+
+def test_viewer_embeds_one_replay_as_inert_text(runner: CliRunner, entry: Path) -> None:
+    """Labels and story text can contain arbitrary markup and template markers."""
+    output = entry.parent / "preview.html"
+    label = "</template><script>example()</script> & <!-- evidence -->"
+    args = ["001", "--viewer", str(output), "--label", label]
+    with patch.object(replay, "run", wraps=replay.run) as run:
+        result = runner.invoke(visuals.export, args)
+    assert result.exit_code == 0 and "PASS  sample" in result.output
+    run.assert_called_once()
+    html = output.read_text(encoding="utf-8")
+    assert html.count("<script>") == 1
+    data = html.split('<template id="evidence">')[1].split("</template>")[0]
+    payload = json.loads(unescape(data))
+    assert payload["labels"] == [label]
+    assert payload["stories"] == json.loads(runner.invoke(visuals.export, ["001"]).stdout)
+    assert "/* scripts */" not in html and "/* styles */" not in html
+    assert runner.invoke(visuals.export, args).exit_code == 1
+    assert output.read_text(encoding="utf-8") == html
+
+
+def test_viewer_rejects_incomplete_or_oversize_evidence(entry: Path) -> None:
+    """Leave no partial output for a later review to mistake for a complete story."""
+    story = visuals.capture(replay.run_cases(candidates.catalog()[0], set())[0])
+    with pytest.raises(ValueError, match="at least one replay"):
+        viewer.render("001", [])
+    with pytest.raises(ValueError, match="starting Circle"):
+        viewer.render("001", [{**story, "initial": []}])
+    with pytest.raises(ValueError, match="nonempty title"):
+        viewer.render("001", [story], title=" ")
+    with pytest.raises(ValueError, match="one nonempty label"):
+        viewer.render("001", [story, story], labels=("only one",))
+    with pytest.raises(ValueError, match="distinct Casebook story ID"):
+        viewer.render("001", [story, story])
+    with patch.object(viewer, "MAX_BYTES", 100), pytest.raises(ValueError, match="inline limit"):
+        viewer.render("001", [story])
+
+
+def test_viewer_validates_the_focus_against_local_attempts(entry: Path) -> None:
+    """A passing comparison is not a second event. A note cannot point outside its case."""
+    story = visuals.capture(replay.run_cases(candidates.catalog()[0], set())[0])
+    point = viewer.Focus(member_id=2, event=1)
+    with pytest.raises(ValueError, match="Unknown focus"):
+        viewer.render("001", [story], focus={"missing": point})
+    for field, value, error in (
+        ("event", 2, "no event"),
+        ("event", 0, "no event"),
+        ("member_id", 3, "no member"),
+        ("group_key", "missing", "no Circle"),
+    ):
+        with pytest.raises(ValueError, match=error):
+            viewer.render("001", [story], focus={"sample": replace(point, **{field: value})})
+
+    for target in ("missing", "sample"):
+        note = viewer.Interpretation(
+            question="What changed?", explanation="A", takeaway="B", compare_to=target
+        )
+        with pytest.raises(ValueError, match="different case"):
+            viewer.render("001", [story], focus={"sample": replace(point, interpretation=note)})
+    with pytest.raises(ValueError, match="question"):
+        viewer.Interpretation(question=" ", explanation="A", takeaway="B")
+
+
+def test_interpretation_is_inert_and_separate_from_the_run(entry: Path) -> None:
+    """A note may quote markup. It cannot become a script, a check or an edit."""
+    result = replay.run_cases(candidates.catalog()[0], set())[0]
+    story = visuals.capture(result)
+    text = "</template><script>alert(1)</script> & <!-- evidence -->"
+    note = viewer.Interpretation(question="Why?", explanation=text, takeaway="Compare the rows.")
+    point = viewer.Focus(member_id=2, event=1, interpretation=note)
+    fragment = viewer.render("001", [story], title=text, focus={"sample": point})
+    assert fragment.count("<script>") == 1
+    data = fragment.split('<template id="evidence">')[1].split("</template>")[0]
+    payload = json.loads(unescape(data))
+    assert payload["title"] == text
+    assert payload["focus"]["sample"]["interpretation"]["explanation"] == text
+    assert payload["stories"] == [visuals.capture(result)]
+    assert "innerHTML" not in fragment
+
+
+def test_rent_example_uses_live_corrections_and_keeps_nonmembers_outside() -> None:
+    """The same correction occurs two actions later in the October variation."""
+    example = viewer.ASSETS.parent / "examples" / "rent.py"
+    fragment = run_path(str(example))["rent_replay"]()
+    data = fragment.split('<template id="evidence">')[1].split("</template>")[0]
+    payload = json.loads(unescape(data))
+    stories = payload["stories"]
+    points = [payload["focus"][story["story_id"]] for story in stories]
+    assert [point["event"] for point in points] == [4, 6, 4]
+    assert points[0]["interpretation"]["compare_to"] == stories[1]["story_id"]
+    assert points[2]["interpretation"] is None
+    balances = []
+    for story, point in zip(stories, points, strict=True):
+        actions = [s for s in story["steps"] if s["observation"]["kind"] != "Comparison"]
+        action = actions[point["event"] - 1]
+        edit = action["step"].get("attempt", action["step"])
+        assert edit["action"]["kind"] == "CorrectTerms"
+        state = story["states"][action["after"]]
+        balances.append(state["balances"][str(point["member_id"])])
+    assert balances == [-10_000, -85_000, 0]
+    rejected = stories[-1]
+    attempt = next(s for s in rejected["steps"] if s["step"]["kind"] == "Rejects")
+    assert attempt["before"] == attempt["after"]
+    assert attempt["participants"]["99"] == "Guest"
+    assert all("99" not in state["members"] for state in rejected["states"])
 
 
 def test_interactive_review_launches_codex_in_exploration(runner: CliRunner, entry: Path) -> None:

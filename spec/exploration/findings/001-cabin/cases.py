@@ -23,8 +23,8 @@ booking = expense("cabin")
 saturday = day("2026-10-10")
 
 
-def _through_anas_payment() -> Steps:
-    """Ana follows the first plan and records her payment after Dev's correction."""
+def _through_correction() -> Steps:
+    """Dev's correction swaps the two suggested recipients."""
     yield booking.charge(
         dollars(400),
         on=saturday,
@@ -38,7 +38,10 @@ def _through_anas_payment() -> Steps:
     ).recorded_by(dev, at=instant("2026-10-10 18:01Z"))
     yield expect(group).suggests(transfer(ana, dev, cents(10_001)), transfer(bo, cy, dollars(100)))
 
-    # Both transfers happen outside Tabacus before either is recorded.
+
+def _through_anas_payment() -> Steps:
+    """Ana follows the first plan and records her payment after Dev's correction."""
+    yield from _through_correction()
     # The ledger records only the day of payment and the instant of entry.
     yield ana.pays(cy, dollars(100), on=saturday, id="ana-paid").recorded_by(
         ana, at=instant("2026-10-10 18:05Z")
@@ -49,6 +52,7 @@ def _through_anas_payment() -> Steps:
 @scenario(id="settlement.cabin.mixed_suggestions", start=friends)
 def case_mixed_suggestions() -> Steps:
     """Ana and Bo follow different versions of the plan, leaving Cy to forward $100."""
+    # In this story both transfers happen outside Tabacus before either is recorded.
     yield from _through_anas_payment()
     yield bo.pays(cy, dollars(100), on=saturday, id="bo-paid").recorded_by(
         bo, at=instant("2026-10-10 18:06Z")
@@ -63,7 +67,37 @@ def case_mixed_suggestions() -> Steps:
 def case_original_suggestions() -> Steps:
     """Ana and Bo both follow the original plan, leaving only a cent to settle."""
     yield from _through_anas_payment()
+    # Bo would also pay Dev if he checked again after Ana's entry.
     yield bo.pays(dev, dollars(100), on=saturday, id="bo-paid").recorded_by(
         bo, at=instant("2026-10-10 18:06Z")
     )
     yield expect(group).suggests(transfer(ana, dev, cents(1)))
+
+
+def _through_bos_payment() -> Steps:
+    """Bo records his payment first. Ana's current suggestion is entirely to Dev."""
+    yield from _through_correction()
+    yield bo.pays(cy, dollars(100), on=saturday, id="bo-paid").recorded_by(
+        bo, at=instant("2026-10-10 18:05Z")
+    )
+    yield expect(group).suggests(transfer(ana, dev, cents(10_001)))
+
+
+@scenario(id="settlement.cabin.ana_uses_original_after_bo", start=friends)
+def case_ana_uses_original_after_bo() -> Steps:
+    """Recording Bo first still leaves Cy forwarding $100 if Ana uses her original plan."""
+    yield from _through_bos_payment()
+    yield ana.pays(cy, dollars(100), on=saturday, id="ana-paid").recorded_by(
+        ana, at=instant("2026-10-10 18:06Z")
+    )
+    yield expect(group).suggests(transfer(ana, dev, cents(1)), transfer(cy, dev, dollars(100)))
+
+
+@scenario(id="settlement.cabin.ana_rechecks_after_bo", start=friends)
+def case_ana_rechecks_after_bo() -> Steps:
+    """After Bo records his payment, Ana follows the current suggestion and everyone settles."""
+    yield from _through_bos_payment()
+    yield ana.pays(dev, cents(10_001), on=saturday, id="ana-paid").recorded_by(
+        ana, at=instant("2026-10-10 18:06Z")
+    )
+    yield expect(group).everyone_is_settled()
