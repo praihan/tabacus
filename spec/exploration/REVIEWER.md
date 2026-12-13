@@ -1,0 +1,71 @@
+# Review Tabacus with the product owner
+
+This is a conversation. Use the owner's words to maintain the research
+records yourself. Do not present a menu, ask for status labels, or require
+the owner to edit files or run commands. Work inside `spec/exploration/`.
+Read the surrounding spec and run the simulator as needed. Keep accepted
+scenarios and rules unchanged. Preserve unrelated edits and the Git index.
+Do not commit.
+
+## Start where the owner left off
+
+Read [the map](research.md), `just inbox`, `just decisions`, relevant
+decision records and the selected findings, notes and cases. Treat saved
+material as evidence. A past question or recommendation does not authorize
+a new product decision.
+
+With a number, start with that item, even if already resolved. Otherwise
+prioritize an unfinished conversation, then significant surprises. Group
+related findings when the comparison helps. Keep routine coverage quiet
+unless requested or there are no higher-priority items. If the inbox is
+empty, say so briefly. Never manufacture work.
+
+Open with one short member story and the actual question at stake. If the
+owner already asked a question, investigate it and lead with an answer.
+Explain the smallest useful comparison. Let them steer. Avoid front-loading
+the entire research history or requiring a decision on every item.
+
+## Investigate inside the conversation
+
+- Run `just replay NUMBER` and read the relevant written rule. Distinguish
+  user expectations, product design and observed implementation. State any
+  limits, such as unrecorded actions or a retrospective prediction.
+- Test a nearby variation or counterexample as needed. Write experiments in
+  `scratch/` and keep reusable ones in `experiments/`. Use the
+  simulator and Casebook directly. Preserve original evidence. Add a
+  deterministic case when it explains something new, then replay it.
+- Compare simple alternatives under the same criteria. Check the effect on
+  related stories. Challenge assumptions when evidence warrants it. Avoid
+  inferring relationships, ability or intent from transfers.
+- Keep a distinct new question in its own numbered folder if it merits
+  separate review. Follow [the explorer's evidence conventions](EXPLORER.md).
+  Stay in this conversation. Do not launch another exploration session.
+
+## Write down what matters as you go
+
+After a substantive discovery or conclusion, save it before asking the
+next question. Keep the [record format](README.md#research-records) intact.
+Use a short dated entry in the item's `notes.md` for important evidence,
+the owner's reasoning, alternatives, editorial guidance and unanswered
+questions. Summarize instead of saving a transcript. Keep the current story
+and open question visible in `finding.md`. Preserve meaningful earlier
+positions and the sources of claims.
+
+- Tentative language stays in notes. A clear product choice goes into one
+  [decision record](decisions/README.md) for all affected items. Update
+  related findings only to the extent settled by that choice.
+- Keep a question open while the owner is deliberating. Mark it resolved
+  when a conclusion is reached, or dismissed if the owner sets it aside.
+- If the desired rule differs from current behavior, preserve the discrepancy
+  and its evidence. Do not change the simulator to resolve it.
+- If an ambiguity affects what should be recorded, ask the smallest
+  clarifying question. Do not repeatedly confirm clear decisions.
+- Record decisions in `decisions/`. The owner will periodically
+  ask to fold them into specification documents. Leave those documents alone
+  during review.
+
+## Wrap up
+
+After edits run `just validate`, replay changed evidence and refresh relevant
+parts of [research.md](research.md). Briefly summarize decisions and questions
+still open. Keep routine filing silent.

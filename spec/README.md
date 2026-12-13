@@ -24,7 +24,7 @@ Casebook is the behavioral spec for the implemented Circle rules. Maya and Jo's 
 | [Payments](scenarios/payments/) | Partial, exact, and excess payments, who can record them, and rejected amounts |
 | [Expenses and rounding](scenarios/expenses/) | Single and multiple payers, charge corrections, one-off shares, zero-cost expenses, and rounding |
 | [Named splits](scenarios/splits/) | Expense dates, backdated entries, corrections, and rejected changes |
-| [Settlement](scenarios/settlement/) | The fewest payments and the member-ID tie-break |
+| [Settlement](scenarios/settlement/) | The fewest payments, the member-ID tie-break, and [paying in any order](scenarios/settlement/test_payment_order.py) |
 
 To add a story, write a module-level `case_*` generator in a `test_*.py` file under `scenarios/`. Give `@scenario` a unique ID and a starting fixture. Use the first docstring line as the title and any following paragraphs as a description. The [scenario authoring guide](scenarios/README.md) covers naming, fixtures, and checks. Yield one action or `expect(subject)` assertion per step. Express money with `dollars(40)` or `cents(1)`. Share weights and edit counts use plain integers.
 
@@ -77,7 +77,7 @@ Rely on `ty` to check types. Use runtime checks for rules `ty` cannot enforce or
 
 ## Run from this directory
 
-The reference model uses Python 3.15 or later and the standard library. For development, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following commands from `spec/`. The first command installs the local package, pytest, Ruff, and ty using `uv.lock`.
+The reference model uses Python 3.15 or later and the standard library. For development, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run the following commands from `spec/`. The first command installs the local package, Click for the [exploration commands](exploration/README.md), pytest, Ruff, and ty using `uv.lock`.
 
 ```console
 uv sync --locked
