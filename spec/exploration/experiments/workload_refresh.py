@@ -13,15 +13,18 @@ from collections import Counter
 from functools import lru_cache
 from itertools import combinations
 
-from exploration.experiments.full_payment_grid import receipt
-from exploration.experiments.return_routes import allocations
-from tabacus_rules import explore
+from exploration.experiments._balances import Leg, allocations, suggested
 
-type Plan = tuple[tuple[int, int, int], ...]
+type Plan = tuple[Leg, ...]
 
 
 @lru_cache(maxsize=4096)
 def selections(first_debt: int, credits: tuple[int, ...]) -> tuple[Plan, Plan]:
+    """Find the most even and the ordinary shortest plans for the same balances.
+
+    Two buyers can always settle by splitting at most one creditor's claim.
+    Try every subset of whole claims and each possible split on the remainder.
+    """
     active = tuple(i for i, amount in enumerate(credits) if amount)
     balanced: tuple[int, int, Plan] | None = None
     ordinary: tuple[int, Plan] | None = None
@@ -82,7 +85,15 @@ def completed_workloads(
     return dict(workloads)
 
 
+def busiest(plan: Plan) -> int:
+    """Return the number of transfers assigned to the busier buyer."""
+    first = sum(sender == 1 for sender, _, _ in plan)
+    return max(first, len(plan) - first)
+
+
 def compare(creditors: int, limit: int, all_orders: bool) -> None:
+    improved = best_reduction = 0
+    reduction_example = None
     tried = changed = 0
     groups = can_worsen = always_worse = largest_gap = 0
     first_example = None
@@ -90,13 +101,14 @@ def compare(creditors: int, limit: int, all_orders: bool) -> None:
         for credits in allocations(2 * debt, creditors):
             groups += 1
             balanced, ordinary = selections(debt, credits)
-            actual = explore(receipt((-debt, -debt, *credits))).suggested_payments
-            assert ordinary == tuple(
-                (t.sender, t.recipient, t.amount_cents // 1000) for t in actual
-            )
+            assert ordinary == suggested((-debt, -debt, *credits))
+            initial_max = busiest(balanced)
+            reduction = busiest(ordinary) - initial_max
+            improved += int(reduction > 0)
+            if reduction > best_reduction:
+                best_reduction = reduction
+                reduction_example = debt, credits, ordinary, balanced
             if all_orders:
-                ana_sends = sum(sender == 1 for sender, _, _ in balanced)
-                initial_max = max(ana_sends, len(balanced) - ana_sends)
                 finished = completed_workloads(debt, credits, proposed=True)
                 assert all(ana + bo == len(balanced) for ana, bo in finished)
                 maxima = [max(pair) for pair in finished]
@@ -111,6 +123,8 @@ def compare(creditors: int, limit: int, all_orders: bool) -> None:
                     changed += 1
                     if first_example is None:
                         first_example = (debt, credits, balanced, transfer, refreshed)
+    print("Groups", groups, "could reduce busiest buyer's sends", improved)
+    print("Largest reduction", best_reduction, "example", reduction_example)
     print("Full payments under proposed rule", tried, "changed unpaid list", changed)
     print("First example (debt, credits, start, paid, refreshed)", first_example)
     if all_orders:

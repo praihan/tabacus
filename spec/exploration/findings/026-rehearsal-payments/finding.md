@@ -34,10 +34,11 @@ both corrections. The replay confirms it. Paying after Saturday’s edit
 lets Maya receive just one transfer, but Jo fronts the whole $120 and
 must collect $60 from Leo. Both routes take two transfers. The group
 moves $180 when Jo fronts both sessions, or $120 when everyone waits.
-[Save-order experiment](../../experiments/save_sequences.py)
+[Save-order comparison](../../experiments/save_sequences.py) with `3 2 --cap 2`
+for the two weighted dates or `4 3` for three equal-share bookings.
 
 **For review.** In [023](../023-temporary-meals/finding.md), latest-first
 saved the household $120 in bank movements. Here the band minimizes both
 the amount and the number of reimbursements by paying after the last
 correction. Consider explaining when a set of related corrections is
-ready to settle. [Two-date comparison](../../experiments/dated_order.py)
+ready to settle.

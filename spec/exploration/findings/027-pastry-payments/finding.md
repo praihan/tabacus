@@ -37,4 +37,4 @@ can happen even when the two payments have different recipients.
 
 With a third pastry buyer, any two can follow their notes. All three
 doing so leaves Ana paying twice. Even checking every pair misses it.
-[Three-box replay and larger orders](../../experiments/bakery-orders.md)
+[Three-box replay and larger orders](notes.md)

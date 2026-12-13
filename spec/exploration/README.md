@@ -33,11 +33,11 @@ Set up the [spec environment](../README.md) with `uv sync --locked` in
 Ask `$tabacus-review` about open findings, routine examples or decisions
 awaiting a spec update.
 
-Keep reusable searches and short reports in [experiments/](experiments/)
-under version control. Include the question, how to rerun the search and
-the limits of its results. Leave drafts and one-off probes in `scratch/`
-and generated output in `runs/`. Both directories are ignored. A useful
-counterexample should also stand on its own as a deterministic finding.
+Start new probes in ignored `scratch/` and keep generated output in ignored
+`runs/`. Save deterministic examples with their findings and concise
+conclusions in the map or finding notes. Keep [searches](experiments/README.md)
+in Git only when there's a specific future reason to run them again.
+Follow the [explorer's guidance](EXPLORER.md#3-test-the-boundary).
 
 ## Research records
 

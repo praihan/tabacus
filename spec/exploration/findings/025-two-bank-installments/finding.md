@@ -46,4 +46,4 @@ leaves Ana making two more payments. The group needs six transfers in
 place of four, in addition to the same two installments. The fresh member
 prediction expected Ana to check the list and to ask which version to use
 if recipients changed. Seven replays cover the book and kit orders.
-[Three-bank comparison and bound](../../experiments/bank-payment-bound.md)
+[Three-bank comparison and bound](notes.md)

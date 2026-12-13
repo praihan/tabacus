@@ -38,4 +38,4 @@ refund occurred. [Replays](cases.py)
 **Review question.** When members are unwinding duplicate reimbursements,
 would explaining that they may return each original transfer help them
 agree on one route? Here that costs the same number of transfers as the
-suggestion. [Return-route experiment](../../experiments/return_routes.py)
+suggestion. [Return-route comparison](notes.md)

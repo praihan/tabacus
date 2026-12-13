@@ -30,7 +30,7 @@ Circle. [Expense rules](../../../tabacus-rules-of-engagement.md#expense)
 Across all 8,999 positive cent allocations of $90 between the two cards,
 Leo could collect $30 once the single receipt was restored. With these
 member IDs, using two expenses increased Leo’s credit by a cent in 6,000
-allocations. [Cent-by-cent comparison](../../experiments/card_slips.py)
+allocations. This was a one-off comparison of the two entry styles.
 
 Two same-day $45 pizza purchases are also a control for a duplicate
 warning. Two entries with the same amount, payer, date and shares ask Jo

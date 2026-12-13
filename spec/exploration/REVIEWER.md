@@ -32,10 +32,11 @@ the entire research history or requiring a decision on every item.
 - [Replay the selected item](README.md#agent-checks) and read the relevant written rule. Distinguish
   user expectations, product design and observed implementation. State any
   limits, such as unrecorded actions or a retrospective prediction.
-- Test a nearby variation or counterexample as needed. Write experiments in
-  `scratch/` and keep reusable ones in `experiments/`. Use the
-  simulator and Casebook directly. Preserve original evidence. Add a
-  deterministic case when it explains something new, then replay it.
+- Test a nearby variation or counterexample with the simulator and Casebook.
+  Start new probes in `scratch/` and follow the
+  [experiment retention guidance](EXPLORER.md#3-test-the-boundary).
+  Preserve the evidence. Add a deterministic case when it explains
+  something new, then replay it.
 - Compare simple alternatives under the same criteria. Check the effect on
   related stories. Challenge assumptions when evidence warrants it. Avoid
   inferring relationships, ability or intent from transfers.

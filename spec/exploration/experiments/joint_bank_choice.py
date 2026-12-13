@@ -11,9 +11,8 @@ import argparse
 from collections import Counter
 from itertools import combinations
 
-from exploration.experiments.bank_outcomes import after, suggested
-from exploration.experiments.dated_order import settlement
-from exploration.experiments.full_payment_grid import states
+from exploration.experiments._balances import after, states, suggested
+from exploration.experiments._settlement import settlement
 
 
 def measure(b: tuple[int, ...], stats: Counter[str]) -> None:

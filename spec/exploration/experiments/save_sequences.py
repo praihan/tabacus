@@ -1,8 +1,9 @@
 """Compare paying after every dated room correction with waiting for the last edit.
 
 From spec run python -m exploration.experiments.save_sequences 3 3.
-Use every equal-share roster for the chosen members and one $60 booking
-per date. The original ledger is settled, and each dated roster differs
+The default is a $60 booking on each date and equal shares. For weighted
+agreements and distinct prices in cents use 3 2 --cap 2 --prices 4571 6118.
+The original ledger is settled, and each dated roster differs
 from the one in effect immediately before it. All bank plans use the rules
 simulator. An independent interval calculation checks the fewest possible
 transfers across all save orders, breaking ties by cash moved.
@@ -16,10 +17,9 @@ The net amount the final debtors owe is also a lower bound on the cash
 that must move. Individual members can still handle fewer transactions
 in a longer or more cash-intensive route, as in the solo rehearsal story.
 
-With four people and three dates, 13,182 of 41,160 histories required an
-order other than earliest-first or latest-first to minimize transfer count
-when settling after every save. In 9,768 histories, at least one of the
-six save orders gave some member less work than paying once at the end.
+Only share calculations and payment plans come from the rules engine.
+The search models how far each dated edit reaches. Check interesting
+results by applying the actual definitions in Casebook.
 """
 
 import argparse
@@ -27,35 +27,40 @@ from collections import Counter
 from functools import cache
 from itertools import pairwise, permutations, product
 
-from exploration.experiments.bank_outcomes import suggested as plan
-from exploration.experiments.class_rosters import growth, shares_by_residue
-from exploration.experiments.dated_order import settlement, subtract
+from exploration.experiments._balances import Balances, Leg, rosters, shares, suggested
+from exploration.experiments._settlement import settlement
 
-type Amounts = tuple[int, ...]
 type Order = tuple[int, ...]
 type Cost = tuple[int, int]
-type Plan = tuple[tuple[int, int, int], ...]
-
-
-def plus(a: Amounts, b: Amounts) -> Amounts:
-    return tuple(x + y for x, y in zip(a, b, strict=True))
+type Plan = tuple[Leg, ...]
 
 
 def workload(payments: Plan) -> Counter[int]:
     return Counter(member for sender, recipient, _ in payments for member in (sender, recipient))
 
 
-def compare(shares: tuple[Amounts, ...], orders: tuple[Order, ...]) -> tuple[bool, bool]:
-    """Index zero denotes the original rule. Each additional row is the final roster for that date."""
-    end = len(shares)
+def compare(
+    definitions: tuple[tuple[int, ...], ...], prices: tuple[int, ...], orders: tuple[Order, ...]
+) -> tuple[bool, bool, Cost]:
+    """Compare every order with waiting and return the difference between the two date orders.
+
+    Definition zero originally covered all bookings. Saving a new one
+    affects only the interval up to the next saved definition.
+    """
+    end = len(definitions)
 
     @cache
-    def change(left: int, start: int, right: int) -> Amounts:
-        # All bookings have the same price, so their individual changes are identical.
-        return tuple((right - start) * v for v in subtract(shares[left], shares[start]))
+    def change(left: int, start: int, right: int) -> Balances:
+        difference = [0] * len(definitions[0])
+        for price in prices[start - 1 : right - 1]:
+            old, new = shares(definitions[left], price), shares(definitions[start], price)
+            for i, (before, after) in enumerate(zip(old, new, strict=True)):
+                difference[i] += before - after
+        return tuple(difference)
 
     @cache
     def cheapest(left: int, right: int) -> Cost:
+        """Try each first save, then minimize the two intervals it separates independently."""
         if left + 1 == right:
             return 0, 0
         options = []
@@ -66,10 +71,9 @@ def compare(shares: tuple[Amounts, ...], orders: tuple[Order, ...]) -> tuple[boo
             options.append((sends + l_count + r_count, cash + l_cash + r_cash))
         return min(options)
 
-    final = tuple(0 for _ in shares[0])
-    for bill in range(1, end):
-        final = plus(final, change(0, bill, bill + 1))
-    waiting = plan(final)
+    changes = [change(0, bill, bill + 1) for bill in range(1, end)]
+    final = tuple(map(sum, zip(*changes, strict=True)))
+    waiting = suggested(final, unit_cents=1)
     waiting_work = workload(waiting)
     waiting_cash = sum(cents for _, _, cents in waiting)
     costs = {}
@@ -80,7 +84,7 @@ def compare(shares: tuple[Amounts, ...], orders: tuple[Order, ...]) -> tuple[boo
         for start in order:
             left = max(i for i in saved if i < start)
             right = min(i for i in saved if i > start)
-            transfers.extend(plan(change(left, start, right)))
+            transfers.extend(suggested(change(left, start, right), unit_cents=1))
             saved.add(start)
         counts = workload(tuple(transfers))
         individual_saves |= any(counts[p] < degree for p, degree in waiting_work.items())
@@ -91,38 +95,49 @@ def compare(shares: tuple[Amounts, ...], orders: tuple[Order, ...]) -> tuple[boo
     assert optimum == min(costs.values())
     chronological = tuple(range(1, end))
     only_mixed = optimum[0] < min(costs[chronological][0], costs[chronological[::-1]][0])
-    return only_mixed, individual_saves
+    early, late = costs[chronological], costs[chronological[::-1]]
+    return only_mixed, individual_saves, (early[0] - late[0], early[1] - late[1])
 
 
-def run(members: int, dates: int) -> None:
-    rosters = [r for r in product(range(2), repeat=members) if any(r)]
-    shares = [growth(r, shares_by_residue(r), 0, 6000) for r in rosters]
-    orders = tuple(permutations(range(1, dates + 1)))
+def run(members: int, prices: tuple[int, ...], cap: int) -> None:
+    """Vary the initial and corrected rosters. Each save must change an agreement."""
+    options = rosters(members, cap)
+    orders = tuple(permutations(range(1, len(prices) + 1)))
     groups = mixed = personal = 0
-    for definitions in product(shares, repeat=dates + 1):
+    differences: Counter[Cost] = Counter()
+    best_cash = best_count = 0
+    cash_example = count_example = None
+    for definitions in product(options, repeat=len(prices) + 1):
         if any(a == b for a, b in pairwise(definitions)):
             continue
-        only_mixed, individual_saves = compare(definitions, orders)
+        only_mixed, individual_saves, (count, cash) = compare(definitions, prices, orders)
         groups += 1
         mixed += only_mixed
         personal += individual_saves
-    print(
-        "Groups",
-        groups,
-        "save orders per group",
-        len(orders),
-        "only a mixed order minimizes transfer count",
-        mixed,
-        "some member handles fewer transfers with an interim payment",
-        personal,
-    )
+        differences[(count > 0) - (count < 0), (cash > 0) - (cash < 0)] += 1
+        if cash < best_cash:
+            best_cash, cash_example = cash, definitions
+        if count < best_count:
+            best_count, count_example = count, definitions
+    print("Groups", groups, "save orders per group", len(orders))
+    print("Only a mixed order minimizes transfer count", mixed)
+    print("Some member handles fewer transfers with an interim payment", personal)
+    print("Earliest minus latest signs (transfers, cents)", dict(sorted(differences.items())))
+    print("Largest early savings in cents", -best_cash, cash_example)
+    print("Largest early savings in transfers", -best_count, count_example)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("members", type=int)
     parser.add_argument("dates", type=int)
+    parser.add_argument(
+        "--cap", type=int, default=1, help="Largest share weight. Zero means absent."
+    )
+    parser.add_argument("--prices", type=int, nargs="+", help="One price in cents per date.")
     args = parser.parse_args()
-    if args.members < 2 or args.dates < 1:
-        parser.error("Use at least two members and one dated edit.")
-    run(args.members, args.dates)
+    if args.members < 2 or args.dates < 1 or args.cap < 1:
+        parser.error("Use at least two members, one dated edit and a positive weight cap.")
+    if args.prices is not None and (len(args.prices) != args.dates or min(args.prices) < 1):
+        parser.error("Supply one positive price per date.")
+    run(args.members, tuple(args.prices or [6000] * args.dates), args.cap)

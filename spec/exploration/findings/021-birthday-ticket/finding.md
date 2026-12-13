@@ -41,7 +41,7 @@ $15 on Sunday. If Jo has already paid, correcting the shares asks Leo to
 pay **Jo** $40. If Jo attended both classes, correcting the receipt order
 moves no money. If Saturday later costs $10 more, restoring the $60
 limit makes Leo cover that whole increase even though Jo’s bill changed.
-[Receipt order and price corrections](../../experiments/weekend-gift.md)
+[Receipt order and price corrections](notes.md)
 
 **Review question.** When someone pays for another member, would it help
 to explain the difference between advancing the money and taking on the

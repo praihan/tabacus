@@ -33,4 +33,4 @@ with outstanding balances.
 refreshing a plan after someone pays. It catches treating a full suggested
 payment as if it necessarily settled the sender or recipient. Each case
 checks the observed plan. The comparison assumes no intervening entries.
-[Larger-group experiment](../../experiments/full_payment_grid.py)
+[Why the unpaid list holds](notes.md) · [Larger-group experiment](../../experiments/full_payment_grid.py)

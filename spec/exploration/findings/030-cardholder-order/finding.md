@@ -32,4 +32,4 @@ leaves zero to circulate and the app correctly shows everyone settled.
 cardholder in full from clearing each person’s net balance. The rules
 optimize the latter. Available cash and matching transfers to receipts
 are the friends’ stated preferences. Casebook verifies the charges,
-actual transfers and net balances. [Settlement rule](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions) · [Four replays](cases.py) · [Cash requirement and exact transfer counts](../../experiments/receipt-cash.md)
+actual transfers and net balances. [Settlement rule](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions) · [Four replays](cases.py) · [Cash requirement and exact transfer counts](notes.md)

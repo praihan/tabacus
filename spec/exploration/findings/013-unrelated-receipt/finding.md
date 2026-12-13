@@ -36,4 +36,4 @@ is assumed. [Five replays](cases.py)
 **Review question.** If a recipient-change notice is considered for
 [001](../001-cabin/finding.md), who needs to see it? Restricting it to the
 edited expense’s participants and payers would miss Ana, and in the second
-story it would miss Dev. [Bystander experiment](../../experiments/contribution_changes.py)
+story it would miss Dev. [Bystander comparison](notes.md)

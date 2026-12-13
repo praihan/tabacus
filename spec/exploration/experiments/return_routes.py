@@ -9,11 +9,10 @@ money received from a merchant.
 """
 
 import argparse
-from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import combinations, pairwise, product
+from itertools import product
 
-from exploration.experiments.full_payment_grid import day, receipt, stamp
+from exploration.experiments._balances import allocations, day, receipt, stamp
 from tabacus_rules import (
     EditExpenseCharge,
     ExpenseId,
@@ -23,11 +22,6 @@ from tabacus_rules import (
     RecordPayment,
     explore,
 )
-
-
-def allocations(total: int, count: int) -> Iterator[tuple[int, ...]]:
-    for cuts in combinations(range(1, total), count - 1):
-        yield tuple(b - a for a, b in pairwise((0, *cuts, total)))
 
 
 @dataclass

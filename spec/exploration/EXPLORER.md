@@ -109,17 +109,23 @@ Leave product changes for human review.
 
 Vary one fact at a time. Try a nearby example where the effect disappears,
 including a change of member order when ties matter. Reduce a discovery to
-the shortest story that preserves its consequence. Use targeted Python
-experiments for wider searches. Record the bounds and what you measured.
+the shortest story that preserves its consequence. Once that story and a
+nearby control explain what changes for a member, stop. Widen the search
+only if you can name a result that would change the finding or a product
+choice. Set a small bound and a stopping condition first.
 
-| Directory | Contents |
-| --- | --- |
-| `scratch/` | Ignored drafts, notes and one-off scripts. Start experiments here. |
-| `experiments/` | Reusable scripts and concise reports worth keeping in Git. Document how to run each search and what it measures. |
-| `runs/` | Ignored logs, raw trial results and generated exports. |
+Check the [experiment index](experiments/README.md) for a search you can
+reuse. Start new probes in ignored `scratch/` and put raw output in ignored
+`runs/`. Keep the useful story in Casebook. Summarize the tested bounds,
+assumptions and useful negative results in the map or a finding's research
+notes. Leave one-off scripts and result tables out of Git.
 
-Create directories as needed. Reusable experiments and cases must work
-without scratch files or saved run output.
+Before keeping code, name a specific future reason to rerun it. What new
+member story could it find, what regression could a replay miss, or what
+realistic rule alternative would it test? Prefer extending an existing
+search. A long run or an exhaustive count alone is insufficient. For a
+retained search, document its purpose and a small invocation in the index,
+run it, and ensure it works without scratch files or prior output.
 
 ## 4. Record the evidence
 
@@ -133,6 +139,7 @@ one effect together.
   missing example that catches a plausible mistake.
 - Write a one-screen `finding.md` with the story,
   user expectations and their source, design, implementation and recommendation.
+  Add research evidence to a dated section in `notes.md` when needed.
   Leave existing review notes, statuses and product decisions to the reviewer.
 - Write deterministic `case_*` scenarios in `cases.py` following the
   [authoring guide](../scenarios/README.md). State whether checks capture

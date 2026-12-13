@@ -13,40 +13,16 @@ not the number of bank transfers. The underlying allocations use the simulator.
 
 import argparse
 from collections import Counter
-from itertools import combinations, product
-from math import gcd, lcm
+from itertools import combinations
+from math import lcm
 
-from exploration.experiments.full_payment_grid import day, stamp
-from tabacus_rules import (
-    AddExpense,
-    Circle,
-    ExpenseId,
-    MemberId,
-    NonNegativeCents,
-    ShareWeight,
-    SplitWeights,
-    explore,
-)
+from exploration.experiments._balances import rosters, shares
 
 type Roster = tuple[int, ...]
 
 
-def shares_by_residue(weights: Roster) -> tuple[Roster, ...]:
-    ids = tuple(MemberId(i + 1) for i in range(len(weights)))
-    roster = SplitWeights(
-        {person: ShareWeight(w) for person, w in zip(ids, weights, strict=True) if w}
-    )
-    participants = Circle.create("Class", {person: str(person) for person in ids})
-    rows = []
-    for price in range(sum(weights)):
-        bill = AddExpense(ExpenseId("class"), day, NonNegativeCents(price), ids[0], roster)
-        view = explore(participants.with_change(bill, by=ids[0], recorded_at=stamp))
-        shares = view.expenses[bill.expense_id].shares_cents
-        rows.append(tuple(shares.get(person, 0) for person in ids))
-    return tuple(rows)
-
-
 def growth(weights: Roster, rows: tuple[Roster, ...], price: int, delta: int) -> Roster:
+    """Each full price period adds exactly each member's weight in cents to their share."""
     old_turn, old_pos = divmod(price, len(rows))
     new_turn, new_pos = divmod(price + delta, len(rows))
     return tuple(
@@ -56,13 +32,13 @@ def growth(weights: Roster, rows: tuple[Roster, ...], price: int, delta: int) ->
 
 
 def compare(pupils: int, cap: int, increases: tuple[int, ...]) -> None:
-    rosters = [w for w in product(range(cap + 1), repeat=pupils) if gcd(*w) == 1]
-    rows = {w: shares_by_residue(w) for w in rosters}
+    options = rosters(pupils, cap)
+    rows = {w: tuple(shares(w, price) for price in range(sum(w))) for w in options}
     for delta in increases:
         counts: Counter[int] = Counter()
         example = None
         maximum = -1
-        for left, right in combinations(rosters, 2):
+        for left, right in combinations(options, 2):
             for price in range(lcm(sum(left), sum(right))):
                 a = growth(left, rows[left], price, delta)
                 b = growth(right, rows[right], price, delta)
@@ -80,7 +56,7 @@ def compare(pupils: int, cap: int, increases: tuple[int, ...]) -> None:
             "increase cents",
             delta,
             "rosters",
-            len(rosters),
+            len(options),
             "trials",
             counts.total(),
             "no repair",

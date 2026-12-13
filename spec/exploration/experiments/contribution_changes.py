@@ -16,7 +16,7 @@ from collections import Counter
 from dataclasses import dataclass
 from itertools import combinations
 
-from exploration.experiments.full_payment_grid import day, receipt, stamp, states
+from exploration.experiments._balances import day, receipt, stamp, states
 from tabacus_rules import (
     AddExpense,
     Circle,

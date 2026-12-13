@@ -37,7 +37,7 @@ No seven-payment plan keeps everybody to two sends or receipts. An
 eight-payment route does. All 72 tables meeting the two-transfer limit
 leave Hal paying Ida **nothing**, even though his box and her advance match.
 Nine is the smallest group in which extra payments can meet both sides’
-separately best limits on shortest plans. [Size bound](../../experiments/smallest-market.md)
+separately best limits on shortest plans. [Size bound](notes.md#why-nine-members)
 A second fresh model independently suggested Hal pay Ida directly so she
 would only have one deposit to match.
 [Casebook replays](cases.py) · [Independent payment-table check](../../experiments/workload_tables.py)
@@ -46,7 +46,7 @@ would only have one deposit to match.
 Ana pays Fay $10. A fresh model expected her to finish with $40 to Ida.
 The app instead suggests $20 to Dev and $20 to Eli. Among all 38
 possible opening transfers on the 72 routes, following the refreshed
-suggestions always left a diner making three payments. [Opening comparison](../../experiments/market_openings.py)
+suggestions always left a diner making three payments. [Opening comparison](notes.md)
 
 **Review question.** When considering whether to offer the two-sends-per-
 diner route from [017](../017-lunch-transfers/finding.md), would it help
@@ -57,4 +57,4 @@ With three **$30** boxes and $10, $10, $10 and $60 advanced, every
 five-payment route makes one diner send three times. A fresh model’s
 six-payment plan lets each diner send once to a $10 shopper and $20 to
 Gia. Even a limit on sends alone can require an extra group payment.
-[Boundary and comparison](../../experiments/picnic-scaling.md#when-only-the-diners-care)
+[Boundary and comparison](notes.md#when-only-the-diners-care)

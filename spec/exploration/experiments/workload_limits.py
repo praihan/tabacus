@@ -11,6 +11,7 @@ for transfers. If the two separate optima conflict at the shortest length,
 also find the least extra transfers that would make them compatible. A
 cycle can always be removed without increasing anyone's degree, so the same
 forest search also decides whether the two limits are attainable at all.
+Separately count groups that can reduce peak sends by accepting extra deposits.
 """
 
 import argparse
@@ -79,13 +80,30 @@ def objectives(buy: tuple[int, ...], shop: tuple[int, ...]) -> tuple[int, int, i
     return length, sends, receives, allowed(buy, shop, length, sends, receives)
 
 
+def fewer_sends(
+    buy: tuple[int, ...], shop: tuple[int, ...], shortest: int, sends: int
+) -> int | None:
+    """Find the first longer plan that eases the busiest sender's load with no receipt cap."""
+    n, m = len(buy), len(shop)
+    upper = min(n + m - 1, (sends - 1) * n)
+    for length in range(shortest + 1, upper + 1):
+        if allowed(buy, shop, length, sends - 1, n):
+            return length
+    return None
+
+
 def inspect(n: int, m: int, total: int) -> None:
     groups = conflicts = 0
-    extra_works = 0
+    extra_works = lower_sends = 0
+    first_reduction = None
     first_by_cost: dict[int | None, tuple[tuple[int, ...], tuple[int, ...]]] = {}
     for buy, shop in product(partitions(total, n), partitions(total, m)):
         length, sends, receives, compatible = objectives(buy, shop)
         groups += 1
+        if target := fewer_sends(buy, shop, length, sends):
+            lower_sends += 1
+            if first_reduction is None:
+                first_reduction = buy, shop, length, sends, target
         if not compatible:
             conflicts += 1
             upper = min(n + m - 1, n * sends, m * receives)
@@ -109,6 +127,10 @@ def inspect(n: int, m: int, total: int) -> None:
         conflicts,
         "extra transfers work",
         extra_works,
+        "can lower sends alone",
+        lower_sends,
+        "first reduction",
+        first_reduction,
         "first by extra count",
         first_by_cost,
         flush=True,

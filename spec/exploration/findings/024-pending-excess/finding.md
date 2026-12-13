@@ -29,7 +29,7 @@ side of the ledger. Larger promises can switch either role. Check promises
 to the same recipient together: two $60 payments individually fit a $100
 claim but together leave $20 to forward. A fresh model given that outing
 expected the shopper to wait for both actual receipts before forwarding it.
-[Bounded comparison](../../experiments/pending_transfer.py)
+[Bounded comparison](notes.md)
 
 **Review question.** If members could preview a scheduled payment, would it
 help to mark which transfers depend on bank confirmation? The runner has no

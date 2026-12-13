@@ -8,75 +8,13 @@ from the original ledger. The comparisons include sender, recipient and cents.
 """
 
 import argparse
-from collections.abc import Iterator, Sequence
-from datetime import UTC, date, datetime
-from itertools import product
-from random import Random
 
-from tabacus_rules import (
-    AddExpense,
-    CalendarDate,
-    Circle,
-    ExpenseId,
-    Instant,
-    MemberId,
-    NonNegativeCents,
-    PaymentId,
-    PositiveCents,
-    RecordPayment,
-    ShareWeight,
-    SplitWeights,
-    explore,
-)
-
-day = CalendarDate(date(2026, 12, 12))
-stamp = Instant(datetime(2026, 12, 12, 18, tzinfo=UTC))
-
-
-def balanced(prefix: Sequence[int], limit: int) -> tuple[int, ...] | None:
-    last = -sum(prefix)
-    if last == 0 or abs(last) > limit:
-        return None
-    balances = (*prefix, last)
-    if 2 <= sum(x < 0 for x in balances) <= len(balances) - 2:
-        return balances
-    return None
-
-
-def states(size: int, limit: int, count: int | None) -> Iterator[tuple[int, ...]]:
-    values = (*range(-limit, 0), *range(1, limit + 1))
-    if count is None:
-        for prefix in product(values, repeat=size - 1):
-            if (balances := balanced(prefix, limit)) is not None:
-                yield balances
-        return
-
-    rng = Random(20261213)
-    for _ in range(count):
-        while True:
-            prefix = rng.choices(values, k=size - 1)
-            if (balances := balanced(prefix, limit)) is not None:
-                yield balances
-                break
-
-
-def receipt(balances: tuple[int, ...]) -> Circle:
-    contributions = {}
-    weights = {}
-    names = {}
-    for index, amount in enumerate(balances, 1):
-        person = MemberId(index)
-        names[person] = f"Member {index}"
-        if amount > 0:
-            contributions[person] = NonNegativeCents(1000 * amount)
-        else:
-            weights[person] = ShareWeight(-amount)
-    charge = NonNegativeCents(sum(contributions.values()))
-    bill = AddExpense(ExpenseId("tickets"), day, charge, contributions, SplitWeights(weights))
-    return Circle.create("Tickets", names).with_change(bill, by=MemberId(1), recorded_at=stamp)
+from exploration.experiments._balances import day, receipt, stamp, states
+from tabacus_rules import MemberId, PaymentId, PositiveCents, RecordPayment, explore
 
 
 def check(balances: tuple[int, ...]) -> tuple[int, int]:
+    """Count full payments and those leaving both members with outstanding balances."""
     ledger = receipt(balances)
     original = explore(ledger)
     assert tuple(

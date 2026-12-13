@@ -19,9 +19,8 @@ the payment and independently minimizing the count for the remainder.
 import argparse
 from collections import Counter
 
-from exploration.experiments.bank_outcomes import after
-from exploration.experiments.dated_order import settlement
-from exploration.experiments.full_payment_grid import day, receipt, stamp, states
+from exploration.experiments._balances import after, day, receipt, stamp, states
+from exploration.experiments._settlement import settlement
 from tabacus_rules import MemberId, PaymentId, PositiveCents, RecordPayment, explore
 
 

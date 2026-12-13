@@ -35,4 +35,4 @@ again. This example produces one even though the bill never changed and
 both plans were equally short. Showing Bo that his remaining $100 changed
 recipient could help while he can still change the bank instruction. Keeping
 the earlier pairing would also work here, at the history-dependence cost the
-owner recorded. [Bounded comparison](../../experiments/scheduled_grid.py)
+owner recorded. [Installment comparison and bounds](notes.md)

@@ -123,8 +123,10 @@ The owner makes the product decision.
 
 Follow the review protocol as the conversation progresses.
 
-Preserve substantive discoveries, useful experiments, reasoning,
-alternatives and outstanding questions. Keep the research map current.
+Preserve substantive discoveries, reasoning, alternatives and outstanding
+questions. Keep the research map current. Start probes in `scratch/` under
+`spec/exploration/`. Follow the [explorer's retention guidance](../../../spec/exploration/EXPLORER.md#3-test-the-boundary)
+before keeping any search code. A replay and a short note usually suffice.
 When a routine example reveals a consequential question, update its
 priority in place. Keep the number, status and links intact.
 

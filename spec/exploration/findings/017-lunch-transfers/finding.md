@@ -36,7 +36,7 @@ sends would initially suggest two apiece. But if Ana pays Cy the suggested
 $10 first, that rule recomputes. It would then ask Ana to pay Dev and Eli
 $10 each and Bo to pay Eli $30. Ana still makes three, and Bo’s unpaid
 instruction changes after a full payment. This is a hypothetical planner
-comparison. [Workload grid](../../experiments/lunch_effort.py) · [Refresh experiment](../../experiments/workload_refresh.py)
+comparison. [Workload and refresh comparison](notes.md)
 
 **Review question.** Would showing a second equally short route be worth
 the extra choice? Simply preferring a more even workload at each refresh
