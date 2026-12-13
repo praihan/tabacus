@@ -7,7 +7,8 @@ function openReplay(evidence, choice = {}) {
   const { stories, focus } = evidence;
   const story = stories.find(item => item.story_id === choice.story) ?? stories[0];
   const point = Object.hasOwn(focus, story.story_id) ? focus[story.story_id] : null;
-  const failure = story.steps.find(step => !step.passed);
+  // Casebook stops on the first failed check or action, including during setup.
+  const failure = story.passed ? null : story.steps.at(-1);
   const preferred = failure ? failure.location.group_key : point?.group_key;
   const group = story.initial.find(item => item.key === choice.group)
     ?? story.initial.find(item => item.key === preferred)
@@ -24,7 +25,7 @@ function openReplay(evidence, choice = {}) {
     ? choice.section : "expenses";
   const disclosed = Array.isArray(choice.disclosed) ? choice.disclosed : [];
   return {
-    story, group, guide, stops, position, id, section,
+    story, group, guide, failure, stops, position, id, section,
     expanded: choice.expanded === true && guide?.event === position && Boolean(guide.interpretation),
     disclosed: new Set(disclosed.filter(n => Number.isInteger(n) && n > 0 && n <= end)),
   };
@@ -93,7 +94,7 @@ function mountViewer(root) {
     ? `Casebook / Item ${source.padStart(3, "0")}` : "Casebook";
 
   function buildNavigation() {
-    const { story, group, stops, guide } = view;
+    const { story, group, stops, guide, failure } = view;
     const { name, members } = stops[0].state;
     cases.value = story.story_id;
     populate(circles, story.initial.map(({ state, key }, i) => [
@@ -102,9 +103,8 @@ function mountViewer(root) {
     circles.value = String(story.initial.indexOf(group));
     find("title").textContent = evidence.title ?? story.title;
     find("circle-name").textContent = name;
-    find("notice").hidden = story.passed;
-    if (!story.passed) {
-      const failure = story.steps.find(step => !step.passed);
+    find("notice").hidden = !failure;
+    if (failure) {
       const { phase, number } = failure.location;
       const circle = story.states[failure.after].name;
       find("notice").textContent = `Replay stopped in ${circle} at ${phase} step ${number}. `

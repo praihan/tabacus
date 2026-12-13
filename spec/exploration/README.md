@@ -60,15 +60,22 @@ areas = ["settlement"]
 
 Read the Markdown files directly to review the inbox and decisions. Only
 run Python when checking records or executing trusted Casebook declarations.
-Use the project interpreter from `spec/`.
+From `spec/`, use the project interpreter and the
+[local tools](../tabacus_tools/README.md).
 
-- After editing research records, call `exploration.candidates.validate_records()`.
-  This checks the metadata, unique numbers and decision references without
-  running candidate code.
-- Use `exploration.replay.run_source("001")` for a specific item, including
-  closed items, or pass an accepted scenario ID. Use `run_open()` from the
-  same module to check all open findings and coverage.
-- Inspect every returned `RunResult.passed`. A failed expectation returns a
-  result so the agent can show the discrepancy. Use
-  `casebook.reporting.render_failure(result)` for the trace and pass the
-  same result to the viewer if needed.
+```python
+from tabacus_tools import catalog, research
+
+research.validate_records()
+runs = catalog.run_open()
+```
+
+- After editing records, use `research.validate_records()` to check metadata,
+  unique numbers and decision references without running candidate code.
+- Execute just the item under review with `catalog.run_finding(1)`, including
+  closed findings and coverage. Use `catalog.run_open()` after exploration
+  to check all open items. For accepted stories use
+  `catalog.run_scenarios("splits.correct_settled_rent")`.
+- Inspect every returned `RunResult.passed`. When a check fails, inspect
+  `result.steps[-1]` for the declaration, observation and snapshots. Pass
+  the same results to the viewer when a walkthrough would help.

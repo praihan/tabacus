@@ -1,5 +1,5 @@
-// Exercise the actual browser script in isolation with Node's built-in runner.
-// No browser, global variables or npm dependencies are needed for these tests.
+// Load the same scripts, in the same order, as the Python renderer.
+// Node's VM keeps viewer functions isolated from the test runner.
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -7,9 +7,9 @@ const { test } = require("node:test");
 const { runInNewContext } = require("node:vm");
 
 const model = {};
-const scripts = ["timeline", "changes", "checks", "views", "history", "summary", "viewer"];
+const scripts = require("../assets/scripts.json");
 for (const script of scripts) {
-  const source = join(__dirname, "../assets", script + ".js");
+  const source = join(__dirname, "../assets", script);
   runInNewContext(readFileSync(source, "utf8"), model, { filename: source });
 }
 
@@ -174,7 +174,7 @@ test("restoring an incompatible bookmark cannot leak a perspective across Circle
     { ...empty, name: "Home", members: { 1: "Ana", 2: "Bo" } },
     { ...empty, name: "Work", members: { 1: "Cy", 2: "Dev" } },
   ];
-  const story = { story_id: "two", states, initial, final: initial, steps: [] };
+  const story = { story_id: "two", states, initial, final: initial, passed: true, steps: [] };
   const evidence = { stories: [story], focus: {} };
   const choice = {
     story: "two", group: "work", circle: "Work", member: { id: "2", name: "Bo" },
@@ -215,5 +215,6 @@ test("changing case can move the review focus or failure to a different Circle",
   assert.equal(guided.section, "payments");
   const failed = model.switchReplay(evidence, current, selection, "failed");
   assert.equal(failed.group.key, "b");
+  assert.equal(failed.failure, failure.steps.at(-1));
   assert.equal(failed.stops[failed.position].checks[0].passed, false);
 });

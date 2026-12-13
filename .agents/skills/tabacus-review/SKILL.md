@@ -46,12 +46,20 @@ Never require the owner to navigate a prescribed review sequence.
 
 ## Present the evidence
 
-Use [$tabacus-visualize](../tabacus-visualize/SKILL.md) to present
-the relevant scenarios.
+Read the declarations and fixtures first. Form an expectation from the
+member's perspective before inspecting the simulator's answer.
 
-Supply the product question, relevant context and the most useful
-contrasting cases. Delegate presentation and explanation of the
-replay to that skill.
+From `spec/`, use [the Python tools](../../../spec/tabacus_tools/README.md)
+to execute the relevant cases. Import `catalog` from `tabacus_tools`,
+then call `catalog.run_finding(1)` or
+`catalog.run_scenarios("splits.correct_settled_rent")`. Inspect each
+`RunResult` directly. Check `passed` and follow the steps in order. Compare
+the declared `step` with the `observation` and inspect `before` and `after`
+to see what actually changed. A failed run ends on the failed step.
+
+Use [$tabacus-visualize](../tabacus-visualize/SKILL.md) to present the
+same results in the same Python session or driver. Supply the product
+question, relevant context and the most useful contrasting cases.
 
 Avoid repeating information already apparent in the visualization.
 

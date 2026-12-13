@@ -1,18 +1,16 @@
 """Recreate the three-case rent walkthrough from live Casebook declarations.
 
-Run from spec/ with that directory on PYTHONPATH. Only the presentation
-choices live here. All amounts, dates and ledger rows come from Casebook.
+Run from spec/ with python -m tabacus_tools.viewer.examples.rent OUTPUT.
+Only the presentation choices live here. All ledger rows come from Casebook.
 """
 
 import sys
 from pathlib import Path
 
 from casebook.execution import run
-from casebook.reporting import render_failure
-from exploration.evidence import capture
-from exploration.viewer import Focus, Interpretation, render
 from scenarios.fixtures.maya_and_jo import jo
 from scenarios.splits import test_corrections as cases
+from tabacus_tools.viewer import Focus, Interpretation, render
 
 
 def rent_replay() -> str:
@@ -23,11 +21,11 @@ def rent_replay() -> str:
     runs = [run(case) for case in (settled, october, rejected)]
     for result in runs:
         if not result.passed:
-            raise ValueError(render_failure(result))
+            raise ValueError(f"{result.story_id} failed at {result.steps[-1].location}.")
 
     return render(
-        "rent-corrections",
-        [capture(result) for result in runs],
+        runs,
+        source="rent-corrections",
         title="Correcting rent after payment",
         labels=("September was settled", "October has its own split", "Nonmember edit rejected"),
         focus={

@@ -32,19 +32,21 @@ before/after comparison in conversation.
 Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 `.venv/bin/python` on POSIX, or `uv run --locked python`).
 
-Read [the walkthrough recipe](references/viewer.md). Reuse the reviewer's
-`RunResult` values when available. Otherwise call
-`exploration.replay.run_source("001")` for all variations of a numbered
-item, including closed items, or pass an exact accepted scenario ID.
-Run each declaration once. Use a temporary driver outside the repo.
+Read [the walkthrough recipe](references/viewer.md). Import `catalog` and
+`viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
+Reuse any `RunResult` values from the review. Otherwise, run the declarations
+once with `catalog.run_finding(1)` for a numbered item, including closed
+items, or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
 
-Call `exploration.evidence.capture` for each result and pass the captured
-stories to `exploration.viewer.render`. For an ordinary replay, omit the
-guidance. For a finding or an interesting contrast, follow the
-[rent example](examples/rent.py). Supply a short shared title and distinct
-**Case** labels in declaration order. Use `Focus` to align the corresponding
-event and member across cases. Include setup actions and rejected attempts
-in the event count. Event zero is the founding ledger.
+Pass those results straight to `viewer.render(runs)`. For a numbered item,
+supply its identifier as `source="001"`. Keep any temporary driver outside
+the repo. For an ordinary replay, omit the guidance. For a finding or an
+interesting contrast, follow the
+[rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
+Supply a short shared title and distinct **Case** labels in replay order.
+Use `viewer.Focus` to align the corresponding event and member across cases.
+Include setup actions and rejected attempts in the event count.
+Event zero is the founding ledger.
 
 Check each result's `passed` flag. Preserve failed runs and point out the
 failed step, expected result and observation. A rejected edit or failed

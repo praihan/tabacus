@@ -99,4 +99,4 @@ uv run --locked python -m pytest scenarios/groups/test_opposite_debts.py::groups
 
 The first three commands run the rules API tests, Casebook framework tests, and behavioral catalog respectively. Use `--collect-only -q` to list the available cases.
 
-See [Explore and review Tabacus](exploration/README.md) for the agent workflow and research records.
+See [Explore and review Tabacus](exploration/README.md) for the agent workflow and research records. See [Tabacus tools](tabacus_tools/README.md) for the Python helpers that check those records, run selected scenarios and render Casebook results.

@@ -1,8 +1,8 @@
-"""Project Casebook runs into the viewer's JSON vocabulary.
+"""Convert Casebook results into the data read by the viewer.
 
-Snapshot indices and member IDs are local to a story and a Circle respectively.
-Keep the original action and check vocabulary so a viewer can inspect both
-sides of a failed expectation without consulting a live ledger.
+Each story owns its snapshots. Each Circle owns its member IDs. Keeping
+the original step and its observation together lets the viewer explain
+a failed expectation without running the ledger again.
 """
 
 from collections.abc import Mapping
@@ -14,36 +14,50 @@ from casebook.declaration.vocabulary import Member
 from casebook.results import Groups, RunResult, Snapshot, StepResult
 from tabacus_rules.dates import CalendarDate, Instant
 
+type _Record = dict[str, object]
+"""A Casebook record with a kind field identifying its original dataclass."""
+
 
 class Group(TypedDict):
+    """Identify a Circle and its starting or ending snapshot within one story."""
+
     key: str | None
     state: int
 
 
 class State(TypedDict):
+    """The facts visible at one point in a Circle's history.
+
+    Member IDs become string keys in JSON. Balances are signed integer cents.
+    """
+
     name: str
     members: dict[str, str]
-    balances: object
-    expenses: object
-    definitions: object
-    payments: object
-    suggestions: object
+    balances: dict[str, int]
+    expenses: dict[str, _Record]
+    definitions: list[_Record]
+    payments: dict[str, _Record]
+    suggestions: list[_Record]
 
 
 class Step(TypedDict):
-    location: dict[str, object]
-    step: dict[str, object]
-    observation: dict[str, object]
+    """Link a declaration and its observation to the snapshots before and after it."""
+
+    location: _Record
+    step: _Record
+    observation: _Record
     participants: dict[str, str]
+    """Names from the declaration, including people outside the Circle in a rejected edit."""
     passed: bool
     before: int
     after: int
 
 
 class Story(TypedDict):
+    """Carry a complete replay, including failed checks, in execution order."""
+
     story_id: str
     title: str
-    description: str | None
     passed: bool
     initial: list[Group]
     steps: list[Step]
@@ -51,7 +65,7 @@ class Story(TypedDict):
     states: list[State]
 
 
-def _record(value: object, names: dict[str, str] | None = None) -> dict[str, object]:
+def _record(value: object, names: dict[str, str] | None = None) -> _Record:
     """Tag Casebook dataclasses so checks and attempted edits keep their meaning."""
     if not is_dataclass(value) or isinstance(value, type):
         raise TypeError(f"Expected a Casebook record, received {type(value).__name__}.")
@@ -72,12 +86,12 @@ def _fact(value: object, names: dict[str, str] | None = None) -> object:
         return value.value.isoformat()
     if isinstance(value, Mapping):
         result = {}
-        for key, amount in value.items():
+        for key, item in value.items():
             if isinstance(key, Member):
                 if names is not None:
                     names[str(key.id)] = key.name
                 key = str(key.id)
-            result[key] = _fact(amount, names)
+            result[key] = _fact(item, names)
         return result
     if isinstance(value, tuple):
         return [_fact(item, names) for item in value]
@@ -86,26 +100,35 @@ def _fact(value: object, names: dict[str, str] | None = None) -> object:
     return value
 
 
+def _capture_state(snapshot: Snapshot) -> State:
+    """Collect the facts for one snapshot. The ordered steps already describe its history."""
+    return {
+        "name": snapshot.name,
+        "members": {str(member.id): member.name for member in snapshot.balances},
+        "balances": {str(member.id): amount.cents for member, amount in snapshot.balances.items()},
+        "expenses": {key: _record(expense) for key, expense in snapshot.expenses.items()},
+        "definitions": [_record(definition) for definition in snapshot.definitions],
+        "payments": {key: _record(payment) for key, payment in snapshot.payments.items()},
+        "suggestions": [_record(transfer) for transfer in snapshot.suggestions],
+    }
+
+
 def capture(result: RunResult) -> Story:
-    """Reference each snapshot once. The ordered steps already contain the edit history."""
+    """Store each snapshot once and refer to it by index throughout the replay.
+
+    Casebook reuses the same snapshot when a check or rejected attempt leaves
+    a Circle unchanged. Indexing by identity preserves that relationship and
+    keeps independent Circles separate even when all their facts are equal.
+    """
     states: list[State] = []
     indices: dict[int, int] = {}
 
-    def index(state: Snapshot) -> int:
-        if id(state) not in indices:
-            indices[id(state)] = len(states)
-            states.append(
-                {
-                    "name": state.name,
-                    "members": {str(m.id): m.name for m in state.balances},
-                    "balances": _fact(state.balances),
-                    "expenses": _fact(state.expenses),
-                    "definitions": _fact(state.definitions),
-                    "payments": _fact(state.payments),
-                    "suggestions": _fact(state.suggestions),
-                }
-            )
-        return indices[id(state)]
+    def index(snapshot: Snapshot) -> int:
+        key = id(snapshot)
+        if key not in indices:
+            indices[key] = len(states)
+            states.append(_capture_state(snapshot))
+        return indices[key]
 
     def groups(items: Groups) -> list[Group]:
         return [{"key": key, "state": index(state)} for key, state in items.items()]
@@ -126,7 +149,6 @@ def capture(result: RunResult) -> Story:
     return {
         "story_id": result.story_id,
         "title": result.title,
-        "description": result.description,
         "passed": result.passed,
         "initial": groups(result.initial),
         "steps": [step_result(item) for item in result.steps],
