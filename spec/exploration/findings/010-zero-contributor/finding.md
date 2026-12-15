@@ -1,36 +1,36 @@
 +++
-status = "open"
 areas = ["expenses", "payments"]
+kind = "ambiguity"
+expectation_source = "independent"
+example = { story_id = "shelf.zero_row_blocks_total_only", event = 3, member_id = 2 }
+control = { story_id = "shelf.single_contribution_auto_updates", event = 3, member_id = 2 }
 +++
 
-# Listing Jo at $0 changes whether Maya’s delivery fee can be saved
+# Listing Jo at $0 blocks a correction from $40 to $48
 
-Maya alone pays for a shelf they share equally. Jo enters $40 paid by Maya
-and $0 by herself, then sends Maya $20. Both are settled. The receipt turns
-up with an $8 delivery fee. Jo changes the charge to $48.
+Jo has paid Maya $20 for half of a $40 shelf. Maya adds $8 for delivery. The original
+receipt lists Jo contributing $0 to the merchant.
 
-**Member expectation.** A fresh model expected Maya’s contribution to become
-$48, Jo’s to stay $0 and Friday’s $20 payment to count. Jo would pay the
-remaining $4 separately.
+## Expectation
 
-**Design question.** A sole payer covers a revised charge. With multiple
-payers the editor must update the exact contributions. The rules leave
-open how to count a person explicitly listed as having paid nothing.
-[Expense rule](../../../tabacus-rules-of-engagement.md#expense)
+The model expected Maya’s contribution to rise to $48 and Jo to owe $4.
 
-| Stored payer contributions | Changing just the $40 total to $48 |
-| --- | --- |
-| Maya $40 | Accepted. Jo now owes $4. |
-| Maya $40, Jo $0 | Rejected. The old $40 charge and settled balances stay in place. |
+## Rule
 
-Updating Maya’s contribution to $48 in the same edit works even with Jo’s
-$0 entry. Selecting Maya as sole payer also restores automatic updates.
-The rules API independently gave the same results as Casebook. It treats a
-two-entry allocation as multiple payers, including an explicit zero.
-[Four replays of observed behavior](cases.py)
+A sole payer’s contribution follows the total. The wording leaves room for
+disagreement about a zero row.
+[Expenses](../../../tabacus-rules-of-engagement.md#expense)
 
-**Review question.** Should a positive bill with exactly one positive
-contributor behave like a sole-payer bill when its total changes? An entry
-form could omit unused $0 rows. Existing records can still contain them.
-When *all* contributions are zero, there is no positive payer to infer.
-The last replay checks that boundary. UI behavior was outside this test.
+## Comparison
+
+Listing Jo at $0 blocks a total-only edit. Omitting that row lets it through and Jo
+owes $4. Updating the contribution explicitly also works. [Replays](cases.py)
+
+## Limit
+
+The public rules API agrees with the replay. No form behavior was tested.
+
+## Takeaway
+
+The result depends on whether a payer is counted by having an entry or by
+contributing a positive amount.

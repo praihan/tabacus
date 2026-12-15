@@ -13,7 +13,7 @@ are disjoint. All comparisons use the public simulator on actual expenses.
 
 import argparse
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from itertools import combinations
 
 from exploration.experiments._balances import day, receipt, stamp, states
@@ -29,6 +29,8 @@ from tabacus_rules import (
     Transfer,
     explore,
 )
+
+from ._result import Result, show
 
 meal = ExpenseId("creditors-meal")
 
@@ -124,6 +126,22 @@ def probe(balances: tuple[int, ...], counts: Counts) -> None:
     counts.groups += 1
 
 
+def search(size: int, limit: int, sample: int | None = None, first: int | None = None) -> Result:
+    totals = Counts()
+    for balances in states(size, limit, sample):
+        if first is None or first == balances[0]:
+            probe(balances, totals)
+    counts = asdict(totals)
+    examples = {key: counts.pop(key) for key in ("most_whole", "largest_outside")}
+    return Result(
+        "contribution_changes",
+        {"members": size, "limit": limit, "sample": sample, "first": first, "unit_cents": 1000},
+        "corrections",
+        counts,
+        examples,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("size", type=int)
@@ -137,11 +155,7 @@ def main() -> None:
         not 0 < abs(args.first) <= args.limit or args.sample is not None
     ):
         parser.error("--first requires an exhaustive grid and a nonzero balance within the limit.")
-    totals = Counts()
-    for balances in states(args.size, args.limit, args.sample):
-        if args.first is None or args.first == balances[0]:
-            probe(balances, totals)
-    print(f"members={args.size} limit={args.limit} sample={args.sample} first={args.first}", totals)
+    show(search(args.size, args.limit, args.sample, args.first))
 
 
 if __name__ == "__main__":

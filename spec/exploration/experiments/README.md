@@ -1,32 +1,124 @@
-# Reusable experiment searches
+# Reusable experiments
 
-Start in `spec/` with its Python environment. Run a module with the arguments
-in the table, for example `python -m exploration.experiments.scheduled_grid 4 8 --debtors 2`.
-Each module documents its assumptions and accepts `--help`. Amounts use $10
-units unless specified. Counts describe the tested inputs only.
+Some product questions can be understood through a single story. Others
+require testing many combinations of amounts, members and payment orders.
 
-| When to rerun | Module and example arguments | Evidence |
-| --- | --- | --- |
-| Check that paying any suggestion in full preserves every unpaid instruction | [full_payment_grid](full_payment_grid.py) `grid 5 3` | [007](../findings/007-full-payment/notes.md) |
-| Check who has to forward money when only one sender keeps the old plan | [scheduled_grid](scheduled_grid.py) `4 8 --debtors 2` | [008](../findings/008-scheduled-payment/notes.md) |
-| Find bystanders whose instructions change after a contribution correction | [contribution_changes](contribution_changes.py) `5 3` | [013](../findings/013-unrelated-receipt/notes.md) |
-| Find returns that differ from reversing the original transfers | [return_routes](return_routes.py) `3 3 8` | [015](../findings/015-return-routes/notes.md) |
-| Test an alternative tie-break for busy senders, including later refreshes | [workload_refresh](workload_refresh.py) `3 6 --orders` | [017](../findings/017-lunch-transfers/notes.md) |
-| Find fee changes that reveal a swapped roster | [class_rosters](class_rosters.py) `3 2` (pupils and weight cap) | [018](../findings/018-class-rosters/finding.md) |
-| Check whether extra payments reduce sends alone or satisfy both workload limits | [workload_limits](workload_limits.py) `3 4 10 --through` | [019](../findings/019-market-receipts/notes.md) |
-| Independently check feasible workloads and the simulator across member orders | [workload_tables](workload_tables.py) `3 3 8 --ordered --through` | [019](../findings/019-market-receipts/finding.md) |
-| Test instructions that survive at both endpoints of a bank schedule | [bank_outcomes](bank_outcomes.py) `5 5` or `6 4 --banks 3` | [025](../findings/025-two-bank-installments/notes.md) |
-| Compare paying between dated edits with waiting for all corrections | [save_sequences](save_sequences.py) `3 3` or `3 2 --cap 2 --prices 4571 6118` (cents) | [026](../findings/026-rehearsal-payments/finding.md) |
-| Test whether two individually efficient payments still work together | [joint_bank_choice](joint_bank_choice.py) `5 4` | [027](../findings/027-pastry-payments/notes.md) |
-| Find gaps between efficient amounts for one recipient | [recipient_amounts](recipient_amounts.py) with no arguments for the cent sweep, or `4 8` | [031](../findings/031-amount-to-cy/finding.md) |
+Experiments let us systematically explore those combinations.
 
-[Balance helpers](_balances.py) build inputs and call the public simulator.
-[Settlement helpers](_settlement.py) compute the minimum transfer count
-independently. A search can model choices outside the app. Check the actual
-ledger changes in Casebook before drawing a product conclusion.
+They help us discover counterexamples, identify boundaries and understand
+how far an observation generalizes.
 
-Follow the [explorer's retention guidance](../EXPLORER.md#3-test-the-boundary).
-Start new probes in `exploration/scratch/` and store raw output in
-`exploration/runs/`. Keep findings and their dated notes as the record of
-what happened. Original search tables and retired scripts remain available
-in Git at `6d8dd20`.
+## From observation to experiment
+
+Suppose we discover that paying part of a suggested transfer causes another
+member's recipient to change.
+
+A single story establishes that this can happen.
+
+A systematic search can investigate which conditions produce the change,
+whether additional transfers become necessary and whether an alternative
+rule would avoid the problem.
+
+```mermaid
+flowchart LR
+    A[Observation] --> B[Hypothesis]
+    B --> C[Bounded search]
+    C --> D[Interesting example]
+    D --> E[Casebook replay]
+    E --> F[Finding]
+```
+
+Prefer the smallest understandable story that demonstrates a discovery.
+
+Keep the experiment when there is a concrete reason to rerun it.
+
+## Understanding results
+
+Every search has a defined scope.
+
+For example, [`bank_outcomes 5 5`](bank_outcomes.py) finds that 480 out of
+8,290 eligible payment instructions can cost an additional transfer while
+bank payments are clearing.
+
+That tells us something about the combinations we tested. It doesn't tell
+us how frequently real households experience the problem.
+
+Before drawing a conclusion, establish the following.
+
+- Which inputs were eligible.
+- Which amounts, group sizes and variations were tested.
+- How many eligible examples were examined.
+- Whether the search was exhaustive or sampled.
+- Which assumptions were made about member behavior.
+
+A search with no eligible examples is inconclusive.
+
+A search with eligible examples and no counterexample establishes a useful
+boundary within the tested scope.
+
+## Running an experiment
+
+Run from `spec/` using the project Python environment.
+
+```console
+uv run --locked python -m exploration.experiments.scheduled_grid 4 8 --debtors 2
+```
+
+Each module documents its assumptions and accepts `--help`.
+
+Amounts use $10 units unless the experiment specifies otherwise.
+
+Each completed search bound produces one JSON line.
+
+| Field | Meaning |
+| --- | --- |
+| `search` | The experiment that ran |
+| `status` | Whether the search produced a measurement |
+| `bounds` | The inputs and limits of the search |
+| `denominator` | Which measurement counts the eligible population |
+| `measures` | The observed counts |
+| `examples` | Concrete cases worth investigating |
+
+For sampled searches, retain the seed so the investigation can be
+reproduced.
+
+## Types of experiments
+
+### Payment stability
+
+Investigate whether earlier payment instructions remain useful as the
+group's balances change.
+
+Examples include scheduled transfers, partial payments and combinations
+of independently chosen payments.
+
+See [scheduled payment searches](scheduled_grid.py).
+
+### Workload and fairness
+
+Investigate how the settlement algorithm distributes work between members.
+
+A plan that minimizes the total number of payments may still ask one member
+to make or reconcile considerably more transfers than another.
+
+See [workload limits](workload_limits.py).
+
+### Corrections and shared expenses
+
+Investigate how changing an existing expense affects the group, including
+members who had no involvement in the original purchase.
+
+See [contribution changes](contribution_changes.py).
+
+## Interpreting discoveries
+
+Experiments can model member decisions and external events that Tabacus
+cannot observe directly.
+
+Confirm the resulting ledger behavior with Casebook before drawing a
+product conclusion.
+
+Record the important observation, its scope and its limitations in the
+corresponding finding. Preserve large raw outputs locally.
+
+See the [research record guide](../records.md) for the publication format.

@@ -23,8 +23,10 @@ from exploration.experiments._balances import after, day, receipt, stamp, states
 from exploration.experiments._settlement import settlement
 from tabacus_rules import MemberId, PaymentId, PositiveCents, RecordPayment, explore
 
+from ._result import Result, show
 
-def named_case() -> None:
+
+def named_case() -> Result:
     start = receipt((-4, -4, 3, 5))
     installment = RecordPayment(
         PaymentId("bo-installment"), day, MemberId(2), MemberId(4), PositiveCents(2000)
@@ -43,11 +45,16 @@ def named_case() -> None:
         if cost == minimum:
             optimal.append(cents)
     assert optimal == [1000, 3000] and totals == {3: 2, 4: 2998}
-    print("Compatible cents", optimal, "counts by transfers after Bo's installment", dict(totals))
+    return Result(
+        "recipient_amounts",
+        {"case": "produce", "unit_cents": 1, "limit": 3000},
+        "amounts",
+        {"amounts": totals.total(), "compatible_cents": optimal, "by_transfer_count": dict(totals)},
+    )
 
 
-def grid(members: int, limit: int) -> None:
-    counts: Counter[str] = Counter()
+def grid(members: int, limit: int) -> Result:
+    counts: Counter[str] = Counter(at_least_one=0, multiple=0, gapped=0)
     maximum = 0
     example = None
     for balances in states(members, limit, None):
@@ -66,25 +73,20 @@ def grid(members: int, limit: int) -> None:
                     if 1 + settlement(after(balances, (i, j, x)))[0] == length
                 ]
                 if choices:
-                    counts["at least one"] += 1
+                    counts["at_least_one"] += 1
                 if len(choices) > 1:
                     counts["multiple"] += 1
                     if len(choices) < choices[-1] - choices[0] + 1:
-                        counts["gapped at grid scale"] += 1
+                        counts["gapped"] += 1
                 if len(choices) > maximum:
                     maximum = len(choices)
                     example = (balances, i, j, choices)
-    print(
-        "Members",
-        members,
-        "limit",
-        limit,
-        dict(counts),
-        "maximum",
-        maximum,
-        "example",
+    return Result(
+        "recipient_amounts",
+        {"members": members, "limit": limit, "unit_cents": 1000},
+        "pairs",
+        dict(counts, maximum=maximum),
         example,
-        flush=True,
     )
 
 
@@ -94,7 +96,7 @@ if __name__ == "__main__":
     p.add_argument("limit", type=int, nargs="?")
     args = p.parse_args()
     if args.members is None:
-        named_case()
+        show(named_case())
     elif (
         args.members < 4
         or args.limit is None
@@ -103,4 +105,4 @@ if __name__ == "__main__":
     ):
         p.error("Supply at least four members and a positive limit with balanced inputs.")
     else:
-        grid(args.members, args.limit)
+        show(grid(args.members, args.limit))

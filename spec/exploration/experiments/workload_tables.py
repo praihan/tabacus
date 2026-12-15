@@ -20,6 +20,8 @@ from itertools import permutations, product
 from exploration.experiments._balances import suggested
 from exploration.experiments.workload_limits import allowed, objectives, partitions
 
+from ._result import Result, show
+
 
 def rows(total: int, available: tuple[int, ...]) -> Iterator[tuple[int, ...]]:
     if len(available) == 1:
@@ -56,7 +58,7 @@ def outcomes(buyers: tuple[int, ...], shoppers: tuple[int, ...]) -> dict[tuple[i
 
 def inspect(
     n: int, m: int, total: int, compare_simulator: bool = False, ordered: bool = False
-) -> None:
+) -> Result:
     """Check each table once. Permuting IDs preserves feasible workloads but can change the plan."""
     plans = improvements = conflicts = 0
     checked = 0
@@ -91,9 +93,23 @@ def inspect(
         if not joint and first is None:
             first = buy, shop, shortest, send, receive, more
         checked += 1
-    print(n, m, total, "complete table checks", checked, "first conflict", first, flush=True)
+    counts: dict[str, object] = {"tables": checked}
     if plans:
-        print("Simulator plans", plans, "conflicts", conflicts, "can ease sends", improvements)
+        counts.update(simulator_plans=plans, conflicts=conflicts, can_ease_sends=improvements)
+    return Result(
+        "workload_tables",
+        {
+            "buyers": n,
+            "shoppers": m,
+            "total": total,
+            "unit_cents": 1000,
+            "ordered": ordered,
+            "compare_simulator": compare_simulator or ordered,
+        },
+        "tables",
+        counts,
+        first,
+    )
 
 
 if __name__ == "__main__":
@@ -111,4 +127,4 @@ if __name__ == "__main__":
         p.error("Every buyer and shopper needs a positive balance.")
     lower = max(a.buyers, a.shoppers) if a.through else a.total
     for total in range(lower, a.total + 1):
-        inspect(a.buyers, a.shoppers, total, a.actual, a.ordered)
+        show(inspect(a.buyers, a.shoppers, total, a.actual, a.ordered))

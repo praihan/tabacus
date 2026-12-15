@@ -35,13 +35,18 @@ Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 Read [the walkthrough recipe](references/viewer.md). Import `catalog` and
 `viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
 Reuse any `RunResult` values from the review. Otherwise, run the declarations
-once with `catalog.run_finding(1)` for a numbered finding of any priority
-or status, or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
+once with `catalog.run_finding(number)` for a finding of any priority
+or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
 
-Pass those results straight to `viewer.render(runs)`. For a numbered item,
-supply its identifier as `source="001"`. Keep any temporary driver outside
-the repo. For an ordinary replay, omit the guidance. For a finding or an
-interesting contrast, follow the
+For a numbered item, import `research` from `tabacus_tools` and load
+`item = research.read_index().finding(number)`. Check its saved example
+and control against the replays. For each marked event, write a
+`viewer.Interpretation` keyed by story ID. Pass
+the mapping to `viewer.render_finding(item, runs, interpretations=notes)`.
+A story ending with no marked event needs no note. If any run fails,
+`viewer.render_finding(item, runs)` shows the failures first.
+Use `viewer.render(runs)` for accepted cases, all variations or a custom
+selection. Keep temporary drivers outside the repo. For custom guidance follow the
 [rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
 Supply a short shared title and distinct **Case** labels in replay order.
 Use `viewer.Focus` to align the corresponding event and member across cases.
@@ -61,13 +66,15 @@ without moving the cursor. **View as** changes the member panel independently.
 **Group** shows the entire Circle. The **Debug toolbox** starts collapsed
 and translates checks at the selected event into ordinary language.
 
-Use an optional **AI interpretation** only when the consequence is genuinely
-surprising or the product question needs explanation. Write a short question,
-a plain-language explanation and a concrete takeaway. Distinguish a plausible
-expectation from the written design and the actual outcome. The viewer adds
-supporting figures from Casebook. Link to a contrasting case if it helps.
-Skip the note on routine steps and controls.
+Every **Review focus** must have a collapsible **AI interpretation**.
+Write a short question, explain the observed result using the relevant
+rule and give a practical takeaway. Distinguish likely expectations from
+what the replay shows. For a control, briefly explain which change led
+to the different outcome. Leave ordinary steps factual. The viewer adds
+the supporting figures from Casebook.
 
+Open each marked event and verify that its interpretation expands.
+Check any `compare_to` links in both cases against the intended events.
 Verify the opening view and comparison against the executed steps. Distinguish
 when money changed hands from when someone recorded it. Never infer which
 suggestion a person saw. Point the reader to one useful event or contrast

@@ -11,10 +11,12 @@ Each installment starts a new trial. Timing and bank schedules are assumptions.
 
 import argparse
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from exploration.experiments._balances import day, receipt, stamp, states
 from tabacus_rules import MemberId, PaymentId, PositiveCents, RecordPayment, Transfer, explore
+
+from ._result import Result, show
 
 
 @dataclass
@@ -85,6 +87,28 @@ def count_trials(balances: tuple[int, ...], tie: Totals, shorter: Totals, full: 
             totals.add(surplus, changed)
 
 
+def search(size: int, limit: int, sample: int | None = None, debtors: int | None = None) -> Result:
+    tie, shorter, full = Totals(), Totals(), Totals()
+    groups = 0
+    for balances in states(size, limit, sample):
+        if debtors is not None and any((v < 0) != (i < debtors) for i, v in enumerate(balances)):
+            continue
+        count_trials(balances, tie, shorter, full)
+        groups += 1
+    return Result(
+        "scheduled_grid",
+        {"members": size, "limit": limit, "sample": sample, "debtors": debtors, "unit_cents": 1000},
+        "installments",
+        {
+            "groups": groups,
+            "installments": tie.trials + shorter.trials,
+            "full": asdict(full),
+            "equally_short": asdict(tie),
+            "shorter": asdict(shorter),
+        },
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("size", type=int)
@@ -98,19 +122,7 @@ def main() -> None:
         parser.error("Use at least four people, a limit of at least two, and a positive sample.")
     if args.debtors is not None and not 2 <= args.debtors <= args.size - 2:
         parser.error("Leave at least two members on each side.")
-    tie, shorter, full = Totals(), Totals(), Totals()
-    groups = 0
-    for balances in states(args.size, args.limit, args.sample):
-        if args.debtors is not None and any(
-            (v < 0) != (i < args.debtors) for i, v in enumerate(balances)
-        ):
-            continue
-        count_trials(balances, tie, shorter, full)
-        groups += 1
-    print(f"members={args.size} limit={args.limit} groups={groups} sample={args.sample}")
-    print("Full payments", full)
-    print("Old remainder equally short", tie)
-    print("Refreshed plan shorter", shorter)
+    show(search(args.size, args.limit, args.sample, args.debtors))
 
 
 if __name__ == "__main__":

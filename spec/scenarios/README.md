@@ -1,35 +1,167 @@
-# Writing a Casebook scenario
+# Casebook scenarios
 
-Give each scenario one question a member might ask. Before adding an edge
-case, ask “What plausible mistake would this example catch?” Choose people,
-amounts, or dates that make the answer visible.
+The Casebook is a collection of stories that demonstrate how Tabacus
+should behave.
 
-## Name the rule
+Every accepted story is executable. If a change to the implementation
+causes a story to fail, we can see precisely which expectation is no
+longer being met.
 
-Keep related cases together in `scenarios/<area>/test_<rule_family>.py`.
-Start the module with a short docstring explaining the rule family. Give
-each `case_*` generator a stable ID that names its behavior, such as
-`expenses.charge_corrections.sole_payer_covers_increase`.
+## Reading a story
 
-The first line of the case docstring is its title. Write a sentence that
-makes sense in a list of cases. After a blank line, add a short description
-when the choice of example needs explaining.
+Consider Jo and Maya's rent.
 
-## Tell the story
+Maya paid the landlord $1,000. Under their agreement, Maya covers 60%
+and Jo covers 40%. Jo owes Maya $400.
 
-Keep the deciding facts in view. When a shared fixture supplies the
-starting history, open with an expectation that shows the fact the reader
-needs, such as `yield expect(jo).owes(dollars(400))`.
+Jo sends Maya $250.
 
-Yield each action or `expect(...)` separately. Put checks immediately after
-the action they explain. Keep a rejection and successful retry together
-when the difference between them demonstrates the rule. Give an independent
-behavior its own case.
+What should Tabacus show?
 
-Use `weights={jo: 2, maya: 1}` to define or correct how a named split divides
-an expense. Use `has_shares({jo: dollars(60), maya: dollars(30)})` to check
-what that agreement assigns each member on a $90 expense.
+```python
+@scenario(id="payments.partial_rent", start=september_rent_due)
+def case_partial_payment() -> Steps:
+    """Paying $250 toward $400 of rent leaves $150 due."""
 
-Use `day("2026-09-29")` for a calendar date and `instant("2026-10-01 17:00Z")`
-for a recording time. Include the offset. Give the two values local names when
-the difference between the event date and the recording time matters to the story.
+    yield expect(jo).owes(dollars(400))
+
+    yield jo.pays(
+        maya, dollars(250), on=day("2026-09-29"), id="part-rent"
+    ).recorded_by(jo, at=instant("2026-09-29 17:00Z"))
+
+    yield expect(jo).owes(dollars(150))
+    yield expect(maya).can_collect(dollars(150))
+    yield expect(group).suggests(transfer(jo, maya, dollars(150)))
+```
+
+The story establishes three consequences of the payment.
+
+- Jo still owes $150.
+- Maya can collect $150.
+- Tabacus suggests that Jo pay Maya the remaining $150.
+
+The [complete scenario](payments/test_amounts.py) includes the imports
+and starting fixture.
+
+To see the story interactively, ask Codex to replay it.
+
+```text
+$tabacus-visualize payments.partial_rent
+```
+
+## Exploring the Casebook
+
+| Collection | What it demonstrates |
+| --- | --- |
+| [Groups](groups/) | Membership, independent Circles and history |
+| [Expenses](expenses/) | Contributions, corrections and rounding |
+| [Payments](payments/) | Partial payments, excess payments and rejections |
+| [Splits](splits/) | Dated agreements and retroactive corrections |
+| [Settlement](settlement/) | Suggested payments, tie-breaking and payment order |
+
+## What belongs in the Casebook?
+
+An accepted scenario should protect a specific product behavior that we
+intend to preserve.
+
+Good scenarios demonstrate one or more of the following.
+
+- A common situation that members need to understand.
+- A boundary where a small change produces a different outcome.
+- A subtle rule that could easily be implemented incorrectly.
+- A previously discovered failure mode.
+- A deliberate design choice whose rationale might otherwise be forgotten.
+
+Before adding a scenario, ask what plausible mistake it would catch.
+
+If an existing scenario already catches that mistake, consider strengthening
+or clarifying it.
+
+## Accepted scenarios and research examples
+
+Exploration uses the same storytelling framework.
+
+| | Accepted scenario | Research example |
+| --- | --- | --- |
+| Purpose | Preserve intended behavior | Investigate a consequence |
+| Meaning of a passing check | The implementation satisfies an accepted expectation | The investigation reproduced its stated observation |
+| Lifetime | Maintained with the specification | Retained while the research remains useful |
+
+A research example may become an accepted scenario after review.
+
+A passing research example alone doesn't establish that the behavior is
+desirable.
+
+## Writing a scenario
+
+### Choose one behavior
+
+Give each scenario one clear purpose. Choose people and amounts that make
+the relevant distinction easy to see.
+
+A useful pair of scenarios might compare Bo paying $9 and $10 toward the
+same $20 lunch bill. At $10, the settlement suggestions change because
+two equally short plans become possible.
+
+See the [settlement scenarios](settlement/test_plans.py).
+
+### Give it a stable identity
+
+Keep related stories together in `scenarios/<area>/test_<rule_family>.py`.
+
+Use a module-level `case_*` generator with a unique `@scenario` ID.
+
+```python
+@scenario(id="payments.partial_rent", start=september_rent_due)
+```
+
+The ID allows tests, tools and conversations to refer to the story
+consistently.
+
+### Explain the choice
+
+The first line of the docstring is the story's title. It should make sense
+in a list of scenarios.
+
+Use the following paragraphs to explain why the example matters,
+particularly when another reasonable design could have produced a
+different result.
+
+### Make the starting situation visible
+
+A shared fixture can establish the group's history.
+
+Begin with an expectation that tells the reader what matters about that
+history.
+
+```python
+yield expect(jo).owes(dollars(400))
+```
+
+The reader should be able to follow the story without opening the fixture.
+
+### Check the consequences
+
+Place expectations immediately after the actions they explain.
+
+Check the facts that distinguish the intended behavior from a plausible
+mistake.
+
+Depending on the story, that might mean checking both members' balances,
+the exact settlement suggestions, the applied expense shares or the reason
+an action was rejected.
+
+### Keep it reproducible
+
+Use explicit member IDs, calendar dates and recording instants.
+
+Express monetary amounts with `dollars()` or `cents()`. Use plain integers
+for weights and counts.
+
+Distinguish the day money changed hands from the instant someone recorded it.
+
+## Further reading
+
+- [Casebook framework](../casebook/README.md) for declarations, execution and reporting.
+- [Executable specification](../README.md) for running the catalog and development checks.
+- [Exploration and review](../exploration/README.md) for investigating new situations.

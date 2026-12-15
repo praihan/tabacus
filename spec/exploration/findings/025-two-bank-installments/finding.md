@@ -1,49 +1,34 @@
 +++
-status = "open"
 areas = ["payments", "settlement"]
+kind = "surprise"
+expectation_source = "independent"
+example = { story_id = "books.ana_bank_first_changes_cys_recipient_twice", event = 2, member_id = 3 }
+control = { story_id = "books.bo_bank_first_preserves_cys_recipient", event = 2, member_id = 3 }
 +++
 
-# Cy’s $10 goes to Dev before and after two installments but to Eli between them
+# Cy’s $10 changes destination between two bank confirmations
 
-Ana, Bo and Cy order $50, $20 and $10 of books. Dev and Eli each pay the
-store $40. The first plan asks Cy to pay Dev $10. Two independent bank
-installments are set up against that plan: Ana sends Eli $10 and Bo sends
-Dev $10. Cy’s own $10 debt never changes.
+Ana, Bo and Cy order $50, $20 and $10 of books. Dev and Eli advance $40 each. Cy sees
+$10 to Dev. Ana sends Eli $10 and Bo sends Dev $10.
 
-| Confirmed installments when Cy checks | Cy’s suggested recipient |
-| --- | --- |
-| Neither | Dev |
-| Only Bo’s | Dev |
-| Only Ana’s | **Eli** |
-| Both | Dev |
+## Expectation
 
-**Member expectation.** A fresh model expected Cy to go ahead and pay
-Dev. It correctly predicted each bank confirmation changes only that
-sender’s and recipient’s balances. The full-group payment plan also
-depends on the balances of the other members. [Settlement rule](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
+The model expected Cy to pay Dev.
 
-**Observed cost.** Suppose only Ana’s installment clears and Bo’s is
-canceled. If Cy waits, three payments settle the remaining balances.
-If Cy already paid Dev, his payment plus three remaining payments are
-needed. Everybody can follow every subsequent refreshed suggestion and
-still incur the extra transfer. Both comparisons also include Ana’s one
-bank installment. Reversing the two confirmations keeps Cy paying Dev
-throughout. Bank commitments and cancellation are story assumptions.
-[Four Casebook replays](cases.py)
+## Rule
 
-**Review question.** If a future preview identifies instructions that
-appear unchanged, should it check the individual bank outcomes as well?
-Across the five-member grid through $50, 480 of 8,290 third-party
-instructions that matched at both endpoints could cost an extra transfer
-when only one installment cleared. These are grid counts, not a rate for
-real households. [Four-outcome comparison](../../experiments/bank_outcomes.py)
+The planner recomputes the whole list at each confirmed installment.
+[Settlement](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
 
-**With three banks, one early transfer can cost two.** Ana’s $50 team
-kit is part of a $230 order. Her $20 payment to Fay appears before any
-bank clears and after all three clear. If only Eli’s and Gia’s installments
-clear, Ana can pay her entire $50 to Dev. Sending Fay $20 early instead
-leaves Ana making two more payments. The group needs six transfers in
-place of four, in addition to the same two installments. The fresh member
-prediction expected Ana to check the list and to ask which version to use
-if recipients changed. Seven replays cover the book and kit orders.
-[Three-bank comparison and bound](notes.md)
+## Comparison
+
+If Ana’s bank clears first, Cy’s $10 switches to Eli and back. If Bo’s clears first
+it stays with Dev. [Replays](cases.py) · [Notes](notes.md)
+
+## Limit
+
+Only the order of confirmation changes. Cy’s debt stays at $10.
+
+## Takeaway
+
+Comparing only the first and last plans hides a temporary change in Cy’s recipient.

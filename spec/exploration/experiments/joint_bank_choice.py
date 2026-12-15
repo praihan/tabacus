@@ -14,8 +14,10 @@ from itertools import combinations
 from exploration.experiments._balances import after, states, suggested
 from exploration.experiments._settlement import settlement
 
+from ._result import Result, show
 
-def measure(b: tuple[int, ...], stats: Counter[str]) -> None:
+
+def measure(b: tuple[int, ...], stats: Counter[str], example: dict[str, object]) -> None:
     stats["groups"] += 1
     if sum(v < 0 for v in b) < 3:
         return
@@ -32,25 +34,39 @@ def measure(b: tuple[int, ...], stats: Counter[str]) -> None:
             for left, right in combinations(possible, 2):
                 if left[0] == right[0]:
                     continue
-                stats["both individually optimal"] += 1
+                stats["eligible_pairs"] += 1
                 post = after(after(live, left), right)
                 excess = 2 + settlement(post)[0] - length
                 if excess:
-                    if not stats["joint excess"]:
-                        print(
-                            "first",
-                            b,
-                            start,
-                            bank,
-                            suggested(live),
-                            left,
-                            right,
-                            suggested(post),
-                            flush=True,
+                    if not example:
+                        example.update(
+                            balances=b,
+                            original=start,
+                            installment=bank,
+                            live=suggested(live),
+                            left=left,
+                            right=right,
+                            remaining=suggested(post),
                         )
-                    stats["joint excess"] += 1
-                    stats["diff recipients"] += left[1] != right[1]
+                    stats["extra_transfer"] += 1
+                    stats["different_recipients"] += left[1] != right[1]
                     assert excess == 1
+
+
+def search(members: int, limit: int, sample: int | None = None) -> Result:
+    stats: Counter[str] = Counter(
+        groups=0, eligible_pairs=0, extra_transfer=0, different_recipients=0
+    )
+    example: dict[str, object] = {}
+    for balances in states(members, limit, sample):
+        measure(balances, stats, example)
+    return Result(
+        "joint_bank_choice",
+        {"members": members, "limit": limit, "sample": sample, "unit_cents": 1000},
+        "eligible_pairs",
+        dict(stats),
+        example or None,
+    )
 
 
 if __name__ == "__main__":
@@ -61,7 +77,4 @@ if __name__ == "__main__":
     args = p.parse_args()
     if args.members < 5 or args.limit < 2 or (args.sample is not None and args.sample < 1):
         p.error("Use at least five members and a limit of at least two.")
-    s = Counter()
-    for b in states(args.members, args.limit, args.sample):
-        measure(b, s)
-    print(args, dict(s), flush=True)
+    show(search(args.members, args.limit, args.sample))

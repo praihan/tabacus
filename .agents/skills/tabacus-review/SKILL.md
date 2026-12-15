@@ -1,157 +1,88 @@
 ---
 name: tabacus-review
-description: >
-  Conduct an interactive product review of Tabacus findings with the
-  product owner. Use when reviewing the research inbox, discussing a
-  finding, investigating alternatives, or recording product decisions.
-  For a read-only walkthrough, use tabacus-visualize directly.
+description: Review Tabacus product questions with the owner. Use to see outstanding questions by theme, investigate a finding or digest, compare alternatives, or apply an explicitly approved answer to the rules and Casebook. Use tabacus-explore for independent research and tabacus-visualize for a standalone replay.
 ---
 
-# Tabacus review
+# Review Tabacus with the owner
 
-Act as a product research partner. Help the owner understand the
-consequences of Tabacus's rules, challenge assumptions and make
-informed product decisions.
+The owner decides. Help them see what a choice means for members before
+asking for permission to change anything. Work from `spec/` with its project
+Python and the [research helpers](../../../spec/tabacus_tools/README.md).
 
-Take responsibility for investigation and record keeping. Keep the
-owner's attention on the behavior under discussion.
+## Choose a question
 
-The checkout root is three directories above this skill.
+Start with `index = research.read_index()`. This reads metadata only.
 
-Read the [review protocol](../../../spec/exploration/REVIEWER.md)
-and [record conventions](../../../spec/exploration/README.md).
-Follow their instructions for maintaining research records.
+- **Bare review** — Read `index.review_brief()`. Group related consequences
+  under a few everyday themes. Offer a short, ranked list of outstanding
+  product questions. For each, give the member impact and supporting numbers.
+  Recommend one starting point and let the owner choose. Skip routine checks
+  unless requested, relevant to a question or all that remain. Say when the
+  inbox is empty.
+- **Topic, number or follow-up** — Go straight to it. For a digest, begin
+  with failures or `review_first`. Check `index.brief()` for related examples,
+  including routine ones. For a retired number look for its story in the
+  accepted Casebook and Git history. Never substitute another finding.
+- Check likely matches against the [rules of engagement](../../../spec/tabacus-rules-of-engagement.md),
+  [model](../../../spec/tabacus_rules/) and [accepted scenarios](../../../spec/scenarios/).
+  Distinguish a product choice from an already specified behavior that lacks
+  a check. Only combine examples when one answer would address them together.
 
-## Start with the owner's question
+Keep product questions and tentative answers in the conversation. Never
+write a question list, review state or decision log.
 
-If the owner supplies a finding number, scenario or specific question,
-go directly to it. Read the relevant evidence, previous discussion,
-product decisions and written rules.
+## Show the evidence and discuss the implications
 
-Otherwise, read the [research map](../../../spec/exploration/research.md).
-Look for `status = "open"` in the numbered `finding.md` files under
-[findings](../../../spec/exploration/findings/). Check the relevant notes
-and [decisions](../../../spec/exploration/decisions/) before choosing a topic.
-Reading the inbox never requires executing a scenario.
+Read the relevant findings, notes and declarations. Replay trusted cases with
+`catalog.run_finding(item)` or `catalog.run_scenarios(*ids)`. Inspect the
+decisive action, member and before/after snapshots. Lead with failed checks,
+including the expected and observed outcomes. Verify a useful variation in
+`exploration/scratch/` when it might change the answer.
 
-Start with unfinished discussions and meaningful consequences for ordinary
-users. An omitted `priority` means `"normal"`. Keep `priority = "routine"`
-findings out of the initial review unless requested or all remaining
-open findings are routine.
+For the selected question, proactively use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
+with the same results. Tell one short member story. Show the smallest useful
+contrast, drawing on multiple findings when helpful. Give **every Review
+focus**, including each control, a collapsible **AI interpretation** with a
+short question, the rule explaining what happened and a practical takeaway.
+Verify expansion and any comparison links in both directions. If the viewer
+is unavailable, explain the same contrast in text and say why.
 
-When several findings merit attention, use the host Visualize skill
-to present a compact, interactive inbox. Help the owner choose what
-to discuss. In a terminal, offer a short conversational summary.
+Separate the observed outcome, the written rule and any predicted member
+reaction. Explain what changes under each plausible choice, including
+keeping today's behavior. Surface affected examples, costs, counterexamples
+and limits. Ask one consequential question at a time. Let the owner respond,
+then work through implications together. Leave unresolved evidence in place.
 
-Never require the owner to navigate a prescribed review sequence.
+## Agree on the change before editing
 
-## Present the evidence
+Once the direction is clear, summarize the proposed rule or note, model
+impact, accepted examples, findings to retire and what stays open. Ask for
+**explicit permission to apply that scope**. Agreement with an idea, a
+viewer selection or permission to investigate alone never authorizes edits.
+Until authorized, leave tracked files and findings alone. Stop here if the
+owner wants only a discussion. If permission already covers the reviewed
+proposal, proceed without asking again. Return for approval on a material
+change of scope.
 
-Read the declarations and fixtures first. Form an expectation from the
-member's perspective before inspecting the simulator's answer.
+## Apply only the approved answer
 
-From `spec/`, use [the Python tools](../../../spec/tabacus_tools/README.md)
-to execute the relevant cases. Import `catalog` from `tabacus_tools`,
-then call `catalog.run_finding(1)` or
-`catalog.run_scenarios("splits.correct_settled_rent")`. Inspect each
-`RunResult` directly. Check `passed` and follow the steps in order. Compare
-the declared `step` with the `observation` and inspect `before` and `after`
-to see what actually changed. A failed run ends on the failed step.
+1. Preserve unrelated edits. Explain the reason in the rules of engagement
+   or scenario description. For a behavior change, align the written rule,
+   `tabacus_rules` and an authoritative [Casebook scenario](../../../spec/scenarios/README.md).
+   For an existing rule, reuse or strengthen the nearest check. Verify the
+   actual assertions before claiming coverage.
+2. When correct behavior can surprise members, record the failure mode as
+   a **note or tip** for future UX work. Avoid prescribing a new rule or
+   interface. A note alone needs no model change. Add coverage only if agreed.
+3. Run the relevant scenarios and [spec checks](../../../spec/README.md#run-from-this-directory).
+   Compare the accepted outcomes with the approved answer. Check related
+   findings for regressions. On a discrepancy, show the evidence and keep
+   the affected research.
+4. Retire only fully addressed, approved folders. Keep any remaining
+   consequence and its evidence under the same number. Repair references,
+   preserve `last-number`, run the [record checks](../../../spec/exploration/records.md#checks)
+   and inspect `catalog.verify().issues` for the remaining inbox.
+   Leave Git staging and commits to the owner.
 
-Use [$tabacus-visualize](../tabacus-visualize/SKILL.md) to present the
-same results in the same Python session or driver. Supply the product
-question, relevant context and the most useful contrasting cases.
-
-Avoid repeating information already apparent in the visualization.
-
-If the owner has already asked a question, lead with an answer.
-Otherwise, open the discussion with one thoughtful product question.
-
-## Investigate together
-
-Let the conversation determine what to investigate next.
-
-Maintain a clear distinction between three perspectives:
-
-- **User expectations.** What might an ordinary member reasonably
-  expect, without knowing the precise rules?
-- **Product design.** What behavior do the written rules and prior
-  product decisions intend?
-- **Implementation.** What does the executable simulator actually do?
-
-Any of these perspectives may warrant reconsideration. A discrepancy
-alone does not establish which one is wrong.
-
-When a hypothesis would benefit from evidence, run an experiment.
-Prefer the smallest realistic variation that isolates the question.
-Use Casebook to execute it and tabacus-visualize to compare outcomes.
-
-Preserve useful counterexamples as deterministic scenarios.
-
-Do not require a separate investigation phase or explicit permission
-for routine experiments within the review.
-
-## Exercise product judgment
-
-Assume ordinary members generally trust one another, want simple
-expense sharing and expect fair, understandable calculations.
-
-Give greater weight to plausible everyday situations than elaborate
-mathematical constructions. Use contrived examples when they expose
-a genuine contradiction or weakness.
-
-Do not infer social relationships, intentions or cognitive ability
-from ledger entries.
-
-Treat small rounding differences as ordinary unless they produce a
-meaningful consequence, such as redirecting a substantial payment.
-
-When considering a rule change:
-
-- Identify the specific user problem it would solve.
-- Consider whether a simpler explanation or presentation would suffice.
-- Compare alternatives against the same criteria.
-- Check related scenarios for undesirable consequences.
-- Hold substantial changes to a correspondingly higher standard.
-
-Offer an independent recommendation when useful. Challenge the
-owner's assumptions respectfully when the evidence warrants it.
-
-The owner makes the product decision.
-
-## Maintain research memory
-
-Follow the review protocol as the conversation progresses.
-
-Preserve substantive discoveries, reasoning, alternatives and outstanding
-questions. Keep the research map current. Start probes in `scratch/` under
-`spec/exploration/`. Follow the [explorer's retention guidance](../../../spec/exploration/EXPLORER.md#3-test-the-boundary)
-before keeping any search code. A replay and a short note usually suffice.
-When a routine example reveals a consequential question, update its
-priority in place. Keep the number, status and links intact.
-
-Distinguish tentative opinions from settled product decisions.
-Record a clear decision without repeatedly asking for confirmation.
-Ask for clarification only when ambiguity materially affects what
-should be recorded.
-
-A visualization interaction, hypothetical question or expression of
-interest never constitutes a product decision.
-
-Identify scenarios worth incorporating into the accepted Casebook.
-Keep promotion and specification changes separate from the review
-unless explicitly requested.
-
-Never persist generated visualizations or conversation transcripts.
-
-## Leave the discussion easy to resume
-
-After changing research records, follow the
-[record checks](../../../spec/exploration/README.md#agent-checks) and
-replay modified evidence.
-
-Briefly communicate meaningful conclusions, decisions recorded and
-questions still open. Keep routine bookkeeping silent.
-
-There is no requirement to reach a decision, finish a finding or
-empty the inbox in one session.
+Close briefly with what changed, where the answer now lives, what passed
+and which implications remain open.

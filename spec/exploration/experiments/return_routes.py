@@ -9,7 +9,7 @@ money received from a merchant.
 """
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from itertools import product
 
 from exploration.experiments._balances import allocations, day, receipt, stamp
@@ -22,6 +22,8 @@ from tabacus_rules import (
     RecordPayment,
     explore,
 )
+
+from ._result import Result, show
 
 
 @dataclass
@@ -57,6 +59,18 @@ def measure(buyers: tuple[int, ...], payers: tuple[int, ...], stats: Counts) -> 
     stats.max_rerouted_cents = max(stats.max_rerouted_cents, 1000 * sum(buyers) - unchanged)
 
 
+def search(buyers: int, payers: int, total: int) -> Result:
+    counts = Counts()
+    for debts, credits in product(allocations(total, buyers), allocations(total, payers)):
+        measure(debts, credits, counts)
+    return Result(
+        "return_routes",
+        {"buyers": buyers, "payers": payers, "total": total, "unit_cents": 1000},
+        "groups",
+        asdict(counts),
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("buyers", type=int)
@@ -68,12 +82,7 @@ def main() -> None:
     if min(args.buyers, args.payers) < 1 or args.total < lower:
         parser.error("Each person must have at least one $10 unit.")
     for total in range(lower if args.through else args.total, args.total + 1):
-        counts = Counts()
-        for buyers, payers in product(
-            allocations(total, args.buyers), allocations(total, args.payers)
-        ):
-            measure(buyers, payers, counts)
-        print(f"buyers={args.buyers} payers={args.payers} total_units={total}", counts, flush=True)
+        show(search(args.buyers, args.payers, total))
 
 
 if __name__ == "__main__":

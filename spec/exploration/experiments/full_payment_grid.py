@@ -12,6 +12,8 @@ import argparse
 from exploration.experiments._balances import day, receipt, stamp, states
 from tabacus_rules import MemberId, PaymentId, PositiveCents, RecordPayment, explore
 
+from ._result import Result, show
+
 
 def check(balances: tuple[int, ...]) -> tuple[int, int]:
     """Count full payments and those leaving both members with outstanding balances."""
@@ -35,6 +37,21 @@ def check(balances: tuple[int, ...]) -> tuple[int, int]:
     return len(plan), internal
 
 
+def search(size: int, limit: int, sample: int | None = None) -> Result:
+    groups = transfers = both_open = 0
+    for balances in states(size, limit, sample):
+        checked, internal = check(balances)
+        groups += 1
+        transfers += checked
+        both_open += internal
+    return Result(
+        "full_payment_grid",
+        {"members": size, "limit": limit, "sample": sample, "unit_cents": 1000},
+        "transfers",
+        {"groups": groups, "transfers": transfers, "both_endpoints_open": both_open, "changes": 0},
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("grid", "sample"))
@@ -46,18 +63,7 @@ def main() -> None:
         parser.error("Use at least four people and positive bounds.")
     if args.size % 2 and args.limit == 1:
         parser.error("An odd number of nonzero ±1 balances cannot sum to zero.")
-    groups = transfers = both_open = 0
-    count = args.count if args.mode == "sample" else None
-    for balances in states(args.size, args.limit, count):
-        checked, internal = check(balances)
-        groups += 1
-        transfers += checked
-        both_open += internal
-    print(
-        f"{args.mode} members={args.size} limit={args.limit} groups={groups} "
-        f"transfers={transfers} both_endpoints_open={both_open} changes=0",
-        flush=True,
-    )
+    show(search(args.size, args.limit, args.count if args.mode == "sample" else None))
 
 
 if __name__ == "__main__":

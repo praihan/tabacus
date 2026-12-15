@@ -64,7 +64,16 @@ def rent_replay() -> str:
                     compare_to=settled.id,
                 ),
             ),
-            rejected.id: Focus(member_id=jo.id, event=4),
+            rejected.id: Focus(
+                member_id=jo.id,
+                event=4,
+                interpretation=Interpretation(
+                    question="Why is Jo still settled?",
+                    explanation="The proposed split includes someone outside the Circle.",
+                    takeaway="The rejection leaves Jo's $400 share and payment intact.",
+                    compare_to=settled.id,
+                ),
+            ),
         },
     )
 

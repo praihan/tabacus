@@ -1,35 +1,36 @@
 +++
-status = "open"
 areas = ["splits", "expenses", "payments"]
+kind = "surprise"
+expectation_source = "independent"
+example = { story_id = "shuttle.five_riders_after_transfers", event = 7, member_id = 3 }
+control = { story_id = "shuttle.two_pledges_after_transfers", event = 7, member_id = 3 }
 +++
 
-# The same two $60 shuttle edits can leave Maya owing $24 or riding free
+# Two identical shuttle edits can leave Leo collecting $12 or already settled
 
-Maya pays $120 for a shuttle. The original booking splits it evenly among
-Maya, Jo and Leo. Working from that booking, Jo submits proportions of
-1:2:1 and Leo submits 1:1:2. Each change on its own gives its author a
-$60 share. Each save replaces the whole dated definition. With Leo’s
-saved last, Jo sends Maya $30, Leo sends her $60 and all three see settled.
+Maya pays $120 for a shuttle. Jo and Leo each submit a change giving themselves a $60
+share. Leo saves last. Jo sends $30 and Leo sends $60 to Maya.
 
-| What the family actually agreed | Final shares for Maya, Jo, Leo | What happens after those payments |
-| --- | --- | --- |
-| Five passengers split the fare by seat. Jo and Leo each cover a guest. | $24, $48, $48 | Jo pays Maya $6 and Leo $12. |
-| Jo and Leo each pledge $60 as a thank-you to Maya. | $0, $60, $60 | Jo pays Maya $30. Leo is settled. |
+## Expectation
 
-**Independent expectations.** A fresh model given the five-passenger story
-expected two $48 reimbursements and wanted the organizer to keep both
-guest reports. A different fresh model given the sponsorship story
-expected two $60 reimbursements. Both expected Maya to remain the payer.
+Separate predictions expected $48 each for two pairs of seats or $60 each for two
+sponsors.
 
-**Observed behavior.** The two replays are identical through the settled
-screen, including actors, amounts, dates and order of changes. Reversing
-the saves moves the $60 share from Leo to Jo. Confirming the five seats
-before paying lets both families reimburse Maya once. Sponsored shares
-are represented by equal weights on the two sponsors at this fixed fare.
-The cases supply the submitted rosters. They do not establish what an
-editing screen would submit. [Dated definitions](../../../tabacus-rules-of-engagement.md#named-split-definition) · [Four replays](cases.py)
+## Rule
 
-**For review.** Highlighting both people’s changes would help the family
-spot the overlap. The proportions alone cannot tell them whether to count
-guests or honor two dollar pledges. That choice also determines whether
-Leo should receive a $12 payment.
+Each edit replaces the entire dated definition. [Named
+splits](../../../tabacus-rules-of-engagement.md#named-split-definition)
+
+## Comparison
+
+Counting five riders leaves Jo owing Maya $6 and Leo $12. Honoring two $60 pledges
+leaves Jo owing Maya $30 and Leo settled. [Replays](cases.py)
+
+## Limit
+
+The same saved proportions cannot reveal the family’s agreement.
+
+## Takeaway
+
+Identical edits can represent guest counts or fixed pledges. Only one agreement
+leaves Leo entitled to $12.

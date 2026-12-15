@@ -30,6 +30,8 @@ from itertools import pairwise, permutations, product
 from exploration.experiments._balances import Balances, Leg, rosters, shares, suggested
 from exploration.experiments._settlement import settlement
 
+from ._result import Result, show
+
 type Order = tuple[int, ...]
 type Cost = tuple[int, int]
 type Plan = tuple[Leg, ...]
@@ -99,7 +101,7 @@ def compare(
     return only_mixed, individual_saves, (early[0] - late[0], early[1] - late[1])
 
 
-def run(members: int, prices: tuple[int, ...], cap: int) -> None:
+def run(members: int, prices: tuple[int, ...], cap: int) -> Result:
     """Vary the initial and corrected rosters. Each save must change an agreement."""
     options = rosters(members, cap)
     orders = tuple(permutations(range(1, len(prices) + 1)))
@@ -119,12 +121,24 @@ def run(members: int, prices: tuple[int, ...], cap: int) -> None:
             best_cash, cash_example = cash, definitions
         if count < best_count:
             best_count, count_example = count, definitions
-    print("Groups", groups, "save orders per group", len(orders))
-    print("Only a mixed order minimizes transfer count", mixed)
-    print("Some member handles fewer transfers with an interim payment", personal)
-    print("Earliest minus latest signs (transfers, cents)", dict(sorted(differences.items())))
-    print("Largest early savings in cents", -best_cash, cash_example)
-    print("Largest early savings in transfers", -best_count, count_example)
+    return Result(
+        "save_sequences",
+        {"members": members, "prices_cents": prices, "cap": cap},
+        "groups",
+        {
+            "groups": groups,
+            "orders_per_group": len(orders),
+            "only_mixed": mixed,
+            "individual_saves": personal,
+            "earliest_minus_latest": [
+                {"transfer_sign": a, "cash_sign": b, "groups": n}
+                for (a, b), n in sorted(differences.items())
+            ],
+            "max_saved_cents": -best_cash,
+            "max_saved_transfers": -best_count,
+        },
+        {"cash": cash_example, "transfers": count_example},
+    )
 
 
 if __name__ == "__main__":
@@ -140,4 +154,4 @@ if __name__ == "__main__":
         parser.error("Use at least two members, one dated edit and a positive weight cap.")
     if args.prices is not None and (len(args.prices) != args.dates or min(args.prices) < 1):
         parser.error("Supply one positive price per date.")
-    run(args.members, tuple(args.prices or [6000] * args.dates), args.cap)
+    show(run(args.members, tuple(args.prices or [6000] * args.dates), args.cap))

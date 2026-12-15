@@ -1,8 +1,6 @@
 # Research notes for 013
 
-2026-12-13
-
-## Who could be affected by a correction?
+## 2026-12-13 · Research · Changed recipients outside the original purchase
 
 The [bystander search](../../experiments/contribution_changes.py) shifted
 one cent of a private meal between two creditors while keeping all shares

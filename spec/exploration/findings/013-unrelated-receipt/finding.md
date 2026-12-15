@@ -1,39 +1,36 @@
 +++
-status = "open"
 areas = ["expenses", "settlement"]
+kind = "surprise"
+expectation_source = "independent"
+example = { story_id = "rental.one_cent_redirects_nonparticipant", event = 3, member_id = 1 }
+control = { story_id = "rental.lower_pass_redirects_one_cent", event = 3, member_id = 1 }
 +++
 
 # One cent on someone else’s receipt can redirect a whole payment
 
-Cy bought Ana a $100 lift pass. Bo and Cy split a $199.98 rental equally.
-They recorded that Cy and Dev paid the rental desk $99.99 each. The slips
-show Cy paid $99.98 and Dev $100. Ana had no part in the rental.
+Ana owes Cy $100 for her pass. A separate rental shifts one cent of its contribution
+from Cy to Dev. Ana had no part in the rental.
 
-| Ana still owes $100 | Ana’s instruction | Bo’s instruction |
-| --- | --- | --- |
-| Before the payer correction | Pay Cy $100 | Pay Dev $99.99 |
-| After it | Pay Dev $100 | Pay Cy $99.99 |
+## Expectation
 
-**Member expectation.** A fresh model kept Ana paying Cy and Bo paying Dev,
-with Cy sending Dev a penny. It also accepted pooled suggestions giving the
-same net amounts. That extra penny transfer settled in replay.
+The model kept Ana paying Cy and added a penny transfer. It also allowed pooling.
 
-**Design and result.** No expense share changed. Before and after the edit,
-each debt exactly matched a different credit. Those are the only pairings
-that settle in two transfers. All 24 member-ID orders gave the same switch.
-With a $99.98 lift pass, only one cent of Ana’s payment changed recipient
-in the tested order. [Settlement rules](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
+## Rule
 
-**An uninvolved recipient can also have to send money.** In a five-friend
-variation, Dev had $20 to collect both before and after a penny correction
-to Cy and Eli’s private meal. Ana’s bank sent Dev the original $20. Bo’s
-refreshed plan also sent Dev $20, leaving Dev to forward $20 to Eli.
-Recording Ana’s two transfers before Bo checked let Bo settle with $29.99
-to Eli and one cent to Cy. A second fresh model independently proposed
-that route or Bo paying Eli $30 and Eli sending Cy a penny. The bank timing
-is assumed. [Five replays](cases.py)
+The planner considers all balances together and minimizes the number of transfers.
+[Settlement](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
 
-**Review question.** If a recipient-change notice is considered for
-[001](../001-cabin/finding.md), who needs to see it? Restricting it to the
-edited expense’s participants and payers would miss Ana, and in the second
-story it would miss Dev. [Bystander comparison](notes.md)
+## Comparison
+
+The penny redirects Ana’s entire $100 to Dev. At a $99.98 pass price only a penny
+changes destination. [Replays](cases.py) · [Notes](notes.md)
+
+## Limit
+
+The group can still use other routes. The correction changes who pays whom without
+changing Ana’s debt.
+
+## Takeaway
+
+Ana’s balance stays fixed while a correction to a purchase she never shared redirects
+her payment.

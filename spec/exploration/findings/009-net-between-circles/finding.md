@@ -1,38 +1,35 @@
 +++
-status = "open"
 areas = ["groups", "payments", "settlement"]
+kind = "surprise"
+expectation_source = "independent"
+example = { story_id = "circles.pay_the_difference", group_key = "home", event = 2, member_id = 2 }
+control = { story_id = "circles.difference_in_one_circle", event = 3, member_id = 2 }
 +++
 
 # Jo sends the agreed $20 difference. Both Circles still ask for $50.
 
-In Home, Maya paid $70 for Jo’s lamp. In Studio, Jo paid $50 for Maya’s
-microphone. They agree in writing that one $20 transfer from Jo to Maya
-squares both purchases. Jo sends it once.
+Jo owes Maya $70 for a Home lamp. Maya owes Jo $50 for a Studio microphone. They
+agree to settle both with $20 to Maya.
 
-**Member expectation.** A fresh model given the story expected to owe nothing
-more. It would record the $20 once, mark both purchases settled and keep
-each full receipt in its original account with the agreement explaining why.
+## Expectation
 
-**Design.** Each Circle settles independently. A payment records the actual
-sender, recipient and amount intended for that Circle. The supported entries
-have no way to record the members’ agreement to offset opposite debts.
-[Group and payment rules](../../../tabacus-rules-of-engagement.md)
+The model expected one transfer to settle both purchases.
 
-| How the real money is recorded | Home | Studio |
-| --- | --- | --- |
-| Jo applies all $20 to Home | Jo owes Maya $50 | Maya owes Jo $50 |
-| Jo applies $10 to each | Jo owes Maya $60 | Maya owes Jo $60 |
-| Jo applies all $20 to Studio | Jo owes Maya $70 | Maya owes Jo $70 |
+## Rule
 
-**Observed behavior.** All 2,001 cent allocations left equal opposite
-balances. After the all-Home entry, actually sending the two suggested $50
-payments settles both. If the same purchases are in one Circle, the original
-$20 settles it. When both debts go in the same direction, Jo can instead
-send $120 once and record its $70 and $50 portions in their respective Circles.
-Casebook verifies the entries. The written agreement and number of bank
-transactions come from the story. [Three replays](cases.py)
+Each Circle counts only its own payments and expenses. [Groups and
+members](../../../tabacus-rules-of-engagement.md#groups-and-members)
 
-**Review question.** When members explicitly agree to net across Circles,
-should the app explain the remaining balances or support recording the
-agreement? An explanation can prevent a needless exchange of $50. Showing
-both Circles as settled would require representing the offset in each ledger.
+## Comparison
+
+Recording $20 at Home leaves $50 due in each Circle in opposite directions. The same
+entries together settle in one Circle. [Replays](cases.py)
+
+## Limit
+
+Their private agreement to offset the two debts lives outside the ledger.
+
+## Takeaway
+
+A single net transfer cannot settle two opposite Circle debts while each receipt
+stays in its own Circle.

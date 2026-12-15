@@ -15,6 +15,8 @@ from itertools import combinations
 
 from exploration.experiments._balances import Leg, allocations, suggested
 
+from ._result import Result, show
+
 type Plan = tuple[Leg, ...]
 
 
@@ -91,7 +93,7 @@ def busiest(plan: Plan) -> int:
     return max(first, len(plan) - first)
 
 
-def compare(creditors: int, limit: int, all_orders: bool) -> None:
+def compare(creditors: int, limit: int, all_orders: bool) -> Result:
     improved = best_reduction = 0
     reduction_example = None
     tried = changed = 0
@@ -123,13 +125,22 @@ def compare(creditors: int, limit: int, all_orders: bool) -> None:
                     changed += 1
                     if first_example is None:
                         first_example = (debt, credits, balanced, transfer, refreshed)
-    print("Groups", groups, "could reduce busiest buyer's sends", improved)
-    print("Largest reduction", best_reduction, "example", reduction_example)
-    print("Full payments under proposed rule", tried, "changed unpaid list", changed)
-    print("First example (debt, credits, start, paid, refreshed)", first_example)
+    counts: dict[str, object] = {
+        "groups": groups,
+        "improved": improved,
+        "largest_reduction": best_reduction,
+        "full_payments": tried,
+        "changed_unpaid": changed,
+    }
     if all_orders:
-        print("Groups", groups, "can worsen", can_worsen, "always worse", always_worse)
-        print("Largest increase in one buyer’s sends over the initial maximum", largest_gap)
+        counts.update(can_worsen=can_worsen, always_worse=always_worse, largest_gap=largest_gap)
+    return Result(
+        "workload_refresh",
+        {"creditors": creditors, "limit": limit, "orders": all_orders, "unit_cents": 1000},
+        "groups",
+        counts,
+        {"reduction": reduction_example, "changed_unpaid": first_example},
+    )
 
 
 if __name__ == "__main__":
@@ -142,4 +153,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.creditors < 2 or 2 * args.limit < args.creditors:
         parser.error("Use at least two creditors and enough $10 units to cover all of them.")
-    compare(args.creditors, args.limit, args.orders)
+    show(compare(args.creditors, args.limit, args.orders))

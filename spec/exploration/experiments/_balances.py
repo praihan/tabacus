@@ -30,6 +30,8 @@ type Balances = tuple[int, ...]
 type Leg = tuple[int, int, int]
 """Sender ID, recipient ID and positive amount in the balance vector's units."""
 
+SEED = 20261213
+
 day = CalendarDate(date(2026, 12, 12))
 stamp = Instant(datetime(2026, 12, 12, 18, tzinfo=UTC))
 
@@ -55,7 +57,7 @@ def states(size: int, limit: int, count: int | None) -> Iterator[Balances]:
                 yield balances
         return
 
-    rng = Random(20261213)
+    rng = Random(SEED)
     for _ in range(count):
         while True:
             prefix = rng.choices(values, k=size - 1)

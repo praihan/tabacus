@@ -1,34 +1,37 @@
 +++
-status = "open"
 areas = ["payments", "settlement"]
+kind = "ambiguity"
+expectation_source = "independent"
+example = { story_id = "payments.bank_confirmation_entered_again", event = 4, member_id = 2 }
+control = { story_id = "payments.record_only_when_received", event = 2, member_id = 2 }
 +++
 
 # Next Saturday’s bank transfer clears Jo’s balance today
 
-Maya buys a $160 shelf for herself and Jo. Jo schedules her $80 share
-to leave her bank on December 19. On December 12, while she can still
-cancel it, Jo enters a payment dated December 19.
+Jo schedules $80 for a shelf on December 19. On December 12 she records it with the
+later date while she can still cancel.
 
-**Member expectation.** A fresh model expected the group to show $80
-outstanding and scheduled, so Jo would avoid sending twice. It expected
-settlement when Maya received the money and the debt to remain if the bank
-transfer failed. Both $80 shelf shares should stay the same.
+## Expectation
 
-**Design.** The payment rule says to record money once it changes hands.
-It gives the date of the actual transfer. The supported ledger has one
-payment state and the rule leaves future-date validation open.
-[Payment rule](../../../tabacus-rules-of-engagement.md#payment)
+The model expected $80 outstanding until the transfer cleared.
 
-**Observed behavior.** The December 12 entry is accepted and immediately
-settles both members. It retains the December 19 payment date. Reusing the
-same payment ID on confirmation is rejected. Entering the single bank
-confirmation under a new ID instead makes Maya appear to owe Jo **$80 back**.
-If they wait to enter it until December 19, one entry settles the bill.
-The bank schedule and movement of money are story facts.
-[Four replays](cases.py)
+## Rule
 
-**Review question.** Should entering a clearly future-dated payment prompt
-the member to record it after it clears? A UTC date alone is insufficient.
-In the control, a genuine payment recorded Monday at 09:00 in UTC+13 has
-a Sunday UTC recording instant. The investigation covers the simulator;
-the entry screen’s date controls were untested.
+The rule describes recording money when it changes hands. Validation of a future
+transfer date is unspecified.
+[Payments](../../../tabacus-rules-of-engagement.md#payment)
+
+## Comparison
+
+The early entry settles Jo immediately. Recording confirmation under a new ID makes
+Maya owe $80. Waiting for receipt settles the bill once. [Replays](cases.py)
+
+## Limit
+
+A real local transfer in UTC+13 can be dated a day later than its UTC recording
+instant.
+
+## Takeaway
+
+An early entry and a later confirmation can count the same transfer twice. A UTC date
+check can also flag genuine payments.

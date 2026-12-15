@@ -1,54 +1,113 @@
 # Casebook
 
-Casebook describes Tabacus’s rules for sharing expenses as stories you can read and run. A story starts with a group, describes what someone does, and checks the result.
+Casebook is the framework used to describe, execute and inspect Tabacus
+stories.
 
-```python
-from casebook import Steps, day, dollars, expect, instant, scenario
-from scenarios.fixtures.maya_and_jo import jo, maya
-from scenarios.fixtures.september_rent_60_40 import september_rent_due
+It supports two collections of stories.
 
+- [Accepted scenarios](../scenarios/README.md) describe behavior we intend to preserve.
+- [Exploration examples](../exploration/findings/) help us investigate behavior and discover new consequences.
 
-@scenario(id="payments.partial_rent", start=september_rent_due)
-def case_partial_payment() -> Steps:
-    """Paying $250 toward $400 of rent leaves $150 due."""
-    yield expect(jo).owes(dollars(400))
+Both use the same execution machinery.
 
-    yield jo.pays(maya, dollars(250), on=day("2026-09-29"), id="part-rent").recorded_by(
-        jo, at=instant("2026-09-29 17:00Z")
-    )
-
-    yield expect(jo).owes(dollars(150))
-```
-
-The fixture supplies the rent expense. The opening check tells you what Jo owes, so you can follow the story without opening the fixture. Each `yield` is one step.
+## How it works
 
 ```mermaid
-flowchart LR
-    D["Declaration"]
-
-    subgraph E["Execution"]
-        direction TB
-        Runner["Casebook runner"]
-        Runner -->|"Attempts actions and reads group state"| Tabacus["Tabacus model"]
-    end
-
-    R["Reporting"]
-    D -->|"Declared steps"| E
-    E -->|"RunResult"| R
+flowchart TD
+    A[Story declaration] --> B[Casebook runner]
+    B --> C[Tabacus reference model]
+    C --> B
+    B --> D[RunResult]
+    D --> E[Pytest report]
+    D --> F[Interactive replay]
+    D --> G[Research digest]
 ```
+
+Casebook separates three responsibilities.
+
+| Stage | Responsibility |
+| --- | --- |
+| Declaration | Describe what to try and what to expect |
+| Execution | Establish what actually happened |
+| Reporting | Explain the recorded result |
 
 ## Declaration
 
-Declaration captures **what the author wants to try and what they expect to happen**. It describes the starting groups, actions, and checks as immutable data. Declarations use the IDs from `tabacus_rules.ids` to distinguish a named split from one dated definition of its terms. A fixture is a reusable declaration of how a group reached its starting state.
+A story describes a starting group, actions and expectations.
 
-Declaration can check that a step is well formed and use shared Tabacus types to describe it. For example, an author can declare a payment of zero cents and say they expect a rejection. Building that step preserves the amount the author supplied. The financial decision belongs to execution.
+```python
+yield expect(jo).owes(dollars(400))
+
+yield jo.pays(
+    maya, dollars(250), on=day("2026-09-29"), id="part-rent"
+).recorded_by(jo, at=instant("2026-09-29 17:00Z"))
+
+yield expect(jo).owes(dollars(150))
+```
+
+The declaration describes the action and the expected result.
+
+A **fixture** describes a reusable starting history. Several scenarios can
+share the same fixture and investigate different continuations.
+
+Declarations can also describe actions expected to fail, such as attempting
+to record a payment of zero cents.
+
+The [scenario authoring guide](../scenarios/README.md) explains how to
+construct complete stories.
 
 ## Execution
 
-Execution determines **what actually happened**. Only this stage asks Tabacus to apply financial rules or calculate group state. The runner selects the group for each step and asks Tabacus to attempt the action or supply the facts for a check. Tabacus decides whether a payment is valid. The runner decides whether the outcome matches the author’s expectation.
+The runner builds the initial group and processes the story one step at a
+time.
 
-The runner records the outcome and the verdict separately. A rejected action can be a passing step when the story expected that rejection. At the first failed step, the runner stops. Its `RunResult` contains the steps that ran, what each observed, and the group snapshots before and after.
+For each action, it asks the reference model to apply the change. For each
+expectation, it compares the expected result with the observed state.
+
+The result records what happened and whether it matched the expectation.
+
+| Outcome | Expectation | Verdict |
+| --- | --- | --- |
+| Payment accepted | Acceptance | Pass |
+| Payment rejected | Rejection for the observed reason | Pass |
+| Payment rejected | Acceptance | Fail |
+| Balance is $150 | Balance should be $200 | Fail |
+
+An expected rejection is a useful passing test. The group's ledger remains
+unchanged.
+
+Execution stops at the first failed step. The result preserves the steps
+that ran and the information needed to explain the failure.
+
+### Multiple groups
+
+A story can involve several Circles. Each Circle has a local key and an
+independent history.
+
+```python
+studio = in_group("studio")
+
+yield studio(expect(maya).owes(dollars(30)))
+```
+
+The runner keeps separate snapshots for each group, allowing a story to
+move between them.
 
 ## Reporting
 
-Reporting explains **the result captured by execution**. Its input is a `RunResult`, with the observations, verdicts, and group snapshots for the steps that ran. A pytest trace can quote the recorded reason for rejecting the zero-cent payment. A visualizer can show the group’s balances before and after that step. Both read the same facts directly from the result.
+The central output of execution is a `RunResult`.
+
+It contains the starting state, executed steps, observations, verdicts
+and resulting snapshots.
+
+Different consumers present those same facts in different ways.
+
+- Pytest identifies which expectation failed.
+- The viewer shows how a member's position changed.
+- The research digest summarizes the relevant evidence.
+
+Reporting should always use the recorded results. Financial calculations
+belong to the reference model.
+
+This separation allows us to improve the way a story is presented while
+preserving the behavior it demonstrates.

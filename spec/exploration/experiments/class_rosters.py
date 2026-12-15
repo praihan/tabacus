@@ -13,10 +13,13 @@ not the number of bank transfers. The underlying allocations use the simulator.
 
 import argparse
 from collections import Counter
+from collections.abc import Iterator
 from itertools import combinations
 from math import lcm
 
 from exploration.experiments._balances import rosters, shares
+
+from ._result import Result, show
 
 type Roster = tuple[int, ...]
 
@@ -31,7 +34,7 @@ def growth(weights: Roster, rows: tuple[Roster, ...], price: int, delta: int) ->
     )
 
 
-def compare(pupils: int, cap: int, increases: tuple[int, ...]) -> None:
+def compare(pupils: int, cap: int, increases: tuple[int, ...]) -> Iterator[Result]:
     options = rosters(pupils, cap)
     rows = {w: tuple(shares(w, price) for price in range(sum(w))) for w in options}
     for delta in increases:
@@ -48,28 +51,19 @@ def compare(pupils: int, cap: int, increases: tuple[int, ...]) -> None:
                 if extra > maximum:
                     maximum = extra
                     example = (left, right, price, a, b)
-        print(
-            "pupils",
-            pupils,
-            "cap",
-            cap,
-            "increase cents",
-            delta,
-            "rosters",
-            len(options),
+        yield Result(
+            "class_rosters",
+            {"pupils": pupils, "cap": cap, "increase_cents": delta},
             "trials",
-            counts.total(),
-            "no repair",
-            counts[0],
-            "all increase",
-            counts[delta],
-            "repair exceeds increase",
-            sum(n for cost, n in counts.items() if cost > delta),
-            "max cents",
-            maximum,
-            "example",
+            {
+                "rosters": len(options),
+                "trials": counts.total(),
+                "no_repair": counts[0],
+                "all_increase": counts[delta],
+                "repair_exceeds_increase": sum(n for cost, n in counts.items() if cost > delta),
+                "max_cents": maximum,
+            },
             example,
-            flush=True,
         )
 
 
@@ -81,4 +75,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.pupils < 2 or args.cap < 1 or min(args.increases) < 1:
         parser.error("Use at least two pupils, a positive weight cap and positive increases.")
-    compare(args.pupils, args.cap, tuple(args.increases))
+    for row in compare(args.pupils, args.cap, tuple(args.increases)):
+        show(row)

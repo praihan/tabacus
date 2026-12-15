@@ -1,36 +1,39 @@
 +++
-status = "open"
 priority = "routine"
 areas = ["payments", "settlement"]
+kind = "coverage"
+expectation_source = "independent"
+example = { story_id = "tickets.full_payment_settles_neither_member", event = 2, member_id = 1 }
+control = { story_id = "tickets.pay_dev_in_full", event = 2, member_id = 1 }
 +++
 
-# Ana pays one suggestion in full while both she and Cy still have a balance
+# Ana pays the full $10 suggestion and still owes $50
 
-Ana and Bo owe $60 and $40 for tickets. Cy paid the box office $20, Dev $50
-and Eli $30. Ana is asked to pay Cy $10 and Dev $50. Bo is asked to pay Cy
-$10 and Eli $30. Ana sends Cy the first $10.
+Ana and Bo owe $60 and $40 for tickets. Cy advanced $20, Dev $50 and Eli $30. Ana
+sends the full suggested $10 to Cy.
 
-**Member expectation.** A fresh model, given the purchase and Ana’s payment
-before replay, expected Ana to pay Dev $50 and Bo to pay Cy $10 and Eli $30.
-It allowed other routes since nobody had promised a particular recipient.
+## Expectation
 
-**Design.** The rules let members act in any order. The planner minimizes
-payment count and compares equally short plans by sender, recipient and
-amount. A full suggested payment can leave both parties with a balance.
-[Settlement rules](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
+The model expected Ana to pay Dev $50 and Bo to pay Cy $10 and Eli $30. It allowed
+other routes.
 
-**Observed behavior.** After Ana pays Cy $10, Ana still owes $50 and Cy can
-collect $10. Every unpaid instruction stays identical. Paying Dev the full
-$50 first also preserves the others. Paying Dev only $25 changes Bo’s
-instructions to $15 for Cy and $25 for Dev. [Three replay cases](cases.py)
+## Rule
 
-All 24 ways of recording the four original payments preserved the exact
-unpaid list at each step and settled the group. The wider experiment also
-checks amounts and recipients, including transfers that leave both members
-with outstanding balances.
+The planner minimizes transfers across the whole group. One instruction may cover
+only part of each balance.
+[Settlement](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
 
-**Recommendation.** Keep the first case as a regression candidate for
-refreshing a plan after someone pays. It catches treating a full suggested
-payment as if it necessarily settled the sender or recipient. Each case
-checks the observed plan. The comparison assumes no intervening entries.
-[Why the unpaid list holds](notes.md) · [Larger-group experiment](../../experiments/full_payment_grid.py)
+## Comparison
+
+Ana still owes $50 and Cy can collect $10. Paying Dev $50 first settles Dev. Either
+full payment preserves the remaining list. [Replays](cases.py) · [Notes](notes.md)
+
+## Limit
+
+No other entries intervene. In the accepted [payment order case](../../../scenarios/settlement/test_payment_order.py)
+the recipient settles, so it misses this combination.
+
+## Takeaway
+
+Add a Casebook check for both outstanding balances and the exact unpaid instructions
+after a full payment.

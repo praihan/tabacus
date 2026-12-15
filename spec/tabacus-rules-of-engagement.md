@@ -85,6 +85,10 @@ For each member, start with their net contributions to group expenses, subtract 
 2. Choose a plan that settles the group in the **fewest payments**.
 3. If several plans tie, sort each plan’s transfers by sender ID, then recipient ID, then amount in cents, all ascending. Compare the sorted lists from the top. At the first difference, choose the plan with the lower value.
 
+The same balances and member IDs always produce the same suggestions. Giving earlier suggestions priority in a tie would make the result depend on how the group reached those balances.
+
+> **Note · A changed recipient.** Someone else’s partial payment can change whom you’re asked to pay even when the amount you owe stays the same.
+
 > **Example · One payment settles a chain.** You owe Maya $30 for the cabin, and Leo owes you $30 for the rental car. Your Trip balance is zero. Tabacus suggests Leo pay Maya $30. If Leo actually pays you instead, record that payment. Leo is then settled, and you owe Maya $30.
 
 > **Example · Equally short plans.** You (ID 1) and Jo (ID 8) each owe $20. Maya (ID 2) and Leo (ID 5) are each owed $20. Either pairing takes two transfers. Both sorted lists start with you as sender, and Maya has the lower recipient ID. Tabacus suggests you pay Maya and Jo pays Leo.

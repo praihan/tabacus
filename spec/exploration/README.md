@@ -1,94 +1,187 @@
-# Explore and review Tabacus
+# Exploration and review
 
-Open this checkout in Codex and ask [`$tabacus-review`](../../.agents/skills/tabacus-review/SKILL.md)
-to walk through the inbox, or start with `$tabacus-review 001`. Ask questions,
-try another amount or disagree with the reasoning. The reviewer runs experiments
-and maintains the records as you talk. A clear product choice can become a
-decision. Exploring a view leaves the question open.
+Exploration helps us discover consequences of the Tabacus rules that we
+may have overlooked.
 
-For a read-only walkthrough, ask [`$tabacus-visualize`](../../.agents/skills/tabacus-visualize/SKILL.md)
-about a number or an accepted ID such as `splits.correct_settled_rent`.
-Both skills use the same read-only [group viewer](../../.agents/skills/tabacus-visualize/references/viewer.md)
-when Visualize is available. Select an event to see **What changed?** and
-open **Details** for the original receipt. Use **View as** for one member or
-the whole group. **Case** compares variations at the chosen review focus.
-An optional **AI interpretation** explains a surprising outcome. Open the
-**Debug toolbox** for Casebook checks at the selected event. Ask Codex in
-chat to try an edit. Generated views stay outside Git. In a session without
-inline visualization, the [reviewer](REVIEWER.md) can walk through the same
-evidence in text.
+Review is where we decide whether those consequences are desirable,
+acceptable, confusing, or worth changing.
 
-| What you say | What the reviewer does |
+Both happen through conversation with Codex.
+
+## Getting started
+
+Open the Tabacus repository in Codex and choose a skill.
+
+| Skill | Purpose |
 | --- | --- |
-| “What if Bo paid $9 instead?” | Replays a variation and explains what changes. |
-| “Maybe that trade-off is fine.” | Keeps it as an open thought. |
-| “We've decided to keep this rule.” | Records the decision, reasoning and scope. |
+| `$tabacus-explore` | Independently investigate the rules and discover new evidence |
+| `$tabacus-review` | Understand outstanding product questions and work through them together |
+| `$tabacus-visualize` | See an interactive replay of a particular story |
 
-## Start an exploration
+You can use any of these independently.
 
-Set up the [spec environment](../README.md) with `uv sync --locked` in
-`spec/`. With `just` and the Codex CLI installed, run `just explore` for
-[one supervised investigation](EXPLORER.md). It updates the
-[research map](research.md) and leaves the results for review.
-Ask `$tabacus-review` about open findings, routine examples or decisions
-awaiting a spec update.
+If you're returning after some time away, start with `$tabacus-review`.
 
-Start new probes in ignored `scratch/` and keep generated output in ignored
-`runs/`. Save deterministic examples with their findings and concise
-conclusions in the map or finding notes. Keep [searches](experiments/README.md)
-in Git only when there's a specific future reason to run them again.
-Follow the [explorer's guidance](EXPLORER.md#3-test-the-boundary).
+## What are we looking for?
 
-## Research records
+### Member surprises
 
-Agents maintain Markdown with TOML between `+++` lines. Each numbered
-folder in [findings/](findings/) contains a `finding.md` and executable
-`cases.py`. Give each finding a unique, permanent number. Start with this
-header, followed by the title and member story.
+Situations where an ordinary person might reasonably expect something
+different from what Tabacus does.
 
-```markdown
-+++
-status = "open"
-areas = ["settlement"]
-+++
+For example, someone else makes a partial payment and suddenly the person
+you're supposed to pay changes, even though you owe exactly the same amount.
 
-# A sentence describing the member's question
+### Rule inconsistencies and ambiguities
+
+Situations where the written rules and implementation disagree, or where
+different reasonable interpretations of a rule produce different outcomes.
+
+### Missing Casebook coverage
+
+Behavior that we intend to preserve but haven't adequately demonstrated
+or tested.
+
+A useful example should make a potential mistake visible.
+
+## How the process works
+
+```mermaid
+flowchart TD
+    A[Explore existing behavior] --> B[Discover evidence]
+    B --> C[Understand the consequences]
+    C --> D[Review product trade-offs]
+    D --> E{Decision}
+
+    E -->|Investigate further| A
+    E -->|Leave open| F[Retain the evidence]
+    E -->|Explicitly approve changes| G[Update the specification]
+
+    G --> H[Verify the outcome]
+    H --> I[Retire covered research]
 ```
 
-- **Status** tracks the discussion and can be `open`, `resolved` or `dismissed`.
-- **Priority** guides review. The default is `"normal"`. Set
-  `priority = "routine"` for a useful example with no pressing product
-  question. Review routine findings on request or when the remaining
-  open findings are all routine. Change priority in place without
-  renumbering the finding or changing its status.
-- Keep the original evidence and use a dated `notes.md` for reasoning,
-  follow-ups and links to relevant Casebook examples.
-- Keep [product decisions](decisions/README.md) separate from review notes.
-  They may span multiple findings. Incorporate them into the written spec
-  in a separate pass when requested.
+### Explore independently
 
-## Agent checks
+Give the explorer a specific question, a general area or a time budget.
 
-Read the Markdown files directly to review the inbox and decisions. Only
-run Python when checking records or executing trusted Casebook declarations.
-From `spec/`, use the project interpreter and the
-[local tools](../tabacus_tools/README.md).
-
-```python
-from tabacus_tools import catalog, research
-
-research.validate_records()
-runs = catalog.run_open()
+```text
+$tabacus-explore
 ```
 
-- After editing records, use `research.validate_records()` to check metadata,
-  unique numbers and decision references without running candidate code.
-- Count open routine findings without executing them with
-  `len(research.case_files(open_only=True, priority="routine"))`.
-- Use `catalog.run_finding(1)` for a single finding, even a closed one.
-  Use `catalog.run_open()` after exploration to check all open findings
-  of both priorities. For accepted stories use
-  `catalog.run_scenarios("splits.correct_settled_rent")`.
-- Inspect every returned `RunResult.passed`. When a check fails, inspect
-  `result.steps[-1]` for the declaration, observation and snapshots. Pass
-  the same results to the viewer when a walkthrough would help.
+```text
+$tabacus-explore What happens when Jo overpays by $2?
+```
+
+```text
+$tabacus-explore for 8 hours on settlement suggestions
+```
+
+The explorer examines existing behavior, constructs examples, tests
+variations and reports what it discovers.
+
+It works independently and returns a short digest. You can ask for the
+underlying evidence whenever you want to investigate further.
+
+### Review together
+
+```text
+$tabacus-review
+```
+
+The reviewer brings related findings together and presents outstanding
+product questions organized by theme.
+
+You can choose a question or introduce your own.
+
+```text
+$tabacus-review Why do suggested recipients keep changing?
+```
+
+The reviewer walks you through the relevant stories, compares alternatives
+and helps you understand the implications of each choice.
+
+Interactive replays show what happened. Expand **AI interpretation** at a
+review focus to understand why it happened and why it might matter.
+
+## Understanding the evidence
+
+Keep five things distinct during a review.
+
+| Term | Meaning |
+| --- | --- |
+| **Member expectation** | What someone might reasonably expect |
+| **Observed behavior** | What the reference model actually did |
+| **Intended behavior** | What the specification says should happen |
+| **AI interpretation** | An explanation of the evidence and its possible implications |
+| **Product decision** | What we have agreed Tabacus should do |
+
+A predicted member expectation is a hypothesis. A surprising outcome can
+be worth understanding even when every rule is working as intended.
+
+## Making a decision
+
+| Conclusion | Where the answer belongs |
+| --- | --- |
+| The behavior should change | Written rules, reference model and accepted scenarios |
+| The behavior is correct but potentially confusing | A note or tip in the rules of engagement |
+| The rationale is unclear | The relevant rule or scenario description |
+| The behavior needs stronger protection | An accepted Casebook scenario |
+| We need more evidence | Further exploration |
+| We're undecided | Leave the research open |
+
+**You control when changes are applied.**
+
+The reviewer summarizes the proposed changes and their implications.
+Applying those changes requires your explicit approval.
+
+You can stop after the discussion and return to the subject later.
+
+## An example decision
+
+Ana owes Dev $10 for coffee. Bo owes Cy $20 for lunch.
+
+Bo makes a partial payment.
+
+| | Bo pays $9 | Bo pays $10 |
+| --- | --- | --- |
+| Ana owes | $10 | $10 |
+| Bo owes | $11 | $10 |
+| Ana's suggested recipient | Dev | Cy |
+| Bo's suggested recipient | Cy | Dev |
+
+The extra dollar changes both recipients. At $10, either pairing settles
+the group in two payments, so member IDs break the tie.
+
+We considered preserving the original recipients whenever both plans were
+equally short. Doing so would make future suggestions depend on earlier
+instructions.
+
+We decided that identical balances and member IDs should produce identical
+suggestions.
+
+The existing implementation already did this. We
+[documented the rationale](../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions),
+called attention to the potential surprise, and added two
+[Casebook scenarios](../scenarios/settlement/test_plans.py) to protect the
+behavior.
+
+## What stays behind?
+
+Research is a means of improving the specification.
+
+We retain useful findings and reproducible evidence while their implications
+remain unresolved. Review questions are generated as needed, allowing us
+to reconsider the evidence from different perspectives.
+
+Once an answer has been incorporated and verified, the relevant research
+can be retired.
+
+**The lasting record of a product decision is the specification itself.**
+
+## Further reading
+
+- [Research leads](research.md)
+- [How findings are organized](records.md)
+- [Reusable experiments](experiments/README.md)
+- [Python research tools](../tabacus_tools/README.md)

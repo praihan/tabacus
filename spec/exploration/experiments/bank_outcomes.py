@@ -17,6 +17,8 @@ from itertools import combinations, product
 from exploration.experiments._balances import Balances, Leg, after, states, suggested
 from exploration.experiments._settlement import settlement
 
+from ._result import Result, show
+
 
 @dataclass
 class Stats:
@@ -87,6 +89,39 @@ def measure(balances: Balances, stats: Stats, banks: int) -> None:
                 stats.extra[worst] += 1
 
 
+def search(members: int, limit: int, banks: int = 2, sample: int | None = None) -> Result:
+    if banks not in (2, 3) or members < banks + 3 or limit < 2:
+        raise ValueError("Allow a further sender, two creditors and a limit >= 2.")
+    stats = Stats()
+    for balances in states(members, limit, sample):
+        measure(balances, stats, banks)
+    counts: dict[str, object] = {
+        "groups": stats.groups,
+        "schedules": stats.schedules,
+        "matching_instructions": stats.extra.total(),
+        "extra_transfer": stats.extra.total() - stats.extra[0],
+        "worst_extra_transfers": dict(stats.extra),
+    }
+    if banks == 2:
+        counts["disappeared"] = stats.disappears
+    example = None
+    if stats.witness:
+        example = dict(
+            zip(
+                ("balances", "original", "installments", "instruction", "costs"),
+                stats.witness,
+                strict=True,
+            )
+        )
+    return Result(
+        "bank_outcomes",
+        {"members": members, "limit": limit, "banks": banks, "sample": sample, "unit_cents": 1000},
+        "matching_instructions",
+        counts,
+        example,
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("members", type=int)
@@ -100,16 +135,7 @@ def main() -> None:
         or (args.sample is not None and args.sample < 1)
     ):
         parser.error("Allow a further sender, two creditors, a limit >= 2 and a positive sample.")
-    stats = Stats()
-    for balances in states(args.members, args.limit, args.sample):
-        measure(balances, stats, args.banks)
-    print("Groups", stats.groups, "schedules", stats.schedules)
-    print("Matching instructions", stats.extra.total())
-    if args.banks == 2:
-        print("Disappeared in between", stats.disappears)
-    print("Worst extra transfers", dict(sorted(stats.extra.items())))
-    if stats.witness:
-        print("Example (balances, original, installments, instruction, costs)", stats.witness)
+    show(search(args.members, args.limit, args.banks, args.sample))
 
 
 if __name__ == "__main__":

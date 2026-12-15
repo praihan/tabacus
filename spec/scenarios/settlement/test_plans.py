@@ -9,6 +9,7 @@ from casebook import Steps, circle, day, dollars, expect, group, instant, member
 ana, bo = member("Ana", id=1), member("Bo", id=2)
 cy, dev = member("Cy", id=3), member("Dev", id=4)
 club = circle("Club", members=(dev, cy, bo, ana))
+lunch_day = day("2026-10-10")
 
 
 @scenario(id="settlement.fewest_transfers", start=club)
@@ -35,6 +36,46 @@ def case_member_ids_break_ties() -> Steps:
     )
 
     yield expect(group).suggests(transfer(ana, cy, dollars(1)), transfer(bo, dev, dollars(1)))
+
+
+def _coffee_and_lunch() -> Steps:
+    yield dev.pays_for("coffee", dollars(10), on=lunch_day, split={ana: 1}).recorded_by(
+        dev, at=instant("2026-10-10 09:00Z")
+    )
+    yield cy.pays_for("lunch", dollars(20), on=lunch_day, split={bo: 1}).recorded_by(
+        cy, at=instant("2026-10-10 12:00Z")
+    )
+    yield expect(group).suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy, dollars(20)))
+
+
+@scenario(id="settlement.below_half_keeps_recipients", start=club)
+def case_below_half_keeps_recipients() -> Steps:
+    """Bo pays $9 of his $20 lunch bill and Tabacus still suggests Ana pay Dev for coffee.
+
+    Bo still owes $11. Only the original pairing settles everyone in two payments.
+    """
+    yield from _coffee_and_lunch()
+    yield bo.pays(cy, dollars(9), on=lunch_day, id="part").recorded_by(
+        bo, at=instant("2026-10-10 13:00Z")
+    )
+    yield expect(ana).owes(dollars(10))
+    yield expect(group).suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy, dollars(11)))
+
+
+@scenario(id="settlement.half_payment_changes_both_recipients", start=club)
+def case_half_payment_changes_both_recipients() -> Steps:
+    """Bo pays $10 of his $20 lunch bill and Ana’s suggested recipient changes to Cy.
+
+    Either pairing now settles everyone in two payments. Ana comes first by ID,
+    so the tie-break pairs her with Cy, the lower-ID recipient. Giving Dev priority
+    as the earlier suggestion would make the plan depend on payment history.
+    """
+    yield from _coffee_and_lunch()
+    yield bo.pays(cy, dollars(10), on=lunch_day, id="half").recorded_by(
+        bo, at=instant("2026-10-10 13:00Z")
+    )
+    yield expect(ana).owes(dollars(10))
+    yield expect(group).suggests(transfer(ana, cy, dollars(10)), transfer(bo, dev, dollars(10)))
 
 
 @scenario(id="settlement.actual_recipient_differs", start=circle("Weekend", members=(ana, bo, cy)))

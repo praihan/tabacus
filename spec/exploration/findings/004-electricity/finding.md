@@ -1,34 +1,37 @@
 +++
-status = "open"
 priority = "routine"
 areas = ["splits", "payments", "settlement"]
+kind = "surprise"
+expectation_source = "independent"
+example = { story_id = "splits.removed_housemate_collects", event = 7, member_id = 3 }
+control = { story_id = "splits.october_share_absorbs_september_payment", event = 7, member_id = 3 }
 +++
 
-# Leo paid Maya for September. Why does Jo pay him back?
+# Jo owes Leo $10 after the household corrects September’s bill
 
-Maya covered the household’s $120 September electricity bill. Jo and Leo
-each sent her $40, settling the bill. Maya then covered October’s $90 bill.
-In November the housemates corrected their September agreement. Only Maya
-and Jo shared September. All three still shared October equally.
+Jo and Leo each paid Maya $40 for September electricity. The household removes Leo
+from September’s $120 bill. He shares October’s $90 bill.
 
-**Member expectation.** Before the original replay, a fresh model predicted
-Jo would send Maya $50, covering her remaining $20 for September and $30 for
-October. It expected Maya to return $10 to Leo after counting his October
-share, or to return $40 and have Leo pay his $30 separately. It expected
-both September payments and the October agreement to stand.
+## Expectation
 
-**Design.** The September edit changes each participant’s share to $60.
-October has its own dated definition. Both $40 payments still count in
-the same Circle, where settlement uses each member’s balance across bills.
-[Dates and corrections](../../../tabacus-rules-of-engagement.md#dates-and-corrections)
+The model expected Maya to return Leo’s remaining $10.
 
-**Observed behavior.** Leo’s $40 payment covers his $30 October share and
-leaves him $10 to collect. Jo owes $50. Tabacus suggests she pay Maya $40
-and Leo $10. Following those suggestions settles everyone. If Jo sends
-Maya the full $50 instead, Maya can send Leo $10 and everyone also settles
-in two transfers. With a $120 October bill, Leo’s $40 share uses his credit
-exactly and Jo owes only Maya $60. [Three replay cases](cases.py)
+## Rule
 
-**Recommendation.** Keep this example in routine review. It checks that a
-September correction preserves a real payment and October’s agreement, and
-shows why someone other than the original recipient can repay Leo.
+Correcting September leaves October’s agreement and both payments in place. All
+balances are pooled. [Named
+splits](../../../tabacus-rules-of-engagement.md#named-split-definition)
+
+## Comparison
+
+Jo now pays Leo $10 and Maya $40. At $120 for October, Leo uses his full credit and
+collects nothing. [Replays](cases.py)
+
+## Limit
+
+Both bills belong to the same Circle.
+
+## Takeaway
+
+October absorbs $30 of Leo’s credit. The remaining $10 can come from someone he never
+paid.

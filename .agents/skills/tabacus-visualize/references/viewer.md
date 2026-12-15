@@ -8,7 +8,7 @@ directory and use wide mode.
 ## Show executed results
 
 Reuse results from the review whenever available. Otherwise, select a
-numbered item with `catalog.run_finding(2)` or request accepted story IDs
+numbered item with `catalog.run_finding(8)` or request accepted story IDs
 in the order you want them to appear. Inspect the returned steps directly.
 
 ```python
@@ -27,49 +27,52 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
 
 ## Guide a review
 
-For finding 002, check the declarations, member IDs and event numbers
-before adding guidance. Check each result as above. When a run fails,
-omit guidance for unreachable events so the viewer can show the failure.
+For finding 008, check the saved events and members against the replays.
+The example and control each need a note. Use their story IDs so the
+notes stay with the correct cases even if the runs arrive in another order.
 
 ```python
-from tabacus_tools import catalog, viewer
+from tabacus_tools import catalog, research, viewer
 
-runs = catalog.run_finding(2)
-half, below, full, original = runs
-note = viewer.Interpretation(
-    question="Why did Ana’s recipient change?",
-    explanation=(
-        "Ana’s coffee still costs her the same amount. Bo’s partial payment "
-        "leaves two people owing the same amount. The new plan pairs them "
-        "with different recipients, even though Ana had no share of lunch."
+item = research.read_index().finding(8)
+runs = catalog.run_finding(item.number)
+assert item.control is not None
+refreshed, direct = item.example.story_id, item.control.story_id
+notes = {
+    refreshed: viewer.Interpretation(
+        question="Why does Cy now owe Dev $100?",
+        explanation=(
+            "Ana paid Cy while Bo's bank payment was pending. The plan used "
+            "recorded balances. When Bo also pays Cy, Cy has $100 too much."
+        ),
+        takeaway="Check for transfers already scheduled before following a new plan.",
+        compare_to=direct,
     ),
-    takeaway=(
-        "Someone following the earlier suggestion might reasonably wonder "
-        "whether it still works. The longer case tests that exact payment."
+    direct: viewer.Interpretation(
+        question="Why is Cy settled here?",
+        explanation=(
+            "Ana paid Dev instead. Cy was still owed $100 when Bo's bank "
+            "sent the remaining $100."
+        ),
+        takeaway="The same scheduled payment now settles everyone.",
+        compare_to=refreshed,
     ),
-    compare_to=original.story_id,
-)
-fragment = viewer.render(
-    runs,
-    source="002",
-    title="Coffee and lunch",
-    labels=("Half of lunch", "One dollar less", "Lunch paid in full", "Ana uses the first plan"),
-    focus={
-        half.story_id: viewer.Focus(event=3, member_id=1, interpretation=note),
-        below.story_id: viewer.Focus(event=3, member_id=1),
-        full.story_id: viewer.Focus(event=3, member_id=1),
-        original.story_id: viewer.Focus(event=3, member_id=1),
-    },
-)
+}
+fragment = viewer.render_finding(item, runs, interpretations=notes)
 with output.open("x", encoding="utf-8", newline="\n") as stream:
     stream.write(fragment)
 ```
 
+A failed run takes priority over the notes. When a record selects just
+the ending of a story, omit that story from `notes`. For a custom
+selection, pass `viewer.Focus(event=5, member_id=3, interpretation=notes[refreshed])`
+as the value for `refreshed` in the `focus` mapping to `viewer.render`.
+
 Use the original source identifier for related variations. Each run needs a
 distinct story ID. `Focus` uses a one-based **local** event number, including
 fixture actions and rejected attempts. Checks on a snapshot add no events.
-Supply `group_key` when a story names its Circles. A note is optional and
-belongs to that one event. Its prose is plain text. The supporting table or
+Supply `group_key` when a story names its Circles. Each focus needs a note
+about that one event. Its prose is plain text. The supporting table or
 pair of plans is computed from the recorded facts.
 
 A selected focus maps to the next case’s focus. Other selections follow the

@@ -19,6 +19,8 @@ from collections.abc import Iterator
 from functools import lru_cache
 from itertools import product
 
+from ._result import Result, show
+
 type Side = tuple[tuple[int, int], ...]
 
 
@@ -92,7 +94,7 @@ def fewer_sends(
     return None
 
 
-def inspect(n: int, m: int, total: int) -> None:
+def inspect(n: int, m: int, total: int) -> Result:
     groups = conflicts = 0
     extra_works = lower_sends = 0
     first_reduction = None
@@ -117,23 +119,22 @@ def inspect(n: int, m: int, total: int) -> None:
             )
             extra_works += int(extra is not None)
             first_by_cost.setdefault(extra, (buy, shop))
-    print(
-        n,
-        m,
-        total,
+    return Result(
+        "workload_limits",
+        {"buyers": n, "shoppers": m, "total": total, "unit_cents": 1000},
         "groups",
-        groups,
-        "conflicts",
-        conflicts,
-        "extra transfers work",
-        extra_works,
-        "can lower sends alone",
-        lower_sends,
-        "first reduction",
-        first_reduction,
-        "first by extra count",
-        first_by_cost,
-        flush=True,
+        {
+            "groups": groups,
+            "conflicts": conflicts,
+            "extra_works": extra_works,
+            "lower_sends": lower_sends,
+        },
+        {
+            "first_reduction": first_reduction,
+            "by_extra": [
+                {"extra": k, "buyers": a, "shoppers": b} for k, (a, b) in first_by_cost.items()
+            ],
+        },
     )
 
 
@@ -147,4 +148,4 @@ if __name__ == "__main__":
     if min(args.buyers, args.shoppers) < 1 or args.total < max(args.buyers, args.shoppers):
         parser.error("Every buyer and shopper needs a positive balance.")
     for t in range(max(args.buyers, args.shoppers) if args.through else args.total, args.total + 1):
-        inspect(args.buyers, args.shoppers, t)
+        show(inspect(args.buyers, args.shoppers, t))

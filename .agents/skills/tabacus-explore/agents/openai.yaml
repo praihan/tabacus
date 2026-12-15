@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tabacus Explore"
+  short_description: "Investigate Tabacus behavior and missing examples"
+  default_prompt: "Use $tabacus-explore to investigate Tabacus and give me a short digest."

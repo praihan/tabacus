@@ -11,9 +11,10 @@ from html import escape
 from pathlib import Path
 from textwrap import indent
 
-from casebook.results import Comparison, RunResult
+from casebook.results import RunResult
 
-from ._capture import capture
+from ..evidence import capture, focus_step, select
+from ..research import Finding
 
 ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
@@ -21,7 +22,7 @@ MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
 
 @dataclass(frozen=True, kw_only=True)
 class Interpretation:
-    """An optional explanation shown alongside a single event.
+    """Explain one review focus using its recorded outcome.
 
     Supply the question, explanation and takeaway as plain text. The viewer
     adds a comparison from the recorded snapshots. Set compare_to to another
@@ -40,7 +41,7 @@ class Interpretation:
 
 @dataclass(frozen=True, kw_only=True)
 class Focus:
-    """Choose the event and member shown when a case opens.
+    """Mark one event for review and explain its effect on the selected member.
 
     Count attempted actions from one within the selected Circle, including
     fixture actions and rejected attempts. Checks on existing balances or
@@ -53,30 +54,18 @@ class Focus:
 
     event: int
     member_id: int
+    interpretation: Interpretation
     group_key: str | None = None
-    interpretation: Interpretation | None = None
 
     def _validate_for(self, result: RunResult, ids: set[str]) -> None:
         """Reject guidance that points outside the current replay."""
         name = result.story_id
-        group = result.initial.get(self.group_key)
-        if group is None:
-            raise ValueError(f"{name} has no Circle with key {self.group_key!r}.")
-        if type(self.member_id) is not int or not any(
-            m.id == self.member_id for m in group.balances
-        ):
-            raise ValueError(f"{name} has no member {self.member_id} in this Circle.")
-        count = sum(
-            step.location.group_key == self.group_key
-            and not isinstance(step.observation, Comparison)
-            for step in result.steps
-        )
-        if type(self.event) is not int or not 1 <= self.event <= count:
-            raise ValueError(f"{name} has no event {self.event} in this Circle.")
-        if self.interpretation is not None:
-            target = self.interpretation.compare_to
-            if target is not None and (target == name or target not in ids):
-                raise ValueError(f"{name} must link to a different case in this viewer.")
+        focus_step(result, self.group_key, self.event, self.member_id)
+        if not isinstance(self.interpretation, Interpretation):
+            raise TypeError(f"{name} needs an interpretation for its review focus.")
+        target = self.interpretation.compare_to
+        if target is not None and (target == name or target not in ids):
+            raise ValueError(f"{name} must link to a different case in this viewer.")
 
 
 def _validate(
@@ -165,3 +154,42 @@ def render(
         "focus": {key: asdict(point) for key, point in guidance.items()},
     }
     return _assemble_html(payload)
+
+
+def render_finding(
+    item: Finding,
+    runs: Sequence[RunResult],
+    *,
+    interpretations: Mapping[str, Interpretation] | None = None,
+) -> str:
+    """Open the digest example and control with a note for each marked event.
+
+    Key interpretations by story ID. A story ending without a marked event
+    needs no note. Failures take priority and can always be shown on their own.
+    """
+    source = f"{item.number:03d}"
+    if failed := [r for r in runs if not r.passed]:
+        return render(failed, source=source, title=item.title)
+    selected = select(item, runs)
+    notes = interpretations or {}
+    focus = {}
+    for point, _ in selected:
+        if point.event is None or point.member_id is None:
+            continue
+        if point.story_id not in notes:
+            raise ValueError(f"Missing interpretation for {point.story_id} at event {point.event}.")
+        focus[point.story_id] = Focus(
+            group_key=point.group_key,
+            event=point.event,
+            member_id=point.member_id,
+            interpretation=notes[point.story_id],
+        )
+    if unused := notes.keys() - focus.keys():
+        raise ValueError(f"Interpretations without a review focus: {sorted(unused)}.")
+    return render(
+        [result for _, result in selected],
+        source=source,
+        title=item.title,
+        focus=focus,
+        labels=("Example", "Control")[: len(selected)],
+    )
