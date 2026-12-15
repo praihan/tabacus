@@ -20,12 +20,15 @@ whether additional transfers become necessary and whether an alternative
 rule would avoid the problem.
 
 ```mermaid
-flowchart LR
-    A[Observation] --> B[Hypothesis]
-    B --> C[Bounded search]
-    C --> D[Interesting example]
-    D --> E[Casebook replay]
-    E --> F[Finding]
+flowchart TD
+    accTitle: Testing an observation
+    accDescr: Test a hypothesis within defined bounds. Replay an example in Casebook or record the limits of a search that found none.
+
+    observe([Observation]) --> question[Form a hypothesis]
+    question --> search[Run a bounded search]
+    search -->|Example found| replay["Replay in<br/>Casebook"]
+    search -->|None found| limits["Record scope<br/>and limits"]
+    replay --> finding([Finding])
 ```
 
 Prefer the smallest understandable story that demonstrates a discovery.

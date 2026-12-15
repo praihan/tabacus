@@ -13,19 +13,15 @@ For instructions on using the skills, see the
 
 ```mermaid
 flowchart TD
-    A[Research records] --> B[research]
-    C[Accepted scenarios] --> D[catalog]
-    B --> D
-    D --> E[Casebook execution]
-    E --> F[RunResult]
-    F --> G[evidence]
-    G --> H[report]
-    G --> I[viewer]
-    H --> J[Digest]
-    I --> K[Interactive replay]
-    L[session] --> B
-    L --> D
-    L --> H
+    accTitle: From stories to research outputs
+    accDescr: The catalog runs research examples and accepted scenarios. The viewer and report share the same recorded evidence. The session saves the finished digest.
+
+    research["research<br/>Findings"] --> catalog["catalog<br/>Run Casebook stories"]
+    cases["Accepted<br/>scenarios"] --> catalog
+    catalog -->|RunResult| evidence["evidence<br/>Select recorded events"]
+    evidence --> report["report<br/>Summarize"]
+    evidence --> viewer["viewer<br/>Render replay"]
+    report --> session["session<br/>Save the digest"]
 ```
 
 | Module | Responsibility |

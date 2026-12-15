@@ -14,13 +14,15 @@ Both use the same execution machinery.
 
 ```mermaid
 flowchart TD
-    A[Story declaration] --> B[Casebook runner]
-    B --> C[Tabacus reference model]
-    C --> B
-    B --> D[RunResult]
-    D --> E[Pytest report]
-    D --> F[Interactive replay]
-    D --> G[Research digest]
+    accTitle: How Casebook checks a story
+    accDescr: The runner compares the story’s checks with observed outcomes. Pytest, the replay and the digest read the same result.
+
+    story[Story] -->|Actions and checks| runner[Casebook runner]
+    model[Reference model] -->|Observations| runner
+    runner --> result([RunResult])
+    result --> report([Pytest])
+    result --> replay([Replay])
+    result --> digest([Digest])
 ```
 
 Casebook separates three responsibilities.

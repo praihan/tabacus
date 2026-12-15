@@ -48,17 +48,16 @@ A useful example should make a potential mistake visible.
 
 ```mermaid
 flowchart TD
-    A[Explore existing behavior] --> B[Discover evidence]
-    B --> C[Understand the consequences]
-    C --> D[Review product trade-offs]
-    D --> E{Decision}
+    accTitle: From a finding to a decision
+    accDescr: You can investigate further, defer or explicitly approve changes. Retire only covered findings after verification passes.
 
-    E -->|Investigate further| A
-    E -->|Leave open| F[Retain the evidence]
-    E -->|Explicitly approve changes| G[Update the specification]
-
-    G --> H[Verify the outcome]
-    H --> I[Retire covered research]
+    explore[Explore] -->|Findings| review[Review together]
+    review --> choice{Next step?}
+    choice -->|Investigate| explore
+    choice -->|Defer| keep([Keep open])
+    choice -->|You approve edits| update["Update the spec<br/>and run checks"]
+    update -->|Fail| keep
+    update -->|Pass| retire([Retire covered findings])
 ```
 
 ### Explore independently

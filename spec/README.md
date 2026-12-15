@@ -24,9 +24,12 @@ Three complementary parts describe Tabacus.
 
 ```mermaid
 flowchart TD
-    A[Rules of engagement] -->|Define intended behavior| B[Python reference model]
-    A -->|Illustrated by| C[Casebook scenarios]
-    C -->|Verify| B
+    accTitle: How Tabacus defines behavior
+    accDescr: The rules define intended behavior. Casebook scenarios illustrate those rules and verify the Python model.
+
+    rules[Rules of engagement] -->|Implemented by| model[Python reference model]
+    rules -->|Illustrated by| stories[Casebook scenarios]
+    stories -->|Verify| model
 ```
 
 ### Rules of engagement
@@ -64,20 +67,14 @@ These stories also serve as regression tests.
 
 ```mermaid
 flowchart TD
-    R[Rules of engagement]
-    M[Reference model]
-    S[Accepted scenarios]
-    C[Casebook framework]
-    E[Exploration and review]
+    accTitle: How the specification fits together
+    accDescr: The Casebook framework runs accepted scenarios against the reference model. Review compares the results with the written rules.
 
-    R -->|Defines intended behavior| M
-    R -->|Illustrated by| S
-    S -->|Executed through| C
-    C -->|Exercises| M
-
-    E -->|Investigates| M
-    E -->|Examines| R
-    E -->|Identifies gaps in| S
+    rules[Rules of engagement] -->|Illustrated by| cases[Accepted scenarios]
+    cases -->|Run by| framework[Casebook framework]
+    framework -->|Exercises| model[Reference model]
+    rules -->|Product intent| review([Exploration and review])
+    model -->|Observed behavior| review
 ```
 
 Each component answers a different question.
@@ -127,12 +124,13 @@ We use exploration to discover those situations and review to decide what
 to do about them.
 
 ```mermaid
-flowchart LR
-    A[Current rules] --> B[Explore]
-    B --> C[Findings]
-    C --> D[Review together]
-    D --> E[Approved changes]
-    E --> A
+flowchart TD
+    accTitle: How exploration improves the rules
+    accDescr: Exploration produces findings. The owner and reviewer discuss the findings. Approved changes inform the next exploration.
+
+    rules([Current rules]) --> explore[Explore]
+    explore -->|Findings| review[Review together]
+    review -->|Approved changes| rules
 ```
 
 Exploration produces evidence. Review turns that evidence into product
@@ -153,15 +151,14 @@ any individual change.
 
 ```mermaid
 flowchart TD
-    A[Current Circle] --> B[Proposed change]
-    B --> C{Valid?}
-    C -->|Yes| D[New snapshot]
-    C -->|No| E[Rejection]
-    E --> F[Original snapshot preserved]
+    accTitle: How a Circle handles a proposed change
+    accDescr: An accepted change creates a new snapshot. A rejection leaves the current snapshot intact. The snapshot determines shares, balances and suggested payments.
 
-    D --> G[Expense shares]
-    D --> H[Member balances]
-    D --> I[Suggested payments]
+    change([Proposed change]) --> valid{Valid?}
+    valid -->|Yes| next([New snapshot])
+    valid -->|No| same([Same snapshot])
+    next --> view["Expense shares<br/>Member balances<br/>Suggested payments"]
+    same --> view
 ```
 
 ### Rule families
