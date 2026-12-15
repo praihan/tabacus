@@ -2,8 +2,8 @@
 areas = ["groups", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "circles.pay_the_difference", group_key = "home", event = 2, member_id = 2 }
-control = { story_id = "circles.difference_in_one_circle", event = 3, member_id = 2 }
+example = "circles.pay_the_difference"
+control = "circles.difference_in_one_circle"
 +++
 
 # Jo sends the agreed $20 difference. Both Circles still ask for $50.

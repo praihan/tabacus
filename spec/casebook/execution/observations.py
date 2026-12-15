@@ -2,7 +2,7 @@
 
 from typing import assert_never
 
-from ..declaration import steps as s
+from ..declaration import expectations as s
 from ..declaration.amounts import cents
 from ..results import Comparison, Missing, Recording
 from .tabacus import Ledger

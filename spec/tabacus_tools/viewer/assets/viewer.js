@@ -68,6 +68,19 @@ function switchReplay(evidence, current, selection, storyId) {
   return next;
 }
 
+/** An earlier edit can move the focus while leaving a bookmarked index in range. */
+function restoreReplay(evidence, choice) {
+  if (!choice || choice.source !== evidence.source) return openReplay(evidence);
+  const story = evidence.stories.find(item => item.story_id === choice.story);
+  if (!story) return openReplay(evidence);
+  if (!story.passed) return openReplay(evidence, { story: choice.story });
+  const point = Object.hasOwn(evidence.focus, choice.story) ? evidence.focus[choice.story] : null;
+  if (point && (point.event !== choice.focusEvent || point.group_key !== choice.focusGroup)) {
+    return openReplay(evidence, { story: choice.story });
+  }
+  return openReplay(evidence, choice);
+}
+
 function populate(select, options) {
   select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
   select.parentElement.hidden = options.length < 2;
@@ -176,16 +189,18 @@ function mountViewer(root) {
   function save() {
     if (!window.openai?.setWidgetState) return;
     const selection = bookmark();
+    const point = Object.hasOwn(evidence.focus, selection.story) ? evidence.focus[selection.story] : null;
     window.openai.setWidgetState({
       modelContent: { ...selection, event: eventTitle(view.stops[view.position]) },
-      privateContent: { ...selection, expanded: view.expanded, disclosed: [...view.disclosed] },
+      privateContent: {
+        ...selection, expanded: view.expanded, disclosed: [...view.disclosed],
+        focusEvent: point?.event ?? null, focusGroup: point?.group_key ?? null,
+      },
     }).catch(() => {});
   }
 
   function restore(saved) {
-    const choice = saved?.privateContent;
-    const valid = choice?.source === source && labels.has(choice.story);
-    view = openReplay(evidence, valid ? choice : {});
+    view = restoreReplay(evidence, saved?.privateContent);
     buildNavigation();
     render();
   }

@@ -15,7 +15,7 @@ from casebook import (
     scenario,
     transfer,
 )
-from casebook.declaration.vocabulary import Transfer
+from casebook.declaration.vocabulary import RecordedAction, Transfer
 
 ana, bo, cy, dev = (member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev"), 1))
 market = circle("Produce boxes", members=(ana, bo, cy, dev))
@@ -30,44 +30,48 @@ def boxes() -> Steps:
         paid_by={cy: dollars(30), dev: dollars(50)},
         split=equal_shares(ana, bo),
     ).recorded_by(cy, at=instant("2026-12-12 10:00Z"))
-    yield expect(receipt).has_shares({ana: dollars(40), bo: dollars(40)})
-    yield expect(group).suggests(
-        transfer(ana, cy, dollars(30)),
-        transfer(ana, dev, dollars(10)),
-        transfer(bo, dev, dollars(40)),
+    yield expect(
+        receipt.has_shares({ana: dollars(40), bo: dollars(40)}),
+        group.suggests(
+            transfer(ana, cy, dollars(30)),
+            transfer(ana, dev, dollars(10)),
+            transfer(bo, dev, dollars(40)),
+        ),
     )
     yield bo.pays(dev, dollars(20), on=saturday, id="bo-installment").recorded_by(
         bo, at=instant("2026-12-12 11:00Z")
     )
-    yield expect(payment("bo-installment")).has_amount(dollars(20))
-    yield expect(ana).owes(dollars(40))
-    yield expect(group).suggests(
-        transfer(ana, cy, dollars(10)),
-        transfer(ana, dev, dollars(30)),
-        transfer(bo, cy, dollars(20)),
+    yield expect(
+        payment("bo-installment").has_amount(dollars(20)),
+        ana.owes(dollars(40)),
+        group.suggests(
+            transfer(ana, cy, dollars(10)),
+            transfer(ana, dev, dollars(30)),
+            transfer(bo, cy, dollars(20)),
+        ),
     )
 
 
-def ana_sends(amount: int) -> Steps:
-    yield ana.pays(cy, dollars(amount), on=saturday, id="ana-to-cy").recorded_by(
+def ana_sends(amount: int) -> RecordedAction:
+    return ana.pays(cy, dollars(amount), on=saturday, id="ana-to-cy").recorded_by(
         ana, at=instant("2026-12-12 12:00Z")
     )
 
 
 def finish(plan: tuple[Transfer, ...]) -> Steps:
     for i, leg in enumerate(plan):
-        yield expect(group).suggests(*plan[i:])
+        yield expect(group.suggests(*plan[i:]))
         yield leg.sender.pays(leg.recipient, leg.amount, on=saturday, id=f"rest-{i}").recorded_by(
             leg.sender, at=instant(f"2026-12-12 13:0{i}Z")
         )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="produce.ana_uses_refreshed_ten", start=market)
 def case_ten() -> Steps:
     """Ana sends Cy $10 and finishes her box with one $30 transfer to Dev."""
     yield from boxes()
-    yield from ana_sends(10)
+    yield ana_sends(10).focus_on(ana)
     yield from finish((transfer(ana, dev, dollars(30)), transfer(bo, cy, dollars(20))))
 
 
@@ -75,7 +79,7 @@ def case_ten() -> Steps:
 def case_thirty() -> Steps:
     """Ana's original $30 to Cy leaves two more payments, both to Dev."""
     yield from boxes()
-    yield from ana_sends(30)
+    yield ana_sends(30)
     yield from finish((transfer(ana, dev, dollars(10)), transfer(bo, dev, dollars(20))))
 
 
@@ -83,7 +87,7 @@ def case_thirty() -> Steps:
 def case_twenty() -> Steps:
     """Paying Cy $20 leaves Ana needing two more transfers to settle her $40 box."""
     yield from boxes()
-    yield from ana_sends(20)
+    yield ana_sends(20).focus_on(ana)
     yield from finish(
         (
             transfer(ana, cy, dollars(10)),

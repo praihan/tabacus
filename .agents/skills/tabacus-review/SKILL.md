@@ -19,10 +19,11 @@ Start with `index = research.read_index()`. This reads metadata only.
   Recommend one starting point and let the owner choose. Skip routine checks
   unless requested, relevant to a question or all that remain. Say when the
   inbox is empty.
-- **Topic, number or follow-up** — Go straight to it. For a digest, begin
-  with failures or `review_first`. Check `index.brief()` for related examples,
-  including routine ones. For a retired number look for its story in the
-  accepted Casebook and Git history. Never substitute another finding.
+- **Topic, number or follow-up** — Go straight to it. When following up on
+  an exploration digest, start with any failed checks or the recommended
+  question. Check `index.brief()` for related examples, including routine
+  ones. For a retired number look for its story in the accepted Casebook
+  and Git history. Never substitute another finding.
 - Check likely matches against the [rules of engagement](../../../spec/tabacus-rules-of-engagement.md),
   [model](../../../spec/tabacus_rules/) and [accepted scenarios](../../../spec/scenarios/).
   Distinguish a product choice from an already specified behavior that lacks
@@ -35,9 +36,11 @@ write a question list, review state or decision log.
 
 Read the relevant findings, notes and declarations. Replay trusted cases with
 `catalog.run_finding(item)` or `catalog.run_scenarios(*ids)`. Inspect the
-decisive action, member and before/after snapshots. Lead with failed checks,
-including the expected and observed outcomes. Verify a useful variation in
-`exploration/scratch/` when it might change the answer.
+marked attempt in `result.focus`, its member and before/after snapshots.
+Use Casebook commentary for context and verify claims against the replay.
+Lead with failed checks, including the expected and observed outcomes.
+Verify a useful variation in `exploration/scratch/` when it could change
+the answer.
 
 For the selected question, proactively use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
 with the same results. Tell one short member story. Show the smallest useful

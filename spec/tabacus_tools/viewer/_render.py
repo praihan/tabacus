@@ -13,7 +13,7 @@ from textwrap import indent
 
 from casebook.results import RunResult
 
-from ..evidence import capture, focus_step, select
+from ..evidence import capture, event_number, focus_step, select
 from ..research import Finding
 
 ASSETS = Path(__file__).with_name("assets")
@@ -133,18 +133,40 @@ def render(
     labels: tuple[str, ...] = (),
     title: str | None = None,
     focus: Mapping[str, Focus] | None = None,
+    interpretations: Mapping[str, Interpretation] | None = None,
 ) -> str:
     """Build a self-contained HTML fragment from already executed Casebook runs.
 
     Supply one or more runs with distinct story IDs. Labels follow the order
-    of the runs. Focus entries use story IDs so reordering the menu keeps
-    each explanation with its case. Omit focus for a factual replay.
+    of the runs. Supply one interpretation per successful story with a
+    Casebook focus. Use focus only for a custom walkthrough of an unmarked
+    story. Both mappings use story IDs so reordering keeps notes with cases.
 
     The source identifies the walkthrough for saved selections. A number
     such as "002" also appears in the header. By default, the ordered story
     IDs identify the walkthrough.
     """
-    guidance = focus or {}
+    guidance = dict(focus or {})
+    notes = dict(interpretations or {})
+    for result in runs:
+        step = result.focus
+        if step is None or not result.passed:
+            continue
+        name = result.story_id
+        if name in guidance:
+            raise ValueError(f"{name} already has a Casebook focus. Supply an interpretation.")
+        event = event_number(result, step)
+        if name not in notes:
+            raise ValueError(f"Missing interpretation for {name} at event {event}.")
+        assert step.focus_member is not None
+        guidance[name] = Focus(
+            group_key=step.location.group_key,
+            event=event,
+            member_id=step.focus_member.id,
+            interpretation=notes.pop(name),
+        )
+    if notes:
+        raise ValueError(f"Interpretations without a review focus: {sorted(notes)}.")
     _validate(runs, source, labels, title, guidance)
     payload: dict[str, object] = {
         "source": source or _source_id(runs),
@@ -162,34 +184,15 @@ def render_finding(
     *,
     interpretations: Mapping[str, Interpretation] | None = None,
 ) -> str:
-    """Open the digest example and control with a note for each marked event.
-
-    Key interpretations by story ID. A story ending without a marked event
-    needs no note. Failures take priority and can always be shown on their own.
-    """
+    """Show the example and control at their Casebook focus, or show failures first."""
     source = f"{item.number:03d}"
     if failed := [r for r in runs if not r.passed]:
         return render(failed, source=source, title=item.title)
     selected = select(item, runs)
-    notes = interpretations or {}
-    focus = {}
-    for point, _ in selected:
-        if point.event is None or point.member_id is None:
-            continue
-        if point.story_id not in notes:
-            raise ValueError(f"Missing interpretation for {point.story_id} at event {point.event}.")
-        focus[point.story_id] = Focus(
-            group_key=point.group_key,
-            event=point.event,
-            member_id=point.member_id,
-            interpretation=notes[point.story_id],
-        )
-    if unused := notes.keys() - focus.keys():
-        raise ValueError(f"Interpretations without a review focus: {sorted(unused)}.")
     return render(
-        [result for _, result in selected],
+        selected,
         source=source,
         title=item.title,
-        focus=focus,
         labels=("Example", "Control")[: len(selected)],
+        interpretations=interpretations,
     )

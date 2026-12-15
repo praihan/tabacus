@@ -40,7 +40,7 @@ def case_opposite_debts_settle_separately() -> Steps:
             "electricity", dollars(80), on=day("2026-09-10"), split=utilities
         ).recorded_by(maya, at=instant("2026-09-10 18:00Z"))
     )
-    yield home(expect(jo).owes(dollars(40)))
+    yield home(expect(jo.owes(dollars(40))))
 
     supplies = named_split("supplies")
     yield studio(
@@ -53,24 +53,28 @@ def case_opposite_debts_settle_separately() -> Steps:
             jo, at=instant("2026-09-11 18:00Z")
         )
     )
-    yield studio(expect(maya).owes(dollars(40)))
+    yield studio(expect(maya.owes(dollars(40))))
 
     yield home(
         jo.pays(maya, dollars(40), on=day("2026-09-12"), id="utilities-payment").recorded_by(
             jo, at=instant("2026-09-12 12:00Z")
         )
     )
-    yield home(expect(group).everyone_is_settled())
-    yield studio(expect(maya).owes(dollars(40)))
+    yield home(expect(group.everyone_is_settled()))
+    yield studio(expect(maya.owes(dollars(40))))
 
     yield studio(
         maya.pays(jo, dollars(10), on=day("2026-09-13"), id="supplies-payment").recorded_by(
             maya, at=instant("2026-09-13 12:00Z")
         )
     )
-    yield studio(expect(maya).owes(dollars(30)))
-    yield studio(expect(jo).can_collect(dollars(30)))
-    yield home(expect(group).everyone_is_settled())
+    yield studio(
+        expect(
+            maya.owes(dollars(30)),
+            jo.can_collect(dollars(30)),
+        )
+    )
+    yield home(expect(group.everyone_is_settled()))
 
 
 @scenario(
@@ -94,7 +98,15 @@ def case_two_receipts_named_paint() -> Steps:
     )
 
     yield home(paint.correct_charge(dollars(12)).recorded_by(jo, at=instant("2026-11-07 18:00Z")))
-    yield home(expect(paint).has_shares({jo: dollars(12)}))
-    yield home(expect(jo).owes(dollars(12)))
-    yield studio(expect(paint).has_shares({maya: dollars(50)}))
-    yield studio(expect(maya).owes(dollars(50)))
+    yield home(
+        expect(
+            paint.has_shares({jo: dollars(12)}),
+            jo.owes(dollars(12)),
+        )
+    )
+    yield studio(
+        expect(
+            paint.has_shares({maya: dollars(50)}),
+            maya.owes(dollars(50)),
+        )
+    )

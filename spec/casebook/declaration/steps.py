@@ -1,157 +1,112 @@
-"""Values yielded by stories. A check describes an observation at its position."""
+"""Declarations for individual attempts, their checks and their Circle."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from functools import wraps
+from inspect import isgeneratorfunction
+from typing import overload
 
-from tabacus_rules.dates import CalendarDate, Instant
+from .expectations import Check, Rejects
+from .vocabulary import Member, RecordedAction
 
-from .amounts import Money
-from .vocabulary import (
-    AmountsByMember,
-    DatedDefinition,
-    ExpenseRef,
-    Member,
-    Payment,
-    RecordedAction,
-    Transfer,
-)
+type CircleStep = RecordedAction | Rejects | Check
+"""One attempt or comparison in the execution trace."""
 
 
 @dataclass(frozen=True)
-class BalanceEquals:
-    """Check one member's signed net balance. A debt is negative, money to collect is
-    positive, and a settled balance is zero.
+class Expectations:
+    """Ordered comparisons at the same point in one Circle's history."""
+
+    checks: tuple[Check, ...]
+
+
+@dataclass(frozen=True)
+class ActionStep:
+    """One attempted edit, optionally followed by checks on the resulting state."""
+
+    attempt: RecordedAction | Rejects
+    checks: tuple[Check, ...] = ()
+    focus_member: Member | None = None
+    commentary: str | None = None
+
+    def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
+        """Select the member and attempt a replay opens on, keeping any existing note."""
+        if not isinstance(member, Member):
+            raise TypeError("A focus needs a member.")
+        if self.focus_member is not None:
+            raise ValueError("A step may have only one focus.")
+        focused = replace(self, focus_member=member)
+        return focused if note is None else focused.with_note(note)
+
+    def with_note(self, text: str) -> ActionStep:
+        """Explain the attempt without changing its checks or focus."""
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Supply a nonempty note.")
+        if self.commentary is not None:
+            raise ValueError("A step already has a note.")
+        return replace(self, commentary=text)
+
+
+@overload
+def expect(first: Rejects, /) -> ActionStep: ...
+
+
+@overload
+def expect(first: Check, /, *others: Check) -> Expectations: ...
+
+
+def expect(first: Check | Rejects, /, *others: Check) -> Expectations | ActionStep:
+    """Check one or more facts in order, or attempt a single expected rejection.
+
+    Each comparison has its own verdict. A rejection tries an edit, so it
+    occupies its own step and can carry a focus or a note.
     """
+    if isinstance(first, Rejects):
+        if others:
+            raise TypeError("Declare an expected rejection on its own.")
+        return ActionStep(first)
+    checks = (first, *others)
+    for check in checks:
+        if not isinstance(check, Check):
+            raise TypeError(
+                f"expect() received {type(check).__name__}. Supply a check such as jo.is_settled()."
+            )
+    return Expectations(checks)
 
-    member: Member
-    amount: Money
 
+def step[**P](declare: Callable[P, Steps]) -> Callable[P, ActionStep]:
+    """Build an immutable declaration for one attempt and its shared checks.
 
-@dataclass(frozen=True)
-class BalancesEqual:
-    """Compare the full map of members and signed balances. An omitted member or an
-    extra member makes the check fail.
+    A step may delegate to another step. Its checks follow the delegated
+    checks. Apply a Circle to the whole step at the call site.
     """
+    name = getattr(declare, "__name__", "helper")
+    if not isgeneratorfunction(declare):
+        raise TypeError("@step needs a generator function that yields an action.")
 
-    amounts: AmountsByMember
+    @wraps(declare)
+    def build(*args: P.args, **kwargs: P.kwargs) -> ActionStep:
+        items = declare(*args, **kwargs)
+        first = next(items, None)
+        if isinstance(first, RecordedAction):
+            first = ActionStep(first)
+        if not isinstance(first, ActionStep):
+            raise TypeError(
+                f"@step {name} must start with one unscoped action or expected rejection."
+            )
+        checks = list(first.checks)
+        for item in items:
+            if not isinstance(item, Expectations):
+                raise TypeError(
+                    f"@step {name} allows only checks after its action. Use yield from for multiple actions."
+                )
+            checks.extend(item.checks)
+        return replace(first, checks=tuple(checks))
 
-
-@dataclass(frozen=True)
-class EveryoneSettled:
-    """Check that each member of the selected group has a zero balance."""
-
-
-@dataclass(frozen=True)
-class SuggestionsEqual:
-    """Compare the entire ordered list of suggested transfers. An empty tuple expects a
-    settled plan with no payments to suggest.
-    """
-
-    transfers: tuple[Transfer, ...]
-
-
-@dataclass(frozen=True)
-class HistoryEquals:
-    """Compare all accepted edits in order, including recorder and instant. The
-    expectation's actions are normalized for comparison with the stored history.
-    """
-
-    actions: tuple[RecordedAction, ...]
-
-
-@dataclass(frozen=True)
-class EditCountEquals:
-    """Check the number of accepted edits in the selected group, counting its fixture
-    history.
-    """
-
-    count: int
+    return build
 
 
-@dataclass(frozen=True)
-class SharesEqual:
-    """Compare every participant's allocated amount for one expense. The amounts are the
-    result of applying the expense's split.
-    """
-
-    expense: ExpenseRef
-    amounts: AmountsByMember
-
-
-@dataclass(frozen=True)
-class ContributionsEqual:
-    """Compare the complete payer allocation for one expense, including zero contributions."""
-
-    expense: ExpenseRef
-    amounts: AmountsByMember
-
-
-@dataclass(frozen=True)
-class UsesDefinition:
-    """Check the named split and dated definition that supplied the expense's weights."""
-
-    expense: ExpenseRef
-    definition: DatedDefinition
-
-
-@dataclass(frozen=True)
-class PaymentAmount:
-    """Check the amount that was recorded for the referenced payment."""
-
-    payment: Payment
-    amount: Money
-
-
-@dataclass(frozen=True)
-class PaymentDate:
-    """Check the calendar date when the referenced payment took place."""
-
-    payment: Payment
-    day: CalendarDate
-
-
-@dataclass(frozen=True)
-class PaymentRecorder:
-    """Check who recorded the referenced payment. A supplied instant also has to match.
-    With at=None, only the recorder is compared.
-    """
-
-    payment: Payment
-    member: Member
-    at: Instant | None
-
-
-@dataclass(frozen=True)
-class Rejects:
-    """Try an action as an expectation. The verdict passes only for a rule violation
-    with the exact reason in because. The group keeps the state it had before the
-    trial.
-    """
-
-    attempt: RecordedAction
-    because: str
-
-
-type Check = (
-    BalanceEquals
-    | BalancesEqual
-    | EveryoneSettled
-    | SuggestionsEqual
-    | HistoryEquals
-    | EditCountEquals
-    | SharesEqual
-    | ContributionsEqual
-    | UsesDefinition
-    | PaymentAmount
-    | PaymentDate
-    | PaymentRecorder
-)
-"""An expectation that reads a value in the current group and compares it with an expected value."""
-
-type CircleStep = RecordedAction | Check | Rejects
-"""A step that executes against one selected Circle: a recorded action, a value check, or an
-expected rejection.
-"""
+type DeclaredStep = RecordedAction | ActionStep | Expectations
 
 
 @dataclass(frozen=True)
@@ -161,10 +116,10 @@ class ScopedStep:
     """
 
     key: str
-    step: CircleStep
+    step: DeclaredStep
 
 
-def in_group(key: str) -> Callable[[CircleStep], ScopedStep]:
+def in_group(key: str) -> Callable[[DeclaredStep], ScopedStep]:
     """Bind a local group key to an action or expectation.
 
     Use this in a story whose start is a mapping. Every story step must select a
@@ -173,19 +128,19 @@ def in_group(key: str) -> Callable[[CircleStep], ScopedStep]:
 
     >>> from casebook import expect, group, in_group
     >>> home = in_group("home")
-    >>> check = expect(group).everyone_is_settled()
+    >>> check = expect(group.everyone_is_settled())
     >>> step = home(check)
     >>> (step.key, step.step == check)
     ('home', True)
     """
 
-    def scope(step: CircleStep) -> ScopedStep:
+    def scope(step: DeclaredStep) -> ScopedStep:
         return ScopedStep(key, step)
 
     return scope
 
 
-type Step = CircleStep | ScopedStep
+type Step = DeclaredStep | ScopedStep
 """One item a story can yield. A step with a group key acts on that group. An unkeyed step acts
 on the story's single unkeyed start.
 """

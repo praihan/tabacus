@@ -2,8 +2,8 @@
 areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "supplies.mix_bank_return_with_suggestions", event = 15, member_id = 3 }
-control = { story_id = "supplies.reverse_actual_payments", event = 15, member_id = 3 }
+example = "supplies.mix_bank_return_with_suggestions"
+control = "supplies.reverse_actual_payments"
 +++
 
 # Dev received Cy’s $10 but the return goes to Bo

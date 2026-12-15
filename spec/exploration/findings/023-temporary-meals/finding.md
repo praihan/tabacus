@@ -2,8 +2,8 @@
 areas = ["splits", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "meals.pay_after_exception_first", event = 6, member_id = 2 }
-control = { story_id = "meals.wait_for_both_dated_changes", event = 7, member_id = 2 }
+example = "meals.pay_after_exception_first"
+control = "meals.wait_for_both_dated_changes"
 +++
 
 # Starting a one-day exception can prompt a $90 return when only $30 is due

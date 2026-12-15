@@ -73,6 +73,7 @@ function eventMeta(stop, focus, showYear) {
   }
   if (event.location.phase === "fixture") meta.append(element("span", "", "Setup"));
   if (focus) meta.append(element("span", "focus-tag", "Review focus"));
+  else if (event.commentary) meta.append(element("span", "", "Casebook note"));
   if (stop.checks.some(check => !check.passed)) meta.append(element("span", "reject", "Failed check"));
   meta.append(element("span", "later", "Later"));
   return meta;

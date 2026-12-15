@@ -2,8 +2,8 @@
 areas = ["splits", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "rehearsal.latest_first_three_transfers", event = 7, member_id = 2 }
-control = { story_id = "rehearsal.earliest_first_two_transfers", event = 4, member_id = 2 }
+example = "rehearsal.latest_first_three_transfers"
+control = "rehearsal.earliest_first_two_transfers"
 +++
 
 # Correcting Sunday first makes Jo reimburse Maya twice

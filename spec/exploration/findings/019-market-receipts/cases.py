@@ -12,9 +12,10 @@ from casebook import (
     instant,
     member,
     scenario,
+    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Transfer
+from casebook.declaration.vocabulary import RecordedAction, Transfer
 
 ana, bo, cy, dev, eli, fay, gia = (
     member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev", "Eli", "Fay", "Gia"), 1)
@@ -39,6 +40,7 @@ two_sends = (
 )
 
 
+@step
 def picnic(extra_at_first_stall: int = 0) -> Steps:
     bill = expense("picnic-boxes")
     contributions = {
@@ -50,39 +52,59 @@ def picnic(extra_at_first_stall: int = 0) -> Steps:
     yield bill.charge(
         dollars(150), on=saturday, paid_by=contributions, split=equal_shares(ana, bo, cy)
     ).recorded_by(dev, at=instant("2026-12-12 11:00Z"))
-    yield expect(bill).has_contributions(contributions)
-    yield expect(bill).has_shares({diner: dollars(50) for diner in (ana, bo, cy)})
+    yield expect(
+        bill.has_contributions(contributions),
+        bill.has_shares({diner: dollars(50) for diner in (ana, bo, cy)}),
+    )
 
 
-def settle(plan: tuple[Transfer, ...], check_suggestions: bool) -> Steps:
-    for index, leg in enumerate(plan):
+def send(index: int, leg: Transfer) -> RecordedAction:
+    return leg.sender.pays(leg.recipient, leg.amount, on=saturday, id=f"bank-{index}").recorded_by(
+        leg.sender, at=instant(f"2026-12-12 13:0{index}Z")
+    )
+
+
+def all_but_last(plan: tuple[Transfer, ...], *, check_suggestions: bool) -> Steps:
+    for index, leg in enumerate(plan[:-1]):
         if check_suggestions:
-            yield expect(group).suggests(*plan[index:])
-        yield leg.sender.pays(
-            leg.recipient, leg.amount, on=saturday, id=f"bank-{index}"
-        ).recorded_by(leg.sender, at=instant(f"2026-12-12 13:0{index}Z"))
-    yield expect(group).everyone_is_settled()
+            yield expect(group.suggests(*plan[index:]))
+        yield send(index, leg)
+    if check_suggestions:
+        yield expect(group.suggests(plan[-1]))
+
+
+@step
+def last_payment(plan: tuple[Transfer, ...]) -> Steps:
+    yield send(len(plan) - 1, plan[-1])
+    yield expect(group.everyone_is_settled())
+
+
+def settle(plan: tuple[Transfer, ...], *, check_suggestions: bool) -> Steps:
+    yield from all_but_last(plan, check_suggestions=check_suggestions)
+    yield last_payment(plan)
 
 
 @scenario(id="picnic.busiest_diner_sends_three", start=market)
 def case_current_suggestions() -> Steps:
     """Ana pays three shoppers. Gia receives two transfers for her $90."""
-    yield from picnic()
-    yield from settle(usual, check_suggestions=True)
+    yield picnic()
+    yield from all_but_last(usual, check_suggestions=True)
+    yield last_payment(usual).focus_on(gia)
 
 
 @scenario(id="picnic.two_each_means_gia_receives_three", start=market)
 def case_two_each() -> Steps:
     """All three diners send twice and Gia reconciles three $30 transfers."""
-    yield from picnic()
-    yield expect(group).suggests(*usual)
-    yield from settle(two_sends, check_suggestions=False)
+    yield picnic()
+    yield expect(group.suggests(*usual))
+    yield from all_but_last(two_sends, check_suggestions=False)
+    yield last_payment(two_sends).focus_on(gia)
 
 
 @scenario(id="picnic.one_stall_ten_more", start=market)
 def case_different_advances() -> Steps:
     """A $10 change in who paid the stalls lets everyone finish with at most two transfers."""
-    yield from picnic(extra_at_first_stall=10)
+    yield picnic(extra_at_first_stall=10)
     yield from settle(
         (
             transfer(ana, dev, dollars(30)),
@@ -95,6 +117,7 @@ def case_different_advances() -> Steps:
     )
 
 
+@step
 def smaller_boxes() -> Steps:
     meal = expense("three-smaller-boxes")
     yield meal.charge(
@@ -103,13 +126,13 @@ def smaller_boxes() -> Steps:
         split=equal_shares(ana, bo, cy),
         paid_by={dev: dollars(10), eli: dollars(10), fay: dollars(10), gia: dollars(60)},
     ).recorded_by(dev, at=instant("2026-12-12 11:00Z"))
-    yield expect(meal).has_shares({diner: dollars(30) for diner in (ana, bo, cy)})
+    yield expect(meal.has_shares({diner: dollars(30) for diner in (ana, bo, cy)}))
 
 
 @scenario(id="picnic.smaller_boxes_five_payments", start=market)
 def case_smaller_boxes_five() -> Steps:
     """Five payments settle the group, with Ana paying three separate shoppers."""
-    yield from smaller_boxes()
+    yield smaller_boxes()
     yield from settle(
         (
             transfer(ana, dev, dollars(10)),
@@ -125,7 +148,7 @@ def case_smaller_boxes_five() -> Steps:
 @scenario(id="picnic.smaller_boxes_two_per_diner", start=market)
 def case_smaller_boxes_two_each() -> Steps:
     """All three diners can use two payments each if the group accepts a sixth transfer."""
-    yield from smaller_boxes()
+    yield smaller_boxes()
     yield from settle(
         (
             transfer(ana, dev, dollars(10)),
@@ -147,11 +170,11 @@ seven = (*usual, transfer(hal, ida, dollars(70)))
 
 
 def add_family_box() -> Steps:
-    yield from picnic()
+    yield picnic()
     yield ida.pays_for("family-box", dollars(70), on=saturday, split=equal_shares(hal)).recorded_by(
         ida, at=instant("2026-12-12 11:15Z")
     )
-    yield expect(group).suggests(*seven)
+    yield expect(group.suggests(*seven))
 
 
 @scenario(id="picnic.direct_family_reimbursement", start=family_picnic)

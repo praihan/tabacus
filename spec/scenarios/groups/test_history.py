@@ -15,4 +15,4 @@ def case_equal_recording_times() -> Steps:
     )
     yield second
 
-    yield expect(group).has_history(first, second)
+    yield expect(group.has_history(first, second))

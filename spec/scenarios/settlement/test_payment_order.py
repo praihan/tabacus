@@ -17,16 +17,18 @@ def case_second_recipient_first() -> Steps:
     yield leo.pays_for("groceries", dollars(20), on=saturday, split={jo: 1}).recorded_by(
         leo, at=instant("2026-10-10 11:00Z")
     )
-    yield expect(group).suggests(transfer(jo, maya, dollars(30)), transfer(jo, leo, dollars(20)))
+    yield expect(group.suggests(transfer(jo, maya, dollars(30)), transfer(jo, leo, dollars(20))))
 
     yield jo.pays(leo, dollars(20), on=saturday, id="groceries-paid").recorded_by(
         jo, at=instant("2026-10-10 12:00Z")
     )
-    yield expect(leo).is_settled()
-    yield expect(jo).owes(dollars(30))
-    yield expect(group).suggests(transfer(jo, maya, dollars(30)))
+    yield expect(
+        leo.is_settled(),
+        jo.owes(dollars(30)),
+        group.suggests(transfer(jo, maya, dollars(30))),
+    )
 
     yield jo.pays(maya, dollars(30), on=saturday, id="supplies-paid").recorded_by(
         jo, at=instant("2026-10-10 13:00Z")
     )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())

@@ -188,7 +188,7 @@ class StepResult:
 
     before and after describe the group's state on either side of the step. Only an
     accepted action step advances the group. Every expectation leaves the group in
-    the same state, including expect(group).rejects(...).
+    the same state, including expect(group.rejects(...)).
 
     A failed step is the last step in the run. For example, if rejects(...) tries a
     valid action, observation is Accepted, passed is False, and after equals before.
@@ -200,6 +200,11 @@ class StepResult:
     passed: bool
     before: Snapshot
     after: Snapshot
+    focus_member: Member | None = None
+    """The member whose perspective opens this story, set on at most one attempt."""
+
+    commentary: str | None = None
+    """The author's explanation of this attempt. It has no effect on the verdict."""
 
 
 type Groups = frozendict[str | None, Snapshot]
@@ -228,6 +233,11 @@ class RunResult:
     steps: tuple[StepResult, ...]
     final: Groups
     description: str | None = None
+
+    @property
+    def focus(self) -> StepResult | None:
+        """Return the marked attempt if the story reached it."""
+        return next((step for step in self.steps if step.focus_member is not None), None)
 
     @property
     def passed(self) -> bool:

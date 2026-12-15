@@ -2,8 +2,8 @@
 areas = ["expenses", "settlement"]
 kind = "surprise"
 expectation_source = "retrospective"
-example = { story_id = "settlement.cabin.mixed_suggestions", event = 4, member_id = 3 }
-control = { story_id = "settlement.cabin.original_suggestions", event = 4, member_id = 3 }
+example = "settlement.cabin.mixed_suggestions"
+control = "settlement.cabin.original_suggestions"
 +++
 
 # A one-cent edit can leave Cy forwarding $100

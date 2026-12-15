@@ -42,10 +42,12 @@ def case_backdated_bill() -> Steps:
         may_expense.id, dollars(90), on=day("2026-05-31"), split=studio_costs
     ).recorded_by(ana, at=instant("2026-06-02 17:00Z"))
 
-    yield expect(may_expense).uses_definition(may_terms)
-    yield expect(may_expense).has_shares({ana: dollars(60), ben: dollars(30)})
-    yield expect(june_expense).uses_definition(june_terms)
-    yield expect(june_expense).has_shares({ana: dollars(45), ben: dollars(45)})
+    yield expect(
+        may_expense.uses_definition(may_terms),
+        may_expense.has_shares({ana: dollars(60), ben: dollars(30)}),
+        june_expense.uses_definition(june_terms),
+        june_expense.has_shares({ana: dollars(45), ben: dollars(45)}),
+    )
 
 
 @scenario(
@@ -61,20 +63,24 @@ def case_no_definition_on_bill_date() -> Steps:
         .recorded_by(maya, at=instant("2026-09-01 16:00Z"))
     )
 
-    yield expect(group).rejects(
-        maya.pays_for("cabin-32", dollars(100), on=day("2026-08-31"), split=rent).recorded_by(
-            maya, at=instant("2026-09-02 17:00Z")
-        ),
-        because="Expense 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
+    yield expect(
+        group.rejects(
+            maya.pays_for("cabin-32", dollars(100), on=day("2026-08-31"), split=rent).recorded_by(
+                maya, at=instant("2026-09-02 17:00Z")
+            ),
+            because="Expense 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
+        )
     )
-    yield expect(group).rejects(
-        maya.pays_for("cabin-33", dollars(100), on=day("2026-08-31"), split=rent).recorded_by(
-            maya, at=instant("2026-09-02 17:01Z")
-        ),
-        because="Expense 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
+    yield expect(
+        group.rejects(
+            maya.pays_for("cabin-33", dollars(100), on=day("2026-08-31"), split=rent).recorded_by(
+                maya, at=instant("2026-09-02 17:01Z")
+            ),
+            because="Expense 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
+        )
     )
 
-    yield expect(group).has_edit_count(1)
+    yield expect(group.has_edit_count(1))
 
 
 @scenario(
@@ -97,17 +103,21 @@ def case_saturday_meals() -> Steps:
         maya, at=noon
     )
     yield maya.pays_for(lunch.id, dollars(30), on=saturday, split=halves).recorded_by(maya, at=noon)
-    yield expect(breakfast).has_shares({maya: dollars(15), jo: dollars(15)})
-    yield expect(lunch).has_shares({maya: dollars(15), jo: dollars(15)})
+    yield expect(
+        breakfast.has_shares({maya: dollars(15), jo: dollars(15)}),
+        lunch.has_shares({maya: dollars(15), jo: dollars(15)}),
+    )
 
     saturday_terms = meals.definition("from-saturday")
     yield saturday_terms.starts_on(saturday, weights={jo: 1}).recorded_by(
         jo, at=instant("2026-11-07 18:00Z")
     )
-    yield expect(breakfast).uses_definition(saturday_terms)
-    yield expect(breakfast).has_shares({jo: dollars(30)})
-    yield expect(lunch).has_shares({maya: dollars(15), jo: dollars(15)})
-    yield expect(jo).owes(dollars(45))
+    yield expect(
+        breakfast.uses_definition(saturday_terms),
+        breakfast.has_shares({jo: dollars(30)}),
+        lunch.has_shares({maya: dollars(15), jo: dollars(15)}),
+        jo.owes(dollars(45)),
+    )
 
 
 @scenario(
@@ -126,19 +136,23 @@ def case_one_definition_per_start_date() -> Steps:
     yield agreed
 
     duplicate = rent.definition("another").starts_on(saturday, weights={jo: 1})
-    yield expect(group).rejects(
-        duplicate.recorded_by(jo, at=evening),
-        because="Duplicate split and date in this circle.",
+    yield expect(
+        group.rejects(
+            duplicate.recorded_by(jo, at=evening),
+            because="Duplicate split and date in this circle.",
+        )
     )
-    yield expect(group).has_history(agreed)
+    yield expect(group.has_history(agreed))
 
     corrected = original.correct_to(weights={jo: 1}).recorded_by(jo, at=evening)
     yield corrected
-    yield expect(group).has_history(agreed, corrected)
+    yield expect(group.has_history(agreed, corrected))
 
     rent_expense = expense("november-rent")
     yield maya.pays_for(rent_expense.id, dollars(80), on=saturday, split=rent).recorded_by(
         maya, at=evening
     )
-    yield expect(rent_expense).uses_definition(original)
-    yield expect(jo).owes(dollars(80))
+    yield expect(
+        rent_expense.uses_definition(original),
+        jo.owes(dollars(80)),
+    )

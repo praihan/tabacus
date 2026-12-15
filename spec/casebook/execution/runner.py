@@ -2,7 +2,8 @@
 
 from collections.abc import Iterable, Mapping
 
-from ..declaration.steps import CircleStep, Rejects, ScopedStep, Step
+from ..declaration.expectations import Check, Rejects
+from ..declaration.steps import ActionStep, CircleStep, DeclaredStep, Expectations, ScopedStep, Step
 from ..declaration.stories import CircleStart, Fixture, Scenario
 from ..declaration.vocabulary import CircleSpec, RecordedAction
 from ..results import Accepted, Groups, Location, Rejected, RunResult, StepResult
@@ -10,8 +11,30 @@ from .observations import observe
 from .tabacus import Ledger
 
 
-def _advance(ledger: Ledger, step: CircleStep, location: Location) -> tuple[Ledger, StepResult]:
+def _expand(declaration: DeclaredStep) -> Iterable[RecordedAction | ActionStep | Check]:
+    """Keep the attempt and each comparison separately addressable in the trace."""
+    if isinstance(declaration, Expectations):
+        yield from declaration.checks
+    elif isinstance(declaration, ActionStep):
+        yield declaration
+        yield from declaration.checks
+    elif isinstance(declaration, RecordedAction):
+        yield declaration
+    else:
+        raise TypeError("Yield an action, a step or expect(...).")
+
+
+def _advance(
+    ledger: Ledger, step: CircleStep | ActionStep, location: Location
+) -> tuple[Ledger, StepResult]:
     before = ledger.snapshot
+    member = None
+    commentary = None
+    if isinstance(step, ActionStep):
+        member, commentary = step.focus_member, step.commentary
+        if member is not None and member not in before.balances:
+            raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
+        step = step.attempt
     match step:
         case RecordedAction():
             ledger, observation = ledger.attempt(step)
@@ -22,7 +45,9 @@ def _advance(ledger: Ledger, step: CircleStep, location: Location) -> tuple[Ledg
         case _:
             observation = observe(ledger, step)
             passed = observation.matches
-    return ledger, StepResult(location, step, observation, passed, before, ledger.snapshot)
+    return ledger, StepResult(
+        location, step, observation, passed, before, ledger.snapshot, member, commentary
+    )
 
 
 def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
@@ -46,6 +71,7 @@ class _Run:
         scoped = not is_fixture and isinstance(story.start, Mapping)
         number = 1
         key = fixture_key
+        focused = False
         try:
             steps: Iterable[Step] = story.steps if isinstance(story, Fixture) else story.steps()
             for declared in steps:
@@ -57,17 +83,26 @@ class _Run:
                         )
                     if key not in self.groups:
                         raise ValueError(f"Unknown group key {key!r}.")
-                    step = declared.step
+                    item = declared.step
                 else:
                     if scoped:
                         raise TypeError("Choose a group with in_group(key)(step).")
-                    step = declared
-                location = Location(story.id, "fixture" if is_fixture else "scenario", number, key)
-                self.groups[key], result = _advance(self.groups[key], step, location)
-                self.steps.append(result)
-                if not result.passed:
-                    return False
-                number += 1
+                    item = declared
+                for step in _expand(item):
+                    if isinstance(step, ActionStep) and step.focus_member is not None:
+                        if focused:
+                            raise ValueError(
+                                f"{story.id} may have only one focus across all Circles."
+                            )
+                        focused = True
+                    location = Location(
+                        story.id, "fixture" if is_fixture else "scenario", number, key
+                    )
+                    self.groups[key], result = _advance(self.groups[key], step, location)
+                    self.steps.append(result)
+                    if not result.passed:
+                        return False
+                    number += 1
                 key = fixture_key
         except Exception as error:
             # Programming and authoring errors retain their exception and traceback.
@@ -94,7 +129,7 @@ def run(story: Fixture | Scenario) -> RunResult:
     >>> @scenario(id="groups.start_settled", start=circle("Home", members=(jo,)))
     ... def story() -> Steps:
     ...     "The founding member starts settled."
-    ...     yield expect(group).everyone_is_settled()
+    ...     yield expect(group.everyone_is_settled())
     >>> result = run(story)
     >>> result.passed, len(result.steps), result.initial == result.final
     (True, 1, True)

@@ -3,8 +3,8 @@ priority = "routine"
 areas = ["splits", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "meals.saturday_terms_reopen_breakfast", event = 7, member_id = 3 }
-control = { story_id = "meals.one_off_dinner", event = 7, member_id = 3 }
+example = "meals.saturday_terms_reopen_breakfast"
+control = "meals.one_off_dinner"
 +++
 
 # A dinner agreement can reopen a breakfast everyone paid for

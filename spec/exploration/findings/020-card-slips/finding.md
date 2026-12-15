@@ -3,8 +3,8 @@ priority = "routine"
 areas = ["expenses", "payments", "settlement"]
 kind = "coverage"
 expectation_source = "independent"
-example = { story_id = "cards.keep_one_whole_charge", event = 3, member_id = 2 }
-control = { story_id = "cards.keep_both_contributions", event = 4, member_id = 2 }
+example = "cards.keep_one_whole_charge"
+control = "cards.keep_both_contributions"
 +++
 
 # Keeping just one copy of a $90 dinner can cost Jo $20

@@ -14,9 +14,10 @@ from casebook import (
     named_split,
     payment,
     scenario,
+    step,
     transfer,
 )
-from casebook.declaration.vocabulary import ExpenseSplit, Member
+from casebook.declaration.vocabulary import ExpenseSplit, Member, RecordedAction
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 home = circle("House dinner", members=(maya, jo, leo))
@@ -36,73 +37,76 @@ def initial(split: ExpenseSplit) -> Steps:
         yield person.pays(maya, dollars(30), on=friday, id=person.name).recorded_by(
             person, at=instant("2026-12-11 19:00Z")
         )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
 
+@step
 def zero(h: int) -> Steps:
     yield original.correct_charge(dollars(0)).recorded_by(jo, at=instant(f"2026-12-13 {h:02}:00Z"))
-    yield expect(original).has_shares({m: dollars(0) for m in (maya, jo, leo)})
+    yield expect(original.has_shares({m: dollars(0) for m in (maya, jo, leo)}))
 
 
+@step
 def recreate(h: int) -> Steps:
     yield maya.pays_for(replacement.id, dollars(90), on=friday, split=two).recorded_by(
         jo, at=instant(f"2026-12-13 {h:02}:00Z")
     )
-    yield expect(replacement).has_shares({maya: dollars(45), leo: dollars(45)})
+    yield expect(replacement.has_shares({maya: dollars(45), leo: dollars(45)}))
 
 
-def send(sender: Member, recipient: Member, amount: int, ref: str, h: int) -> Steps:
-    yield sender.pays(recipient, dollars(amount), on=sunday, id=ref).recorded_by(
+def send(sender: Member, recipient: Member, amount: int, ref: str, h: int) -> RecordedAction:
+    return sender.pays(recipient, dollars(amount), on=sunday, id=ref).recorded_by(
         sender, at=instant(f"2026-12-13 {h:02}:30Z")
     )
 
 
-def old_transfers() -> Steps:
-    for person in (jo, leo):
-        yield expect(payment(person.name)).has_amount(dollars(30))
+old_transfers = expect(
+    payment(jo.name).has_amount(dollars(30)),
+    payment(leo.name).has_amount(dollars(30)),
+)
 
 
 @scenario(id="dinner.one_off_replacement_together", start=home)
 def case_wait() -> Steps:
     """Completing both one-off changes first leaves Jo collecting $15 each from Maya and Leo."""
     yield from initial(three)
-    yield from zero(9)
-    yield expect(group).suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30)))
-    yield from recreate(10)
-    yield from old_transfers()
-    yield expect(group).suggests(*due)
+    yield zero(9)
+    yield expect(group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30))))
+    yield recreate(10).focus_on(jo)
+    yield old_transfers
+    yield expect(group.suggests(*due))
 
 
 @scenario(id="dinner.one_off_zero_then_settle", start=home)
 def case_zero_first() -> Steps:
     """Returning both original reimbursements first sends $60 out and $45 back."""
     yield from initial(three)
-    yield from zero(9)
-    yield expect(group).suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30)))
+    yield zero(9)
+    yield expect(group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30))))
     for person in (jo, leo):
-        yield from send(maya, person, 30, f"return-{person.name}", 9)
-    yield expect(group).everyone_is_settled()
-    yield from recreate(10)
-    yield expect(group).suggests(transfer(leo, maya, dollars(45)))
-    yield from send(leo, maya, 45, "leo-final", 10)
-    yield from old_transfers()
-    yield expect(group).everyone_is_settled()
+        yield send(maya, person, 30, f"return-{person.name}", 9)
+    yield expect(group.everyone_is_settled())
+    yield recreate(10).focus_on(jo)
+    yield expect(group.suggests(transfer(leo, maya, dollars(45))))
+    yield send(leo, maya, 45, "leo-final", 10)
+    yield old_transfers
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="dinner.one_off_reenter_then_settle", start=home)
 def case_replace_first() -> Steps:
     """Entering the replacement before clearing the original still moves $105."""
     yield from initial(three)
-    yield from recreate(9)
-    yield expect(group).suggests(transfer(leo, maya, dollars(45)))
-    yield from send(leo, maya, 45, "leo-final", 9)
-    yield expect(group).everyone_is_settled()
-    yield from zero(10)
-    yield expect(group).suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30)))
+    yield recreate(9)
+    yield expect(group.suggests(transfer(leo, maya, dollars(45))))
+    yield send(leo, maya, 45, "leo-final", 9)
+    yield expect(group.everyone_is_settled())
+    yield zero(10)
+    yield expect(group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30))))
     for person in (jo, leo):
-        yield from send(maya, person, 30, f"return-{person.name}", 10)
-    yield from old_transfers()
-    yield expect(group).everyone_is_settled()
+        yield send(maya, person, 30, f"return-{person.name}", 10)
+    yield old_transfers
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="dinner.isolated_named_terms_correct_in_place", start=home)
@@ -112,7 +116,9 @@ def case_named_control() -> Steps:
     yield only.starts_on(friday, weights=three).recorded_by(maya, at=instant("2026-12-11 17:00Z"))
     yield from initial(terms)
     yield only.correct_to(weights=two).recorded_by(jo, at=instant("2026-12-13 09:00Z"))
-    yield expect(original).has_contributions({maya: dollars(90)})
-    yield expect(original).has_shares({maya: dollars(45), leo: dollars(45)})
-    yield from old_transfers()
-    yield expect(group).suggests(*due)
+    yield expect(
+        original.has_contributions({maya: dollars(90)}),
+        original.has_shares({maya: dollars(45), leo: dollars(45)}),
+    )
+    yield old_transfers
+    yield expect(group.suggests(*due))

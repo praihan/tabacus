@@ -39,13 +39,17 @@ mic_payment = jo.pays(maya, dollars(60), on=saturday, id="mic-payment").recorded
 def lamp_reimbursed() -> Steps:
     yield home(lamp)
     yield studio(mic)
-    yield home(expect(group).suggests(transfer(jo, maya, dollars(60))))
-    yield studio(expect(group).suggests(transfer(jo, maya, dollars(60))))
+    yield home(expect(group.suggests(transfer(jo, maya, dollars(60)))))
+    yield studio(expect(group.suggests(transfer(jo, maya, dollars(60)))))
     yield home(lamp_payment)
-    yield home(expect(payment("lamp-payment")).was_recorded_by(jo))
-    yield home(expect(payment("lamp-payment")).was_paid_on(friday))
-    yield home(expect(group).everyone_is_settled())
-    yield studio(expect(group).suggests(transfer(jo, maya, dollars(60))))
+    yield home(
+        expect(
+            payment("lamp-payment").was_recorded_by(jo),
+            payment("lamp-payment").was_paid_on(friday),
+            group.everyone_is_settled(),
+        )
+    )
+    yield studio(expect(group.suggests(transfer(jo, maya, dollars(60)))))
 
 
 @scenario(id="two_accounts.return_undoes_second_payment", start=accounts)
@@ -56,38 +60,62 @@ def case_friday_deposit_counted_twice() -> Steps:
         maya, at=instant("2026-12-11 12:05Z")
     )
     yield studio(deposit)
-    yield studio(expect(payment("deposit")).was_recorded_by(maya))
-    yield studio(expect(payment("deposit")).was_paid_on(friday))
-    yield studio(expect(group).everyone_is_settled())
-    yield home(expect(group).everyone_is_settled())
+    yield studio(
+        expect(
+            payment("deposit").was_recorded_by(maya),
+            payment("deposit").was_paid_on(friday),
+            group.everyone_is_settled(),
+        )
+    )
+    yield home(expect(group.everyone_is_settled()))
 
-    yield studio(mic_payment)
-    yield studio(expect(payment("mic-payment")).was_paid_on(saturday))
-    yield studio(expect(group).has_history(mic, deposit, mic_payment))
-    yield studio(expect(group).suggests(transfer(maya, jo, dollars(60))))
-    yield home(expect(group).everyone_is_settled())
+    yield studio(mic_payment.focus_on(maya))
+    yield studio(
+        expect(
+            payment("mic-payment").was_paid_on(saturday),
+            group.has_history(mic, deposit, mic_payment),
+            group.suggests(transfer(maya, jo, dollars(60))),
+        )
+    )
+    yield home(expect(group.everyone_is_settled()))
 
     returned = maya.pays(jo, dollars(60), on=saturday, id="return").recorded_by(
         maya, at=instant("2026-12-12 11:00Z")
     )
     yield studio(returned)
-    yield studio(expect(group).has_history(mic, deposit, mic_payment, returned))
-    yield studio(expect(group).everyone_is_settled())
-    yield home(expect(group).has_history(lamp, lamp_payment))
-    yield home(expect(group).everyone_is_settled())
+    yield studio(
+        expect(
+            group.has_history(mic, deposit, mic_payment, returned),
+            group.everyone_is_settled(),
+        )
+    )
+    yield home(
+        expect(
+            group.has_history(lamp, lamp_payment),
+            group.everyone_is_settled(),
+        )
+    )
 
 
 @scenario(id="two_accounts.confirm_before_recording", start=accounts)
 def case_check_first_deposit() -> Steps:
     """Counting Friday only in Home lets Saturday settle Studio with no return."""
     yield from lamp_reimbursed()
-    yield studio(mic_payment)
-    yield studio(expect(payment("mic-payment")).was_paid_on(saturday))
-    yield studio(expect(group).has_history(mic, mic_payment))
-    yield studio(expect(group).everyone_is_settled())
-    yield studio(expect(group).suggests())
-    yield home(expect(group).has_history(lamp, lamp_payment))
-    yield home(expect(group).everyone_is_settled())
+    yield studio(mic_payment.focus_on(maya))
+    yield studio(
+        expect(
+            payment("mic-payment").was_paid_on(saturday),
+            group.has_history(mic, mic_payment),
+            group.everyone_is_settled(),
+            group.suggests(),
+        )
+    )
+    yield home(
+        expect(
+            group.has_history(lamp, lamp_payment),
+            group.everyone_is_settled(),
+        )
+    )
 
 
 @scenario(id="two_accounts.same_payment_id_is_local", start=accounts)
@@ -97,11 +125,15 @@ def case_matching_local_ids() -> Steps:
     matching_id = jo.pays(maya, dollars(60), on=friday, id="lamp-payment").recorded_by(
         maya, at=instant("2026-12-11 12:05Z")
     )
-    yield home(expect(group).rejects(matching_id, because="Duplicate payment ID in this circle."))
-    yield home(expect(group).has_history(lamp, lamp_payment))
+    yield home(expect(group.rejects(matching_id, because="Duplicate payment ID in this circle.")))
+    yield home(expect(group.has_history(lamp, lamp_payment)))
     yield studio(matching_id)
-    yield studio(expect(group).has_history(mic, matching_id))
-    yield studio(expect(payment("lamp-payment")).was_recorded_by(maya))
-    yield home(expect(payment("lamp-payment")).was_recorded_by(jo))
-    yield studio(expect(group).everyone_is_settled())
-    yield home(expect(group).everyone_is_settled())
+    yield studio(
+        expect(
+            group.has_history(mic, matching_id),
+            payment("lamp-payment").was_recorded_by(maya),
+        )
+    )
+    yield home(expect(payment("lamp-payment").was_recorded_by(jo)))
+    yield studio(expect(group.everyone_is_settled()))
+    yield home(expect(group.everyone_is_settled()))

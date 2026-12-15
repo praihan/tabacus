@@ -2,8 +2,8 @@
 areas = ["payments", "settlement"]
 kind = "ambiguity"
 expectation_source = "independent"
-example = { story_id = "payments.bank_confirmation_entered_again", event = 4, member_id = 2 }
-control = { story_id = "payments.record_only_when_received", event = 2, member_id = 2 }
+example = "payments.bank_confirmation_entered_again"
+control = "payments.record_only_when_received"
 +++
 
 # Next Saturday’s bank transfer clears Jo’s balance today

@@ -96,6 +96,11 @@ function renderChange(find, stop, focus, expanded, labels) {
   find("change").classList.toggle("routine", !focus && !showPlan);
   find("focus-headline").textContent = headline;
   find("focus-effect").textContent = detail;
+  const commentary = find("commentary");
+  const text = stop.event?.commentary;
+  commentary.hidden = !text;
+  commentary.replaceChildren();
+  if (text) commentary.append(element("strong", "", "Casebook · "), text);
   find("focus-before").replaceChildren(...comparisonCard("Before", before, id, showPlan));
   find("focus-after").replaceChildren(...comparisonCard("Now", state, id, showPlan));
   renderInterpretation(find, focus?.interpretation, stop, id, expanded, labels);

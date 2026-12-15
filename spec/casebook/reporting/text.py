@@ -5,7 +5,7 @@ from typing import assert_never
 
 from tabacus_rules.dates import CalendarDate, Instant
 
-from ..declaration import steps as s
+from ..declaration import expectations as s
 from ..declaration import vocabulary as v
 from ..declaration.amounts import Money
 from ..results import (

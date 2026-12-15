@@ -2,8 +2,8 @@
 areas = ["payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "tickets.scheduled_and_refreshed", event = 5, member_id = 3 }
-control = { story_id = "tickets.keep_scheduled_recipient", event = 5, member_id = 3 }
+example = "tickets.scheduled_and_refreshed"
+control = "tickets.keep_scheduled_recipient"
 +++
 
 # Bo’s scheduled payment and Ana’s new instructions leave Cy forwarding $100

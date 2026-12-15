@@ -3,8 +3,8 @@ priority = "routine"
 areas = ["expenses", "settlement"]
 kind = "coverage"
 expectation_source = "independent"
-example = { story_id = "receipt.itemized", event = 2, member_id = 1 }
-control = { story_id = "receipt.combined", event = 1, member_id = 1 }
+example = "receipt.itemized"
+control = "receipt.combined"
 +++
 
 # Two $4.99 charges leave Maya owing Jo a cent

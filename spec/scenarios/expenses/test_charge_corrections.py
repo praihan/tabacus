@@ -33,12 +33,14 @@ def case_sole_payer_covers_increase() -> Steps:
     yield maya.pays_for(
         lunch.id, dollars(10), on=day("2026-09-12"), split=equal_shares(maya, jo)
     ).recorded_by(maya, at=instant("2026-09-12 12:00Z"))
-    yield expect(jo).owes(dollars(5))
+    yield expect(jo.owes(dollars(5)))
 
     yield lunch.correct_charge(dollars(20)).recorded_by(jo, at=instant("2026-09-13 09:00Z"))
-    yield expect(lunch).has_shares({maya: dollars(10), jo: dollars(10)})
-    yield expect(maya).can_collect(dollars(10))
-    yield expect(jo).owes(dollars(10))
+    yield expect(
+        lunch.has_shares({maya: dollars(10), jo: dollars(10)}),
+        maya.can_collect(dollars(10)),
+        jo.owes(dollars(10)),
+    )
 
 
 @scenario(
@@ -60,30 +62,36 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
     yield original
 
-    yield expect(parking).has_shares({maya: dollars(40), leo: dollars(40)})
+    yield expect(parking.has_shares({maya: dollars(40), leo: dollars(40)}))
 
     incomplete = parking.correct_charge(dollars(90)).recorded_by(
         maya, at=instant("2026-09-13 10:00Z")
     )
-    yield expect(group).rejects(
-        incomplete,
-        because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
+    yield expect(
+        group.rejects(
+            incomplete,
+            because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
+        )
     )
-    yield expect(group).has_history(original)
-    yield expect(parking).has_contributions({jo: dollars(60), maya: dollars(20)})
-    yield expect(parking).has_shares({maya: dollars(40), leo: dollars(40)})
+    yield expect(
+        group.has_history(original),
+        parking.has_contributions({jo: dollars(60), maya: dollars(20)}),
+        parking.has_shares({maya: dollars(40), leo: dollars(40)}),
+    )
 
     correction = parking.correct_charge(
         dollars(90), paid_by={jo: dollars(70), maya: dollars(20)}
     ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
     yield correction
 
-    yield expect(parking).has_contributions({jo: dollars(70), maya: dollars(20)})
-    yield expect(parking).has_shares({maya: dollars(45), leo: dollars(45)})
-    yield expect(jo).can_collect(dollars(70))
-    yield expect(maya).owes(dollars(25))
-    yield expect(leo).owes(dollars(45))
-    yield expect(group).has_history(original, correction)
+    yield expect(
+        parking.has_contributions({jo: dollars(70), maya: dollars(20)}),
+        parking.has_shares({maya: dollars(45), leo: dollars(45)}),
+        jo.can_collect(dollars(70)),
+        maya.owes(dollars(25)),
+        leo.owes(dollars(45)),
+        group.has_history(original, correction),
+    )
 
 
 @scenario(id="expenses.lower_charge_after_settlement", start=circle("Home", members=(maya, jo)))
@@ -97,12 +105,14 @@ def case_receipt_was_sixteen() -> Steps:
         lunch.id, dollars(24), on=saturday, split=equal_shares(maya, jo)
     ).recorded_by(maya, at=noon)
     yield jo.pays(maya, dollars(12), on=saturday, id=lunch_payment.id).recorded_by(jo, at=noon)
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
     yield lunch.correct_charge(dollars(16)).recorded_by(jo, at=instant("2026-11-07 18:00Z"))
-    yield expect(lunch).has_shares({maya: dollars(8), jo: dollars(8)})
-    yield expect(lunch_payment).has_amount(dollars(12))
-    yield expect(group).suggests(transfer(maya, jo, dollars(4)))
+    yield expect(
+        lunch.has_shares({maya: dollars(8), jo: dollars(8)}),
+        lunch_payment.has_amount(dollars(12)),
+        group.suggests(transfer(maya, jo, dollars(4))),
+    )
 
 
 @scenario(
@@ -118,14 +128,18 @@ def case_outsider_in_payer_correction() -> Steps:
     yield original
 
     revised = parking.correct_charge(dollars(50), paid_by={maya: dollars(40), leo: dollars(10)})
-    yield expect(group).rejects(
-        revised.recorded_by(jo, at=instant("2026-11-07 18:00Z")),
-        because="The payer must belong to the circle.",
+    yield expect(
+        group.rejects(
+            revised.recorded_by(jo, at=instant("2026-11-07 18:00Z")),
+            because="The payer must belong to the circle.",
+        )
     )
-    yield expect(group).has_history(original)
-    yield expect(parking).has_contributions({maya: dollars(40)})
-    yield expect(parking).has_shares({jo: dollars(40)})
-    yield expect(group).suggests(transfer(jo, maya, dollars(40)))
+    yield expect(
+        group.has_history(original),
+        parking.has_contributions({maya: dollars(40)}),
+        parking.has_shares({jo: dollars(40)}),
+        group.suggests(transfer(jo, maya, dollars(40))),
+    )
 
 
 @scenario(
@@ -138,8 +152,10 @@ def case_one_quarter_and_three_quarters() -> Steps:
     yield maya.pays_for(
         supplies.id, dollars(20), on=day("2026-11-07"), split={jo: 1, maya: 3}
     ).recorded_by(maya, at=instant("2026-11-07 12:00Z"))
-    yield expect(supplies).has_shares({jo: dollars(5), maya: dollars(15)})
+    yield expect(supplies.has_shares({jo: dollars(5), maya: dollars(15)}))
 
     yield supplies.correct_charge(dollars(24)).recorded_by(maya, at=instant("2026-11-07 18:00Z"))
-    yield expect(supplies).has_shares({jo: dollars(6), maya: dollars(18)})
-    yield expect(jo).owes(dollars(6))
+    yield expect(
+        supplies.has_shares({jo: dollars(6), maya: dollars(18)}),
+        jo.owes(dollars(6)),
+    )

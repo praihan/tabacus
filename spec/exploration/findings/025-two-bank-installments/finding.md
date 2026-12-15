@@ -2,8 +2,8 @@
 areas = ["payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "books.ana_bank_first_changes_cys_recipient_twice", event = 2, member_id = 3 }
-control = { story_id = "books.bo_bank_first_preserves_cys_recipient", event = 2, member_id = 3 }
+example = "books.ana_bank_first_changes_cys_recipient_twice"
+control = "books.bo_bank_first_preserves_cys_recipient"
 +++
 
 # Cy’s $10 changes destination between two bank confirmations

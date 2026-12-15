@@ -2,8 +2,8 @@
 areas = ["settlement", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "picnic.busiest_diner_sends_three", event = 7, member_id = 7 }
-control = { story_id = "picnic.two_each_means_gia_receives_three", event = 7, member_id = 7 }
+example = "picnic.busiest_diner_sends_three"
+control = "picnic.two_each_means_gia_receives_three"
 +++
 
 # If each diner sends twice, Gia must reconcile three payments

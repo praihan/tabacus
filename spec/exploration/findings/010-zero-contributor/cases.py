@@ -13,6 +13,7 @@ from casebook import (
     member,
     payment,
     scenario,
+    step,
     transfer,
 )
 from casebook.declaration.vocabulary import ExpensePayers, RecordedAction
@@ -31,40 +32,47 @@ def buy_shelf(payers: ExpensePayers) -> Steps:
         dollars(40), on=friday, paid_by=payers, split=equal_shares(maya, jo)
     ).recorded_by(jo, at=instant("2026-12-11 12:00Z"))
     yield jo.pays(maya, dollars(20), on=friday, id="friday-payment").recorded_by(jo, at=settled_at)
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
 
+@step
 def after_delivery(correction: RecordedAction) -> Steps:
     yield correction
-    yield expect(shelf).has_shares({maya: dollars(24), jo: dollars(24)})
-    yield expect(payment("friday-payment")).has_amount(dollars(20))
-    yield expect(group).suggests(transfer(jo, maya, dollars(4)))
+    yield expect(
+        shelf.has_shares({maya: dollars(24), jo: dollars(24)}),
+        payment("friday-payment").has_amount(dollars(20)),
+        group.suggests(transfer(jo, maya, dollars(4))),
+    )
 
 
 @scenario(id="shelf.zero_row_blocks_total_only", start=home)
 def case_zero_row() -> Steps:
     """Listing Jo at $0 blocks the $48 correction until the payer amount is updated."""
     yield from buy_shelf({maya: dollars(40), jo: dollars(0)})
-    yield expect(group).rejects(
-        revised, because="Payer amounts total 4000 cents. The expense charge is 4800 cents."
+    yield expect(
+        group.rejects(
+            revised, because="Payer amounts total 4000 cents. The expense charge is 4800 cents."
+        )
+    ).focus_on(jo, note="Jo’s zero-dollar entry leaves two listed payers on the receipt.")
+    yield expect(
+        shelf.has_contributions({maya: dollars(40), jo: dollars(0)}),
+        group.has_edit_count(2),
+        group.everyone_is_settled(),
     )
-    yield expect(shelf).has_contributions({maya: dollars(40), jo: dollars(0)})
-    yield expect(group).has_edit_count(2)
-    yield expect(group).everyone_is_settled()
-    yield from after_delivery(
+    yield after_delivery(
         shelf.correct_charge(dollars(48), paid_by={maya: dollars(48), jo: dollars(0)}).recorded_by(
             jo, at=corrected_at
         )
     )
-    yield expect(shelf).has_contributions({maya: dollars(48), jo: dollars(0)})
+    yield expect(shelf.has_contributions({maya: dollars(48), jo: dollars(0)}))
 
 
 @scenario(id="shelf.single_contribution_auto_updates", start=home)
 def case_omit_zero() -> Steps:
     """Leaving out the zero row lets the same total-only correction succeed."""
     yield from buy_shelf({maya: dollars(40)})
-    yield from after_delivery(revised)
-    yield expect(shelf).has_contributions({maya: dollars(48)})
+    yield after_delivery(revised).focus_on(jo)
+    yield expect(shelf.has_contributions({maya: dollars(48)}))
 
 
 @scenario(id="shelf.remove_zero_before_next_edit", start=home)
@@ -74,9 +82,9 @@ def case_remove_zero() -> Steps:
     yield shelf.correct_charge(dollars(40), paid_by=maya).recorded_by(
         jo, at=instant("2026-12-12 09:59Z")
     )
-    yield expect(group).everyone_is_settled()
-    yield from after_delivery(revised)
-    yield expect(shelf).has_contributions({maya: dollars(48)})
+    yield expect(group.everyone_is_settled())
+    yield after_delivery(revised)
+    yield expect(shelf.has_contributions({maya: dollars(48)}))
 
 
 @scenario(id="shelf.all_zero_needs_a_payer", start=home)
@@ -88,9 +96,11 @@ def case_no_positive_payer() -> Steps:
         paid_by={maya: dollars(0), jo: dollars(0)},
         split=equal_shares(maya, jo),
     ).recorded_by(jo, at=instant("2026-12-11 12:00Z"))
-    yield expect(group).rejects(
-        revised, because="Payer amounts total 0 cents. The expense charge is 4800 cents."
+    yield expect(
+        group.rejects(
+            revised, because="Payer amounts total 0 cents. The expense charge is 4800 cents."
+        )
     )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
     yield shelf.correct_charge(dollars(48), paid_by=maya).recorded_by(jo, at=corrected_at)
-    yield expect(group).suggests(transfer(jo, maya, dollars(24)))
+    yield expect(group.suggests(transfer(jo, maya, dollars(24))))

@@ -12,6 +12,7 @@ from casebook import (
     member,
     payment,
     scenario,
+    step,
     transfer,
 )
 from casebook.declaration.vocabulary import Member, Transfer
@@ -34,6 +35,7 @@ live = (
 )
 
 
+@step
 def order() -> Steps:
     cake = expense("bakery")
     yield cake.charge(
@@ -42,69 +44,75 @@ def order() -> Steps:
         paid_by={dev: dollars(30), eli: dollars(30)},
         split={ana: 4, bo: 1, cy: 1},
     ).recorded_by(dev, at=instant("2026-12-12 10:00Z"))
-    yield expect(cake).has_shares({ana: dollars(40), bo: dollars(10), cy: dollars(10)})
-    yield expect(group).suggests(*initial)
+    yield expect(
+        cake.has_shares({ana: dollars(40), bo: dollars(10), cy: dollars(10)}),
+        group.suggests(*initial),
+    )
 
 
+@step
 def bank() -> Steps:
     yield ana.pays(eli, dollars(20), on=saturday, id="cake-installment").recorded_by(
         ana, at=instant("2026-12-12 11:00Z")
     )
-    yield expect(ana).owes(dollars(20))
-    yield expect(group).suggests(*live)
+    yield expect(
+        ana.owes(dollars(20)),
+        group.suggests(*live),
+    )
 
 
+@step
 def pastry(who: Member, ref: str, minute: int) -> Steps:
     yield who.pays(dev, dollars(10), on=saturday, id=ref).recorded_by(
         who, at=instant(f"2026-12-12 12:{minute:02}Z")
     )
-    yield expect(payment(ref)).has_amount(dollars(10))
+    yield expect(payment(ref).has_amount(dollars(10)))
 
 
 def settle(plan: tuple[Transfer, ...]) -> Steps:
     for i, leg in enumerate(plan):
-        yield expect(group).suggests(*plan[i:])
+        yield expect(group.suggests(*plan[i:]))
         yield leg.sender.pays(leg.recipient, leg.amount, on=saturday, id=f"rest-{i}").recorded_by(
             leg.sender, at=instant(f"2026-12-12 13:0{i}Z")
         )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="bakery.bo_keeps_dev", start=bakery)
 def case_bo_pays_dev() -> Steps:
     """Bo can keep his written instruction and the group settles with three further payments."""
-    yield from order()
-    yield from bank()
-    yield from pastry(bo, "bo-pastry", 0)
+    yield order()
+    yield bank()
+    yield pastry(bo, "bo-pastry", 0).focus_on(ana)
     yield from settle((transfer(ana, dev, dollars(20)), transfer(cy, eli, dollars(10))))
 
 
 @scenario(id="bakery.cy_keeps_dev", start=bakery)
 def case_cy_pays_dev() -> Steps:
     """Cy can keep his written instruction instead, with Bo paying Eli."""
-    yield from order()
-    yield from bank()
-    yield from pastry(cy, "cy-pastry", 0)
+    yield order()
+    yield bank()
+    yield pastry(cy, "cy-pastry", 0)
     yield from settle((transfer(ana, dev, dollars(20)), transfer(bo, eli, dollars(10))))
 
 
 @scenario(id="bakery.both_keep_dev", start=bakery)
 def case_both_pay_dev() -> Steps:
     """When both pastry buyers pay Dev, Ana's final $20 requires two transfers."""
-    yield from order()
-    yield from bank()
-    yield from pastry(bo, "bo-pastry", 0)
-    yield from pastry(cy, "cy-pastry", 1)
-    yield expect(ana).owes(dollars(20))
+    yield order()
+    yield bank()
+    yield pastry(bo, "bo-pastry", 0)
+    yield pastry(cy, "cy-pastry", 1).focus_on(ana)
+    yield expect(ana.owes(dollars(20)))
     yield from settle((transfer(ana, dev, dollars(10)), transfer(ana, eli, dollars(10))))
 
 
 @scenario(id="bakery.no_installment", start=bakery)
 def case_without_installment() -> Steps:
     """If no installment was sent, all the original suggestions can be followed in full."""
-    yield from order()
-    yield from pastry(bo, "bo-pastry", 0)
-    yield from pastry(cy, "cy-pastry", 1)
+    yield order()
+    yield pastry(bo, "bo-pastry", 0)
+    yield pastry(cy, "cy-pastry", 1)
     yield from settle((transfer(ana, dev, dollars(10)), transfer(ana, eli, dollars(30))))
 
 
@@ -120,19 +128,21 @@ def two_of_three_pay() -> Steps:
         paid_by={dev: dollars(40), eli: dollars(40)},
         split={ana: 5, bo: 1, cy: 1, dia: 1},
     ).recorded_by(dev, at=instant("2026-12-12 10:00Z"))
-    yield expect(group).suggests(
-        transfer(ana, dev, dollars(10)),
-        transfer(ana, eli, dollars(40)),
-        transfer(bo, dev, dollars(10)),
-        transfer(cy, dev, dollars(10)),
-        transfer(dia, dev, dollars(10)),
+    yield expect(
+        group.suggests(
+            transfer(ana, dev, dollars(10)),
+            transfer(ana, eli, dollars(40)),
+            transfer(bo, dev, dollars(10)),
+            transfer(cy, dev, dollars(10)),
+            transfer(dia, dev, dollars(10)),
+        )
     )
     yield ana.pays(eli, dollars(30), on=saturday, id="cake-installment").recorded_by(
         ana, at=instant("2026-12-12 11:00Z")
     )
-    yield from pastry(bo, "bo-pastry", 0)
-    yield from pastry(cy, "cy-pastry", 1)
-    yield expect(group).suggests(transfer(ana, dev, dollars(20)), transfer(dia, eli, dollars(10)))
+    yield pastry(bo, "bo-pastry", 0)
+    yield pastry(cy, "cy-pastry", 1)
+    yield expect(group.suggests(transfer(ana, dev, dollars(20)), transfer(dia, eli, dollars(10))))
 
 
 @scenario(id="bakery.dia_refreshes", start=larger_order)
@@ -146,5 +156,5 @@ def case_dia_refreshes() -> Steps:
 def case_dia_uses_note() -> Steps:
     """Any two written pastry payments can be kept. Keeping all three costs Ana one extra."""
     yield from two_of_three_pay()
-    yield from pastry(dia, "dia-pastry", 2)
+    yield pastry(dia, "dia-pastry", 2)
     yield from settle((transfer(ana, dev, dollars(10)), transfer(ana, eli, dollars(10))))

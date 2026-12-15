@@ -2,8 +2,8 @@
 areas = ["payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "produce.ana_sends_twenty", event = 3, member_id = 1 }
-control = { story_id = "produce.ana_uses_refreshed_ten", event = 3, member_id = 1 }
+example = "produce.ana_sends_twenty"
+control = "produce.ana_uses_refreshed_ten"
 +++
 
 # Paying Cy $20 costs one more transfer than paying $10 or $30

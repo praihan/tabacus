@@ -23,9 +23,11 @@ advance = sol.pays(uma, dollars(4), on=day("2026-05-01"), id="seeds")
 @scenario(id="groups.new_circle", start=garden)
 def case_new_circle() -> Steps:
     """A new Circle starts with its founding members settled and an empty history"""
-    yield expect(group).has_balances({sol: cents(0), uma: cents(0)})
-    yield expect(group).has_history()
-    yield expect(group).suggests()
+    yield expect(
+        group.has_balances({sol: cents(0), uma: cents(0)}),
+        group.has_history(),
+        group.suggests(),
+    )
 
 
 @scenario(
@@ -43,19 +45,31 @@ def case_payment_stays_in_its_circle() -> Steps:
         )
     )
 
-    yield garden(expect(sol).can_collect(dollars(4)))
-    yield garden(expect(uma).owes(dollars(4)))
-    yield kitchen(expect(group).everyone_is_settled())
-    yield kitchen(expect(group).has_history())
+    yield garden(
+        expect(
+            sol.can_collect(dollars(4)),
+            uma.owes(dollars(4)),
+        )
+    )
+    yield kitchen(
+        expect(
+            group.everyone_is_settled(),
+            group.has_history(),
+        )
+    )
 
 
 @scenario(id="groups.outsider_cannot_record", start=garden)
 def case_outsider_cannot_record() -> Steps:
     """Only a member of Garden can record its payment"""
-    yield expect(group).rejects(
-        advance.recorded_by(guest, at=instant("2026-05-01 13:00Z")),
-        because="The editor must belong to the circle.",
+    yield expect(
+        group.rejects(
+            advance.recorded_by(guest, at=instant("2026-05-01 13:00Z")),
+            because="The editor must belong to the circle.",
+        )
     )
 
-    yield expect(group).has_history()
-    yield expect(group).everyone_is_settled()
+    yield expect(
+        group.has_history(),
+        group.everyone_is_settled(),
+    )

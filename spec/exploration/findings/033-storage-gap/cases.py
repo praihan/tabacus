@@ -14,6 +14,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
+    step,
     transfer,
 )
 
@@ -28,13 +29,14 @@ last_shared, first_solo, end_month = (day(f"2026-11-{d}") for d in (14, 15, 30))
 december = day("2026-12-02")
 
 
-def checked_bills() -> Steps:
-    yield expect(rent).uses_definition(shared)
-    yield expect(rent).has_shares({maya: dollars(60), jo: dollars(60)})
-    yield expect(payment("last-half")).has_amount(dollars(60))
-    yield expect(payment("last-half")).was_paid_on(last_shared)
-    yield expect(shelves).uses_definition(solo)
-    yield expect(shelves).has_shares({jo: dollars(60)})
+checked_bills = expect(
+    rent.uses_definition(shared),
+    rent.has_shares({maya: dollars(60), jo: dollars(60)}),
+    payment("last-half").has_amount(dollars(60)),
+    payment("last-half").was_paid_on(last_shared),
+    shelves.uses_definition(solo),
+    shelves.has_shares({jo: dollars(60)}),
+)
 
 
 def reviewed_storage() -> Steps:
@@ -47,72 +49,82 @@ def reviewed_storage() -> Steps:
     yield maya.pays(jo, dollars(60), on=last_shared, id="last-half").recorded_by(
         maya, at=instant("2026-11-14 16:00Z")
     )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
     yield solo.starts_on(end_month, weights={jo: 1}).recorded_by(
         jo, at=instant("2026-11-30 10:00Z")
     )
     yield jo.pays_for(shelves.id, dollars(60), on=end_month, split=storage).recorded_by(
         jo, at=instant("2026-11-30 11:00Z")
     )
-    yield from checked_bills()
-    yield expect(group).everyone_is_settled()
+    yield checked_bills
+    yield expect(group.everyone_is_settled())
 
 
+@step
 def cover_gap(time: str) -> Steps:
     yield move.starts_on(first_solo, weights={jo: 1}).recorded_by(jo, at=instant(time))
-    yield from checked_bills()
+    yield checked_bills
 
 
+@step
 def late_invoice(*, before_move: bool = False) -> Steps:
     bill_date = last_shared if before_move else first_solo
     yield jo.pays_for(unit.id, dollars(240), on=bill_date, split=storage).recorded_by(
         jo, at=instant("2026-12-02 10:00Z")
     )
-    yield expect(unit).has_contributions({jo: dollars(240)})
+    yield expect(unit.has_contributions({jo: dollars(240)}))
 
 
 @scenario(id="storage.check_start_before_invoice", start=home)
 def case_cover_gap_before_invoice() -> Steps:
     """Filling the gap changes neither checked receipt and keeps Maya settled on December 2."""
     yield from reviewed_storage()
-    yield from cover_gap("2026-12-02 09:00Z")
-    yield expect(group).everyone_is_settled()
-    yield from late_invoice()
-    yield expect(unit).uses_definition(move)
-    yield expect(unit).has_shares({jo: dollars(240)})
-    yield expect(group).everyone_is_settled()
+    yield cover_gap("2026-12-02 09:00Z")
+    yield expect(group.everyone_is_settled())
+    yield late_invoice().focus_on(maya)
+    yield expect(
+        unit.uses_definition(move),
+        unit.has_shares({jo: dollars(240)}),
+        group.everyone_is_settled(),
+    )
 
 
 @scenario(id="storage.check_start_after_payment", start=home)
 def case_maya_pays_before_checking() -> Steps:
     """Maya sends $120 and Jo sends it back when the solo period starts at the shelves."""
     yield from reviewed_storage()
-    yield from late_invoice()
-    yield expect(unit).uses_definition(shared)
-    yield expect(unit).has_shares({maya: dollars(120), jo: dollars(120)})
-    yield expect(group).suggests(transfer(maya, jo, dollars(120)))
+    yield late_invoice()
+    yield expect(
+        unit.uses_definition(shared),
+        unit.has_shares({maya: dollars(120), jo: dollars(120)}),
+        group.suggests(transfer(maya, jo, dollars(120))),
+    )
     yield maya.pays(jo, dollars(120), on=december, id="unit-half").recorded_by(
         maya, at=instant("2026-12-02 11:00Z")
     )
-    yield expect(group).everyone_is_settled()
-    yield from cover_gap("2026-12-02 12:00Z")
-    yield expect(unit).uses_definition(move)
-    yield expect(unit).has_shares({jo: dollars(240)})
-    yield expect(payment("unit-half")).has_amount(dollars(120))
-    yield expect(group).suggests(transfer(jo, maya, dollars(120)))
+    yield expect(group.everyone_is_settled())
+    yield cover_gap("2026-12-02 12:00Z").focus_on(maya)
+    yield expect(
+        unit.uses_definition(move),
+        unit.has_shares({jo: dollars(240)}),
+        payment("unit-half").has_amount(dollars(120)),
+        group.suggests(transfer(jo, maya, dollars(120))),
+    )
     yield jo.pays(maya, dollars(120), on=december, id="return-half").recorded_by(
         jo, at=instant("2026-12-02 13:00Z")
     )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="storage.invoice_on_last_shared_day", start=home)
 def case_invoice_one_day_earlier() -> Steps:
     """Maya really does owe $120 if the late receipt is dated November 14."""
     yield from reviewed_storage()
-    yield from cover_gap("2026-12-02 09:00Z")
-    yield expect(group).everyone_is_settled()
-    yield from late_invoice(before_move=True)
-    yield expect(unit).uses_definition(shared)
-    yield expect(unit).has_shares({maya: dollars(120), jo: dollars(120)})
-    yield expect(group).suggests(transfer(maya, jo, dollars(120)))
+    yield cover_gap("2026-12-02 09:00Z")
+    yield expect(group.everyone_is_settled())
+    yield late_invoice(before_move=True)
+    yield expect(
+        unit.uses_definition(shared),
+        unit.has_shares({maya: dollars(120), jo: dollars(120)}),
+        group.suggests(transfer(maya, jo, dollars(120))),
+    )

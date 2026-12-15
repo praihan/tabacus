@@ -30,8 +30,10 @@ def case_jo_paid_her_share() -> Steps:
         split=equal_shares(maya, jo, leo),
     ).recorded_by(leo, at=instant("2026-11-07 12:00Z"))
 
-    yield expect(dinner).has_shares({maya: dollars(30), jo: dollars(30), leo: dollars(30)})
-    yield expect(jo).is_settled()
-    yield expect(maya).can_collect(dollars(30))
-    yield expect(leo).owes(dollars(30))
-    yield expect(group).suggests(transfer(leo, maya, dollars(30)))
+    yield expect(
+        dinner.has_shares({maya: dollars(30), jo: dollars(30), leo: dollars(30)}),
+        jo.is_settled(),
+        maya.can_collect(dollars(30)),
+        leo.owes(dollars(30)),
+        group.suggests(transfer(leo, maya, dollars(30))),
+    )

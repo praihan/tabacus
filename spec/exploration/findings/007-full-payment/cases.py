@@ -11,6 +11,7 @@ from casebook import (
     instant,
     member,
     scenario,
+    step,
     transfer,
 )
 
@@ -20,6 +21,7 @@ club = circle("Concert tickets", members=(ana, bo, cy, dev, eli))
 saturday = day("2026-12-12")
 
 
+@step
 def tickets() -> Steps:
     yield (
         expense("tickets")
@@ -31,55 +33,67 @@ def tickets() -> Steps:
         )
         .recorded_by(cy, at=instant("2026-12-12 12:00Z"))
     )
-    yield expect(group).suggests(
-        transfer(ana, cy, dollars(10)),
-        transfer(ana, dev, dollars(50)),
-        transfer(bo, cy, dollars(10)),
-        transfer(bo, eli, dollars(30)),
+    yield expect(
+        group.suggests(
+            transfer(ana, cy, dollars(10)),
+            transfer(ana, dev, dollars(50)),
+            transfer(bo, cy, dollars(10)),
+            transfer(bo, eli, dollars(30)),
+        )
     )
 
 
 @scenario(id="tickets.full_payment_settles_neither_member", start=club)
 def case_full_middle_payment() -> Steps:
     """Ana pays Cy the suggested $10. Both keep their other instructions."""
-    yield from tickets()
-    yield ana.pays(cy, dollars(10), on=saturday, id="ana-cy").recorded_by(
-        ana, at=instant("2026-12-12 18:00Z")
+    yield tickets()
+    yield (
+        ana.pays(cy, dollars(10), on=saturday, id="ana-cy")
+        .recorded_by(ana, at=instant("2026-12-12 18:00Z"))
+        .focus_on(ana)
     )
-    yield expect(ana).owes(dollars(50))
-    yield expect(cy).can_collect(dollars(10))
-    yield expect(group).suggests(
-        transfer(ana, dev, dollars(50)),
-        transfer(bo, cy, dollars(10)),
-        transfer(bo, eli, dollars(30)),
+    yield expect(
+        ana.owes(dollars(50)),
+        cy.can_collect(dollars(10)),
+        group.suggests(
+            transfer(ana, dev, dollars(50)),
+            transfer(bo, cy, dollars(10)),
+            transfer(bo, eli, dollars(30)),
+        ),
     )
 
 
 @scenario(id="tickets.pay_dev_in_full", start=club)
 def case_pay_dev_in_full() -> Steps:
     """Paying Dev the full $50 leaves Bo's two instructions intact."""
-    yield from tickets()
-    yield ana.pays(dev, dollars(50), on=saturday, id="ana-dev").recorded_by(
-        ana, at=instant("2026-12-12 18:00Z")
+    yield tickets()
+    yield (
+        ana.pays(dev, dollars(50), on=saturday, id="ana-dev")
+        .recorded_by(ana, at=instant("2026-12-12 18:00Z"))
+        .focus_on(ana)
     )
-    yield expect(dev).is_settled()
-    yield expect(group).suggests(
-        transfer(ana, cy, dollars(10)),
-        transfer(bo, cy, dollars(10)),
-        transfer(bo, eli, dollars(30)),
+    yield expect(
+        dev.is_settled(),
+        group.suggests(
+            transfer(ana, cy, dollars(10)),
+            transfer(bo, cy, dollars(10)),
+            transfer(bo, eli, dollars(30)),
+        ),
     )
 
 
 @scenario(id="tickets.pay_dev_half", start=club)
 def case_pay_dev_half() -> Steps:
     """Paying Dev $25 changes Bo's instructions to $15 for Cy and $25 for Dev."""
-    yield from tickets()
+    yield tickets()
     yield ana.pays(dev, dollars(25), on=saturday, id="ana-dev").recorded_by(
         ana, at=instant("2026-12-12 18:00Z")
     )
-    yield expect(group).suggests(
-        transfer(ana, cy, dollars(5)),
-        transfer(ana, eli, dollars(30)),
-        transfer(bo, cy, dollars(15)),
-        transfer(bo, dev, dollars(25)),
+    yield expect(
+        group.suggests(
+            transfer(ana, cy, dollars(5)),
+            transfer(ana, eli, dollars(30)),
+            transfer(bo, cy, dollars(15)),
+            transfer(bo, dev, dollars(25)),
+        )
     )

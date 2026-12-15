@@ -2,8 +2,8 @@
 areas = ["expenses", "groups", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "delivery.stale_payer_edit_after_amount", event = 4, member_id = 3 }
-control = { story_id = "delivery.payer_edit_uses_current_total", event = 4, member_id = 3 }
+example = "delivery.stale_payer_edit_after_amount"
+control = "delivery.payer_edit_uses_current_total"
 +++
 
 # A payer correction can leave everyone settled with Cy still $20 short

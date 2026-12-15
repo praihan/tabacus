@@ -2,8 +2,8 @@
 areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "cleaning.pay_between_edits", event = 5, member_id = 2 }
-control = { story_id = "cleaning.wait_for_both_edits", event = 4, member_id = 2 }
+example = "cleaning.pay_between_edits"
+control = "cleaning.wait_for_both_edits"
 +++
 
 # Fixing two swapped payers can send $60 out and straight back

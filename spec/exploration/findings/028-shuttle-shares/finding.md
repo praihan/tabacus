@@ -2,8 +2,8 @@
 areas = ["splits", "expenses", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "shuttle.five_riders_after_transfers", event = 7, member_id = 3 }
-control = { story_id = "shuttle.two_pledges_after_transfers", event = 7, member_id = 3 }
+example = "shuttle.five_riders_after_transfers"
+control = "shuttle.two_pledges_after_transfers"
 +++
 
 # Two identical shuttle edits can leave Leo collecting $12 or already settled

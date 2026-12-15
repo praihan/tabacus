@@ -23,18 +23,22 @@ What should Tabacus show?
 def case_partial_payment() -> Steps:
     """Paying $250 toward $400 of rent leaves $150 due."""
 
-    yield expect(jo).owes(dollars(400))
+    yield expect(jo.owes(dollars(400)))
 
-    yield jo.pays(
-        maya, dollars(250), on=day("2026-09-29"), id="part-rent"
-    ).recorded_by(jo, at=instant("2026-09-29 17:00Z"))
+    yield jo.pays(maya, dollars(250), on=day("2026-09-29"), id="part-rent").recorded_by(
+        jo, at=instant("2026-09-29 17:00Z")
+    )
 
-    yield expect(jo).owes(dollars(150))
-    yield expect(maya).can_collect(dollars(150))
-    yield expect(group).suggests(transfer(jo, maya, dollars(150)))
+    yield expect(
+        jo.owes(dollars(150)),
+        maya.can_collect(dollars(150)),
+        group.suggests(transfer(jo, maya, dollars(150))),
+    )
 ```
 
-The story establishes three consequences of the payment.
+Read the story from top to bottom. The first check establishes the debt.
+Jo's payment changes the ledger. The final `expect(...)` checks three
+consequences of that payment.
 
 - Jo still owes $150.
 - Maya can collect $150.
@@ -42,6 +46,11 @@ The story establishes three consequences of the payment.
 
 The [complete scenario](payments/test_amounts.py) includes the imports
 and starting fixture.
+
+When later payments would hide the moment that matters, you can
+[choose where the replay opens](#choose-what-the-reader-sees).
+The [rent corrections](splits/test_corrections.py) show how different
+starting histories lead to the same review point.
 
 To see the story interactively, ask Codex to replay it.
 
@@ -103,7 +112,9 @@ A useful pair of scenarios might compare Bo paying $9 and $10 toward the
 same $20 lunch bill. At $10, the settlement suggestions change because
 two equally short plans become possible.
 
-See the [settlement scenarios](settlement/test_plans.py).
+In the [settlement scenarios](settlement/test_plans.py), both stories
+use `pay_toward_lunch()` to check that Ana still owes $10. Each story
+checks its own suggested recipients.
 
 ### Give it a stable identity
 
@@ -135,7 +146,7 @@ Begin with an expectation that tells the reader what matters about that
 history.
 
 ```python
-yield expect(jo).owes(dollars(400))
+yield expect(jo.owes(dollars(400)))
 ```
 
 The reader should be able to follow the story without opening the fixture.
@@ -150,6 +161,77 @@ mistake.
 Depending on the story, that might mean checking both members' balances,
 the exact settlement suggestions, the applied expense shares or the reason
 an action was rejected.
+
+### Reuse an action and its checks
+
+In the [grocery stories](../exploration/findings/006-grocery-advance/cases.py),
+Maya paid $60 and Jo paid $30 toward a $90 bill. Leo sent Maya $40,
+which was $10 more than his share. Jo later corrects her contribution.
+
+Every correction should update the contributions and preserve Leo's payment.
+Use `@step` to keep those checks with the edit.
+
+```python
+from casebook import step
+
+
+@step
+def correct_bill(jo_paid: int) -> Steps:
+    contributions = {maya: dollars(60), jo: dollars(jo_paid)}
+    yield groceries.correct_charge(dollars(60 + jo_paid), paid_by=contributions).recorded_by(
+        jo, at=instant("2026-12-13 10:00Z")
+    )
+    yield expect(
+        groceries.has_contributions(contributions),
+        advance.has_amount(dollars(40)),
+    )
+```
+
+Leo's balance depends on whether Maya already sent him $10 back.
+Check that consequence in each scenario.
+
+### Choose what the reader sees
+
+Use `.focus_on()` to choose the action and member a replay opens on.
+Use `.with_note()` to explain another action. Here are two ways to
+tell the grocery story with the same correction.
+
+```python
+# Maya keeps the advance.
+yield from grocery_advance()
+yield correct_bill(jo_paid=60).focus_on(leo, note="Leo's $40 now covers his entire share.")
+yield expect(leo.is_settled())
+```
+
+```python
+# Maya returns the advance before the correction.
+yield from grocery_advance()
+yield return_advance().with_note("Maya sends the extra $10 back on Saturday.")
+yield expect(group.everyone_is_settled())
+yield correct_bill(jo_paid=60).focus_on(leo, note="On Sunday, Leo owes $10 again.")
+yield expect(
+    leo.owes(dollars(10)),
+    group.suggests(transfer(maya, jo, dollars(10)), transfer(leo, jo, dollars(10))),
+)
+```
+
+Choose the perspective in the scenario. Other stories can reuse
+`correct_bill()` with a different focus or leave it unmarked.
+
+### Choose the simplest form
+
+| What you need | What to write |
+| --- | --- |
+| Shared starting history | A fixture |
+| One action | `yield action` |
+| Checks at the same point in the story | `yield expect(...)` |
+| The same checks in several places | `settled = expect(group.everyone_is_settled())`, then `yield settled` |
+| One reusable attempt with checks | `@step`, then `yield correct_bill(...)` |
+| Several actions in order | A generator, then `yield from grocery_advance()` |
+| A story with its own ID and starting point | `@scenario` |
+
+Keep straightforward actions inline. Extract a [step](../casebook/README.md#steps)
+when its name helps readers follow the story or several stories share its checks.
 
 ### Keep it reproducible
 

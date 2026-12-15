@@ -2,8 +2,8 @@
 areas = ["expenses", "payments"]
 kind = "ambiguity"
 expectation_source = "independent"
-example = { story_id = "shelf.zero_row_blocks_total_only", event = 3, member_id = 2 }
-control = { story_id = "shelf.single_contribution_auto_updates", event = 3, member_id = 2 }
+example = "shelf.zero_row_blocks_total_only"
+control = "shelf.single_contribution_auto_updates"
 +++
 
 # Listing Jo at $0 blocks a correction from $40 to $48

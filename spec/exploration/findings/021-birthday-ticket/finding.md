@@ -2,8 +2,8 @@
 areas = ["payments", "splits", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "gift.sibling_pays_ticket_buyer", event = 3, member_id = 2 }
-control = { story_id = "gift.sponsor_bears_ticket_cost", event = 4, member_id = 2 }
+example = "gift.sibling_pays_ticket_buyer"
+control = "gift.sponsor_bears_ticket_cost"
 +++
 
 # Jo is asked to repay her own birthday present

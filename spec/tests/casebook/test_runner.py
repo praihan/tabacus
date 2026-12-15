@@ -13,11 +13,12 @@ from casebook import (
     expect,
     expense,
     group,
+    in_group,
     instant,
     member,
     scenario,
 )
-from casebook.declaration.steps import Check
+from casebook.declaration.steps import Expectations
 from casebook.execution import run
 from casebook.reporting import render_failure
 from casebook.results import Accepted, Comparison, Missing, Recording, Rejected
@@ -32,6 +33,62 @@ from .home_and_studio import (
 )
 
 
+def test_annotations_stay_on_executed_actions_and_out_of_the_ledger() -> None:
+    @scenario(id="test.annotated", start=home_utilities_due)
+    def annotated() -> Steps:
+        """Jo pays the agreed amount."""
+        yield expect(jo.owes(dollars(40)))
+        yield pay_utilities.focus_on(jo, note="The payment clears Jo’s share.")
+        yield expect(jo.is_settled())
+
+    result = run(annotated)
+    assert result.passed
+    assert result.focus is result.steps[-2]
+    assert result.focus is not None and result.focus.focus_member == jo
+    assert result.focus.commentary == "The payment clears Jo’s share."
+    assert result.focus.step == pay_utilities
+    assert result.focus.location.number == 2
+    assert result.final == run(home_utilities_settled).final
+
+
+def test_commentary_alone_keeps_an_ordinary_replay_unfocused() -> None:
+    @scenario(id="test.notes", start=home_utilities_due)
+    def notes() -> Steps:
+        """An explanatory note carries no verdict."""
+        yield pay_utilities.with_note("Jo sends her share.")
+
+    result = run(notes)
+    assert result.passed and result.focus is None
+    assert result.steps[-1].commentary == "Jo sends her share."
+    with pytest.raises(ValueError, match="nonempty"):
+        pay_utilities.with_note("   ")
+
+
+def test_only_one_focus_across_all_circles() -> None:
+    starts = {"home": home_utilities_due, "studio": home_utilities_due}
+
+    @scenario(id="test.two_focuses", start=starts)
+    def two() -> Steps:
+        """Both actions are in scope, but only one can open the story."""
+        yield in_group("home")(pay_utilities.focus_on(jo))
+        yield in_group("studio")(pay_utilities.focus_on(jo))
+
+    with pytest.raises(ValueError, match="only one focus"):
+        run(two)
+
+
+def test_focus_member_must_belong_to_selected_circle() -> None:
+    guest = member("Guest", id=99)
+
+    @scenario(id="test.outsider", start=home_utilities_due)
+    def outsider() -> Steps:
+        """The member being shown must belong to the Circle."""
+        yield pay_utilities.focus_on(guest)
+
+    with pytest.raises(ValueError, match="Guest does not belong"):
+        run(outsider)
+
+
 def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> None:
     starts = []
 
@@ -44,9 +101,9 @@ def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> No
         Her payment settles her balance.
         """
         starts.append("started")
-        yield expect(jo).owes(dollars(40))
+        yield expect(jo.owes(dollars(40)))
         yield pay_utilities
-        yield expect(jo).is_settled()
+        yield expect(jo.is_settled())
 
     assert pay_utilities_share.title == "Jo pays her share."
     assert (
@@ -68,7 +125,7 @@ def test_generator_stops_at_the_first_failed_expectation() -> None:
     @scenario(id="test.stop_here", start=home_utilities_due)
     def stop_here() -> Steps:
         """Stop while Jo still owes for electricity."""
-        yield expect(jo).is_settled()
+        yield expect(jo.is_settled())
         pytest.fail("The runner advanced past the failed expectation.")
 
     result = run(stop_here)
@@ -84,7 +141,7 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
     @scenario(id="test.invalid_payment", start=home_utilities_due)
     def invalid_payment() -> Steps:
         """Jo cannot pay herself."""
-        yield expect(jo).owes(dollars(40))
+        yield expect(jo.owes(dollars(40)))
         yield jo.pays(jo, cents(1), on=day("2026-10-01"), id="self").recorded_by(
             jo, at=instant("2026-10-01 17:00Z")
         )
@@ -101,25 +158,25 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
     [
         (
             home_utilities_due,
-            expect(utilities_payment).has_amount(dollars(40)),
+            expect(utilities_payment.has_amount(dollars(40))),
             Missing(utilities_payment.id),
         ),
-        (home_utilities_settled, expect(utilities_payment).has_amount(dollars(39)), dollars(40)),
+        (home_utilities_settled, expect(utilities_payment.has_amount(dollars(39))), dollars(40)),
         (
             home_utilities_settled,
-            expect(utilities_payment).was_paid_on(day("2026-09-13")),
+            expect(utilities_payment.was_paid_on(day("2026-09-13"))),
             day("2026-09-12"),
         ),
-        (home_utilities_settled, expect(utilities_payment).was_recorded_by(maya), jo),
+        (home_utilities_settled, expect(utilities_payment.was_recorded_by(maya)), jo),
         (
             home_utilities_settled,
-            expect(utilities_payment).was_recorded_by(jo, at=instant("2026-09-12 11:59Z")),
+            expect(utilities_payment.was_recorded_by(jo, at=instant("2026-09-12 11:59Z"))),
             Recording(jo, instant("2026-09-12 05:00-07:00")),
         ),
     ],
 )
 def test_payment_observations_report_actual_values(
-    start: Fixture, check: Check, actual: object
+    start: Fixture, check: Expectations, actual: object
 ) -> None:
     @scenario(id="test.payment", start=start)
     def story() -> Steps:
@@ -141,7 +198,7 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
     @scenario(id="test.rejection", start=home_utilities_due)
     def story() -> Steps:
         """Test a different outcome from the real one."""
-        yield expect(group).rejects(action, because="A different rule.")
+        yield expect(group.rejects(action, because="A different rule."))
 
     result = run(story)
     failure = result.steps[-1]
@@ -165,7 +222,7 @@ def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
     def story() -> Steps:
         """Stop before opening the story."""
         pytest.fail("The story started after setup failed.")
-        yield expect(jo).is_settled()
+        yield expect(jo.is_settled())
 
     result = run(story)
     failure = result.steps[-1]
@@ -187,7 +244,7 @@ def test_input_mappings_are_captured_before_execution() -> None:
     charge = parking.charge(
         dollars(80), on=day("2026-09-12"), paid_by=payers, split=split
     ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
-    check = expect(parking).has_shares(shares)
+    check = expect(parking.has_shares(shares))
     payers.clear()
     split.clear()
     shares.clear()
@@ -207,7 +264,7 @@ def test_python_errors_keep_their_traceback_and_location() -> None:
     @scenario(id="test.broken_author", start=home_utilities_due)
     def story() -> Steps:
         """Surface the actual Python error."""
-        yield expect(jo).owes(dollars(40))
+        yield expect(jo.owes(dollars(40)))
         raise RuntimeError("broken helper")
 
     with pytest.raises(RuntimeError, match=r"(?s)broken helper.*test\.broken_author, step 2"):

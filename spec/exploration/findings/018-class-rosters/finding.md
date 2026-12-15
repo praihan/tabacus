@@ -2,8 +2,8 @@
 areas = ["splits", "expenses", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "classes.wrong_student_pays_extra", event = 10, member_id = 3 }
-control = { story_id = "classes.inspect_before_sending", event = 9, member_id = 3 }
+example = "classes.wrong_student_pays_extra"
+control = "classes.inspect_before_sending"
 +++
 
 # Leo can pay Jo’s $20 pottery surcharge while both see a settled balance

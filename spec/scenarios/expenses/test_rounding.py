@@ -39,9 +39,11 @@ def case_one_cent_split() -> Steps:
         one_cent_expense.id, cents(1), on=day("2026-09-01"), split=halves
     ).recorded_by(jo, at=instant("2026-09-01 17:00Z"))
 
-    yield expect(one_cent_expense).has_shares({maya: cents(1), jo: cents(0)})
-    yield expect(maya).owes(cents(1))
-    yield expect(jo).can_collect(cents(1))
+    yield expect(
+        one_cent_expense.has_shares({maya: cents(1), jo: cents(0)}),
+        maya.owes(cents(1)),
+        jo.can_collect(cents(1)),
+    )
 
 
 @scenario(id="expenses.payer_outside_split_and_tied_remainders", start=studio)
@@ -56,10 +58,12 @@ def case_rounding_tie_and_nonparticipant_payer() -> Steps:
         paint_expense.id, cents(1_001), on=day("2026-05-01"), split=paint
     ).recorded_by(lee, at=instant("2026-05-01 11:00Z"))
 
-    yield expect(paint_expense).has_shares({ana: cents(501), bo: cents(500)})
-    yield expect(ana).owes(cents(501))
-    yield expect(bo).owes(cents(500))
-    yield expect(lee).can_collect(cents(1_001))
+    yield expect(
+        paint_expense.has_shares({ana: cents(501), bo: cents(500)}),
+        ana.owes(cents(501)),
+        bo.owes(cents(500)),
+        lee.can_collect(cents(1_001)),
+    )
 
 
 @scenario(id="expenses.largest_remainder_first", start=studio)
@@ -74,7 +78,7 @@ def case_largest_remainder_first() -> Steps:
         lee, at=instant("2026-06-01 11:00Z")
     )
 
-    yield expect(paint_expense).has_shares({ana: cents(33), bo: cents(67)})
+    yield expect(paint_expense.has_shares({ana: cents(33), bo: cents(67)}))
 
 
 @scenario(id="expenses.two_leftover_cents", start=studio)
@@ -88,4 +92,4 @@ def case_two_extra_cents() -> Steps:
         fee.id, cents(5), on=day("2026-11-07"), split=equal_shares(lee, bo, ana)
     ).recorded_by(lee, at=instant("2026-11-07 12:00Z"))
 
-    yield expect(fee).has_shares({ana: cents(2), bo: cents(2), lee: cents(1)})
+    yield expect(fee.has_shares({ana: cents(2), bo: cents(2), lee: cents(1)}))

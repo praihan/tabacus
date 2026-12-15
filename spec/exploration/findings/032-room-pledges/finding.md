@@ -2,8 +2,8 @@
 areas = ["expenses", "splits", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "party.smaller_pizza_after_return", event = 9, member_id = 2 }
-control = { story_id = "party.smaller_pizza_before_return", event = 8, member_id = 2 }
+example = "party.smaller_pizza_after_return"
+control = "party.smaller_pizza_before_return"
 +++
 
 # A lower room price changes who gets $20 back

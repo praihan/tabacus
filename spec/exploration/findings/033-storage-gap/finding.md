@@ -2,8 +2,8 @@
 areas = ["splits", "expenses", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "storage.check_start_after_payment", event = 8, member_id = 1 }
-control = { story_id = "storage.check_start_before_invoice", event = 7, member_id = 1 }
+example = "storage.check_start_after_payment"
+control = "storage.check_start_before_invoice"
 +++
 
 # A late storage bill asks Maya for $120 after she moves out

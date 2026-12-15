@@ -2,8 +2,8 @@
 areas = ["payments", "expenses", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "rail.act_on_conditional_transfers_before_bank", event = 5, member_id = 2 }
-control = { story_id = "rail.two_cross_payments_after_confirmation", event = 4, member_id = 2 }
+example = "rail.act_on_conditional_transfers_before_bank"
+control = "rail.two_cross_payments_after_confirmation"
 +++
 
 # Two $40 payments depend on Bo’s $100 clearing

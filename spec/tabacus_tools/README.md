@@ -13,24 +13,24 @@ For instructions on using the skills, see the
 
 ```mermaid
 flowchart TD
-    accTitle: From stories to research outputs
-    accDescr: The catalog runs research examples and accepted scenarios. The viewer and report share the same recorded evidence. The session saves the finished digest.
+    accTitle: How research reaches review
+    accDescr: The catalog replays a draft twice before publication. Review uses the saved finding and fresh replays of its stories.
 
-    research["research<br/>Findings"] --> catalog["catalog<br/>Run Casebook stories"]
-    cases["Accepted<br/>scenarios"] --> catalog
-    catalog -->|RunResult| evidence["evidence<br/>Select recorded events"]
-    evidence --> report["report<br/>Summarize"]
-    evidence --> viewer["viewer<br/>Render replay"]
-    report --> session["session<br/>Save the digest"]
+    draft[Draft] -->|Verify twice| catalog[Casebook catalog]
+    catalog -->|Reproducible| findings[Findings]
+    findings -->|Read and compare| review[Review]
+    findings -->|Replay| catalog
+    cases[Accepted scenarios] --> catalog
+    catalog -->|RunResult| evidence[Recorded evidence]
+    evidence --> viewer[Interactive replay]
+    viewer --> review
 ```
 
 | Module | Responsibility |
 | --- | --- |
-| [`research`](research.py) | Read and validate research records |
-| [`catalog`](catalog.py) | Discover and execute stories, verify results |
-| [`session`](session.py) | Coordinate exploration attempts, deadlines and checkpoints |
-| [`evidence`](evidence.py) | Select and capture relevant recorded events |
-| [`report`](report.py) | Produce a human-readable digest and structured data |
+| [`research`](research.py) | Read, draft and publish findings |
+| [`catalog`](catalog.py) | Discover and replay stories, verify evidence |
+| [`evidence`](evidence.py) | Select marked stories, inspect snapshots and capture replays |
 | [`viewer`](viewer/) | Present interactive replays |
 
 The financial rules live in `tabacus_rules`. Casebook executes them.
@@ -88,8 +88,10 @@ if items:
 A finding can contain several stories, including an example, a comparison
 and additional variations.
 
-The saved finding identifies the particular events that best demonstrate
-its consequence.
+The finding names the example and control by story ID. Each selected story
+marks its decisive attempt with [`.focus_on(member)`](../casebook/README.md#focus-and-notes).
+Inspect `result.focus` for the member, commentary and before/after snapshots.
+Verification reports a missing focus on a passing selection.
 
 Only execute trusted local declarations. Loading a `cases.py` file executes
 Python code.
@@ -131,53 +133,63 @@ Verification helps distinguish several different problems.
 Preserve failing expectations and their observed results. A failure may
 be the most important outcome of an investigation.
 
-## Exploration sessions
+## Publishing a finding
 
-A session coordinates one investigation and keeps a local record of its
-progress.
-
-```text
-exploration/runs/<session>/
-    session.json
-    digest.json
-```
-
-`session.json` records the topic, deadline, attempts and pending work.
-
-`digest.json` contains the verified results of a completed session.
-
-New findings are prepared outside the public research inbox. Completing
-an attempt publishes the corresponding finding. Existing evidence can
-also be extended.
-
-Closing the session verifies the evidence and produces its digest.
-Reopening a finished session returns the original digest.
-
-See the [checkpoint recipe](../../.agents/skills/tabacus-explore/references/run.md)
-for the session API and recovery procedure.
-
-## Reporting
-
-To preview a digest, choose an item to reproduce and report.
+Work from `spec/` with one writer per checkout. Create a draft for a new
+consequence or copy an existing finding by number.
 
 ```python
-from tabacus_tools import catalog, report, research
+from tabacus_tools import research
 
-items = research.read_index().inbox()
-if items:
-    checked = catalog.verify([items[0].number])
-    digest = report.build(checked)
-    print(report.text(digest))
+folder = research.draft("overpayment")  # Or research.draft(8) to extend 008
+print(folder)
 ```
 
-The structured digest contains verification results, changed findings,
-supporting evidence and relevant limitations.
+Edit [the research files](../exploration/records.md) in that directory.
+If you start a new Python process, use `Path` with the printed path.
+Calling `draft` again creates a separate copy.
 
-The human-readable digest presents up to three highlights and a
-recommended next step.
+```python
+checked = research.publish(folder)
+for number, runs in checked.runs.items():
+    print(checked.index.finding(number).summary(), len(runs))
+for issue in checked.issues:
+    print(issue.kind, issue.message)
+```
 
-The reporting limit does not restrict how many findings an investigation
-can produce.
+Publication checks story IDs across the inbox and replays the draft twice.
+A malformed or unstable draft stays in scratch for correction. A reproducible
+failure is published with its expectation intact. Read `checked.issues`
+before describing the outcome.
+
+New numbers become permanent at publication. If someone changed or retired
+the original while you worked, compare with the latest inbox before
+transferring any useful changes into a fresh draft.
+
+If a process dies during a folder swap, the index flags the `.previous`
+backup. Restore its original name if the live folder is missing. If both
+exist, compare them and verify the live stories before removing the backup.
+
+## Inspecting the evidence
+
+```python
+from tabacus_tools import catalog, evidence, research
+
+item = research.read_index().finding(8)
+for result in evidence.select(item, catalog.run_finding(item)):
+    print(result.story_id, result.passed)
+    step = result.focus
+    if step and step.focus_member:
+        member = step.focus_member
+        print(member.name, step.after.balances[member].cents, step.commentary)
+```
+
+`evidence.at_focus` returns each Circle's snapshot at the marked action.
+Later payments only appear in later snapshots. Use `evidence.capture(result)`
+for a JSON-compatible replay, including commentary and failed checks.
+
+The explorer summarizes discoveries in chat. Review reads the current
+findings and can replay them whenever the rules change.
 
 ## Visualization
 
@@ -190,12 +202,13 @@ runs = catalog.run_scenarios("payments.partial_rent")
 fragment = viewer.render(runs)
 ```
 
-A guided research replay additionally identifies the review focus and
-supplies a collapsible AI interpretation for each marked event, including
-controls.
+For a marked scenario, pass `interpretations={story_id: note}` to
+`viewer.render`. For a finding, use `viewer.render_finding(item, runs,
+interpretations=notes)`. Each focus, including the control, needs a
+collapsible AI interpretation. Casebook commentary stays with its action
+and can appear at other steps without adding a review focus.
 
-The viewer and digest use the same evidence-selection helpers so a
-reported consequence can be inspected in its original context.
+The viewer uses the same marked stories and recorded steps as verification.
 
 See the [walkthrough recipe](../../.agents/skills/tabacus-visualize/references/viewer.md)
 for guided comparisons and the [rent example](viewer/examples/rent.py)

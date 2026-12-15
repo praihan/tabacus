@@ -8,15 +8,16 @@ matches with the [written rules](../tabacus-rules-of-engagement.md) and
 
 ## Keep one consequence per folder
 
-Use `findings/NNN-short-slug/`. The session issues numbers and updates
-`last-number` on publication. Never lower it or reuse an ID, even when
-the inbox empties. A new amount, search size or payment order belongs
-with existing evidence unless it changes what a member, reviewer or test
-would do. Keep local attempts in ignored `runs/`,
-one-off drivers in ignored `scratch/` and only [repeatable searches with a
-reason to rerun](experiments/README.md) in `experiments/`.
+Use [`research.draft("short-slug")`](../tabacus_tools/README.md#publishing-a-finding)
+for a distinct consequence. Extend an existing finding with `research.draft(8)`
+when a new amount, search size or payment order supports the same conclusion.
+Edit the returned copy in `scratch/drafts/`. Write links relative to the
+published folder, `findings/NNN-short-slug/`.
 
-- `finding.md` is the editable source. Use the title as the digest headline.
+Keep one-off drivers in ignored `scratch/` and only [repeatable searches with
+a reason to rerun](experiments/README.md) in `experiments/`.
+
+- `finding.md` is the editable source. Name the consequence in the title.
   Keep the story to a paragraph and each section to one or two sentences.
   Link the rule and evidence. End with the consequence or missing assertion.
   The reviewer synthesizes questions from these facts during the conversation.
@@ -33,7 +34,7 @@ For a check without a prediction, the minimal shape is
 +++
 areas = ["payments", "settlement"]
 kind = "coverage"
-example = { story_id = "tickets.full_payment_settles_neither_member", event = 2, member_id = 1 }
+example = "tickets.full_payment_settles_neither_member"
 +++
 
 # Ana pays a full suggestion and still owes $50
@@ -60,11 +61,13 @@ Check both balances and the remaining payment instructions.
 - Add `expectation_source` (`independent`, `author` or `retrospective`)
   together with `## Expectation` immediately before `## Rule`. State whose
   prediction it was and any uncertainty. A model prediction is a hypothesis.
-- `example` and optional `control` select different story IDs in this folder.
-  A story ID alone picks the ending of an unkeyed story. For a keyed Circle
-  supply `group_key`. For a keyed or intermediate moment add both `event` and
-  `member_id`. Count attempted actions from one within the Circle, including
-  setup and rejection trials. Skip comparisons. Check the selected snapshot.
+- `example` and optional `control` name different stories in this folder.
+  Give each selected story exactly one [`.focus_on(member)`](../casebook/README.md#focus-and-notes)
+  in `cases.py`. Choose the decisive action, reusable step or expected
+  rejection in the scenario. Casebook supplies the Circle and position.
+  Other variations can omit the focus. Use `.with_note(text)` for context
+  and `expect(...)` to check the claim. See the
+  [scheduled payment comparison](findings/008-scheduled-payment/cases.py).
 - `priority` defaults to `normal`. Use `routine` for a useful regression or
   minor consequence. Review can change priority without changing the number.
 
@@ -74,14 +77,18 @@ Follow [the review skill](../../.agents/skills/tabacus-review/SKILL.md).
 Discuss the impact and obtain explicit permission before updating the
 specification or removing research. Keep partly covered items under their
 original numbers. Retire a folder only after its approved changes pass
-verification. Repair links in the agenda, notes and examples. A historical
-digest may refer to a retired number. Check the accepted Casebook and Git
-history for that example.
+verification. Repair links in the agenda, notes and examples. Keep
+`last-number` at the highest issued number even when the inbox empties.
+Look up retired examples in the accepted Casebook and Git history.
 
 ## Checks
 
-Use `research.validate_records()` after any record edit, then
-`catalog.verify([number], include_open=False)` on changed evidence. Inspect
-`issues` and confirm the example and control demonstrate the actual claim.
-Keep failing assertions intact. The session close rechecks all open findings,
-including routine ones. Candidate execution is explicit and separate from pytest.
+Call `checked = research.publish(folder)` as soon as a draft is ready.
+This replays the draft twice and updates `last-number` for new findings.
+Inspect `checked.issues` and the returned replays. Confirm the example and
+control demonstrate the claim. Keep failing assertions intact.
+
+After an approved review, inspect `catalog.verify().issues` across the whole
+inbox, including routine findings. Pass any surviving edited numbers to
+`catalog.verify(changed_numbers)` to check those twice in the same pass.
+Research execution is separate from pytest.

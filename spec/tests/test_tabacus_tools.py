@@ -9,23 +9,37 @@ from unittest.mock import patch
 
 import pytest
 
-from casebook import Scenario, Steps, expect, scenario
+from casebook import (
+    Scenario,
+    Steps,
+    circle,
+    day,
+    dollars,
+    expect,
+    expense,
+    group,
+    in_group,
+    instant,
+    member,
+    scenario,
+)
 from casebook.execution import run
-from scenarios.fixtures.maya_and_jo import jo
+from casebook.results import Rejected
+from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
     case_correction_stops_at_next_definition,
 )
-from tabacus_tools import catalog, report, research, session, viewer
+from tabacus_tools import catalog, evidence, research, viewer
 
 
 def _record(fields: str = "", *, story_id: str = case_correct_settled_rent.id) -> str:
     return f"""+++
 areas = ["splits"]
 kind = "coverage"
-example = {{ story_id = "{story_id}" }}
+example = "{story_id}"
 {fields}
 +++
 
@@ -122,7 +136,7 @@ def test_render_preserves_a_failed_check_and_keeps_the_title_inert() -> None:
     @scenario(id="test.unpaid", start=september_rent_due)
     def unpaid() -> Steps:
         """Is Jo settled?"""
-        yield expect(jo).is_settled()
+        yield expect(jo.is_settled())
 
     result = run(unpaid)
     title = "Rent </template> & <!-- evidence -->"
@@ -148,8 +162,13 @@ _PAINT_NOTE = viewer.Interpretation(
 
 
 def test_custom_focus_rejects_an_explicit_null_interpretation() -> None:
-    result = run(case_correct_settled_rent)
-    fields: dict[str, Any] = {"event": 4, "member_id": jo.id, "interpretation": None}
+    result = run(case_two_receipts_named_paint)
+    fields: dict[str, Any] = {
+        "event": 2,
+        "member_id": jo.id,
+        "group_key": "home",
+        "interpretation": None,
+    }
     with pytest.raises(TypeError, match="needs an interpretation"):
         viewer.render([result], focus={result.story_id: viewer.Focus(**fields)})
 
@@ -183,8 +202,9 @@ def inbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         ('status = "open"', "unknown fields"),
         ('folded_into = "settlement.rent"', "unknown fields"),
         ('expectation_source = "author"', "sections"),
-        ('control = { story_id = "other", event = 0, member_id = 1 }', "positive event"),
-        ('control = { story_id = "other", event = 1 }', "integer member_id"),
+        ('control = { story_id = "other", event = 1, member_id = 1 }', "story ID"),
+        ('control = "   "', "story ID"),
+        (f'control = "{case_correct_settled_rent.id}"', "different case"),
         ('resume = "Who should pay?"', "unknown fields"),
     ],
 )
@@ -221,45 +241,111 @@ def test_review_groups_normal_evidence_before_routine_checks(inbox: Path) -> Non
         execute.assert_not_called()
 
 
-def test_digest_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Path) -> None:
-    folder = _rent(inbox / "001-paint")
-    record = _record(story_id=case_two_receipts_named_paint.id)
-    (folder / "finding.md").write_text(
-        record.replace(" }", ', group_key = "home", event = 2, member_id = 2 }'), encoding="utf8"
+def _verify_story(inbox: Path, story: Scenario) -> catalog.Verification:
+    folder = _rent(inbox / "001-example")
+    (folder / "finding.md").write_text(_record(story_id=story.id), encoding="utf8")
+    with patch.object(catalog, "_scenarios_in", return_value=[story]):
+        return catalog.verify([1])
+
+
+def test_evidence_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Path) -> None:
+    @scenario(
+        id="example.paint",
+        start={
+            "home": circle("Home", members=(maya, jo)),
+            "studio": circle("Studio", members=(maya, jo)),
+        },
     )
-    (folder / "cases.py").write_text(
-        "from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint\n",
-        encoding="utf8",
-    )
-    checked = catalog.verify([1])
+    def paint() -> Steps:
+        """Home's correction precedes a later Studio payment."""
+        home, studio = in_group("home"), in_group("studio")
+        bill = expense("paint")
+        date = day("2026-11-07")
+        noon = instant("2026-11-07 12:00Z")
+        yield home(
+            maya.pays_for(bill.id, dollars(20), on=date, split={jo: 1}).recorded_by(maya, at=noon)
+        )
+        yield studio(
+            jo.pays_for(bill.id, dollars(50), on=date, split={maya: 1}).recorded_by(jo, at=noon)
+        )
+        yield home(bill.correct_charge(dollars(12)).recorded_by(jo, at=noon).focus_on(jo))
+        yield home(expect(jo.owes(dollars(12))))
+        yield studio(maya.pays(jo, dollars(50), on=date, id="studio").recorded_by(maya, at=noon))
+
+    checked = _verify_story(inbox, paint)
     assert not checked.issues
     with patch.object(catalog, "run", side_effect=AssertionError):
-        digest = report.build(checked)
+        (result,) = evidence.select(checked.index.finding(1), checked.runs[1])
+        circles = evidence.at_focus(result)
         fragment = viewer.render_finding(
             checked.index.finding(1),
             checked.runs[1],
-            interpretations={case_two_receipts_named_paint.id: _PAINT_NOTE},
+            interpretations={checked.index.finding(1).example: _PAINT_NOTE},
         )
-    assert digest["schema_version"] == 2
-    assert {"status", "related_decisions"}.isdisjoint(digest["highlights"][0])
-    example = digest["highlights"][0]["example"]
-    assert (example["group_key"], example["event"]) == ("home", 2)
-    assert example["other_circles"]["studio"]["balances_cents"][str(jo.id)] == 5000
-    assert example["balances_cents"] == {
-        str(m.id): v.cents for m, v in checked.runs[1][0].final["home"].balances.items()
-    }
-    focus = _payload(fragment)["focus"][example["story_id"]]
-    assert focus["group_key"] == "home" and focus["event"] == 2
-    assert focus["interpretation"]["question"] == _PAINT_NOTE.question
-    assert digest == json.loads(json.dumps(digest))
+    assert circles["studio"].balances[jo].cents == 5000
+    assert result.final["studio"].balances[jo].cents == 0
+    assert circles["home"] is result.final["home"]
+    guidance = _payload(fragment)["focus"][result.story_id]
+    assert guidance["group_key"] == "home" and guidance["event"] == 2
+    assert guidance["interpretation"]["question"] == _PAINT_NOTE.question
+    story = evidence.capture(result)
+    assert story == json.loads(json.dumps(story))
+
+
+@pytest.mark.parametrize("insert_trial", [False, True])
+def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
+    inbox: Path, insert_trial: bool
+) -> None:
+    note = "Previous receipt </template> & <script>"
+    claim = "Jo owes $12 after the second correction."
+
+    @scenario(id="example.repeat", start=circle("Home", members=(maya, jo)))
+    def corrections() -> Steps:
+        """The same receipt changes twice, followed by a third correction."""
+        bill = expense("paint")
+        date = day("2026-11-07")
+        noon = instant("2026-11-07 12:00Z")
+        yield maya.pays_for(bill.id, dollars(20), on=date, split={jo: 1}).recorded_by(maya, at=noon)
+        yield bill.correct_charge(dollars(18)).recorded_by(jo, at=noon).with_note(note)
+        if insert_trial:
+            yield expect(
+                group.rejects(
+                    jo.pays(jo, dollars(1), on=date, id="self").recorded_by(jo, at=noon),
+                    because="A payment needs two distinct members.",
+                )
+            )
+        yield expect(jo.owes(dollars(18)))
+        yield bill.correct_charge(dollars(12)).recorded_by(jo, at=noon).focus_on(jo, note=claim)
+        yield expect(jo.owes(dollars(12)))
+        yield bill.correct_charge(dollars(8)).recorded_by(jo, at=noon).with_note("Later receipt.")
+
+    verified = _verify_story(inbox, corrections)
+    assert not verified.issues
+    (result,) = verified.runs[1]
+    point = result.focus
+    assert point and point.focus_member
+    fragment = viewer.render_finding(
+        verified.index.finding(1), verified.runs[1], interpretations={corrections.id: _PAINT_NOTE}
+    )
+    assert note not in fragment
+    data = _payload(fragment)
+    guide = data["focus"][corrections.id]
+    assert guide["event"] == evidence.event_number(result, point) == (4 if insert_trial else 3)
+    assert guide["member_id"] == point.focus_member.id == jo.id
+    assert point.after.balances[jo].cents == -1200
+    assert point.commentary == claim
+    steps = data["stories"][0]["steps"]
+    assert [s["commentary"] for s in steps if s["commentary"]] == [note, claim, "Later receipt."]
+    assert [s["commentary"] for s in steps if s["focus_member_id"] == jo.id] == [claim]
+    assert guide["interpretation"]["question"] == _PAINT_NOTE.question
 
 
 def test_review_focus_requires_a_note_for_both_example_and_control(inbox: Path) -> None:
     first, second = case_correct_settled_rent, case_correction_stops_at_next_definition
     item = replace(
         research.read_finding(_rent(inbox / "001-rent")),
-        example=research.Point(first.id, event=4, member_id=jo.id),
-        control=research.Point(second.id, event=6, member_id=jo.id),
+        example=first.id,
+        control=second.id,
     )
     runs = [run(second), run(first)]
     example = viewer.Interpretation(
@@ -281,23 +367,30 @@ def test_review_focus_requires_a_note_for_both_example_and_control(inbox: Path) 
 
     notes = {second.id: control, first.id: example}
     fragment = viewer.render_finding(item, runs, interpretations=notes)
-    focus = _payload(fragment)["focus"]
+    guidance = _payload(fragment)["focus"]
     for key, note in notes.items():
-        assert focus[key]["interpretation"]["question"] == note.question
-        assert focus[key]["interpretation"]["compare_to"] == note.compare_to
+        assert guidance[key]["interpretation"]["question"] == note.question
+        assert guidance[key]["interpretation"]["compare_to"] == note.compare_to
 
 
-def test_unmarked_ending_has_no_interpretation(inbox: Path) -> None:
-    item = research.read_finding(_rent(inbox / "001-rent"))
-    runs = [run(case_correct_settled_rent)]
-    fragment = viewer.render_finding(item, runs)
-    assert _payload(fragment)["focus"] == {}
+def test_unmarked_ending_has_no_interpretation() -> None:
+    result = run(case_two_receipts_named_paint)
+    assert _payload(viewer.render([result]))["focus"] == {}
     with pytest.raises(ValueError, match="without a review focus"):
-        viewer.render_finding(item, runs, interpretations={item.example.story_id: _PAINT_NOTE})
+        viewer.render([result], interpretations={result.story_id: _PAINT_NOTE})
 
 
-def test_failed_expectation_is_evidence_and_never_a_successful_highlight(inbox: Path) -> None:
-    folder = _rent(inbox / "001-rent")
+def test_lost_research_focus_is_reported_instead_of_showing_the_ending(inbox: Path) -> None:
+    checked = _verify_story(inbox, case_two_receipts_named_paint)
+    assert len(checked.issues) == 1 and "needs a focus" in checked.issues[0].message
+    with pytest.raises(ValueError, match="did not reach a focus"):
+        evidence.at_focus(checked.runs[1][0])
+    with pytest.raises(ValueError, match="needs a focus"):
+        viewer.render_finding(checked.index.finding(1), checked.runs[1])
+
+
+def test_publish_keeps_a_reproducible_failed_expectation_for_review(inbox: Path) -> None:
+    folder = _rent(research.draft("rent"))
     (folder / "cases.py").write_text(
         f'''from casebook import Steps, expect, scenario
 from scenarios.fixtures.maya_and_jo import jo
@@ -306,32 +399,24 @@ from scenarios.fixtures.september_rent_60_40 import september_rent_due
 @scenario(id="{case_correct_settled_rent.id}", start=september_rent_due)
 def case_unpaid() -> Steps:
     """Is Jo settled?"""
-    yield expect(jo).is_settled()
+    yield expect(jo.is_settled())
 ''',
         encoding="utf8",
     )
-    checked = catalog.verify([1])
+    checked = research.publish(folder)
+    assert checked.runs[1] == catalog.run_finding(1)
     assert not checked.runs[1][0].passed
     assert checked.issues[0].kind == "failure"
     assert "400" in checked.issues[0].message
-    item = replace(
-        checked.index.finding(1),
-        example=research.Point(case_correct_settled_rent.id, event=4, member_id=jo.id),
-    )
+    item = checked.index.finding(1)
     fragment = viewer.render_finding(item, checked.runs[1])
     payload = _payload(fragment)
     assert not payload["stories"][0]["passed"]
     assert payload["focus"] == {}
-    digest = report.build(checked)
-    assert not digest["highlights"]
-    assert digest["review_first"] == 1
-    assert report.text(digest).startswith("Verification needs attention")
 
 
-def test_unstable_second_declaration_is_reported_even_for_display_only_changes(inbox: Path) -> None:
-    from casebook import circle, member
-
-    _rent(inbox / "001-rent")
+def test_unstable_display_names_block_publication(inbox: Path) -> None:
+    draft = _rent(research.draft("rent"))
 
     def declaration(name: str) -> list[Scenario]:
         person = member(name, id=1)
@@ -339,15 +424,23 @@ def test_unstable_second_declaration_is_reported_even_for_display_only_changes(i
         @scenario(id=case_correct_settled_rent.id, start=circle("Home", members=[person, jo]))
         def case_person() -> Steps:
             """Everyone starts settled."""
-            yield expect(person).is_settled()
+            yield expect(person.is_settled())
+            yield (
+                person.pays(jo, dollars(1), on=day("2026-12-12"), id="one")
+                .recorded_by(person, at=instant("2026-12-12 12:00Z"))
+                .focus_on(jo)
+            )
 
         return [case_person]
 
-    with patch.object(
-        catalog, "_scenarios_in", side_effect=[declaration("Maya"), declaration("May")]
+    with (
+        patch.object(
+            catalog, "_scenarios_in", side_effect=[declaration("Maya"), declaration("May")]
+        ),
+        pytest.raises(ValueError, match="two replays differ"),
     ):
-        checked = catalog.verify([1])
-    assert [i.kind for i in checked.issues] == ["unstable"]
+        research.publish(draft)
+    assert draft.exists() and not research.read_index().findings
 
 
 def test_empty_generator_and_unknown_focus_cannot_be_published_as_verified(inbox: Path) -> None:
@@ -363,50 +456,122 @@ def test_empty_generator_and_unknown_focus_cannot_be_published_as_verified(inbox
     assert len(checked.issues) == 2
     assert "no assertion" in checked.issues[0].message
     assert "Unknown case" in checked.issues[1].message
-    assert not report.build(checked)["highlights"]
 
 
-def test_resume_after_publication_is_idempotent(inbox: Path) -> None:
-    run_session = session.start("morning", minutes=120, revision="abc")
-    run_session.begin("What changes after a correction?")
-    run_session.checkpoint("Two dates checked")
-    draft = run_session.prepare("rent")
-    _rent(draft)
+def test_publish_assigns_numbers_when_ready_and_does_not_reuse_retired_ids(inbox: Path) -> None:
+    later = _rent(research.draft("rent"))
+    first = _rent(research.draft("bills"))
     assert not research.read_index().findings
-    # Simulate losing the process between the folder rename and the next checkpoint.
-    with (
-        patch.object(session, "_save", side_effect=OSError("interruption")),
-        pytest.raises(OSError),
-    ):
-        run_session.complete("new", "A changed balance.")
-    again = session.resume("morning")
-    assert again.deadline == run_session.deadline
-    assert again.pending and again.pending.bound == "Two dates checked"
-    assert again.prepare("rent") == inbox / "001-rent"
-    again.complete("new", "A changed balance.")
-    assert len(again.attempts) == 1 and list(research.read_index().findings) == [1]
-    assert (inbox.parent / "last-number").read_text().strip() == "1"
-    digest = again.finish()
-    assert digest["changed"] == [1]
-    with patch.object(catalog, "verify", side_effect=AssertionError):
-        assert session.resume("morning").finish() == digest
-    with pytest.raises(ValueError, match="finished"):
-        again.begin("Try another?")
+    checked = research.publish(first)
+    assert checked.index.finding(1).path == inbox / "001-bills" / "finding.md"
+    assert checked.repeated == (1,) and not checked.issues
+    assert not first.exists()
+    (inbox / "001-bills").rename(inbox.parent / "001-bills")
+
+    checked = research.publish(later)
+    assert list(checked.index.findings) == [2]
+    assert checked.index.finding(2).path == inbox / "002-rent" / "finding.md"
+    assert (inbox.parent / "last-number").read_text().strip() == "2"
+    assert not any((inbox.parent / "scratch" / "drafts").iterdir())
 
 
-def test_retiring_the_last_finding_never_reuses_its_number(inbox: Path) -> None:
-    first = session.start("first", minutes=30, revision="abc")
-    first.begin("Who owes rent?")
-    _rent(first.prepare("rent"))
-    first.complete("new", "Jo owes rent.")
-    digest = first.finish()
-    (inbox / "001-rent").rename(inbox.parent / "001-rent")
-    assert research.read_index().next_number == 2
-    assert session.resume("first").finish() == digest
+def test_only_drafts_can_be_published(inbox: Path) -> None:
+    with pytest.raises(ValueError, match="slug"):
+        research.draft("../rent")
+    with pytest.raises(ValueError, match="research.draft"):
+        research.publish(_rent(inbox / "001-rent"))
 
-    second = session.start("second", minutes=30, revision="abc")
-    second.begin("Who owes water?")
-    assert second.prepare("water").name == "002-water"
+
+@pytest.mark.parametrize(
+    ("source", "error"),
+    [
+        ("", "no case_"),
+        (
+            "from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint",
+            "Unknown case",
+        ),
+    ],
+)
+def test_rejected_draft_can_be_corrected_before_publication(
+    inbox: Path, source: str, error: str
+) -> None:
+    folder = _rent(research.draft("rent"))
+    (folder / "cases.py").write_text(source, encoding="utf8")
+    with pytest.raises(ValueError, match=error):
+        research.publish(folder)
+    assert not inbox.exists() and not (inbox.parent / "last-number").exists()
+    assert not research.publish(_rent(folder)).issues
+
+
+def test_duplicate_ids_block_publication_before_execution(inbox: Path) -> None:
+    _rent(inbox / "001-rent")
+    folder = _rent(research.draft("water"))
+    with patch.object(catalog, "run") as execute:
+        with pytest.raises(ValueError, match="duplicate scenario"):
+            research.publish(folder)
+        execute.assert_not_called()
+    assert list(research.read_index().findings) == [1]
+
+
+def test_extension_stays_private_and_preserves_review_notes(inbox: Path) -> None:
+    live = _rent(inbox / "008-rent")
+    (live / "notes.md").write_text("Review", encoding="utf8")
+    draft = research.draft(8)
+    (draft / "cases.py").write_text("invalid python", encoding="utf8")
+    with pytest.raises(SyntaxError):
+        research.publish(draft)
+    assert catalog.run_finding(8) == [run(case_correct_settled_rent)]
+    _rent(draft, 'priority = "routine"')
+    assert research.read_index().finding(8).priority == "normal"
+    checked = research.publish(draft)
+    assert checked.index.finding(8).priority == "routine"
+    assert (live / "notes.md").read_text() == "Review"
+    assert not draft.parent.exists()
+
+
+def test_extension_cannot_overwrite_newer_review_or_revive_retired_evidence(inbox: Path) -> None:
+    live = _rent(inbox / "008-rent")
+    draft = research.draft(8)
+    (live / "notes.md").write_text("New review", encoding="utf8")
+    with pytest.raises(ValueError, match="changed or retired"):
+        research.publish(draft)
+    assert (live / "notes.md").read_text() == "New review"
+
+    live.rename(inbox.parent / live.name)
+    with pytest.raises(ValueError, match="changed or retired"):
+        research.publish(draft)
+    assert not research.read_index().findings
+    assert draft.is_dir()
+
+
+def test_interrupted_extension_restores_the_previous_finding(
+    inbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live = _rent(inbox / "001-rent")
+    draft = _rent(research.draft(1), 'priority = "routine"')
+    rename = Path.rename
+
+    def interrupt(path: Path, target: Path) -> Path:
+        if path == draft:
+            raise KeyboardInterrupt
+        return rename(path, target)
+
+    with monkeypatch.context() as context:
+        context.setattr(Path, "rename", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            research.publish(draft)
+    assert research.read_finding(live).priority == "normal"
+    assert research.publish(draft).index.finding(1).priority == "routine"
+
+
+def test_abrupt_stop_during_publication_never_silently_hides_a_finding(inbox: Path) -> None:
+    live = _rent(inbox / "001-rent")
+    live.rename(live.with_suffix(".previous"))
+    with pytest.raises(ValueError, match="Restore .*001-rent.previous to 001-rent"):
+        research.read_index()
+    _rent(live)
+    with pytest.raises(ValueError, match="leftover backup"):
+        research.read_index()
 
 
 def test_invalid_last_number_blocks_reuse(inbox: Path) -> None:
@@ -415,67 +580,25 @@ def test_invalid_last_number_blocks_reuse(inbox: Path) -> None:
         research.read_index()
 
 
-def test_rotation_and_empty_search_are_explicit(inbox: Path) -> None:
-    investigation = session.start("evening", revision="abc")
-    for goal, outcome in zip(session.GOALS, ("duplicate", "blocked", "empty"), strict=True):
-        assert investigation.next_goal == goal
-        investigation.begin("Any change?")
-        with pytest.raises(ValueError, match="pending"):
-            investigation.finish()
-        investigation.complete(outcome, "No eligible comparisons.")
-    assert investigation.next_goal == "member"
-    with pytest.raises(ValueError, match="boundary"):
-        investigation.finish()
-    digest = investigation.finish(boundary="No eligible schedules in 100 groups. Inconclusive.")
-    assert not digest["highlights"] and "Inconclusive" in report.text(digest)
-    assert digest["outcomes"] == {"duplicate": 1, "blocked": 1, "empty": 1}
-
-
-def test_expired_session_can_finish_without_extending_deadline(inbox: Path) -> None:
-    investigation = session.start("late", revision="abc")
-    investigation.deadline = "2000-01-01T00:00:00+00:00"
-    with pytest.raises(ValueError, match="Deadline"):
-        investigation.begin("More?")
-    assert investigation.finish(boundary="No completed bound.")["review_first"] is None
-
-
 def test_expected_rejection_is_a_passing_uncommitted_event(inbox: Path) -> None:
-    folder = _rent(inbox / "001-transfer")
-    record = _record(story_id="payments.nonpositive_amount_rejected")
-    (folder / "finding.md").write_text(
-        record.replace(" }", ", event = 2, member_id = 2 }"), encoding="utf8"
-    )
-    (folder / "cases.py").write_text(
-        "from scenarios.payments.test_rejections import case_nonpositive_payment\n", encoding="utf8"
-    )
-    checked = catalog.verify([1])
+    @scenario(id="example.rejection", start=circle("Home", members=(jo, maya)))
+    def rejected() -> Steps:
+        """Jo tries a zero payment."""
+        trial = jo.pays(maya, dollars(0), on=day("2026-09-01"), id="zero").recorded_by(
+            jo, at=instant("2026-09-01 12:00Z")
+        )
+        yield expect(
+            group.rejects(
+                trial, because="A payment amount must be a positive number of whole cents."
+            )
+        ).focus_on(jo)
+
+    checked = _verify_story(inbox, rejected)
     assert not checked.issues
-    point = report.build(checked)["highlights"][0]["example"]
-    assert point["observation"] == "Rejected" and point["passed"]
-    assert not point["committed"] and not point["payments"]
-    assert "positive" in point["reason"]
-
-
-def test_resume_skips_finished_runs_and_reports_partial_bounds(inbox: Path) -> None:
-    folder = _rent(inbox / "001-rent")
-    session.start("morning", revision="abc")
-    other = session.start("noon", revision="abc")
-    other.finish(boundary="No usable comparison.")
-    current = session.resume()
-    assert current.name == "morning"
-    for _ in range(2):
-        current.begin("A different boundary?")
-        assert current.prepare(1) == folder
-        current.complete("extended", "One comparison.")
-    current.begin("Does the boundary persist for a larger group?")
-    current.checkpoint("Complete to four members.")
-    current.complete("partial", "Five members still untested.")
-    digest = current.finish()
-    assert digest["changed"] == [1]
-    assert digest["incomplete"][0]["bound"] == "Complete to four members."
-    assert "Five members still untested" in report.text(digest)
-    with pytest.raises(ValueError, match="No unfinished"):
-        session.resume()
+    point = checked.runs[1][0].focus
+    assert point and point.passed and isinstance(point.observation, Rejected)
+    assert point.before is point.after and not point.after.payments
+    assert "positive" in point.observation.reason
 
 
 def test_search_distinguishes_empty_from_negative_and_records_a_sample_seed() -> None:

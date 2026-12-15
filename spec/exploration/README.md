@@ -76,11 +76,21 @@ $tabacus-explore What happens when Jo overpays by $2?
 $tabacus-explore for 8 hours on settlement suggestions
 ```
 
-The explorer examines existing behavior, constructs examples, tests
-variations and reports what it discovers.
+The explorer works independently. It tests variations and saves each
+useful discovery as soon as it can reproduce it. A discovery can add to
+an existing finding or start a new one.
 
-It works independently and returns a short digest. You can ask for the
-underlying evidence whenever you want to investigate further.
+At the end, you get a short digest in chat with up to three discoveries,
+what remains uncertain and a suggested question for review. If nothing
+new turned up, you’ll see what was tested and where the search stopped.
+
+**You can stop at any time.** Completed findings are already available
+for review. To keep going later, give the explorer the topic again.
+It reads the latest evidence and can restart unfinished work.
+
+```text
+$tabacus-explore Continue exploring settlement suggestions
+```
 
 ### Review together
 
@@ -100,8 +110,9 @@ $tabacus-review Why do suggested recipients keep changing?
 The reviewer walks you through the relevant stories, compares alternatives
 and helps you understand the implications of each choice.
 
-Interactive replays show what happened. Expand **AI interpretation** at a
-review focus to understand why it happened and why it might matter.
+Replays open at the action the author marked for review. **Casebook** notes
+explain individual actions. Expand **AI interpretation** at the review focus
+to see how the result relates to your question.
 
 ## Understanding the evidence
 

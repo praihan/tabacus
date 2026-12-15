@@ -32,9 +32,11 @@ def case_zero_cost() -> Steps:
         maya, at=instant("2026-09-01 18:00Z")
     )
 
-    yield expect(free_expense).has_shares({maya: cents(0), jo: cents(0)})
-    yield expect(group).everyone_is_settled()
-    yield expect(group).suggests()
+    yield expect(
+        free_expense.has_shares({maya: cents(0), jo: cents(0)}),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
 
 
 @scenario(
@@ -51,11 +53,13 @@ def case_negative_charge() -> Steps:
     )
     yield agreement
 
-    yield expect(group).rejects(
-        maya.pays_for("negative", dollars(-1), on=day("2026-09-01"), split=rent_split).recorded_by(
-            maya, at=instant("2026-09-01 18:00Z")
-        ),
-        because="An expense amount must be a nonnegative number of whole cents.",
+    yield expect(
+        group.rejects(
+            maya.pays_for(
+                "negative", dollars(-1), on=day("2026-09-01"), split=rent_split
+            ).recorded_by(maya, at=instant("2026-09-01 18:00Z")),
+            because="An expense amount must be a nonnegative number of whole cents.",
+        )
     )
 
-    yield expect(group).has_history(agreement)
+    yield expect(group.has_history(agreement))

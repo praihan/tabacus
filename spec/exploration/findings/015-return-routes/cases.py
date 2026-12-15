@@ -45,21 +45,23 @@ def correct_duplicate() -> Steps:
         yield bill.charge(dollars(80), on=friday, paid_by=paid_at_shop, split=shares).recorded_by(
             eli, at=instant(f"{at} 12:00Z")
         )
-        yield expect(group).suggests(*outgoing)
+        yield expect(group.suggests(*outgoing))
         for index, leg in enumerate(outgoing):
             yield leg.sender.pays(
                 leg.recipient, leg.amount, on=paid_day, id=f"{bill.id}-{index}"
             ).recorded_by(leg.sender, at=instant(f"{at} 13:00Z"))
-        yield expect(group).everyone_is_settled()
+        yield expect(group.everyone_is_settled())
     yield duplicate.correct_charge(
         dollars(0), paid_by={m: dollars(0) for m in paid_at_shop}
     ).recorded_by(eli, at=instant("2026-12-13 09:00Z"))
-    yield expect(original).has_contributions(paid_at_shop)
-    yield expect(original).has_shares({ana: dollars(40), bo: dollars(30), cy: dollars(10)})
-    yield expect(duplicate).has_shares({m: dollars(0) for m in shares})
+    yield expect(
+        original.has_contributions(paid_at_shop),
+        original.has_shares({ana: dollars(40), bo: dollars(30), cy: dollars(10)}),
+        duplicate.has_shares({m: dollars(0) for m in shares}),
+    )
     for index, leg in enumerate(outgoing):
-        yield expect(payment(f"{duplicate.id}-{index}")).has_amount(leg.amount)
-    yield expect(group).suggests(*returns)
+        yield expect(payment(f"{duplicate.id}-{index}").has_amount(leg.amount))
+    yield expect(group.suggests(*returns))
 
 
 @scenario(id="supplies.follow_return_suggestions", start=weekend)
@@ -70,7 +72,7 @@ def case_suggested_returns() -> Steps:
         yield leg.sender.pays(
             leg.recipient, leg.amount, on=sunday, id=f"return-{index}"
         ).recorded_by(leg.sender, at=instant("2026-12-13 12:00Z"))
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="supplies.reverse_actual_payments", start=weekend)
@@ -78,10 +80,11 @@ def case_reverse_actual_payments() -> Steps:
     """Returning each duplicate payment to its actual sender also settles in four transfers."""
     yield from correct_duplicate()
     for index, leg in enumerate(outgoing):
-        yield leg.recipient.pays(
+        edit = leg.recipient.pays(
             leg.sender, leg.amount, on=sunday, id=f"return-{index}"
         ).recorded_by(leg.recipient, at=instant("2026-12-13 12:00Z"))
-    yield expect(group).everyone_is_settled()
+        yield edit.focus_on(cy) if leg.sender == cy else edit
+    yield expect(group.everyone_is_settled())
 
 
 @scenario(id="supplies.mix_bank_return_with_suggestions", start=weekend)
@@ -92,10 +95,11 @@ def case_mixed_returns() -> Steps:
         dev, at=instant("2026-12-13 12:00Z")
     )
     for index, leg in enumerate(returns[1:]):
-        yield leg.sender.pays(
+        edit = leg.sender.pays(
             leg.recipient, leg.amount, on=sunday, id=f"return-{index}"
         ).recorded_by(leg.sender, at=instant("2026-12-13 12:01Z"))
-    yield expect(group).suggests(transfer(cy, bo, dollars(10)))
+        yield edit.focus_on(cy) if leg.recipient == cy else edit
+    yield expect(group.suggests(transfer(cy, bo, dollars(10))))
 
 
 @scenario(id="supplies.refresh_after_bank_return", start=weekend)
@@ -105,8 +109,10 @@ def case_refresh_after_return() -> Steps:
     yield dev.pays(cy, dollars(10), on=sunday, id="bank-return").recorded_by(
         dev, at=instant("2026-12-13 12:00Z")
     )
-    yield expect(group).suggests(
-        transfer(eli, ana, dollars(20)),
-        transfer(fay, ana, dollars(20)),
-        transfer(fay, bo, dollars(30)),
+    yield expect(
+        group.suggests(
+            transfer(eli, ana, dollars(20)),
+            transfer(fay, ana, dollars(20)),
+            transfer(fay, bo, dollars(30)),
+        )
     )

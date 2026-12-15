@@ -17,7 +17,7 @@ from casebook import (
     named_split,
     scenario,
 )
-from casebook.declaration.steps import BalanceEquals
+from casebook.declaration.expectations import BalanceEquals
 from casebook.execution import run
 from casebook.reporting import render_failure
 from casebook.results import Comparison, Groups, Location, Rejected, RunResult, Snapshot, StepResult
@@ -46,7 +46,7 @@ def test_unrecordable_payment_shows_expected_edit_and_empty_history() -> None:
     @scenario(id="test.zero_payment_history", start=circle("Home", members=(jo, maya)))
     def story() -> Steps:
         """Look for a zero-cent payment in an empty history."""
-        yield expect(group).has_history(payment)
+        yield expect(group.has_history(payment))
 
     result = run(story)
     assert not result.passed
@@ -68,7 +68,7 @@ def test_boolean_weight_in_expected_history_cannot_match_one_recorded_share() ->
     def story() -> Steps:
         """Compare a recorded share of one with an expected boolean weight."""
         yield recorded
-        yield expect(group).has_history(expected)
+        yield expect(group.has_history(expected))
 
     result = run(story)
     accepted, mismatch = result.steps
@@ -95,14 +95,18 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
             paid_by={jo: dollars(60), maya: dollars(20)},
             split=equal_shares(jo, maya),
         ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
-        yield expect(group).rejects(
-            parking.correct_charge(dollars(90)).recorded_by(maya, at=instant("2026-09-13 10:00Z")),
-            because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
+        yield expect(
+            group.rejects(
+                parking.correct_charge(dollars(90)).recorded_by(
+                    maya, at=instant("2026-09-13 10:00Z")
+                ),
+                because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
+            )
         )
         yield parking.correct_charge(
             dollars(90), paid_by={jo: dollars(70), maya: dollars(20)}
         ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
-        yield expect(maya).owes(dollars(45))
+        yield expect(maya.owes(dollars(45)))
         pytest.fail("The runner resumed after the wrong balance.")
 
     result = run(story)

@@ -2,8 +2,8 @@
 areas = ["splits", "expenses", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "electricity.count_resident_days", event = 4, member_id = 2 }
-control = { story_id = "electricity.divide_each_day", event = 4, member_id = 2 }
+example = "electricity.count_resident_days"
+control = "electricity.divide_each_day"
 +++
 
 # Counting days can turn Jo’s $10 electricity credit into a $10 debt

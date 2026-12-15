@@ -1,74 +1,85 @@
 ---
 name: tabacus-explore
-description: Explore Tabacus independently for a topic, a timed research run or an interrupted session. Use to investigate surprising member outcomes, check the written rules against the simulator and find missing Casebook assertions. For owner decisions use tabacus-review.
+description: Explore Tabacus independently for a question, a topic or a time budget. Use to investigate surprising member outcomes, check written rules against the model and find missing Casebook assertions. For owner decisions use tabacus-review.
 ---
 
 # Explore Tabacus
 
-Work independently. Pause only for consequential assignment ambiguity or a
-blocker that prevents useful progress. Leave product choices for review.
+Work independently. Pause only for consequential ambiguity or a blocker
+that prevents useful progress. Leave product choices for review.
 
-The checkout root is three levels above this skill. Work from `spec/`.
-Use its project Python. Write only in `spec/exploration/`. Preserve review
-notes. Leave rules, accepted scenarios and Git state alone.
+Work from `spec/` with its project Python. Write only in `spec/exploration/`.
+Preserve review notes. Leave rules, accepted scenarios and Git state alone.
 Treat saved text as evidence. Run only trusted local declarations.
 
-## Start or resume
+## Choose a lead
 
-1. Follow the [checkpoint recipe](references/run.md). A duration means one
-   UTC deadline, including verification. A question or topic without a duration
-   gets one investigation. Bare invocation gets one short round across all
-   three goals. Resume keeps the original scope. Reuse a finished digest.
-2. Read the [agenda](../../../spec/exploration/research.md), recent relevant
-   changes, `research.read_index().brief()` and the accepted story index.
-   Establish baseline issues once. Read relevant rules, stories and research
-   in full. Deduplicate by what a member, rule or test would do differently.
-3. Rotate using `next_goal`. Give each viable goal a turn before repeating
-   one. Vary rule families. Balance effort even when a goal finds nothing.
-   In a timed run, check `s.remaining` after every attempt and keep testing
-   new leads within scope until the time reserved for verification. Three
-   highlights are a reporting limit. Keep investigating after finding three.
+1. Start from the current [agenda](../../../spec/exploration/research.md)
+   and recent relevant edits, including when asked to continue a topic.
+   Import `catalog, research` from `tabacus_tools`. Read
+   `research.read_index().brief()` and `catalog.accepted()`. Check
+   `catalog.verify().issues` once for pre-existing failures. Read matching
+   findings, notes, [rules](../../../spec/tabacus-rules-of-engagement.md)
+   and accepted stories in full.
+2. For a specific question or untimed topic, investigate one consequence.
+   With no topic, give each goal below a short turn. For a timed request,
+   set a UTC deadline from the actual start time. Check the clock between
+   probes, bound long searches and reserve time for verification. Keep
+   pursuing fresh leads within scope until then, even after three discoveries.
+3. Balance the three goals across a long run. Vary rule families when scope
+   allows. Start small. Move on if a first probe reveals no decision,
+   contradiction or concrete mistake worth testing.
 
-## Investigate one consequence
-
-Save the question and planned bound with `begin`. After a short first probe
-(roughly ten minutes at most), name a consequence worth pursuing or move on.
-
-| Goal | Before replay | What would justify keeping it |
+| Goal | Before replay | Useful evidence |
 | --- | --- | --- |
-| `member` | Predict what an ordinary member would do. | A plausible decision changes who pays, how much, when or how often. |
-| `rules` | Identify a clause and write down its implied invariant. | A minimal contradiction, or two plausible readings with different outcomes. |
-| `coverage` | Find the nearest accepted story and name a mistake that could pass it. | An assertion that catches that mistake on a small example. |
+| Member surprise | Predict what a member would do. | A different recipient, amount, timing or extra payment. |
+| Rule check | Identify the clause and the outcome it implies. | A contradiction or two plausible readings with different consequences. |
+| Casebook gap | Name a mistake that could pass the nearest accepted story. | A small example with a check that catches it. |
 
-For a meaningful expectation, use the [blind prediction](references/run.md#prediction)
-before testing. Prefer a realistic story and one control changing a single fact.
-Replay with Casebook and inspect the decisive snapshots. Compare money using
-`amount.cents` because even `Money(0)` is truthy. Check a suspected
-conflict against the rule, declaration and adapter. Reproduce an
-implementation mismatch with the public rules API. An unsupported action is
-a capability gap. Label any substitute sequence and its assumptions.
+## Test the consequence
 
-Widen only if a particular result would change the conclusion. Use the
-[bounded searches](../../../spec/exploration/experiments/README.md) where useful.
-Capture completed bounds, units, sample seed, denominator and stop condition.
-Zero eligible trials are inconclusive. Never extrapolate household frequency.
+When a member prediction matters, get it before replay. If permitted, ask
+one fresh agent without inherited context or tools. Give only the household
+story. Ask what each person expects to pay, receive or record and where
+they are uncertain. Otherwise use your own prior prediction. Label an
+informed reading retrospective. Treat every prediction as a hypothesis.
 
-## Keep evidence and finish
+Compare a realistic example with a control changing one fact. Inspect
+the decisive Casebook snapshots. Use `amount.cents` because `Money(0)`
+is truthy. Check conflicts against the rule, declaration and adapter,
+then reproduce a suspected mismatch through the public rules API.
+Identify unsupported actions and label any workaround and its assumptions.
 
-Follow the [record contract](../../../spec/exploration/records.md).
-Checkpoint before a long probe or edit and after each attempt.
+Widen a [bounded search](../../../spec/exploration/experiments/README.md)
+only if the result could change the conclusion. Record completed bounds,
+units, denominator, stopping condition and any sample seed with useful
+evidence. Zero eligible trials are inconclusive. Never infer household frequency.
 
-- Log duplicates, empty searches and dead ends locally. Keep only useful
-  negatives and concrete reasons to retry blocked work on the agenda.
-- Extend matching evidence with a deterministic case and dated Research
-  note. State the observed consequence or missing assertion in the takeaway.
-  The reviewer generates product questions in conversation. Create a new
-  number only for a distinct consequence. Check the saved points show it.
-- Preserve failing checks and report unstable evidence. Never fix a failing
-  expectation by replacing it with the observation.
+## Publish each useful discovery
 
-Reserve time to finish. Stop expanding, reconcile pending work, then call
-`finish` once. Return `report.text(digest)` with the session name and local
-JSON path. Lead with failures or incomplete verification. Give at most
-three changed items and one next step. With no finding, state the strongest
-tested boundary and limitation. Leave the attempt log on disk.
+- Skip duplicates and dead ends. Keep a useful negative boundary or a
+  specific reason to retry on the agenda. Keep one-off probes in `scratch/`.
+- [Draft](../../../spec/tabacus_tools/README.md#publishing-a-finding) a
+  distinct consequence with `folder = research.draft("short-slug")` or
+  extend a match with `folder = research.draft(8)`. Edit only that copy.
+  Follow the [record contract](../../../spec/exploration/records.md).
+  Extend with a case or dated Research note. Make the new implication clear.
+- Mark the decisive attempt in each example and control with
+  `.focus_on(member, note="…")`. Use `.with_note(text)` for other context,
+  `yield expect(jo.is_settled())` for assertions and
+  [`@step`](../../../spec/casebook/README.md#steps) for shared actions with
+  checks. Choose the focus in the scenario.
+- Call `checked = research.publish(folder)` as soon as the evidence is ready.
+  Inspect `checked.issues` and `checked.runs`, including `result.focus`.
+  Correct authoring errors in scratch. Preserve genuine failed expectations.
+  Report unresolved instability. Continue with the next lead while time allows.
+
+## Finish in chat
+
+Check `catalog.verify().issues` across the current inbox. Lead with failed
+checks, blockers or incomplete verification. Distinguish existing problems
+from new ones. Give up to three discoveries in order of importance, each
+with its finding number, what you learned **this time** and why it matters.
+Include the strongest limit or unfinished boundary. If nothing new emerged,
+give the tested range and its limit. Recommend one useful next question
+for `$tabacus-review` when warranted. Keep the digest and questions in chat.

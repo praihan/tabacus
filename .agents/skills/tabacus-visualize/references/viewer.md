@@ -14,7 +14,7 @@ in the order you want them to appear. Inspect the returned steps directly.
 ```python
 from tabacus_tools import catalog, viewer
 
-runs = catalog.run_scenarios("splits.correct_settled_rent")
+runs = catalog.run_scenarios("payments.partial_rent")
 for result in runs:
     if not result.passed:
         failed = result.steps[-1]
@@ -27,7 +27,7 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
 
 ## Guide a review
 
-For finding 008, check the saved events and members against the replays.
+For finding 008, inspect `result.focus` and `result.focus.focus_member`.
 The example and control each need a note. Use their story IDs so the
 notes stay with the correct cases even if the runs arrive in another order.
 
@@ -37,7 +37,7 @@ from tabacus_tools import catalog, research, viewer
 item = research.read_index().finding(8)
 runs = catalog.run_finding(item.number)
 assert item.control is not None
-refreshed, direct = item.example.story_id, item.control.story_id
+refreshed, direct = item.example, item.control
 notes = {
     refreshed: viewer.Interpretation(
         question="Why does Cy now owe Dev $100?",
@@ -63,25 +63,25 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
     stream.write(fragment)
 ```
 
-A failed run takes priority over the notes. When a record selects just
-the ending of a story, omit that story from `notes`. For a custom
-selection, pass `viewer.Focus(event=5, member_id=3, interpretation=notes[refreshed])`
-as the value for `refreshed` in the `focus` mapping to `viewer.render`.
+A failed run takes priority over notes. A successful research example or
+control must have a Casebook focus. If it is missing, report the problem.
+Inspect the marked step's `commentary`, `before`, `after` and `observation`.
+Check related notes on the other steps. The viewer shows this commentary
+separately from the AI interpretation.
 
-Use the original source identifier for related variations. Each run needs a
-distinct story ID. `Focus` uses a one-based **local** event number, including
-fixture actions and rejected attempts. Checks on a snapshot add no events.
-Supply `group_key` when a story names its Circles. Each focus needs a note
-about that one event. Its prose is plain text. The supporting table or
-pair of plans is computed from the recorded facts.
+For accepted stories with a focus, pass `interpretations=notes` to
+`viewer.render`, as in the rent walkthrough. Only unmarked stories can
+take a custom `viewer.Focus` through the `focus` argument. For that temporary
+selection count attempted actions from one within the selected Circle,
+including setup and rejection trials. Supply `group_key` for named Circles.
+Keep the same source identifier across related variations.
 
 A selected focus maps to the next case’s focus. Other selections follow the
 ending or the same action number, capped at the last available event. A
 comparison link opens the target’s focus directly. Without guidance the
 viewer opens at the end and chooses a member from the observed changes.
-A failed run opens on its failure. Check any authored notes against fresh
-results when a declaration changes. Validation can catch a missing event,
-but cannot tell whether an existing event still means the same thing.
+A failed run opens on its failure. Recheck the interpretation when the
+action or outcome changes.
 
 ## Recreate the rent walkthrough
 

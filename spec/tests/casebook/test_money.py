@@ -3,7 +3,7 @@
 import pytest
 
 from casebook import Money, Steps, cents, dollars, expect, group, scenario
-from casebook.declaration.steps import Check
+from casebook.declaration.steps import Expectations
 from casebook.execution import run
 from casebook.reporting import render_failure
 
@@ -28,7 +28,7 @@ def test_booleans_cannot_become_money() -> None:
 
 @pytest.mark.parametrize("amount", [cents(0), cents(-1)])
 def test_directional_expectations_require_a_positive_amount(amount: Money) -> None:
-    for check in (expect(jo).owes, expect(jo).can_collect):
+    for check in (jo.owes, jo.can_collect):
         with pytest.raises(ValueError, match="require a positive amount"):
             check(amount)
 
@@ -36,12 +36,12 @@ def test_directional_expectations_require_a_positive_amount(amount: Money) -> No
 @pytest.mark.parametrize(
     ("check", "observed"),
     [
-        (expect(maya).owes(dollars(40)), "observed 'Maya can collect $40.00'"),
-        (expect(jo).can_collect(dollars(40)), "observed 'Jo owes $40.00'"),
-        (expect(group).everyone_is_settled(), "Maya can collect $40.00, Jo owes $40.00"),
+        (expect(maya.owes(dollars(40))), "observed 'Maya can collect $40.00'"),
+        (expect(jo.can_collect(dollars(40))), "observed 'Jo owes $40.00'"),
+        (expect(group.everyone_is_settled()), "Maya can collect $40.00, Jo owes $40.00"),
     ],
 )
-def test_balance_failures_report_the_observed_position(check: Check, observed: str) -> None:
+def test_balance_failures_report_the_observed_position(check: Expectations, observed: str) -> None:
     @scenario(id="test.balance_direction", start=home_utilities_due)
     def story() -> Steps:
         """Read the balances before Jo pays."""

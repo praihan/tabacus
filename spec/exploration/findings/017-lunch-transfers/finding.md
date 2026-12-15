@@ -2,8 +2,8 @@
 areas = ["settlement", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "lunch.equal_orders_unequal_transfer_counts", event = 2, member_id = 1 }
-control = { story_id = "lunch.two_transfers_each", event = 2, member_id = 1 }
+example = "lunch.equal_orders_unequal_transfer_counts"
+control = "lunch.two_transfers_each"
 +++
 
 # Ana makes twelve bank transfers while Bo makes four for the same lunches

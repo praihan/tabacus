@@ -2,8 +2,8 @@
 areas = ["expenses", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "rental.one_cent_redirects_nonparticipant", event = 3, member_id = 1 }
-control = { story_id = "rental.lower_pass_redirects_one_cent", event = 3, member_id = 1 }
+example = "rental.one_cent_redirects_nonparticipant"
+control = "rental.lower_pass_redirects_one_cent"
 +++
 
 # One cent on someone else’s receipt can redirect a whole payment

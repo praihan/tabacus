@@ -2,8 +2,7 @@
 
 from .declaration.amounts import Money, cents, dollars
 from .declaration.dates import day, instant
-from .declaration.expectations import expect
-from .declaration.steps import Steps, in_group
+from .declaration.steps import Steps, expect, in_group, step
 from .declaration.stories import Fixture, Scenario, scenario
 from .declaration.vocabulary import (
     ExpenseRef,
@@ -37,5 +36,6 @@ __all__ = [
     "named_split",
     "payment",
     "scenario",
+    "step",
     "transfer",
 ]

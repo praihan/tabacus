@@ -191,6 +191,25 @@ test("restoring an incompatible bookmark cannot leak a perspective across Circle
   assert.equal(model.openReplay(evidence, { ...valid, member: null }).id, "");
 });
 
+test("a moved focus wins over an older in-range bookmark", () => {
+  const initial = [{ key: null, state: 0 }];
+  const attempt = {
+    location: { group_key: null }, step: { kind: "Rejects" },
+    observation: { kind: "Rejected" }, before: 0, after: 0, passed: true,
+  };
+  const story = {
+    story_id: "replay", initial, final: initial, steps: [attempt, attempt], passed: true,
+    states: [{ name: "Home", members }],
+  };
+  const evidence = {
+    source: "item", stories: [story],
+    focus: { replay: { group_key: null, event: 2, member_id: 3 } },
+  };
+  const saved = { source: "item", story: "replay", position: 1, focusEvent: 1, focusGroup: null };
+  assert.equal(model.restoreReplay(evidence, saved).position, 2);
+  assert.equal(model.restoreReplay(evidence, { ...saved, focusEvent: 2 }).position, 1);
+});
+
 test("changing case can move the review focus or failure to a different Circle", () => {
   const initial = [{ key: "a", state: 0 }, { key: "b", state: 1 }];
   const empty = { members, expenses: {}, suggestions: [], balances: { 1: 0, 2: 0, 3: 0, 4: 0 } };

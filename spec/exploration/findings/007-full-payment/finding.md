@@ -3,8 +3,8 @@ priority = "routine"
 areas = ["payments", "settlement"]
 kind = "coverage"
 expectation_source = "independent"
-example = { story_id = "tickets.full_payment_settles_neither_member", event = 2, member_id = 1 }
-control = { story_id = "tickets.pay_dev_in_full", event = 2, member_id = 1 }
+example = "tickets.full_payment_settles_neither_member"
+control = "tickets.pay_dev_in_full"
 +++
 
 # Ana pays the full $10 suggestion and still owes $50

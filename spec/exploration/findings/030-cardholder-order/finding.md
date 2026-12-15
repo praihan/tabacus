@@ -2,8 +2,8 @@
 areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "outing.bus_first_eight_transfers", event = 5, member_id = 1 }
-control = { story_id = "outing.four_whole_receipts", event = 5, member_id = 1 }
+example = "outing.bus_first_eight_transfers"
+control = "outing.four_whole_receipts"
 +++
 
 # Paying the bus ticket first can double the transfers needed to reimburse each card

@@ -9,18 +9,22 @@ def case_participants_need_positive_shares() -> Steps:
     """A named agreement needs at least one participant and a positive weight for each"""
     september_rent_terms = named_split("rent").definition("rent-september")
 
-    yield expect(group).rejects(
-        september_rent_terms.starts_on(day("2026-09-01"), weights={}).recorded_by(
-            maya, at=instant("2026-09-01 16:00Z")
-        ),
-        because="A split needs at least one participant.",
+    yield expect(
+        group.rejects(
+            september_rent_terms.starts_on(day("2026-09-01"), weights={}).recorded_by(
+                maya, at=instant("2026-09-01 16:00Z")
+            ),
+            because="A split needs at least one participant.",
+        )
     )
 
-    yield expect(group).rejects(
-        september_rent_terms.starts_on(day("2026-09-01"), weights={jo: 0, maya: 2}).recorded_by(
-            maya, at=instant("2026-09-01 16:01Z")
-        ),
-        because="A share weight must be a positive whole number.",
+    yield expect(
+        group.rejects(
+            september_rent_terms.starts_on(day("2026-09-01"), weights={jo: 0, maya: 2}).recorded_by(
+                maya, at=instant("2026-09-01 16:01Z")
+            ),
+            because="A share weight must be a positive whole number.",
+        )
     )
 
-    yield expect(group).has_history()
+    yield expect(group.has_history())

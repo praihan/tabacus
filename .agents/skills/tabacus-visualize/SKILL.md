@@ -38,20 +38,20 @@ Reuse any `RunResult` values from the review. Otherwise, run the declarations
 once with `catalog.run_finding(number)` for a finding of any priority
 or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
 
-For a numbered item, import `research` from `tabacus_tools` and load
-`item = research.read_index().finding(number)`. Check its saved example
-and control against the replays. For each marked event, write a
-`viewer.Interpretation` keyed by story ID. Pass
-the mapping to `viewer.render_finding(item, runs, interpretations=notes)`.
-A story ending with no marked event needs no note. If any run fails,
+For a numbered item load `item = research.read_index().finding(number)`
+from `tabacus_tools.research`. Its example and optional control are story
+IDs. Check each selected replay's `result.focus` and member. Supply
+`viewer.render_finding(item, runs, interpretations=notes)` with one
+`viewer.Interpretation` per selected ID. If any run fails,
 `viewer.render_finding(item, runs)` shows the failures first.
-Use `viewer.render(runs)` for accepted cases, all variations or a custom
-selection. Keep temporary drivers outside the repo. For custom guidance follow the
+
+For accepted stories or custom selections use `viewer.render(runs,
+interpretations=notes)`. Include each passing story with a Casebook focus.
+Stories without a focus open at the ending and need no interpretation.
+Reserve `viewer.Focus` for a one-off walkthrough of an unmarked story.
+Keep temporary drivers outside the repo. See the
 [rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
 Supply a short shared title and distinct **Case** labels in replay order.
-Use `viewer.Focus` to align the corresponding event and member across cases.
-Include setup actions and rejected attempts in the event count.
-Event zero is the founding ledger.
 
 Check each result's `passed` flag. Preserve failed runs and point out the
 failed step, expected result and observation. A rejected edit or failed
@@ -65,6 +65,10 @@ timeline shows execution order, including setup. **Details** opens a receipt
 without moving the cursor. **View as** changes the member panel independently.
 **Group** shows the entire Circle. The **Debug toolbox** starts collapsed
 and translates checks at the selected event into ordinary language.
+
+The author's **Casebook** commentary explains individual attempts. Check it
+against the observed changes. Keep it separate from the conversational
+interpretation and avoid repeating it.
 
 Every **Review focus** must have a collapsible **AI interpretation**.
 Write a short question, explain the observed result using the relevant

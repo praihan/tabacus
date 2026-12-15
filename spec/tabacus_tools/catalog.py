@@ -6,7 +6,7 @@ from pathlib import Path
 from runpy import run_path
 
 from casebook import Scenario
-from casebook.declaration.steps import Rejects
+from casebook.declaration.expectations import Rejects
 from casebook.execution import run
 from casebook.reporting import render_failure
 from casebook.results import Comparison, RunResult
@@ -121,14 +121,27 @@ def verify(changed: Iterable[int] = (), *, include_open: bool = True) -> Verific
     index = research.read_index()
     repeat = {index.finding(n).number for n in changed}
     selected = [f for n, f in index.findings.items() if include_open or n in repeat]
-    first = _candidates(selected)
+    return _verify(index, _candidates(selected), repeat)
+
+
+def verify_draft(item: research.Finding, index: research.Index) -> Verification:
+    """Check IDs across the prospective inbox, then replay only this draft twice."""
+    items = index.findings | {item.number: item}
+    cases = _candidates(items.values())[item.number]
+    preview = research.Index(items, max(index.next_number, item.number + 1))
+    return _verify(preview, {item.number: cases}, {item.number})
+
+
+def _verify(
+    index: research.Index, first: dict[int, list[Scenario]], repeat: set[int]
+) -> Verification:
     runs = {}
     issues = []
-    for item in selected:
-        n = item.number
+    for n, cases in first.items():
+        item = index.finding(n)
         runs[n] = []
         try:
-            for case in first[n]:
+            for case in cases:
                 runs[n].append(run(case))
             issues.extend(_check(item, runs[n]))
             if n in repeat:

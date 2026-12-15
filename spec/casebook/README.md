@@ -15,14 +15,14 @@ Both use the same execution machinery.
 ```mermaid
 flowchart TD
     accTitle: How Casebook checks a story
-    accDescr: The runner compares the story’s checks with observed outcomes. Pytest, the replay and the digest read the same result.
+    accDescr: The runner compares the story’s checks with observed outcomes. Pytest, the replay and research verification read the same result.
 
     story[Story] -->|Actions and checks| runner[Casebook runner]
     model[Reference model] -->|Observations| runner
     runner --> result([RunResult])
     result --> report([Pytest])
     result --> replay([Replay])
-    result --> digest([Digest])
+    result --> verification([Research verification])
 ```
 
 Casebook separates three responsibilities.
@@ -38,25 +38,95 @@ Casebook separates three responsibilities.
 A story describes a starting group, actions and expectations.
 
 ```python
-yield expect(jo).owes(dollars(400))
+yield expect(jo.owes(dollars(400)))
 
-yield jo.pays(
-    maya, dollars(250), on=day("2026-09-29"), id="part-rent"
-).recorded_by(jo, at=instant("2026-09-29 17:00Z"))
+yield jo.pays(maya, dollars(250), on=day("2026-09-29"), id="part-rent").recorded_by(
+    jo, at=instant("2026-09-29 17:00Z")
+)
 
-yield expect(jo).owes(dollars(150))
+yield expect(jo.owes(dollars(150)), maya.can_collect(dollars(150)))
 ```
 
-The declaration describes the action and the expected result.
+Each argument to `expect(...)` describes one fact about a member, expense,
+payment or the selected group. The runner checks them in order against
+the same snapshot. Each gets its own verdict and position in the trace.
 
 A **fixture** describes a reusable starting history. Several scenarios can
 share the same fixture and investigate different continuations.
 
-Declarations can also describe actions expected to fail, such as attempting
-to record a payment of zero cents.
-
 The [scenario authoring guide](../scenarios/README.md) explains how to
 construct complete stories.
+
+### Steps
+
+Use `@step` to give one attempt and its checks a name. A step starts with
+a recorded action, an expected rejection or another step. After that it
+can yield any number of checks.
+
+```python
+from casebook import step
+
+
+@step
+def return_advance() -> Steps:
+    yield maya.pays(leo, dollars(10), on=saturday, id="return").recorded_by(
+        maya, at=instant("2026-12-12 14:00Z")
+    )
+    yield expect(payment("return").has_amount(dollars(10)))
+
+
+@step
+def return_advance_and_settle() -> Steps:
+    yield return_advance()
+    yield expect(group.everyone_is_settled())
+```
+
+Calling a step builds an immutable declaration. Yielding it in a scenario
+runs the attempt once, followed by the inner checks and then the outer
+checks. Here `yield return_advance_and_settle().focus_on(leo)` produces
+one payment and two comparisons.
+
+```mermaid
+flowchart LR
+    accTitle: How a composed step runs
+    accDescr: Maya pays Leo once. Casebook checks the payment amount and then the balances. The replay opens on the payment.
+    edit["Maya pays Leo $10"] --> amount["Check the payment amount"]
+    amount --> balances["Check everyone is settled"]
+    focus["Leo's replay"] -.-> edit
+```
+
+For several actions, use an ordinary generator and `yield from`. For
+example, `yield from grocery_advance()` records the original bill and
+Leo's payment. Each attempt can have its own checks and note.
+
+### Focus and notes
+
+Use `.focus_on(member)` to choose where the replay opens. Add an optional
+`note=` there or use `.with_note(text)` on another attempt.
+
+```python
+yield ana_payment.with_note("Ana pays Cy while Bo's bank transfer is pending.")
+yield bank_transfer().focus_on(cy, note="Cy has received $100 too much.")
+yield expect(group.suggests(transfer(cy, dev, dollars(100))))
+```
+
+A scenario can have **at most one focus** across all Circles. Each attempt
+can have one note. Annotations return a new declaration, so reusing the
+original step in another story leaves it unmarked. A second focus or a
+second note on the same attempt raises an error.
+
+An expected rejection also counts as one attempt. Declare it separately
+from checks on the preserved state.
+
+```python
+refusal = group.rejects(self_payment, because="A payment needs two distinct members.")
+yield expect(refusal).focus_on(jo)
+yield expect(jo.owes(dollars(400)))
+```
+
+The runner records `focus_member` and `commentary` on the existing
+`StepResult`. These annotations add no steps or edits. `result.focus`
+returns that step, or `None` if the story has no focus or failed before it.
 
 ## Execution
 
@@ -87,13 +157,15 @@ A story can involve several Circles. Each Circle has a local key and an
 independent history.
 
 ```python
-studio = in_group("studio")
+home = in_group("home")
 
-yield studio(expect(maya).owes(dollars(30)))
+yield home(expect(maya.owes(dollars(10))))
+yield home(return_advance_and_settle().focus_on(leo))
 ```
 
-The runner keeps separate snapshots for each group, allowing a story to
-move between them.
+Scope a reusable step at the call site. The same Circle applies to the
+attempt and all its checks. The runner keeps separate snapshots for each
+group, allowing a story to move between them.
 
 ## Reporting
 
@@ -106,7 +178,7 @@ Different consumers present those same facts in different ways.
 
 - Pytest identifies which expectation failed.
 - The viewer shows how a member's position changed.
-- The research digest summarizes the relevant evidence.
+- Research verification checks that a selected example has a focus and replays consistently.
 
 Reporting should always use the recorded results. Financial calculations
 belong to the reference model.

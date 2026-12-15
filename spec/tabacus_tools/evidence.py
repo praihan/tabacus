@@ -14,7 +14,7 @@ from casebook.declaration.vocabulary import Member
 from casebook.results import Comparison, Groups, RunResult, Snapshot, StepResult
 from tabacus_rules.dates import CalendarDate, Instant
 
-from .research import Finding, Point
+from .research import Finding
 
 
 def events(result: RunResult, group_key: str | None) -> list[StepResult]:
@@ -40,21 +40,38 @@ def focus_step(result: RunResult, group_key: str | None, event: int, member_id: 
     return actions[event - 1]
 
 
-def select(item: Finding, runs: Sequence[RunResult]) -> list[tuple[Point, RunResult]]:
-    """Resolve the authored example and control against this finding's replays only."""
+def event_number(result: RunResult, step: StepResult) -> int:
+    """Translate an executed attempt into this replay's local timeline position."""
+    for number, event in enumerate(events(result, step.location.group_key), 1):
+        if event is step:
+            return number
+    raise ValueError(f"Expected an attempted action from {result.story_id}.")
+
+
+def at_focus(result: RunResult) -> Groups:
+    """Return every Circle as it stood immediately after the marked attempt."""
+    focus = result.focus
+    states = dict(result.initial)
+    for step in result.steps:
+        states[step.location.group_key] = step.after
+        if step is focus:
+            return frozendict(states)
+    raise ValueError(f"{result.story_id} did not reach a focus.")
+
+
+def select(item: Finding, runs: Sequence[RunResult]) -> list[RunResult]:
+    """Select the example and control. Losing a focus must never select the ending."""
     by_id = {r.story_id: r for r in runs}
     selected = []
-    for point in (item.example, item.control):
-        if not point:
+    for story_id in (item.example, item.control):
+        if story_id is None:
             continue
-        if point.story_id not in by_id:
-            raise ValueError(f"Unknown case {point.story_id!r} for {item.number:03d}.")
-        result = by_id[point.story_id]
-        if point.event is not None and point.member_id is not None:
-            focus_step(result, point.group_key, point.event, point.member_id)
-        elif point.group_key not in result.final:
-            raise ValueError(f"{point.story_id} needs a valid Circle key.")
-        selected.append((point, result))
+        if story_id not in by_id:
+            raise ValueError(f"Unknown case {story_id!r} for {item.number:03d}.")
+        result = by_id[story_id]
+        if result.passed and result.focus is None:
+            raise ValueError(f"{story_id} needs a focus for finding {item.number:03d}.")
+        selected.append(result)
     return selected
 
 
@@ -90,6 +107,8 @@ class Step(TypedDict):
     location: _Record
     step: _Record
     observation: _Record
+    focus_member_id: int | None
+    commentary: str | None
     participants: dict[str, str]
     """Names from the declaration, including people outside the Circle in a rejected edit."""
     passed: bool
@@ -185,6 +204,8 @@ def capture(result: RunResult) -> Story:
             "step": declaration,
             "observation": _record(item.observation),
             "participants": names,
+            "focus_member_id": item.focus_member.id if item.focus_member else None,
+            "commentary": item.commentary,
             "passed": item.passed,
             "before": index(item.before),
             "after": index(item.after),

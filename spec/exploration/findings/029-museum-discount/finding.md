@@ -3,8 +3,8 @@ priority = "routine"
 areas = ["expenses", "splits", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "museum.protected_fares_nia_owes", event = 7, member_id = 4 }
-control = { story_id = "museum.free_cancellation_direct", event = 7, member_id = 4 }
+example = "museum.protected_fares_nia_owes"
+control = "museum.free_cancellation_direct"
 +++
 
 # A visitor who drops out can collect $30 or owe another $10

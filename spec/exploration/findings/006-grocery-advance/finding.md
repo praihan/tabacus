@@ -2,8 +2,8 @@
 areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "groceries.return_the_advance", event = 4, member_id = 3 }
-control = { story_id = "groceries.carry_the_advance", event = 3, member_id = 3 }
+example = "groceries.return_the_advance"
+control = "groceries.carry_the_advance"
 +++
 
 # Returning Leo’s $10 grocery advance makes him pay again

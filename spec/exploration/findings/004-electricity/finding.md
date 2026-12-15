@@ -3,8 +3,8 @@ priority = "routine"
 areas = ["splits", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "splits.removed_housemate_collects", event = 7, member_id = 3 }
-control = { story_id = "splits.october_share_absorbs_september_payment", event = 7, member_id = 3 }
+example = "splits.removed_housemate_collects"
+control = "splits.october_share_absorbs_september_payment"
 +++
 
 # Jo owes Leo $10 after the household corrects September’s bill

@@ -103,15 +103,17 @@ def test_utilities_cannot_correct_or_claim_rents_definition() -> None:
             .starts_on(day("2026-09-01"), weights={maya: 1, jo: 1})
             .recorded_by(jo, at=at)
         )
-        yield expect(september_expense).has_shares({maya: dollars(600), jo: dollars(400)})
-        yield expect(group).rejects(
-            wrong.correct_to({jo: 1}).recorded_by(jo, at=at),
-            because="Split 'utilities' has no definition 'rent-september'.",
+        yield expect(september_expense.has_shares({maya: dollars(600), jo: dollars(400)}))
+        yield expect(
+            group.rejects(
+                wrong.correct_to({jo: 1}).recorded_by(jo, at=at),
+                because="Split 'utilities' has no definition 'rent-september'.",
+            )
         )
-        yield expect(group).has_edit_count(3)
-        yield expect(september_expense).has_shares({maya: dollars(600), jo: dollars(400)})
-        yield expect(september_expense).uses_definition(september_rent_terms)
-        yield expect(september_expense).uses_definition(wrong)
+        yield expect(group.has_edit_count(3))
+        yield expect(september_expense.has_shares({maya: dollars(600), jo: dollars(400)}))
+        yield expect(september_expense.uses_definition(september_rent_terms))
+        yield expect(september_expense.uses_definition(wrong))
 
     result = run(story)
     *earlier, mismatch = result.steps

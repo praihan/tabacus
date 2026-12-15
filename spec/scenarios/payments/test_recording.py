@@ -8,7 +8,7 @@ from scenarios.fixtures.september_rent_60_40 import september_rent_due
 @scenario(id="payments.recipient_records_rent", start=september_rent_due)
 def case_recipient_records_rent() -> Steps:
     """Maya can record the rent payment she received from Jo."""
-    yield expect(jo).owes(dollars(400))
+    yield expect(jo.owes(dollars(400)))
 
     rent_payment = payment("jo-paid-september-rent")
     paid_on = day("2026-09-29")
@@ -17,11 +17,13 @@ def case_recipient_records_rent() -> Steps:
         maya, at=recorded_at
     )
 
-    yield expect(jo).is_settled()
-    yield expect(maya).is_settled()
-    yield expect(group).suggests()
-    yield expect(rent_payment).was_paid_on(paid_on)
-    yield expect(rent_payment).was_recorded_by(maya, at=recorded_at)
+    yield expect(
+        jo.is_settled(),
+        maya.is_settled(),
+        group.suggests(),
+        rent_payment.was_paid_on(paid_on),
+        rent_payment.was_recorded_by(maya, at=recorded_at),
+    )
 
 
 lin, ari, pat = member("Lin", id=1), member("Ari", id=2), member("Pat", id=3)
@@ -40,15 +42,17 @@ def case_third_member_records_transfer() -> Steps:
     yield ari.pays_for("ticket", dollars(18), on=day("2026-05-01"), split={lin: 1}).recorded_by(
         ari, at=instant("2026-05-01 13:00Z")
     )
-    yield expect(lin).owes(dollars(18))
+    yield expect(lin.owes(dollars(18)))
 
     yield lin.pays(ari, dollars(10), on=day("2026-05-01"), id=ticket_payment.id).recorded_by(
         pat, at=instant("2026-05-01 14:00Z")
     )
-    yield expect(ticket_payment).was_recorded_by(pat)
-    yield expect(lin).owes(dollars(8))
-    yield expect(ari).can_collect(dollars(8))
-    yield expect(pat).is_settled()
+    yield expect(
+        ticket_payment.was_recorded_by(pat),
+        lin.owes(dollars(8)),
+        ari.can_collect(dollars(8)),
+        pat.is_settled(),
+    )
 
 
 @scenario(id="payments.two_identical_amounts", start=circle("Home", members=(maya, jo)))
@@ -63,13 +67,17 @@ def case_two_twenty_dollar_payments() -> Steps:
 
     first = jo.pays(maya, dollars(20), on=saturday, id="first").recorded_by(jo, at=noon)
     yield first
-    yield expect(group).rejects(first, because="Duplicate payment ID in this circle.")
-    yield expect(group).has_history(ticket, first)
-    yield expect(jo).owes(dollars(20))
+    yield expect(group.rejects(first, because="Duplicate payment ID in this circle."))
+    yield expect(
+        group.has_history(ticket, first),
+        jo.owes(dollars(20)),
+    )
 
     second = jo.pays(maya, dollars(20), on=saturday, id="second").recorded_by(
         jo, at=instant("2026-11-07 18:00Z")
     )
     yield second
-    yield expect(group).has_history(ticket, first, second)
-    yield expect(group).everyone_is_settled()
+    yield expect(
+        group.has_history(ticket, first, second),
+        group.everyone_is_settled(),
+    )

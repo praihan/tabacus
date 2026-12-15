@@ -2,8 +2,8 @@
 areas = ["groups", "payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "two_accounts.return_undoes_second_payment", group_key = "studio", event = 3, member_id = 1 }
-control = { story_id = "two_accounts.confirm_before_recording", group_key = "studio", event = 2, member_id = 1 }
+example = "two_accounts.return_undoes_second_payment"
+control = "two_accounts.confirm_before_recording"
 +++
 
 # Returning Saturday’s $60 leaves Maya short even though both Circles show settled

@@ -31,12 +31,12 @@ def _through_correction() -> Steps:
         paid_by={cy: dollars(200), dev: dollars(200)},
         split=equal_shares(ana, bo, cy, dev),
     ).recorded_by(cy, at=instant("2026-10-10 18:00Z"))
-    yield expect(group).suggests(transfer(ana, cy, dollars(100)), transfer(bo, dev, dollars(100)))
+    yield expect(group.suggests(transfer(ana, cy, dollars(100)), transfer(bo, dev, dollars(100))))
 
     yield booking.correct_charge(
         cents(40_001), paid_by={cy: dollars(200), dev: cents(20_001)}
     ).recorded_by(dev, at=instant("2026-10-10 18:01Z"))
-    yield expect(group).suggests(transfer(ana, dev, cents(10_001)), transfer(bo, cy, dollars(100)))
+    yield expect(group.suggests(transfer(ana, dev, cents(10_001)), transfer(bo, cy, dollars(100))))
 
 
 def _through_anas_payment() -> Steps:
@@ -46,7 +46,7 @@ def _through_anas_payment() -> Steps:
     yield ana.pays(cy, dollars(100), on=saturday, id="ana-paid").recorded_by(
         ana, at=instant("2026-10-10 18:05Z")
     )
-    yield expect(group).suggests(transfer(ana, dev, cents(1)), transfer(bo, dev, dollars(100)))
+    yield expect(group.suggests(transfer(ana, dev, cents(1)), transfer(bo, dev, dollars(100))))
 
 
 @scenario(id="settlement.cabin.mixed_suggestions", start=friends)
@@ -54,13 +54,15 @@ def case_mixed_suggestions() -> Steps:
     """Ana and Bo follow different versions of the plan, leaving Cy to forward $100."""
     # In this story both transfers happen outside Tabacus before either is recorded.
     yield from _through_anas_payment()
-    yield bo.pays(cy, dollars(100), on=saturday, id="bo-paid").recorded_by(
-        bo, at=instant("2026-10-10 18:06Z")
+    yield (
+        bo.pays(cy, dollars(100), on=saturday, id="bo-paid")
+        .recorded_by(bo, at=instant("2026-10-10 18:06Z"))
+        .focus_on(cy, note="Both senders paid Cy. Cy now has $100 of Dev’s reimbursement.")
     )
-    yield expect(group).has_balances(
-        {ana: cents(-1), bo: cents(0), cy: dollars(-100), dev: cents(10_001)}
+    yield expect(
+        group.has_balances({ana: cents(-1), bo: cents(0), cy: dollars(-100), dev: cents(10_001)}),
+        group.suggests(transfer(ana, dev, cents(1)), transfer(cy, dev, dollars(100))),
     )
-    yield expect(group).suggests(transfer(ana, dev, cents(1)), transfer(cy, dev, dollars(100)))
 
 
 @scenario(id="settlement.cabin.original_suggestions", start=friends)
@@ -68,10 +70,12 @@ def case_original_suggestions() -> Steps:
     """Ana and Bo both follow the original plan, leaving only a cent to settle."""
     yield from _through_anas_payment()
     # Bo would also pay Dev if he checked again after Ana's entry.
-    yield bo.pays(dev, dollars(100), on=saturday, id="bo-paid").recorded_by(
-        bo, at=instant("2026-10-10 18:06Z")
+    yield (
+        bo.pays(dev, dollars(100), on=saturday, id="bo-paid")
+        .recorded_by(bo, at=instant("2026-10-10 18:06Z"))
+        .focus_on(cy, note="Keeping the original recipients leaves only the extra cent unpaid.")
     )
-    yield expect(group).suggests(transfer(ana, dev, cents(1)))
+    yield expect(group.suggests(transfer(ana, dev, cents(1))))
 
 
 def _through_bos_payment() -> Steps:
@@ -80,7 +84,7 @@ def _through_bos_payment() -> Steps:
     yield bo.pays(cy, dollars(100), on=saturday, id="bo-paid").recorded_by(
         bo, at=instant("2026-10-10 18:05Z")
     )
-    yield expect(group).suggests(transfer(ana, dev, cents(10_001)))
+    yield expect(group.suggests(transfer(ana, dev, cents(10_001))))
 
 
 @scenario(id="settlement.cabin.ana_uses_original_after_bo", start=friends)
@@ -90,7 +94,7 @@ def case_ana_uses_original_after_bo() -> Steps:
     yield ana.pays(cy, dollars(100), on=saturday, id="ana-paid").recorded_by(
         ana, at=instant("2026-10-10 18:06Z")
     )
-    yield expect(group).suggests(transfer(ana, dev, cents(1)), transfer(cy, dev, dollars(100)))
+    yield expect(group.suggests(transfer(ana, dev, cents(1)), transfer(cy, dev, dollars(100))))
 
 
 @scenario(id="settlement.cabin.ana_rechecks_after_bo", start=friends)
@@ -100,4 +104,4 @@ def case_ana_rechecks_after_bo() -> Steps:
     yield ana.pays(dev, cents(10_001), on=saturday, id="ana-paid").recorded_by(
         ana, at=instant("2026-10-10 18:06Z")
     )
-    yield expect(group).everyone_is_settled()
+    yield expect(group.everyone_is_settled())

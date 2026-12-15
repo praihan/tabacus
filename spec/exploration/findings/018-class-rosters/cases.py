@@ -14,6 +14,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
+    step,
     transfer,
 )
 from casebook.declaration.vocabulary import Member
@@ -38,27 +39,40 @@ def bookings(pottery_student: Member, print_student: Member) -> Steps:
         yield maya.pays_for(bill.id, dollars(60), on=saturday, split=roster).recorded_by(
             maya, at=instant("2026-12-12 10:00Z")
         )
-    yield expect(pottery).has_shares({pottery_student: dollars(60)})
-    yield expect(prints).has_shares({print_student: dollars(60)})
+    yield expect(
+        pottery.has_shares({pottery_student: dollars(60)}),
+        prints.has_shares({print_student: dollars(60)}),
+    )
     for pupil in (jo, leo):
         yield pupil.pays(maya, dollars(60), on=saturday, id=pupil.name).recorded_by(
             pupil, at=instant("2026-12-12 13:00Z")
         )
-    yield expect(group).everyone_is_settled()
-    yield expect(group).suggests()
+    yield expect(
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
 
 
-def fix_rosters() -> Steps:
-    for roster, pupil in ((clay, jo), (ink, leo)):
-        yield (
-            roster.definition(roster.id)
-            .correct_to(weights={pupil: 1})
-            .recorded_by(maya, at=instant("2026-12-14 12:00Z"))
-        )
-    yield expect(payment(jo.name)).has_amount(dollars(60))
-    yield expect(payment(leo.name)).has_amount(dollars(60))
-    yield expect(pottery).has_shares({jo: dollars(80)})
-    yield expect(prints).has_shares({leo: dollars(60)})
+correct_pottery = (
+    clay.definition(clay.id)
+    .correct_to(weights={jo: 1})
+    .recorded_by(maya, at=instant("2026-12-14 12:00Z"))
+)
+
+
+@step
+def correct_printmaking() -> Steps:
+    yield (
+        ink.definition(ink.id)
+        .correct_to(weights={leo: 1})
+        .recorded_by(maya, at=instant("2026-12-14 12:00Z"))
+    )
+    yield expect(
+        payment(jo.name).has_amount(dollars(60)),
+        payment(leo.name).has_amount(dollars(60)),
+        pottery.has_shares({jo: dollars(80)}),
+        prints.has_shares({leo: dollars(60)}),
+    )
 
 
 @scenario(id="classes.wrong_student_pays_extra", start=studio)
@@ -66,15 +80,20 @@ def case_wrong_student_pays() -> Steps:
     """Leo pays the $20 pottery increase and everyone looks settled a second time."""
     yield from bookings(leo, jo)
     yield pottery.correct_charge(dollars(80)).recorded_by(maya, at=instant("2026-12-14 09:00Z"))
-    yield expect(pottery).has_shares({leo: dollars(80)})
-    yield expect(group).suggests(transfer(leo, maya, dollars(20)))
+    yield expect(
+        pottery.has_shares({leo: dollars(80)}),
+        group.suggests(transfer(leo, maya, dollars(20))),
+    )
     yield leo.pays(maya, dollars(20), on=monday, id="surcharge").recorded_by(
         leo, at=instant("2026-12-14 10:00Z")
     )
-    yield expect(group).everyone_is_settled()
-    yield from fix_rosters()
-    yield expect(payment("surcharge")).has_amount(dollars(20))
-    yield expect(group).suggests(transfer(jo, leo, dollars(20)))
+    yield expect(group.everyone_is_settled())
+    yield correct_pottery
+    yield correct_printmaking().focus_on(leo)
+    yield expect(
+        payment("surcharge").has_amount(dollars(20)),
+        group.suggests(transfer(jo, leo, dollars(20))),
+    )
 
 
 @scenario(id="classes.inspect_before_sending", start=studio)
@@ -82,10 +101,13 @@ def case_check_before_sending() -> Steps:
     """Fixing both roster entries before sending the extra $20 keeps Leo out of the transfer."""
     yield from bookings(leo, jo)
     yield pottery.correct_charge(dollars(80)).recorded_by(maya, at=instant("2026-12-14 09:00Z"))
-    yield expect(group).suggests(transfer(leo, maya, dollars(20)))
-    yield from fix_rosters()
-    yield expect(group).suggests(transfer(jo, maya, dollars(20)))
-    yield expect(leo).is_settled()
+    yield expect(group.suggests(transfer(leo, maya, dollars(20))))
+    yield correct_pottery
+    yield correct_printmaking().focus_on(leo)
+    yield expect(
+        group.suggests(transfer(jo, maya, dollars(20))),
+        leo.is_settled(),
+    )
 
 
 @scenario(id="classes.correct_rosters", start=studio)
@@ -93,8 +115,10 @@ def case_correct_rosters() -> Steps:
     """A correctly entered class roster charges Jo the whole increase."""
     yield from bookings(jo, leo)
     yield pottery.correct_charge(dollars(80)).recorded_by(maya, at=instant("2026-12-14 09:00Z"))
-    yield expect(group).suggests(transfer(jo, maya, dollars(20)))
-    yield expect(leo).is_settled()
+    yield expect(
+        group.suggests(transfer(jo, maya, dollars(20))),
+        leo.is_settled(),
+    )
 
 
 @scenario(id="classes.one_cent_difference", start=studio)
@@ -102,5 +126,7 @@ def case_penny() -> Steps:
     """A one-cent pottery price difference charges Leo the penny."""
     yield from bookings(leo, jo)
     yield pottery.correct_charge(cents(6001)).recorded_by(maya, at=instant("2026-12-14 09:00Z"))
-    yield expect(group).suggests(transfer(leo, maya, cents(1)))
-    yield expect(pottery).has_shares({leo: cents(6001)})
+    yield expect(
+        group.suggests(transfer(leo, maya, cents(1))),
+        pottery.has_shares({leo: cents(6001)}),
+    )

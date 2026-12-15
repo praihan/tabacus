@@ -2,8 +2,8 @@
 areas = ["expenses", "splits", "payments"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "dinner.one_off_zero_then_settle", event = 7, member_id = 2 }
-control = { story_id = "dinner.one_off_replacement_together", event = 5, member_id = 2 }
+example = "dinner.one_off_zero_then_settle"
+control = "dinner.one_off_replacement_together"
 +++
 
 # Replacing one dinner can move $105 to correct a $30 share

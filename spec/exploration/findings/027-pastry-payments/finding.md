@@ -2,8 +2,8 @@
 areas = ["payments", "settlement"]
 kind = "surprise"
 expectation_source = "independent"
-example = { story_id = "bakery.both_keep_dev", event = 4, member_id = 1 }
-control = { story_id = "bakery.bo_keeps_dev", event = 3, member_id = 1 }
+example = "bakery.both_keep_dev"
+control = "bakery.bo_keeps_dev"
 +++
 
 # Both pastry buyers can pay Dev only at the cost of an extra transfer

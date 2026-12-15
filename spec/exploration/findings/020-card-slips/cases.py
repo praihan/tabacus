@@ -14,6 +14,7 @@ from casebook import (
     member,
     payment,
     scenario,
+    step,
     transfer,
 )
 
@@ -31,33 +32,43 @@ def entries() -> Steps:
         yield diner.pays_for(bill.id, dollars(90), on=friday, split=even).recorded_by(
             diner, at=instant("2026-12-11 19:00Z")
         )
-    yield expect(group).suggests(transfer(leo, maya, dollars(30)), transfer(leo, jo, dollars(30)))
+    yield expect(group.suggests(transfer(leo, maya, dollars(30)), transfer(leo, jo, dollars(30))))
 
 
+remove_duplicate = second.correct_charge(dollars(0)).recorded_by(
+    jo, at=instant("2026-12-12 11:00Z")
+)
+
+
+@step
 def combine() -> Steps:
-    yield second.correct_charge(dollars(0)).recorded_by(jo, at=instant("2026-12-12 11:00Z"))
     yield first.correct_charge(dollars(90), paid_by=real_cards).recorded_by(
         maya, at=instant("2026-12-12 11:05Z")
     )
-    yield expect(first).has_contributions(real_cards)
-    yield expect(first).has_shares({m: dollars(30) for m in (maya, jo, leo)})
+    yield expect(
+        first.has_contributions(real_cards),
+        first.has_shares({m: dollars(30) for m in (maya, jo, leo)}),
+    )
 
 
 @scenario(id="cards.keep_both_contributions", start=dinner)
 def case_keep_both_contributions() -> Steps:
     """Checking both slips before anybody sends money leaves Jo owing $10 and Leo $30."""
     yield from entries()
-    yield from combine()
-    yield expect(group).suggests(*accurate)
+    yield remove_duplicate
+    yield combine().focus_on(jo)
+    yield expect(group.suggests(*accurate))
 
 
 @scenario(id="cards.keep_one_whole_charge", start=dinner)
 def case_only_one_price() -> Steps:
     """Removing the second charge from the total still leaves Jo's $20 card payment missing."""
     yield from entries()
-    yield second.correct_charge(dollars(0)).recorded_by(jo, at=instant("2026-12-12 11:00Z"))
-    yield expect(first).has_contributions({maya: dollars(90)})
-    yield expect(group).suggests(transfer(jo, maya, dollars(30)), transfer(leo, maya, dollars(30)))
+    yield remove_duplicate.focus_on(jo)
+    yield expect(
+        first.has_contributions({maya: dollars(90)}),
+        group.suggests(transfer(jo, maya, dollars(30)), transfer(leo, maya, dollars(30))),
+    )
 
 
 @scenario(id="cards.pay_before_checking_slips", start=dinner)
@@ -68,11 +79,12 @@ def case_already_paid() -> Steps:
         yield leo.pays(to, dollars(30), on=friday, id=f"leo-{to.name}").recorded_by(
             leo, at=instant("2026-12-11 20:00Z")
         )
-    yield expect(group).everyone_is_settled()
-    yield from combine()
-    yield expect(group).suggests(transfer(jo, maya, dollars(10)), transfer(jo, leo, dollars(30)))
+    yield expect(group.everyone_is_settled())
+    yield remove_duplicate
+    yield combine()
+    yield expect(group.suggests(transfer(jo, maya, dollars(10)), transfer(jo, leo, dollars(30))))
     for to in (maya, jo):
-        yield expect(payment(f"leo-{to.name}")).has_amount(dollars(30))
+        yield expect(payment(f"leo-{to.name}").has_amount(dollars(30)))
 
 
 @scenario(id="cards.separate_card_slips", start=dinner)
@@ -81,6 +93,8 @@ def case_separate_slips() -> Steps:
     yield from entries()
     yield first.correct_charge(dollars(70)).recorded_by(maya, at=instant("2026-12-12 11:00Z"))
     yield second.correct_charge(dollars(20)).recorded_by(jo, at=instant("2026-12-12 11:05Z"))
-    yield expect(first).has_shares({maya: cents(2334), jo: cents(2333), leo: cents(2333)})
-    yield expect(second).has_shares({maya: cents(667), jo: cents(667), leo: cents(666)})
-    yield expect(group).suggests(transfer(jo, maya, dollars(10)), transfer(leo, maya, cents(2999)))
+    yield expect(
+        first.has_shares({maya: cents(2334), jo: cents(2333), leo: cents(2333)}),
+        second.has_shares({maya: cents(667), jo: cents(667), leo: cents(666)}),
+        group.suggests(transfer(jo, maya, dollars(10)), transfer(leo, maya, cents(2999))),
+    )
