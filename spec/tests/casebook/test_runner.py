@@ -123,6 +123,16 @@ def test_focus_member_must_belong_to_selected_circle() -> None:
         run(outsider)
 
 
+@pytest.mark.parametrize("story_id", ["", "   "])
+def test_scenario_requires_an_id_at_declaration(story_id: str) -> None:
+    def story() -> Steps:
+        """Check the electricity balance."""
+        yield expect(jo.owes(dollars(40)))
+
+    with pytest.raises(ValueError, match="nonempty scenario ID"):
+        scenario(id=story_id, start=home_utilities_due)(story)
+
+
 def test_generator_scenario_keeps_its_metadata_and_starts_fresh_each_run() -> None:
     starts = []
 
@@ -338,7 +348,7 @@ def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles
         trial = jo.pays(jo, dollars(40), on=day("2026-09-11"), id="trial").recorded_by(
             jo, at=instant("2026-09-11 14:00Z")
         )
-        yield studio(expect(group.rejects(trial, because="A payment needs two distinct members.")))
+        yield studio(trial.expect_rejection(because="A payment needs two distinct members."))
         yield studio(expect(group.has_payment_count(0), group.has_payment_total(cents(0))))
         yield in_group("home")(
             expect(group.has_payment_count(1), group.has_payment_total(dollars(40)))
@@ -395,7 +405,8 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
     @scenario(id="test.rejection", start=home_utilities_due)
     def story() -> Steps:
         """Test a different outcome from the real one."""
-        yield expect(group.rejects(action, because="A different rule."))
+        yield action.expect_rejection(because="A different rule.").expect(group.has_history())
+        pytest.fail("The runner resumed the story after the rejection failed.")
 
     result = run(story)
     failure = result.steps[-1]

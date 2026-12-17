@@ -89,7 +89,7 @@ def test_an_expected_rejection_is_one_attempt_with_an_unchanged_ledger() -> None
         jo, at=instant("2026-09-12 12:00Z")
     )
 
-    refusal = expect(group.rejects(invalid, because="A payment needs two distinct members."))
+    refusal = invalid.expect_rejection(because="A payment needs two distinct members.")
 
     @scenario(id="steps.rejected", start=home_utilities_due)
     def story() -> Steps:
@@ -143,7 +143,19 @@ def test_annotations_cannot_silently_overwrite_an_inner_step() -> None:
         annotated.with_note("Another note.")
 
 
-def test_expected_rejection_cannot_silently_discard_trailing_checks() -> None:
-    rejection = group.rejects(pay_utilities, because="An expected rule message.")
-    with pytest.raises(TypeError, match="on its own"):
-        expect(rejection, jo.is_settled())  # ty: ignore[invalid-argument-type]
+@pytest.mark.parametrize("attached", [False, True], ids=["standalone", "attached"])
+def test_an_attempt_in_a_check_position_is_an_authoring_error(attached: bool) -> None:
+    nested = pay_utilities.expect(group.has_payment_count(999))
+
+    @scenario(id="steps.nested", start=home_utilities_due)
+    def story() -> Steps:
+        """A misplaced payment must never execute as a check."""
+        if attached:
+            trial = pay_utilities.expect_rejection(because="Duplicate payment ID in this circle.")
+            yield pay_utilities.expect(trial)  # ty: ignore[invalid-argument-type]
+        else:
+            yield expect(nested, jo.is_settled())  # ty: ignore[invalid-argument-type]
+
+    number = 2 if attached else 1
+    with pytest.raises(TypeError, match=rf"(?s)Expected a check.*steps.nested, step {number}"):
+        run(story)

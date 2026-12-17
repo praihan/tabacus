@@ -63,20 +63,18 @@ def case_no_definition_on_bill_date() -> Steps:
         .recorded_by(maya, at=instant("2026-09-01 16:00Z"))
     )
 
-    yield expect(
-        group.rejects(
-            maya.pays_for("cabin-32", dollars(100), on=day("2026-08-31"), split=rent).recorded_by(
-                maya, at=instant("2026-09-02 17:00Z")
-            ),
-            because="Expense 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31.",
+    yield (
+        maya.pays_for("cabin-32", dollars(100), on=day("2026-08-31"), split=rent)
+        .recorded_by(maya, at=instant("2026-09-02 17:00Z"))
+        .expect_rejection(
+            because="Expense 'cabin-32' uses split 'rent', which has no definition on or before 2026-08-31."
         )
     )
-    yield expect(
-        group.rejects(
-            maya.pays_for("cabin-33", dollars(100), on=day("2026-08-31"), split=rent).recorded_by(
-                maya, at=instant("2026-09-02 17:01Z")
-            ),
-            because="Expense 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31.",
+    yield (
+        maya.pays_for("cabin-33", dollars(100), on=day("2026-08-31"), split=rent)
+        .recorded_by(maya, at=instant("2026-09-02 17:01Z"))
+        .expect_rejection(
+            because="Expense 'cabin-33' uses split 'rent', which has no definition on or before 2026-08-31."
         )
     )
 
@@ -136,11 +134,8 @@ def case_one_definition_per_start_date() -> Steps:
     yield agreed
 
     duplicate = rent.definition("another").starts_on(saturday, weights={jo: 1})
-    yield expect(
-        group.rejects(
-            duplicate.recorded_by(jo, at=evening),
-            because="Duplicate split and date in this circle.",
-        )
+    yield duplicate.recorded_by(jo, at=evening).expect_rejection(
+        because="Duplicate split and date in this circle."
     )
     yield expect(group.has_history(agreed))
 

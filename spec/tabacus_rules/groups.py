@@ -51,7 +51,25 @@ class _Ledger:
     payments: tuple[RecordPayment, ...] = ()
     history: tuple[Edit, ...] = ()
 
-    def correct_split_definition(self, change: EditSplitDefinition) -> _Ledger:
+    def apply(self, edit: Edit) -> _Ledger:
+        """Return the revised records and append the original edit to their history."""
+        change = edit.change
+        match change:
+            case DefineSplit():
+                updated = replace(self, definitions=(*self.definitions, change))
+            case EditSplitDefinition():
+                updated = self._correct_split_definition(change)
+            case AddExpense():
+                updated = replace(self, expenses=(*self.expenses, change))
+            case EditExpenseCharge():
+                updated = self._correct_expense_charge(change)
+            case RecordPayment():
+                updated = replace(self, payments=(*self.payments, change))
+            case _:
+                assert_never(change)
+        return replace(updated, history=(*self.history, edit))
+
+    def _correct_split_definition(self, change: EditSplitDefinition) -> _Ledger:
         """Revise the matching split and definition in its original position."""
         definitions = list(self.definitions)
         for index, terms in enumerate(definitions):
@@ -62,7 +80,7 @@ class _Ledger:
             f"Split {change.split_id!r} has no definition {change.definition_id!r}."
         )
 
-    def correct_expense_charge(self, change: EditExpenseCharge) -> _Ledger:
+    def _correct_expense_charge(self, change: EditExpenseCharge) -> _Ledger:
         """Replace the expense at its original position using the corrected charge and payers."""
         expenses = list(self.expenses)
         for index, expense in enumerate(expenses):
@@ -82,10 +100,10 @@ class _Ledger:
         for expense in self.expenses:
             if not expense.contributions.keys() <= members.keys():
                 raise RuleViolation("The payer must belong to the circle.")
-            split = expense.resolve_split(self.definitions)
             # Named participants are checked on their definition above.
-            if isinstance(split, SplitWeights) and not split.keys() <= members.keys():
-                raise RuleViolation("Every split participant must belong to the circle.")
+            match expense.resolve_split(self.definitions):
+                case SplitWeights() as weights if not weights.keys() <= members.keys():
+                    raise RuleViolation("Every split participant must belong to the circle.")
         for payment in self.payments:
             if payment.sender not in members or payment.recipient not in members:
                 raise RuleViolation("Both payment members must belong to the circle.")
@@ -165,22 +183,5 @@ class Circle:
         """
         if by not in self.members:
             raise RuleViolation("The editor must belong to the circle.")
-        ledger = self._ledger
-
-        match change:
-            case DefineSplit():
-                updated = replace(ledger, definitions=(*ledger.definitions, change))
-            case EditSplitDefinition():
-                updated = ledger.correct_split_definition(change)
-            case AddExpense():
-                updated = replace(ledger, expenses=(*ledger.expenses, change))
-            case EditExpenseCharge():
-                updated = ledger.correct_expense_charge(change)
-            case RecordPayment():
-                updated = replace(ledger, payments=(*ledger.payments, change))
-            case _:
-                assert_never(change)
-
         edit = Edit(by=by, change=change, recorded_at=recorded_at)
-        updated = replace(updated, history=(*ledger.history, edit))
-        return replace(self, _ledger=updated)
+        return replace(self, _ledger=self._ledger.apply(edit))

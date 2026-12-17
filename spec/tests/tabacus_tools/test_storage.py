@@ -197,6 +197,16 @@ def test_names_cannot_collide_with_the_wip_prefix(inbox: Path) -> None:
     assert not research.list_findings()
 
 
+def test_unexpected_files_block_completion_before_running_stories(inbox: Path) -> None:
+    folder = rent_folder(research.start("rent"))
+    (folder / "draft.md").write_text("Still editing", encoding="utf8")
+    with patch.object(replay, "run_path") as load:
+        with pytest.raises(ValueError, match="Unexpected file.*draft.md"):
+            research.complete(folder)
+        load.assert_not_called()
+    assert research.unfinished() == [folder]
+
+
 def test_only_local_wip_folders_can_be_completed(inbox: Path) -> None:
     for folder in (inbox / "rent", inbox.parent / "WIP-rent"):
         with pytest.raises(ValueError, match="research.start"):

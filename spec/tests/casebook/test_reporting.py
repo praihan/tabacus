@@ -109,12 +109,11 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
             paid_by={jo: dollars(60), maya: dollars(20)},
             split=equal_shares(jo, maya),
         ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
-        yield expect(
-            group.rejects(
-                parking.correct_charge(dollars(90)).recorded_by(
-                    maya, at=instant("2026-09-13 10:00Z")
-                ),
-                because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
+        yield (
+            parking.correct_charge(dollars(90))
+            .recorded_by(maya, at=instant("2026-09-13 10:00Z"))
+            .expect_rejection(
+                because="Payer amounts total 8000 cents. The expense charge is 9000 cents."
             )
         )
         yield parking.correct_charge(

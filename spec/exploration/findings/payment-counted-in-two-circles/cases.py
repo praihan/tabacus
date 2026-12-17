@@ -128,7 +128,7 @@ def case_matching_local_ids() -> GroupedSteps:
     matching_id = jo.pays(maya, dollars(60), on=friday, id="lamp-payment").recorded_by(
         maya, at=instant("2026-12-11 12:05Z")
     )
-    yield home(expect(group.rejects(matching_id, because="Duplicate payment ID in this circle.")))
+    yield home(matching_id.expect_rejection(because="Duplicate payment ID in this circle."))
     yield home(expect(group.has_history(lamp, lamp_payment)))
     yield studio(matching_id)
     yield studio(

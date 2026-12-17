@@ -242,6 +242,25 @@ def test_successful_payment_alone_does_not_check_an_outcome(inbox: Path) -> None
     assert issue.kind == "authoring" and "no assertion or rejection" in issue.message
 
 
+def test_a_misplaced_action_blocks_review_even_when_a_later_check_would_pass(inbox: Path) -> None:
+    @scenario(id="rent.nested", start=september_rent_due)
+    def story() -> Steps:
+        """Two payments could settle Jo's share while hiding an incorrect check."""
+        paid = day("2026-09-29")
+        at = instant("2026-09-29 17:00Z")
+        first = jo.pays(maya, dollars(200), on=paid, id="first").recorded_by(jo, at=at)
+        second = jo.pays(maya, dollars(200), on=paid, id="second").recorded_by(jo, at=at)
+        nested = second.expect(jo.owes(dollars(999)))
+        yield first.focus_on(jo).expect(nested)  # ty: ignore[invalid-argument-type]
+        yield expect(jo.is_settled())
+
+    checked = verify_story(inbox, story)
+    (issue,) = checked.blockers
+    assert issue.kind == "authoring" and "Expected a check" in issue.message
+    with pytest.raises(ValueError, match="rent.nested, step 2"):
+        checked.for_review()
+
+
 def test_duplicate_ids_within_one_finding_block_completion_before_execution(inbox: Path) -> None:
     folder = rent_folder(research.start("water"))
     with (folder / "cases.py").open("a", encoding="utf8") as cases:

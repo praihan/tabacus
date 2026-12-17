@@ -228,26 +228,34 @@ class Verification:
 
 def _finding_kind(path: Path, value: object) -> FindingKind:
     kinds = get_args(FindingKind.__value__)
-    if not isinstance(value, str) or value not in kinds:
-        raise ValueError(f"{path}: kind must be one of {', '.join(kinds)}.")
-    return cast(FindingKind, value)
+    match value:
+        case str() if value in kinds:
+            return cast(FindingKind, value)
+        case _:
+            raise ValueError(f"{path}: kind must be one of {', '.join(kinds)}.")
 
 
 def _story_id(path: Path, key: str, value: object) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{path}: {key} needs a nonempty story ID.")
-    return value
+    match value:
+        case str() if value.strip():
+            return value
+        case _:
+            raise ValueError(f"{path}: {key} needs a nonempty story ID.")
 
 
 def read_finding(folder: Path) -> Finding:
     """Read a completed or unfinished finding directly from its folder.
 
     The folder may be outside the collection. Both finding.md and
-    cases.py must exist. Only the written record is read. The name
-    comes from the folder, even when the finding is in progress.
+    cases.py must exist. Only the written record is read. The header
+    requires a kind and an example ID. An optional control must name a
+    different story. Unknown fields raise ValueError. The folder supplies
+    the finding name, even while work is in progress.
     """
     path = folder / "finding.md"
     fields, title, summary = _storage.read_record(path)
+    if extra := fields.keys() - {"kind", "example", "control"}:
+        raise ValueError(f"{path}: unknown fields {sorted(extra)}.")
     kind = _finding_kind(path, fields.get("kind"))
     example = _story_id(path, "example", fields.get("example"))
     control = _story_id(path, "control", fields["control"]) if "control" in fields else None
@@ -352,12 +360,11 @@ def complete(folder: Path) -> Verification:
     leaves the work in place. A reproducible failed expectation goes to
     review with its evidence intact. Inspect the returned failures.
     """
-    folder, destination = _storage.completion_paths(ROOT, folder)
+    folder = _storage.prepare_completion(ROOT, folder)
     item = read_finding(folder)
-    _storage.check_contents(folder)
     checked = item.verify()
     checked._require_reviewable()
-    folder.rename(destination)
+    destination = _storage.complete(folder)
     return replace(checked, finding=replace(item, path=destination / "finding.md"))
 
 

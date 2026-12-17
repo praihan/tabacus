@@ -104,11 +104,10 @@ def test_utilities_cannot_correct_or_claim_rents_definition() -> None:
             .recorded_by(jo, at=at)
         )
         yield expect(september_expense.has_shares({maya: dollars(600), jo: dollars(400)}))
-        yield expect(
-            group.rejects(
-                wrong.correct_to({jo: 1}).recorded_by(jo, at=at),
-                because="Split 'utilities' has no definition 'rent-september'.",
-            )
+        yield (
+            wrong.correct_to({jo: 1})
+            .recorded_by(jo, at=at)
+            .expect_rejection(because="Split 'utilities' has no definition 'rent-september'.")
         )
         yield expect(group.has_edit_count(3))
         yield expect(september_expense.has_shares({maya: dollars(600), jo: dollars(400)}))

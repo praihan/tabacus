@@ -58,11 +58,8 @@ def case_confirmation() -> Steps:
     """Entering the later bank confirmation separately makes Maya appear to owe Jo $80."""
     yield buy_shelf()
     yield enter_before_transfer()
-    yield expect(
-        group.rejects(
-            bank.recorded_by(maya, at=confirmation_at),
-            because="Duplicate payment ID in this circle.",
-        )
+    yield bank.recorded_by(maya, at=confirmation_at).expect_rejection(
+        because="Duplicate payment ID in this circle."
     )
     yield expect(group.everyone_is_settled())
     yield (

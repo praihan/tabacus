@@ -35,8 +35,6 @@ def read_record(path: Path) -> tuple[dict[str, object], str, str]:
         fields = tomllib.loads(header)
     except tomllib.TOMLDecodeError as error:
         raise ValueError(f"{path}: {error}") from error
-    if extra := fields.keys() - {"kind", "example", "control"}:
-        raise ValueError(f"{path}: unknown fields {sorted(extra)}.")
 
     heading, _, contents = body.strip().partition("\n")
     if not heading.startswith("# ") or not heading[2:].strip():
@@ -109,16 +107,18 @@ def reopen(root: Path, name: str) -> Path:
     return ready.rename(working)
 
 
-def completion_paths(root: Path, folder: Path) -> tuple[Path, Path]:
-    """Require a local WIP folder and return its source and unused destination."""
+def prepare_completion(root: Path, folder: Path) -> Path:
+    """Require a local WIP folder with an available name and only regular finding files."""
     if folder.parent.resolve() != root / "findings" or not folder.name.startswith(WIP):
         raise ValueError("Complete a WIP folder returned by research.start() or research.reopen().")
-    destination, folder = _paths(root, folder.name.removeprefix(WIP), expect_completed=False)
-    return folder, destination
-
-
-def check_contents(folder: Path) -> None:
-    """Allow only regular finding files before running stories for completion."""
-    for path in folder.iterdir():
+    _, working = _paths(root, folder.name.removeprefix(WIP), expect_completed=False)
+    _check_folder(working)
+    for path in working.iterdir():
         if path.name not in _FILES or path.is_symlink() or not path.is_file():
             raise ValueError(f"Unexpected file in finding: {path}")
+    return working
+
+
+def complete(folder: Path) -> Path:
+    """Remove the WIP prefix from a verified folder and return its new path."""
+    return folder.rename(folder.with_name(folder.name.removeprefix(WIP)))

@@ -41,7 +41,8 @@ A check of Ana's balance alone would miss the change.
 | Purpose | Protect agreed behavior | Demonstrate an observation |
 | Focus | Optional | Required for a passing example or control |
 
-Use a module-level `case_*` generator decorated with `@scenario`.
+Use a module-level `case_*` generator decorated with `@scenario` and give
+it a nonempty ID.
 
 The first line of its docstring becomes the story title. Use subsequent
 paragraphs to explain consequential or unintuitive choices.
@@ -201,25 +202,18 @@ filtering, acceptance order and boundary cases.
 
 ### Expected rejections
 
-An expected rejection checks whether Tabacus refuses an action for the
-specified reason.
+Call `.expect_rejection()` on a recorded action to check the exact reason
+Tabacus refuses it.
 
 ```python
-refusal = group.rejects(
-    self_payment,
-    because="A payment needs two distinct members.",
-)
-
-yield expect(refusal)
-yield expect(jo.owes(dollars(400)))
+refusal = self_payment.expect_rejection(because="A payment needs two distinct members.")
+yield refusal.expect(jo.owes(dollars(400)))
 ```
 
-You can also attach checks to a rejection with
-`yield expect(refusal).expect(jo.owes(dollars(400)))`. The runner checks
-the balance only if the rejection matches the expected reason.
-
-The attempted action leaves the ledger unchanged, including when its
-unexpected acceptance causes the expectation to fail.
+The runner checks Jo's balance only after a matching rejection. Use
+`yield refusal` when the rejection itself is all you need to check.
+The ledger stays unchanged even if the action unexpectedly succeeds
+and the story fails.
 
 See the [payment rejection scenarios](../scenarios/payments/test_rejections.py)
 for complete examples.
@@ -233,6 +227,7 @@ for complete examples.
 | Checks at the same point | `yield expect(...)` |
 | The same checks in several stories | Assign `expect(...)` to a name and yield it |
 | One attempt with checks | `yield action.expect(...)` |
+| An expected rejection | `yield action.expect_rejection(because=reason)` |
 | One reusable attempt with checks | A function returning an `ActionStep` |
 | Several actions in sequence | An ordinary generator and `yield from` |
 | A story with its own ID and starting point | `@scenario` |

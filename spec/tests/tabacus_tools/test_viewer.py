@@ -15,7 +15,6 @@ from casebook import (
     dollars,
     expect,
     expense,
-    group,
     in_group,
     instant,
     member,
@@ -198,11 +197,10 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
         yield maya.pays_for(bill.id, dollars(20), on=date, split={jo: 1}).recorded_by(maya, at=noon)
         yield bill.correct_charge(dollars(18)).recorded_by(jo, at=noon).with_note(note)
         if insert_trial:
-            yield expect(
-                group.rejects(
-                    jo.pays(jo, dollars(1), on=date, id="self").recorded_by(jo, at=noon),
-                    because="A payment needs two distinct members.",
-                )
+            yield (
+                jo.pays(jo, dollars(1), on=date, id="self")
+                .recorded_by(jo, at=noon)
+                .expect_rejection(because="A payment needs two distinct members.")
             )
         yield expect(jo.owes(dollars(18)))
         yield bill.correct_charge(dollars(12)).recorded_by(jo, at=noon).focus_on(jo, note=claim)
@@ -244,10 +242,8 @@ def test_expected_rejection_is_a_passing_uncommitted_event(inbox: Path) -> None:
         trial = jo.pays(maya, dollars(0), on=day("2026-09-01"), id="zero").recorded_by(
             jo, at=instant("2026-09-01 12:00Z")
         )
-        yield expect(
-            group.rejects(
-                trial, because="A payment amount must be a positive number of whole cents."
-            )
+        yield trial.expect_rejection(
+            because="A payment amount must be a positive number of whole cents."
         ).focus_on(jo)
 
     checked = verify_story(inbox, rejected)

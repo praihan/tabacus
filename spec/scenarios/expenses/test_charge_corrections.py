@@ -67,11 +67,8 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     incomplete = parking.correct_charge(dollars(90)).recorded_by(
         maya, at=instant("2026-09-13 10:00Z")
     )
-    yield expect(
-        group.rejects(
-            incomplete,
-            because="Payer amounts total 8000 cents. The expense charge is 9000 cents.",
-        )
+    yield incomplete.expect_rejection(
+        because="Payer amounts total 8000 cents. The expense charge is 9000 cents."
     )
     yield expect(
         group.has_history(original),
@@ -128,11 +125,8 @@ def case_outsider_in_payer_correction() -> Steps:
     yield original
 
     revised = parking.correct_charge(dollars(50), paid_by={maya: dollars(40), leo: dollars(10)})
-    yield expect(
-        group.rejects(
-            revised.recorded_by(jo, at=instant("2026-11-07 18:00Z")),
-            because="The payer must belong to the circle.",
-        )
+    yield revised.recorded_by(jo, at=instant("2026-11-07 18:00Z")).expect_rejection(
+        because="The payer must belong to the circle."
     )
     yield expect(
         group.has_history(original),

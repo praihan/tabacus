@@ -1,53 +1,16 @@
 """Execute each yielded step once against its selected group."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from typing import assert_never
 
 from ..declaration.actions import ActionStep, RecordedAction
-from ..declaration.expectations import Check, Rejects
-from ..declaration.steps import DeclaredStep, Expectations, ScopedStep
+from ..declaration.expectations import Rejects
+from ..declaration.steps import Expectations, ScopedStep
 from ..declaration.stories import CircleStart, Fixture, Scenario
 from ..declaration.vocabulary import CircleSpec
 from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
 from .adapter import CircleAdapter
 from .observations import observe
-
-
-def _expand(declaration: DeclaredStep) -> Iterable[ActionStep | Check]:
-    """Wrap bare actions and give each attempt and check its own place in the trace."""
-    match declaration:
-        case RecordedAction():
-            yield ActionStep(declaration)
-        case ActionStep():
-            yield declaration
-            yield from declaration.checks
-        case Expectations():
-            yield from declaration.checks
-        case _:
-            assert_never(declaration)
-
-
-def _advance(
-    adapter: CircleAdapter, step: ActionStep | Check, location: Location
-) -> tuple[CircleAdapter, StepResult]:
-    before = adapter.snapshot
-    match step:
-        case ActionStep(attempt=attempt, focus_member=member, commentary=note):
-            if member is not None and member not in before.balances:
-                raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
-        case check:
-            return adapter, CheckResult(location, observe(adapter, check), before)
-
-    match attempt:
-        case RecordedAction():
-            adapter, observation = adapter.attempt(attempt)
-        case Rejects(action):
-            _, observation = adapter.attempt(action)
-        case _:
-            assert_never(attempt)
-    return adapter, AttemptResult(
-        location, attempt, observation, before, adapter.snapshot, member, note
-    )
 
 
 def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
@@ -62,42 +25,87 @@ class _Run:
     def __init__(self) -> None:
         self.groups: dict[str | None, CircleAdapter] = {}
         self.steps: list[StepResult] = []
+        self.focused = False
 
     def snapshots(self) -> Groups:
         return frozendict((key, adapter.snapshot) for key, adapter in self.groups.items())
 
+    def attempt(self, step: ActionStep, location: Location) -> AttemptResult:
+        """Commit ordinary actions and discard the candidate for an expected rejection."""
+        key = location.group_key
+        adapter = self.groups[key]
+        before = adapter.snapshot
+        member = step.focus_member
+        if member is not None:
+            if self.focused:
+                raise ValueError(f"{location.story_id} may have only one focus across all Circles.")
+            if member not in before.balances:
+                raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
+            self.focused = True
+
+        match step.attempt:
+            case RecordedAction() as action:
+                self.groups[key], observation = adapter.attempt(action)
+            case Rejects(action):
+                _, observation = adapter.attempt(action)
+            case _:
+                assert_never(step.attempt)
+        return AttemptResult(
+            location,
+            step.attempt,
+            observation,
+            before,
+            self.groups[key].snapshot,
+            member,
+            step.commentary,
+        )
+
     def play(self, story: Fixture | Scenario, *, fixture_key: str | None = None) -> bool:
-        is_fixture = isinstance(story, Fixture)
-        scoped = isinstance(story.start, Mapping)
         number = 1
         key = fixture_key
-        focused = False
+        scoped = isinstance(story.start, Mapping)
         try:
-            steps = story.steps if is_fixture else story.steps()
+            match story:
+                case Fixture():
+                    phase, steps = "fixture", story.steps
+                case Scenario():
+                    phase, steps = "scenario", story.steps()
             for declared in steps:
-                match scoped, declared:
-                    case True, ScopedStep(key, item):
+                match declared:
+                    case ScopedStep(key, item):
+                        if not scoped:
+                            raise TypeError(
+                                f"Group key {key!r} requires a mapping of starting fixtures."
+                            )
                         if key not in self.groups:
                             raise ValueError(f"Unknown group key {key!r}.")
-                    case True, _:
-                        raise TypeError("Choose a group with in_group(key)(step).")
-                    case False, ScopedStep(key, _):
-                        raise TypeError(
-                            f"Group key {key!r} requires a mapping of starting fixtures."
-                        )
-                    case False, item:
+                    case item:
+                        if scoped:
+                            raise TypeError("Choose a group with in_group(key)(step).")
                         key = fixture_key
-                for step in _expand(item):
-                    if isinstance(step, ActionStep) and step.focus_member is not None:
-                        if focused:
-                            raise ValueError(
-                                f"{story.id} may have only one focus across all Circles."
-                            )
-                        focused = True
-                    location = Location(
-                        story.id, "fixture" if is_fixture else "scenario", number, key
-                    )
-                    self.groups[key], result = _advance(self.groups[key], step, location)
+
+                match item:
+                    case RecordedAction():
+                        step, checks = ActionStep(item), ()
+                    case ActionStep():
+                        step, checks = item, item.checks
+                    case Expectations():
+                        step, checks = None, item.checks
+                    case _:
+                        assert_never(item)
+
+                if step is not None:
+                    location = Location(story.id, phase, number, key)
+                    attempt = self.attempt(step, location)
+                    self.steps.append(attempt)
+                    if not attempt.passed:
+                        return False
+                    number += 1
+
+                adapter = self.groups[key]
+                for check in checks:
+                    location = Location(story.id, phase, number, key)
+                    result = CheckResult(location, observe(adapter, check), adapter.snapshot)
                     self.steps.append(result)
                     if not result.passed:
                         return False
@@ -119,8 +127,9 @@ def run(story: Fixture | Scenario) -> RunResult:
     one yielded step before requesting the next. A failed verdict ends the run and is
     included in the result.
 
-    A Tabacus rejection is a step outcome. A Python error in the story or an invalid
-    group scope propagates with the step location.
+    A Tabacus rejection is a step outcome. Checks only observe the current
+    snapshot. An action in a check position raises TypeError. Authoring errors
+    propagate with the step location.
 
     >>> from casebook import Steps, circle, expect, group, member, scenario
     >>> from casebook.execution import run
@@ -135,8 +144,16 @@ def run(story: Fixture | Scenario) -> RunResult:
     >>> isinstance(result.steps[0], CheckResult), result.attempts
     (True, ())
     """
-    start = story if isinstance(story, Fixture) else story.start
-    groups = start.items() if isinstance(start, Mapping) else ((None, start),)
+    match story:
+        case Fixture():
+            start, description = story, None
+        case Scenario():
+            start, description = story.start, story.description
+    match start:
+        case Mapping():
+            groups = start.items()
+        case _:
+            groups = ((None, start),)
 
     state = _Run()
     setup: list[tuple[str | None, Fixture]] = []
@@ -149,12 +166,13 @@ def run(story: Fixture | Scenario) -> RunResult:
         if not state.play(fixture, fixture_key=key):
             break
     else:
-        if isinstance(story, Scenario):
-            state.play(story)
+        match story:
+            case Scenario():
+                state.play(story)
     return RunResult(
         story_id=story.id,
         title=story.title,
         initial=initial,
         steps=tuple(state.steps),
-        description=story.description if isinstance(story, Scenario) else None,
+        description=description,
     )

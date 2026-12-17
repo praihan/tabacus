@@ -34,8 +34,8 @@ def _scenarios_in(path: Path) -> list[Scenario]:
 def _unique(cases: Iterable[Scenario]) -> dict[str, Scenario]:
     selected = {}
     for case in cases:
-        if not case.id.strip() or case.id in selected:
-            raise ValueError(f"Empty or duplicate scenario ID {case.id!r}.")
+        if case.id in selected:
+            raise ValueError(f"Found duplicate scenario ID {case.id!r}.")
         selected[case.id] = case
     return selected
 

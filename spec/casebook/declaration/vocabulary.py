@@ -175,17 +175,6 @@ class CurrentGroup:
             raise ValueError("A gross payment total cannot be negative.")
         return checks.PaymentTotalEquals(amount, sender, recipient, after)
 
-    def rejects(self, attempt: RecordedAction, *, because: str) -> checks.Rejects:
-        """Require the group to reject this action with the exact rule message given by
-        because.
-
-        The runner tries the same action it would try for a normal action step. A
-        matching rule violation passes the check. Acceptance or a different reason
-        fails it. In every case the group keeps its prior state. Python errors in the
-        story propagate with their usual traceback.
-        """
-        return checks.Rejects(attempt, because)
-
 
 group = CurrentGroup()
 """The current Circle, as in expect(group.everyone_is_settled())."""

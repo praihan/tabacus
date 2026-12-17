@@ -45,8 +45,9 @@ steps even when it has a single key.
 class Scenario:
     """A named story with a starting point and a generator function.
 
-    The first docstring line is the title. The remaining paragraphs form an optional
-    description. Both are available before the story runs.
+    The ID must contain a non-whitespace character. Each collection enforces
+    uniqueness within its own scope. The first docstring line is the title.
+    The remaining paragraphs form an optional description.
 
     Each run builds the starting groups and opens a fresh generator after fixture
     setup succeeds. Each yielded step sees the state produced by the steps before it.
@@ -57,6 +58,10 @@ class Scenario:
     start: Start
     steps: Callable[[], Steps | GroupedSteps]
     description: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.id.strip():
+            raise ValueError("Supply a nonempty scenario ID.")
 
 
 type _Decorator[S] = Callable[[Callable[[], S]], Scenario]
@@ -73,10 +78,10 @@ def scenario(*, id: str, start: GroupStarts) -> _Decorator[GroupedSteps]: ...
 def scenario(*, id: str, start: Start) -> _Decorator[Steps] | _Decorator[GroupedSteps]:
     """Declare a story for collection and later execution.
 
-    Give the generator a one-line title in its docstring. After a blank line, add a
-    description when the example needs context. The decorator reads both at collection
-    time. The runner opens a fresh iterator for each execution. Pytest uses the ID
-    to collect and select the story.
+    Pytest uses the nonempty ID to collect and select the story. Give the
+    generator a one-line title in its docstring. After a blank line, add a
+    description when the example needs context. The decorator reads both at
+    collection time. The runner opens a fresh iterator for each execution.
 
     Use Steps for one Circle or fixture. A starting-group mapping is copied at
     declaration and requires GroupedSteps. Select a key with in_group(key) for

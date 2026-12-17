@@ -102,13 +102,10 @@ def case_rejected_edit_preserves_settlement() -> Steps:
         jo.is_settled(),
     )
 
-    rejected = expect(
-        group.rejects(
-            september_rent_terms.correct_to(weights=equal_shares(maya, guest)).recorded_by(
-                maya, at=instant("2026-11-03 18:15Z")
-            ),
-            because="Every split participant must belong to the circle.",
-        )
+    rejected = (
+        september_rent_terms.correct_to(weights=equal_shares(maya, guest))
+        .recorded_by(maya, at=instant("2026-11-03 18:15Z"))
+        .expect_rejection(because="Every split participant must belong to the circle.")
     )
     yield rejected.focus_on(jo)
 

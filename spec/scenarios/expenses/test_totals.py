@@ -53,13 +53,10 @@ def case_negative_charge() -> Steps:
     )
     yield agreement
 
-    yield expect(
-        group.rejects(
-            maya.pays_for(
-                "negative", dollars(-1), on=day("2026-09-01"), split=rent_split
-            ).recorded_by(maya, at=instant("2026-09-01 18:00Z")),
-            because="An expense amount must be a nonnegative number of whole cents.",
-        )
+    yield (
+        maya.pays_for("negative", dollars(-1), on=day("2026-09-01"), split=rent_split)
+        .recorded_by(maya, at=instant("2026-09-01 18:00Z"))
+        .expect_rejection(because="An expense amount must be a nonnegative number of whole cents.")
     )
 
     yield expect(group.has_history(agreement))

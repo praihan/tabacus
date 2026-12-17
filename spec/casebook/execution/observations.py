@@ -1,7 +1,7 @@
 """Read expected and actual values for a check at a single snapshot."""
 
 from collections.abc import Iterator
-from typing import assert_never
+from typing import Never
 
 from ..declaration import expectations as s
 from ..declaration.amounts import Money, cents
@@ -36,6 +36,11 @@ def _matching_amounts(
         if (check.sender is None or entry.sender == check.sender)
         and (check.recipient is None or entry.recipient == check.recipient)
     )
+
+
+def _invalid_check(check: Never) -> Never:
+    """Keep dispatch exhaustive for ty and explain misplaced actions in untyped stories."""
+    raise TypeError(f"Expected a check, got {type(check).__name__}. Yield actions separately.")
 
 
 def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
@@ -99,4 +104,4 @@ def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
             actual = Missing(payment.id) if entry is None else entry.recording
             return check, Recording(member, at), actual
         case _:
-            assert_never(check)
+            _invalid_check(check)

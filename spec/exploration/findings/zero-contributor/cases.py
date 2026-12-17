@@ -49,10 +49,8 @@ def after_delivery(correction: RecordedAction) -> ActionStep:
 def case_zero_row() -> Steps:
     """Listing Jo at $0 blocks the $48 correction until the payer amount is updated."""
     yield from buy_shelf({maya: dollars(40), jo: dollars(0)})
-    yield expect(
-        group.rejects(
-            revised, because="Payer amounts total 4000 cents. The expense charge is 4800 cents."
-        )
+    yield revised.expect_rejection(
+        because="Payer amounts total 4000 cents. The expense charge is 4800 cents."
     ).focus_on(jo, note="Jo’s zero-dollar entry leaves two listed payers on the receipt.")
     yield expect(
         shelf.has_contributions({maya: dollars(40), jo: dollars(0)}),
@@ -96,10 +94,8 @@ def case_no_positive_payer() -> Steps:
         paid_by={maya: dollars(0), jo: dollars(0)},
         split=equal_shares(maya, jo),
     ).recorded_by(jo, at=instant("2026-12-11 12:00Z"))
-    yield expect(
-        group.rejects(
-            revised, because="Payer amounts total 0 cents. The expense charge is 4800 cents."
-        )
+    yield revised.expect_rejection(
+        because="Payer amounts total 0 cents. The expense charge is 4800 cents."
     )
     yield expect(group.everyone_is_settled())
     yield shelf.correct_charge(dollars(48), paid_by=maya).recorded_by(jo, at=corrected_at)

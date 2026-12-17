@@ -63,11 +63,8 @@ def case_payment_stays_in_its_circle() -> GroupedSteps:
 @scenario(id="groups.outsider_cannot_record", start=garden)
 def case_outsider_cannot_record() -> Steps:
     """Only a member of Garden can record its payment"""
-    yield expect(
-        group.rejects(
-            advance.recorded_by(guest, at=instant("2026-05-01 13:00Z")),
-            because="The editor must belong to the circle.",
-        )
+    yield advance.recorded_by(guest, at=instant("2026-05-01 13:00Z")).expect_rejection(
+        because="The editor must belong to the circle."
     )
 
     yield expect(

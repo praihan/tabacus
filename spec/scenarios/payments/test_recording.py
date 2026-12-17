@@ -67,7 +67,7 @@ def case_two_twenty_dollar_payments() -> Steps:
 
     first = jo.pays(maya, dollars(20), on=saturday, id="first").recorded_by(jo, at=noon)
     yield first
-    yield expect(group.rejects(first, because="Duplicate payment ID in this circle."))
+    yield first.expect_rejection(because="Duplicate payment ID in this circle.")
     yield expect(
         group.has_history(ticket, first),
         jo.owes(dollars(20)),

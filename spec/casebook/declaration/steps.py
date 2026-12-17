@@ -2,10 +2,9 @@
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import overload
 
 from .actions import ActionStep, RecordedAction
-from .expectations import Check, Rejects
+from .expectations import Check
 
 
 @dataclass(frozen=True)
@@ -15,25 +14,11 @@ class Expectations:
     checks: tuple[Check, *tuple[Check, ...]]
 
 
-@overload
-def expect(first: Rejects, /) -> ActionStep: ...
+def expect(first: Check, /, *others: Check) -> Expectations:
+    """Check one or more facts against the current Circle without changing it.
 
-
-@overload
-def expect(first: Check, /, *others: Check) -> Expectations: ...
-
-
-def expect(first: Check | Rejects, /, *others: Check) -> Expectations | ActionStep:
-    """Check one or more facts in order, or attempt a single expected rejection.
-
-    Each comparison has its own verdict. A rejection tries an edit, so it
-    occupies its own step. Use .expect() on that step to check the
-    preserved state after a matching rejection.
+    Each check has its own verdict. The first failure stops the story.
     """
-    if isinstance(first, Rejects):
-        if others:
-            raise TypeError("Declare an expected rejection on its own.")
-        return ActionStep(first)
     return Expectations((first, *others))
 
 
