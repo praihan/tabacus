@@ -1,79 +1,13 @@
-"""Project existing Casebook results for comparison, verification and display.
+"""Translate recorded Casebook facts into the viewer's JSON payload."""
 
-Each story owns its snapshots. Each Circle owns its member IDs. Keeping
-the original step and its observation together lets the viewer explain
-a failed expectation without running the ledger again.
-"""
-
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from typing import TypedDict
 
 from casebook import Money
 from casebook.declaration.vocabulary import Member
-from casebook.results import Comparison, Groups, RunResult, Snapshot, StepResult
+from casebook.results import Groups, RunResult, Snapshot, StepResult
 from tabacus_rules.dates import CalendarDate, Instant
-
-from .research import Finding
-
-
-def events(result: RunResult, group_key: str | None) -> list[StepResult]:
-    """List attempted actions in one Circle, including setup and rejection trials."""
-    if group_key not in result.initial:
-        raise ValueError(f"{result.story_id} has no Circle with key {group_key!r}.")
-    return [
-        s
-        for s in result.steps
-        if s.location.group_key == group_key and not isinstance(s.observation, Comparison)
-    ]
-
-
-def focus_step(result: RunResult, group_key: str | None, event: int, member_id: int) -> StepResult:
-    """Resolve a one-based event for a founding member in this Circle."""
-    actions = events(result, group_key)
-    if type(member_id) is not int or not any(
-        m.id == member_id for m in result.initial[group_key].balances
-    ):
-        raise ValueError(f"{result.story_id} has no member {member_id} in this Circle.")
-    if type(event) is not int or not 1 <= event <= len(actions):
-        raise ValueError(f"{result.story_id} has no event {event} in this Circle.")
-    return actions[event - 1]
-
-
-def event_number(result: RunResult, step: StepResult) -> int:
-    """Translate an executed attempt into this replay's local timeline position."""
-    for number, event in enumerate(events(result, step.location.group_key), 1):
-        if event is step:
-            return number
-    raise ValueError(f"Expected an attempted action from {result.story_id}.")
-
-
-def at_focus(result: RunResult) -> Groups:
-    """Return every Circle as it stood immediately after the marked attempt."""
-    focus = result.focus
-    states = dict(result.initial)
-    for step in result.steps:
-        states[step.location.group_key] = step.after
-        if step is focus:
-            return frozendict(states)
-    raise ValueError(f"{result.story_id} did not reach a focus.")
-
-
-def select(item: Finding, runs: Sequence[RunResult]) -> list[RunResult]:
-    """Select the example and control. Losing a focus must never select the ending."""
-    by_id = {r.story_id: r for r in runs}
-    selected = []
-    for story_id in (item.example, item.control):
-        if story_id is None:
-            continue
-        if story_id not in by_id:
-            raise ValueError(f"Unknown case {story_id!r} for {item.number:03d}.")
-        result = by_id[story_id]
-        if result.passed and result.focus is None:
-            raise ValueError(f"{story_id} needs a focus for finding {item.number:03d}.")
-        selected.append(result)
-    return selected
-
 
 type _Record = dict[str, object]
 """A Casebook record with a kind field identifying its original dataclass."""

@@ -1,19 +1,22 @@
 +++
-areas = ["payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "tickets.scheduled_and_refreshed"
 control = "tickets.keep_scheduled_recipient"
 +++
 
 # Bo’s scheduled payment and Ana’s new instructions leave Cy forwarding $100
 
+Two equally short plans can have different costs once a member has scheduled a
+transfer outside the app.
+
+## Story
+
 Dev paid $100 for Ana’s ticket. Cy paid $200 for Bo’s. Bo pays Cy half and schedules
 the rest. Ana checks whom to pay before the bank sends it.
 
 ## Expectation
 
-The model expected Ana to pay Dev and Bo’s bank to pay Cy.
+An independent agent expected Ana to pay Dev and Bo’s bank to pay Cy.
 
 ## Rule
 
@@ -28,8 +31,3 @@ If Ana pays Dev, everyone settles directly. [Replays](cases.py) · [Notes](notes
 ## Limit
 
 The schedule is external. Tabacus sees only recorded payments.
-
-## Takeaway
-
-Two equally short plans can have different costs once a member has scheduled a
-transfer outside the app.

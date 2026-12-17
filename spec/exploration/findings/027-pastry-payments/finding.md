@@ -1,19 +1,23 @@
 +++
-areas = ["payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "bakery.both_keep_dev"
 control = "bakery.bo_keeps_dev"
 +++
 
 # Both pastry buyers can pay Dev only at the cost of an extra transfer
 
+Each earlier instruction fits a shortest plan on its own. Together they force Ana to
+split her payment.
+
+## Story
+
 Bo and Cy each wrote down $10 to Dev for pastries. Ana then sends Eli $20 for part of
 her cake. Dev is due $30 and Eli $10.
 
 ## Expectation
 
-The model kept both written instructions and expected Ana to split her remaining $20.
+An independent agent expected both pastry buyers to follow their written
+instructions and Ana to split her remaining $20.
 
 ## Rule
 
@@ -28,8 +32,3 @@ two payments, bringing the count to four. [Replays](cases.py) · [Notes](notes.m
 ## Limit
 
 The count starts after Ana’s installment. All paths honor the same balances.
-
-## Takeaway
-
-Each earlier instruction fits a shortest plan on its own. Together they force Ana to
-split her payment.

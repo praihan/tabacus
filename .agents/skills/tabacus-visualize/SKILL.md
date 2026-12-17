@@ -32,18 +32,21 @@ before/after comparison in conversation.
 Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 `.venv/bin/python` on POSIX, or `uv run --locked python`).
 
-Read [the walkthrough recipe](references/viewer.md). Import `catalog` and
-`viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
-Reuse any `RunResult` values from the review. Otherwise, run the declarations
-once with `catalog.run_finding(number)` for a finding of any priority
-or `catalog.run_scenarios(*ids)` for accepted stories in menu order.
+Read [the walkthrough recipe](references/viewer.md). Import `replay`,
+`research` and `viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
+Load `item = research.finding(number)` or `research.read_finding(folder)`.
+Reuse any `RunResult` values from the review. Otherwise use `item.replay()`
+or `replay.run_scenarios(*ids)` for accepted stories in menu order.
 
-For a numbered item load `item = research.read_index().finding(number)`
-from `tabacus_tools.research`. Its example and optional control are story
-IDs. Check each selected replay's `result.focus` and member. Supply
+Inspect `item.for_review(runs)` for the failed stories or the example and
+optional control. Check each marked `result.focus` and member. Supply
 `viewer.render_finding(item, runs, interpretations=notes)` with one
 `viewer.Interpretation` per selected ID. If any run fails,
 `viewer.render_finding(item, runs)` shows the failures first.
+
+For a comparison across findings, select each with
+`item.for_review(runs, qualify=True)` before combining them. Use the returned
+IDs for interpretations and comparison links.
 
 For accepted stories or custom selections use `viewer.render(runs,
 interpretations=notes)`. Include each passing story with a Casebook focus.

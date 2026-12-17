@@ -1,19 +1,23 @@
 +++
-areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "groceries.return_the_advance"
 control = "groceries.carry_the_advance"
 +++
 
 # Returning Leo’s $10 grocery advance makes him pay again
 
+Returning the credit before all receipts are in creates another trip through the bank
+for Leo.
+
+## Story
+
 Leo sends Maya $40 toward a $30 grocery share. Jo then finds the missing slip,
 bringing the shared groceries to $120.
 
 ## Expectation
 
-With the advance kept, the model expected Maya to pay Jo $20 and Leo to owe nothing.
+With the advance kept, an independent agent expected Maya to pay Jo $20 and Leo to
+owe nothing.
 
 ## Rule
 
@@ -28,8 +32,3 @@ lets Maya pay Jo $20 alone. [Replays](cases.py)
 ## Limit
 
 The intent to carry credit forward comes from the household.
-
-## Takeaway
-
-Returning the credit before all receipts are in creates another trip through the bank
-for Leo.

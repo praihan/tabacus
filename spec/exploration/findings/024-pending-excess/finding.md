@@ -1,20 +1,23 @@
 +++
-areas = ["payments", "expenses", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "rail.act_on_conditional_transfers_before_bank"
 control = "rail.two_cross_payments_after_confirmation"
 +++
 
 # Two $40 payments depend on Bo’s $100 clearing
 
+Both cross-payments rely on the bank transfer clearing. Sending them early can leave
+Bo owing the full $100.
+
+## Story
+
 Bo schedules $100 to Cy for a ticket corrected to $60. Dev separately bought Ana a
 $40 ticket.
 
 ## Expectation
 
-In the $100 Ana variant, the model expected Cy to wait for the money before returning
-the excess.
+In the $100 Ana variant, an independent agent expected Cy to wait for the money
+before returning the excess.
 
 ## Rule
 
@@ -29,8 +32,3 @@ and the bank cancels, Bo owes Cy $100. [Replays](cases.py) · [Notes](notes.md)
 ## Limit
 
 Bank cancellation and early action are external assumptions.
-
-## Takeaway
-
-Both cross-payments rely on the bank transfer clearing. Sending them early can leave
-Bo owing the full $100.

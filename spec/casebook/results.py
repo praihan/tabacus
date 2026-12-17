@@ -239,6 +239,18 @@ class RunResult:
         """Return the marked attempt if the story reached it."""
         return next((step for step in self.steps if step.focus_member is not None), None)
 
+    def at_focus(self) -> Groups:
+        """Return every Circle just after the marked attempt, excluding later edits.
+
+        Raise ValueError if the story has no focus or stopped before reaching it.
+        """
+        states = dict(self.initial)
+        for step in self.steps:
+            states[step.location.group_key] = step.after
+            if step.focus_member is not None:
+                return frozendict(states)
+        raise ValueError(f"{self.story_id} did not reach a focus.")
+
     @property
     def passed(self) -> bool:
         """True when every executed step passed, including fixture steps. An empty run

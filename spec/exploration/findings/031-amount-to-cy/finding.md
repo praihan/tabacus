@@ -1,19 +1,22 @@
 +++
-areas = ["payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "produce.ana_sends_twenty"
 control = "produce.ana_uses_refreshed_ten"
 +++
 
 # Paying Cy $20 costs one more transfer than paying $10 or $30
 
+Two amounts can both preserve the minimum payment count while an amount between them
+adds a transfer.
+
+## Story
+
 Ana and Bo each order $40 of produce. Cy advances $30 and Dev $50. After Bo sends Dev
 $20, Ana’s suggested payment to Cy falls from $30 to $10.
 
 ## Expectation
 
-The model would pay $10 unless Ana had promised Cy $30.
+An independent agent would pay $10 unless Ana had promised Cy $30.
 
 ## Rule
 
@@ -29,8 +32,3 @@ takes four. [Replays](cases.py)
 ## Limit
 
 The tested amounts apply to this balance pattern. A promise is external.
-
-## Takeaway
-
-Two amounts can both preserve the minimum payment count while an amount between them
-adds a transfer.

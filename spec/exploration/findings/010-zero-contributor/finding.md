@@ -1,19 +1,22 @@
 +++
-areas = ["expenses", "payments"]
 kind = "ambiguity"
-expectation_source = "independent"
 example = "shelf.zero_row_blocks_total_only"
 control = "shelf.single_contribution_auto_updates"
 +++
 
 # Listing Jo at $0 blocks a correction from $40 to $48
 
+The result depends on whether a payer is counted by having an entry or by
+contributing a positive amount.
+
+## Story
+
 Jo has paid Maya $20 for half of a $40 shelf. Maya adds $8 for delivery. The original
 receipt lists Jo contributing $0 to the merchant.
 
 ## Expectation
 
-The model expected Maya’s contribution to rise to $48 and Jo to owe $4.
+An independent agent expected Maya’s contribution to rise to $48 and Jo to owe $4.
 
 ## Rule
 
@@ -29,8 +32,3 @@ owes $4. Updating the contribution explicitly also works. [Replays](cases.py)
 ## Limit
 
 The public rules API agrees with the replay. No form behavior was tested.
-
-## Takeaway
-
-The result depends on whether a payer is counted by having an entry or by
-contributing a positive amount.

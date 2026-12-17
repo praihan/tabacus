@@ -1,19 +1,22 @@
 +++
-areas = ["settlement", "payments"]
 kind = "surprise"
-expectation_source = "independent"
 example = "lunch.equal_orders_unequal_transfer_counts"
 control = "lunch.two_transfers_each"
 +++
 
 # Ana makes twelve bank transfers while Bo makes four for the same lunches
 
+A plan with the same total number of payments can split the weekly work evenly
+between Ana and Bo.
+
+## Story
+
 Ana and Bo each order $30 of lunch every week. Cy and Dev advance $10 each and Eli
 advances $40.
 
 ## Expectation
 
-The model allowed a three-to-one split of the work in either direction.
+An independent agent allowed a three-to-one split of the work in either direction.
 
 ## Rule
 
@@ -29,8 +32,3 @@ weeks. Starting with $20 from Ana to Eli permits two each. [Replays](cases.py) Â
 ## Limit
 
 Equal effort is a possible preference. The prediction expressed no preference for it.
-
-## Takeaway
-
-A plan with the same total number of payments can split the weekly work evenly
-between Ana and Bo.

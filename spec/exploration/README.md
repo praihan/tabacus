@@ -63,6 +63,7 @@ flowchart TD
 ### Explore independently
 
 Give the explorer a specific question, a general area or a time budget.
+Run one explorer at a time in each checkout.
 
 ```text
 $tabacus-explore
@@ -84,13 +85,23 @@ At the end, you get a short digest in chat with up to three discoveries,
 what remains uncertain and a suggested question for review. If nothing
 new turned up, you’ll see what was tested and where the search stopped.
 
-**You can stop at any time.** Completed findings are already available
-for review. To keep going later, give the explorer the topic again.
-It reads the latest evidence and can restart unfinished work.
+**You can stop at any time.** The explorer keeps unfinished work in
+folders starting with `WIP-`. New findings get a number once verified.
+An existing finding under revision temporarily leaves review and returns
+with the same number.
+
+To resume, give the explorer the topic again.
 
 ```text
 $tabacus-explore Continue exploring settlement suggestions
 ```
+
+### When a check fails
+
+The explorer runs each finding twice. If both runs fail the same
+expectation, the disagreement is evidence you can review. If the runs
+differ, the explorer reports the first difference and keeps the work
+in `WIP-`. Ask it to continue that topic to investigate the cause.
 
 ### Review together
 
@@ -98,8 +109,9 @@ $tabacus-explore Continue exploring settlement suggestions
 $tabacus-review
 ```
 
-The reviewer brings related findings together and presents outstanding
-product questions organized by theme.
+The explorer and reviewer see the same short summary of every completed
+finding. The reviewer groups related findings by theme and ranks the
+outstanding questions by relevance to your topic and impact on members.
 
 You can choose a question or introduce your own.
 

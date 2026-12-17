@@ -1,19 +1,22 @@
 +++
-areas = ["payments", "splits", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "gift.sibling_pays_ticket_buyer"
 control = "gift.sponsor_bears_ticket_cost"
 +++
 
 # Jo is asked to repay her own birthday present
 
+The bank transfer identifies who sent money. The expense split determines who
+ultimately bears the gift.
+
+## Story
+
 Maya buys Jo a $60 theater ticket. Jo originally agreed to pay. Leo sends Maya the
 money as a birthday gift for Jo.
 
 ## Expectation
 
-The model expected all three to be settled without Jo sending anything.
+An independent agent expected all three to be settled without Jo sending anything.
 
 ## Rule
 
@@ -29,8 +32,3 @@ Leo settles all three. [Replays](cases.py) · [Notes](notes.md)
 
 The gift agreement comes from the family. A fixed gift also needs review if the price
 changes.
-
-## Takeaway
-
-The bank transfer identifies who sent money. The expense split determines who
-ultimately bears the gift.

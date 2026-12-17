@@ -1,19 +1,22 @@
 +++
-areas = ["splits", "expenses", "payments"]
 kind = "surprise"
-expectation_source = "independent"
 example = "electricity.count_resident_days"
 control = "electricity.divide_each_day"
 +++
 
 # Counting days can turn Jo’s $10 electricity credit into a $10 debt
 
+Counting resident days gives shared days twice the weight of solo days. Splitting
+each day’s cost reverses who owes $10.
+
+## Story
+
 Jo advances $70 and moves out after November 15. Maya pays a $240 bill dated December
 1 for all of November. Every day costs the same and its residents split the day.
 
 ## Expectation
 
-The model put Jo’s share at $60 and expected $10 back.
+An independent agent put Jo’s share at $60 and expected $10 back.
 
 ## Rule
 
@@ -29,8 +32,3 @@ gives Jo $10 back. Using December’s terms returns $70. [Replays](cases.py)
 ## Limit
 
 The service period and equal daily cost come from the story.
-
-## Takeaway
-
-Counting resident days gives shared days twice the weight of solo days. Splitting
-each day’s cost reverses who owes $10.

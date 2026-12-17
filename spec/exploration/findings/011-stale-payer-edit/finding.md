@@ -1,20 +1,23 @@
 +++
-areas = ["expenses", "groups", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "delivery.stale_payer_edit_after_amount"
 control = "delivery.payer_edit_uses_current_total"
 +++
 
 # A payer correction can leave everyone settled with Cy still $20 short
 
+Sending the old total with a payer correction silently undoes someone else’s price
+correction.
+
+## Story
+
 Bo reimburses Maya $40 for half of an $80 receipt. The actual charge was $100 and Cy
 paid it. Someone corrects the payer using the old total.
 
 ## Expectation
 
-The model expected both corrections to stand, leaving Maya owing Cy $90 and Bo owing
-Cy $10.
+An independent agent expected both corrections to stand, leaving Maya owing Cy $90
+and Bo owing Cy $10.
 
 ## Rule
 
@@ -29,8 +32,3 @@ current total preserves the other $20. [Replays](cases.py)
 ## Limit
 
 The story supplies a stale edit. The replay cannot establish what a form submits.
-
-## Takeaway
-
-Sending the old total with a payer correction silently undoes someone else’s price
-correction.

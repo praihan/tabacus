@@ -167,12 +167,35 @@ Scope a reusable step at the call site. The same Circle applies to the
 attempt and all its checks. The runner keeps separate snapshots for each
 group, allowing a story to move between them.
 
+### Inspecting a recorded moment
+
+A `RunResult` lets you inspect the story without running it again.
+
+| Question | Use |
+| --- | --- |
+| Where did each Circle start? | `result.initial` |
+| What did the author mark? | `result.focus`, including its member, note and before/after snapshots |
+| Where did **all** Circles stand immediately after that attempt? | `result.at_focus()` |
+| Where did the story stop? | `result.final` |
+
+In [finding 009](../exploration/findings/009-net-between-circles/finding.md),
+Jo pays Maya $20 at Home. At that moment Jo still owes $50 at Home and can
+collect $50 at Studio. Later payments settle both Circles. Reading only
+the final balances would hide the problem.
+
+For a result with a focus, inspect the snapshots by Circle key.
+
+```python
+if result.focus is not None:
+    for key, snapshot in result.at_focus().items():
+        print(snapshot.name, snapshot.balances, result.final[key].balances)
+```
+
+A marked rejection leaves its Circle unchanged. If the story has no focus
+or fails before reaching it, `result.focus` is `None` and `result.at_focus()`
+raises `ValueError`.
+
 ## Reporting
-
-The central output of execution is a `RunResult`.
-
-It contains the starting state, executed steps, observations, verdicts
-and resulting snapshots.
 
 Different consumers present those same facts in different ways.
 

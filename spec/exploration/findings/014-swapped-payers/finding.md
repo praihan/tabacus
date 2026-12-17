@@ -1,19 +1,21 @@
 +++
-areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "cleaning.pay_between_edits"
 control = "cleaning.wait_for_both_edits"
 +++
 
 # Fixing two swapped payers can send $60 out and straight back
 
+Waiting for both payer corrections avoids sending $60 out and back.
+
+## Story
+
 Maya and Jo each paid one $60 cleaning bill. Both bills show the wrong payer. The
 housemates correct them in two saves.
 
 ## Expectation
 
-The model would wait for both saves before paying.
+An independent agent would wait for both saves before paying.
 
 ## Rule
 
@@ -29,7 +31,3 @@ transfer. [Replays](cases.py)
 ## Limit
 
 Both paths assume the same two corrections. Payment timing is a member choice.
-
-## Takeaway
-
-Waiting for both payer corrections avoids sending $60 out and back.

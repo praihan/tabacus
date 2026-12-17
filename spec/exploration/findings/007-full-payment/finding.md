@@ -1,21 +1,23 @@
 +++
-priority = "routine"
-areas = ["payments", "settlement"]
 kind = "coverage"
-expectation_source = "independent"
 example = "tickets.full_payment_settles_neither_member"
 control = "tickets.pay_dev_in_full"
 +++
 
 # Ana pays the full $10 suggestion and still owes $50
 
+Add a Casebook check for both outstanding balances and the exact unpaid instructions
+after a full payment.
+
+## Story
+
 Ana and Bo owe $60 and $40 for tickets. Cy advanced $20, Dev $50 and Eli $30. Ana
 sends the full suggested $10 to Cy.
 
 ## Expectation
 
-The model expected Ana to pay Dev $50 and Bo to pay Cy $10 and Eli $30. It allowed
-other routes.
+An independent agent expected Ana to pay Dev $50 and Bo to pay Cy $10 and Eli $30.
+The agent allowed other routes.
 
 ## Rule
 
@@ -32,8 +34,3 @@ full payment preserves the remaining list. [Replays](cases.py) · [Notes](notes.
 
 No other entries intervene. In the accepted [payment order case](../../../scenarios/settlement/test_payment_order.py)
 the recipient settles, so it misses this combination.
-
-## Takeaway
-
-Add a Casebook check for both outstanding balances and the exact unpaid instructions
-after a full payment.

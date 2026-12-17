@@ -1,19 +1,22 @@
 +++
-areas = ["payments", "settlement"]
 kind = "ambiguity"
-expectation_source = "independent"
 example = "payments.bank_confirmation_entered_again"
 control = "payments.record_only_when_received"
 +++
 
 # Next Saturday’s bank transfer clears Jo’s balance today
 
+An early entry and a later confirmation can count the same transfer twice. A UTC date
+check can also flag genuine payments.
+
+## Story
+
 Jo schedules $80 for a shelf on December 19. On December 12 she records it with the
 later date while she can still cancel.
 
 ## Expectation
 
-The model expected $80 outstanding until the transfer cleared.
+An independent agent expected $80 outstanding until the transfer cleared.
 
 ## Rule
 
@@ -30,8 +33,3 @@ Maya owe $80. Waiting for receipt settles the bill once. [Replays](cases.py)
 
 A real local transfer in UTC+13 can be dated a day later than its UTC recording
 instant.
-
-## Takeaway
-
-An early entry and a later confirmation can count the same transfer twice. A UTC date
-check can also flag genuine payments.

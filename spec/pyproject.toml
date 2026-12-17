@@ -23,9 +23,13 @@ pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = ["exploration/findings/WIP-*"]
 
 [tool.ruff.lint]
 extend-select = ["ANN", "I"]
+
+[tool.ty.src]
+exclude = ["exploration/findings/WIP-*"]
 
 [tool.mypy]
 python_version = "3.15"

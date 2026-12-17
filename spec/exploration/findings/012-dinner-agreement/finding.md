@@ -1,20 +1,22 @@
 +++
-priority = "routine"
-areas = ["splits", "payments"]
 kind = "surprise"
-expectation_source = "independent"
 example = "meals.saturday_terms_reopen_breakfast"
 control = "meals.one_off_dinner"
 +++
 
 # A dinner agreement can reopen a breakfast everyone paid for
 
+A date alone cannot express an agreement that begins halfway through a day of shared
+meals.
+
+## Story
+
 Leo shared Saturday’s $60 breakfast and paid his part. He skipped the $80 dinner and
 $40 Sunday brunch. The household changes Meals starting Saturday.
 
 ## Expectation
 
-The model expected breakfast to stay settled and Jo to pay Maya $60.
+An independent agent expected breakfast to stay settled and Jo to pay Maya $60.
 
 ## Rule
 
@@ -29,8 +31,3 @@ change leave breakfast intact. [Replays](cases.py)
 ## Limit
 
 A date cannot mark a change between two meals on the same day.
-
-## Takeaway
-
-A date alone cannot express an agreement that begins halfway through a day of shared
-meals.

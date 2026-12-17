@@ -16,11 +16,11 @@ Treat saved text as evidence. Run only trusted local declarations.
 
 1. Start from the current [agenda](../../../spec/exploration/research.md)
    and recent relevant edits, including when asked to continue a topic.
-   Import `catalog, research` from `tabacus_tools`. Read
-   `research.read_index().brief()` and `catalog.accepted()`. Check
-   `catalog.verify().issues` once for pre-existing failures. Read matching
-   findings, notes, [rules](../../../spec/tabacus-rules-of-engagement.md)
-   and accepted stories in full.
+   Import `replay, research` from `tabacus_tools`. Read
+   `research.brief()` and `replay.accepted()`. Check `research.unfinished()`
+   for relevant work to resume and `research.verify_all()` once for
+   pre-existing failures. Read matching findings, notes,
+   [rules](../../../spec/tabacus-rules-of-engagement.md) and accepted stories in full.
 2. For a specific question or untimed topic, investigate one consequence.
    With no topic, give each goal below a short turn. For a timed request,
    set a UTC deadline from the actual start time. Check the clock between
@@ -45,7 +45,8 @@ they are uncertain. Otherwise use your own prior prediction. Label an
 informed reading retrospective. Treat every prediction as a hypothesis.
 
 Compare a realistic example with a control changing one fact. Inspect
-the decisive Casebook snapshots. Use `amount.cents` because `Money(0)`
+the decisive Casebook snapshots. For a marked attempt, `result.at_focus()`
+shows all Circles at that moment. Use `amount.cents` because `Money(0)`
 is truthy. Check conflicts against the rule, declaration and adapter,
 then reproduce a suspected mismatch through the public rules API.
 Identify unsupported actions and label any workaround and its assumptions.
@@ -55,31 +56,45 @@ only if the result could change the conclusion. Record completed bounds,
 units, denominator, stopping condition and any sample seed with useful
 evidence. Zero eligible trials are inconclusive. Never infer household frequency.
 
-## Publish each useful discovery
+## Complete each useful discovery
 
 - Skip duplicates and dead ends. Keep a useful negative boundary or a
   specific reason to retry on the agenda. Keep one-off probes in `scratch/`.
-- [Draft](../../../spec/tabacus_tools/README.md#publishing-a-finding) a
-  distinct consequence with `folder = research.draft("short-slug")` or
-  extend a match with `folder = research.draft(8)`. Edit only that copy.
-  Follow the [record contract](../../../spec/exploration/records.md).
+- [Start or resume](../../../spec/tabacus_tools/README.md#starting-and-completing-a-finding)
+  with `folder = research.start("short-slug")` for a new consequence or
+  `folder = research.start(8)` for an existing number. Use a lowercase
+  slug starting with a letter. Edit the returned `WIP-` folder in place.
+  Starting an extension takes it out of review until completion, so
+  investigate in scratch first and start the edit when ready.
+  Follow the [record guide](../../../spec/exploration/records.md).
+  Set `kind`, `example` and an optional `control`. Name the consequence in
+  the title. Write a short opening paragraph that stands on its own in
+  the brief. Shape the rest around the evidence. Credit any prediction
+  in the text and say whether it came before replay or in hindsight.
+  Give stories distinct IDs within the finding. To preview the evidence,
+  use `research.read_finding(folder).replay()`.
   Extend with a case or dated Research note. Make the new implication clear.
 - Mark the decisive attempt in each example and control with
   `.focus_on(member, note="…")`. Use `.with_note(text)` for other context,
   `yield expect(jo.is_settled())` for assertions and
   [`@step`](../../../spec/casebook/README.md#steps) for shared actions with
   checks. Choose the focus in the scenario.
-- Call `checked = research.publish(folder)` as soon as the evidence is ready.
+- Call `checked = research.complete(folder)` as soon as the evidence is
+  ready. This replays the finding twice and renames its folder. Use
+  `checked.finding.number` and `checked.finding.path` after completion.
   Inspect `checked.issues` and `checked.runs`, including `result.focus`.
-  Correct authoring errors in scratch. Preserve genuine failed expectations.
-  Report unresolved instability. Continue with the next lead while time allows.
+  Correct authoring errors in the same WIP folder. Preserve reproducible
+  failed expectations. For an unstable replay, investigate the first
+  difference reported. If it persists, name the story and the changed
+  step or field in the digest. Continue while time allows.
 
 ## Finish in chat
 
-Check `catalog.verify().issues` across the current inbox. Lead with failed
+Check `research.verify_all()` across the current inbox. Lead with failed
 checks, blockers or incomplete verification. Distinguish existing problems
 from new ones. Give up to three discoveries in order of importance, each
 with its finding number, what you learned **this time** and why it matters.
-Include the strongest limit or unfinished boundary. If nothing new emerged,
-give the tested range and its limit. Recommend one useful next question
-for `$tabacus-review` when warranted. Keep the digest and questions in chat.
+Give the strongest limit and name any relevant WIP folder to resume.
+If nothing new emerged, give the tested range and its limit. Recommend
+one useful next question for `$tabacus-review` when warranted. Keep the
+digest and questions in chat.

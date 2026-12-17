@@ -1,19 +1,23 @@
 +++
-areas = ["expenses", "splits", "payments"]
 kind = "surprise"
-expectation_source = "independent"
 example = "dinner.one_off_zero_then_settle"
 control = "dinner.one_off_replacement_together"
 +++
 
 # Replacing one dinner can move $105 to correct a $30 share
 
+The two-save workaround exposes an intermediate balance. A direct change to the guest
+list remains untested.
+
+## Story
+
 Maya paid $90 for a one-off dinner. Jo and Leo each reimbursed $30. They then realize
 Jo was absent.
 
 ## Expectation
 
-The model expected Jo to recover $30 and the two attendees to bear $45 each.
+An independent agent expected Jo to recover $30 and the two attendees to bear $45
+each.
 
 ## Rule
 
@@ -29,8 +33,3 @@ changes moves $30. [Replays](cases.py)
 ## Limit
 
 These are two saves. Neither path demonstrates how a direct roster edit would behave.
-
-## Takeaway
-
-The two-save workaround exposes an intermediate balance. A direct change to the guest
-list remains untested.

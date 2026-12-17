@@ -1,20 +1,22 @@
 +++
-priority = "routine"
-areas = ["splits", "payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "splits.removed_housemate_collects"
 control = "splits.october_share_absorbs_september_payment"
 +++
 
 # Jo owes Leo $10 after the household corrects September’s bill
 
+October absorbs $30 of Leo’s credit. The remaining $10 can come from someone he never
+paid.
+
+## Story
+
 Jo and Leo each paid Maya $40 for September electricity. The household removes Leo
 from September’s $120 bill. He shares October’s $90 bill.
 
 ## Expectation
 
-The model expected Maya to return Leo’s remaining $10.
+An independent agent expected Maya to return Leo’s remaining $10.
 
 ## Rule
 
@@ -30,8 +32,3 @@ collects nothing. [Replays](cases.py)
 ## Limit
 
 Both bills belong to the same Circle.
-
-## Takeaway
-
-October absorbs $30 of Leo’s credit. The remaining $10 can come from someone he never
-paid.

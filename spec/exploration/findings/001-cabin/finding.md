@@ -1,19 +1,22 @@
 +++
-areas = ["expenses", "settlement"]
 kind = "surprise"
-expectation_source = "retrospective"
 example = "settlement.cabin.mixed_suggestions"
 control = "settlement.cabin.original_suggestions"
 +++
 
 # A one-cent edit can leave Cy forwarding $100
 
+Keeping the old recipients after this edit takes an extra payment. A warning can only
+help before money moves.
+
+## Story
+
 Four friends split a $400 cabin. Cy and Dev each paid $200. Ana sees “pay Cy $100”.
 Dev adds a cent. Bo now sees “pay Cy $100”. Both send before either records it.
 
 ## Expectation
 
-Looking back, the senders might expect just a penny left to settle.
+In retrospect, the senders might have expected just a penny left to settle.
 
 ## Rule
 
@@ -28,8 +31,3 @@ original recipients leaves just the penny. [Replays](cases.py) · [Notes](notes.
 ## Limit
 
 The ledger cannot tell who saw which plan or when the money moved.
-
-## Takeaway
-
-Keeping the old recipients after this edit takes an extra payment. A warning can only
-help before money moves.

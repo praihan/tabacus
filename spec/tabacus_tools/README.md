@@ -1,239 +1,80 @@
 # Tabacus research tools
 
-`tabacus_tools` is the Python infrastructure behind exploration, review
-and visualization.
+`tabacus_tools` helps us investigate what the Tabacus rules mean for members.
 
-It manages research records, executes Casebook stories, verifies evidence
-and presents the results.
+A **finding** is a self-contained piece of research. Its folder holds a
+written observation and the Casebook stories that demonstrate it. You can
+replay and verify that finding independently of the rest of the collection.
 
-For instructions on using the skills, see the
-[operator handbook](../exploration/README.md).
+## How the pieces fit together
 
-## Architecture
+[Casebook](../casebook/README.md) runs each story against the reference
+model and records what happened in a `RunResult`.
 
 ```mermaid
 flowchart TD
-    accTitle: How research reaches review
-    accDescr: The catalog replays a draft twice before publication. Review uses the saved finding and fresh replays of its stories.
+    accTitle: How Tabacus uses a recorded story
+    accDescr: Casebook runs stories from findings or accepted scenarios. Inspection, verification and visualization all use the recorded results.
 
-    draft[Draft] -->|Verify twice| catalog[Casebook catalog]
-    catalog -->|Reproducible| findings[Findings]
-    findings -->|Read and compare| review[Review]
-    findings -->|Replay| catalog
-    cases[Accepted scenarios] --> catalog
-    catalog -->|RunResult| evidence[Recorded evidence]
-    evidence --> viewer[Interactive replay]
-    viewer --> review
+    finding[Finding] --> replay[Replay]
+    scenarios[Accepted scenarios] --> replay
+    replay --> book[Casebook]
+    book --> result[RunResult]
+    result --> inspect[Inspect a moment]
+    result --> verify[Compare two runs]
+    result --> viewer[Show a walkthrough]
 ```
 
-| Module | Responsibility |
+| Where to look | Responsibility |
 | --- | --- |
-| [`research`](research.py) | Read, draft and publish findings |
-| [`catalog`](catalog.py) | Discover and replay stories, verify evidence |
-| [`evidence`](evidence.py) | Select marked stories, inspect snapshots and capture replays |
-| [`viewer`](viewer/) | Present interactive replays |
+| [`research.py`](research.py) | Manage findings and select stories for review |
+| [`replay.py`](replay.py) | Run stories through Casebook and identify the first difference between runs |
+| [`viewer/`](viewer/) | Turn recorded results into interactive walkthroughs |
 
-The financial rules live in `tabacus_rules`. Casebook executes them.
-The research tools work with the resulting evidence.
+Verification works without the viewer. The viewer can present the same
+results again without rerunning the story or recalculating balances.
 
-## Discovering research
+## Comparing two payments
 
-Run the following examples from `spec/` using its Python environment.
+Suppose Jo owes Maya $20 for groceries. In one story Jo pays $15 today
+and $5 tomorrow. In the other she pays all $20 today. Both stories end
+with Jo settled. To see the difference, the author marks today's payment
+as the **focus** in each story.
 
 ```python
+from pathlib import Path
+
 from tabacus_tools import research
 
-index = research.read_index()
-print(index.brief())
+
+def compare_payments(folder: Path) -> None:
+    finding = research.read_finding(folder)  # Read one finding from disk.
+    checked = finding.verify()               # Run its stories twice and compare.
+    if checked.issues:                       # Report any problems first.
+        raise ValueError(checked.issues)
+
+    for run in finding.for_review(checked.runs):  # Select the example and control.
+        payment = run.focus                       # Find today's marked payment.
+        if payment and payment.focus_member:      # Skip unmarked stories.
+            jo = payment.focus_member             # Identify the marked member.
+            balance = payment.after.balances[jo]  # Read her balance after paying.
+            print(run.story_id, balance.cents)    # Show the signed amount in cents.
 ```
 
-The index reads and validates [finding metadata](../exploration/records.md)
-without executing the accompanying stories.
+The first balance is `-500` cents because Jo still owes $5. The second is `0`.
+Looking only at the final balances would hide that difference.
 
-For review, ask the index for a summary of the evidence.
+## Starting and completing a finding
 
-```python
-print(index.review_brief())
-```
+`research.start` opens a new or existing finding for editing in a `WIP-`
+folder. `research.complete` verifies its stories before it enters review.
+A reproducible failed expectation is useful evidence. Inconsistent results
+keep the finding in progress. See the [finding guide](../exploration/records.md).
 
-This includes each finding's principal consequence, giving the reviewer
-enough context to identify related evidence.
+## Further reading
 
-The reviewer synthesizes product questions during the conversation.
-
-## Replaying stories
-
-### An accepted scenario
-
-```python
-from tabacus_tools import catalog
-
-runs = catalog.run_scenarios("payments.partial_rent")
-
-for result in runs:
-    print(result.story_id, result.passed)
-```
-
-### An exploration finding
-
-```python
-from tabacus_tools import catalog, research
-
-items = research.read_index().inbox()
-
-if items:
-    runs = catalog.run_finding(items[0])
-```
-
-A finding can contain several stories, including an example, a comparison
-and additional variations.
-
-The finding names the example and control by story ID. Each selected story
-marks its decisive attempt with [`.focus_on(member)`](../casebook/README.md#focus-and-notes).
-Inspect `result.focus` for the member, commentary and before/after snapshots.
-Verification reports a missing focus on a passing selection.
-
-Only execute trusted local declarations. Loading a `cases.py` file executes
-Python code.
-
-## Verifying evidence
-
-```python
-from tabacus_tools import catalog
-
-checked = catalog.verify()
-
-for issue in checked.issues:
-    print(issue.number, issue.kind, issue.message)
-```
-
-Verification replays changed findings twice and compares the ordered
-results. It also checks the remaining inbox once by default.
-
-To verify just one finding, supply its number and set `include_open=False`.
-This example uses the first item in the inbox.
-
-```python
-from tabacus_tools import catalog, research
-
-items = research.read_index().inbox()
-if items:
-    checked = catalog.verify([items[0].number], include_open=False)
-    print(checked.issues)
-```
-
-Verification helps distinguish several different problems.
-
-| Problem | Meaning |
-| --- | --- |
-| Failed expectation | The recorded outcome differs from the declared expectation |
-| Unstable replay | Repeated executions produced different evidence |
-| Invalid evidence | The declaration or selected event cannot support the finding |
-
-Preserve failing expectations and their observed results. A failure may
-be the most important outcome of an investigation.
-
-## Publishing a finding
-
-Work from `spec/` with one writer per checkout. Create a draft for a new
-consequence or copy an existing finding by number.
-
-```python
-from tabacus_tools import research
-
-folder = research.draft("overpayment")  # Or research.draft(8) to extend 008
-print(folder)
-```
-
-Edit [the research files](../exploration/records.md) in that directory.
-If you start a new Python process, use `Path` with the printed path.
-Calling `draft` again creates a separate copy.
-
-```python
-checked = research.publish(folder)
-for number, runs in checked.runs.items():
-    print(checked.index.finding(number).summary(), len(runs))
-for issue in checked.issues:
-    print(issue.kind, issue.message)
-```
-
-Publication checks story IDs across the inbox and replays the draft twice.
-A malformed or unstable draft stays in scratch for correction. A reproducible
-failure is published with its expectation intact. Read `checked.issues`
-before describing the outcome.
-
-New numbers become permanent at publication. If someone changed or retired
-the original while you worked, compare with the latest inbox before
-transferring any useful changes into a fresh draft.
-
-If a process dies during a folder swap, the index flags the `.previous`
-backup. Restore its original name if the live folder is missing. If both
-exist, compare them and verify the live stories before removing the backup.
-
-## Inspecting the evidence
-
-```python
-from tabacus_tools import catalog, evidence, research
-
-item = research.read_index().finding(8)
-for result in evidence.select(item, catalog.run_finding(item)):
-    print(result.story_id, result.passed)
-    step = result.focus
-    if step and step.focus_member:
-        member = step.focus_member
-        print(member.name, step.after.balances[member].cents, step.commentary)
-```
-
-`evidence.at_focus` returns each Circle's snapshot at the marked action.
-Later payments only appear in later snapshots. Use `evidence.capture(result)`
-for a JSON-compatible replay, including commentary and failed checks.
-
-The explorer summarizes discoveries in chat. Review reads the current
-findings and can replay them whenever the rules change.
-
-## Visualization
-
-The viewer consumes executed Casebook results.
-
-```python
-from tabacus_tools import catalog, viewer
-
-runs = catalog.run_scenarios("payments.partial_rent")
-fragment = viewer.render(runs)
-```
-
-For a marked scenario, pass `interpretations={story_id: note}` to
-`viewer.render`. For a finding, use `viewer.render_finding(item, runs,
-interpretations=notes)`. Each focus, including the control, needs a
-collapsible AI interpretation. Casebook commentary stays with its action
-and can appear at other steps without adding a review focus.
-
-The viewer uses the same marked stories and recorded steps as verification.
-
-See the [walkthrough recipe](../../.agents/skills/tabacus-visualize/references/viewer.md)
-for guided comparisons and the [rent example](viewer/examples/rent.py)
-for a complete presentation.
-
-## Important conventions
-
-- Store monetary values in integer cents.
-- Check `amount.cents == 0` explicitly. A zero-valued `Money` object is truthy.
-- Preserve the distinction between payment dates and recording instants.
-- Count attempted actions locally within each Circle, including setup and rejected attempts.
-- An expectation checks a snapshot without creating a new event.
-- Preserve failed evidence and distinguish an attempted action from a committed ledger change.
-- Render recorded results directly. Keep financial calculations out of the viewer.
-
-## Development checks
-
-Run the [specification checks](../README.md#run-from-this-directory) and
-the viewer's JavaScript tests.
-
-```console
-node --test tabacus_tools/viewer/tests/viewer.test.cjs
-```
-
-The viewer tests require Node 20 or later and use its built-in test runner.
-
-Pytest checks the research record structure. Execute research stories
-explicitly through `catalog.verify()` to verify their behavior.
+- [Exploration and review](../exploration/README.md)
+- [Inspecting a recorded moment](../casebook/README.md#inspecting-a-recorded-moment)
+- [Building a walkthrough](../../.agents/skills/tabacus-visualize/references/viewer.md)
+- [Development checks](../README.md#run-from-this-directory) and [viewer tests](viewer/tests/viewer.test.cjs)
+  (`node --test tabacus_tools/viewer/tests/viewer.test.cjs` from `spec/` with Node 20+)

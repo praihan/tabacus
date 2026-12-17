@@ -10,11 +10,14 @@ from dataclasses import asdict, dataclass
 from html import escape
 from pathlib import Path
 from textwrap import indent
+from typing import TYPE_CHECKING
 
-from casebook.results import RunResult
+from casebook.results import Comparison, RunResult, StepResult
 
-from ..evidence import capture, event_number, focus_step, select
-from ..research import Finding
+from ._serialize import capture
+
+if TYPE_CHECKING:
+    from ..research import Finding
 
 ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
@@ -39,6 +42,25 @@ class Interpretation:
             raise ValueError("An interpretation needs a question, explanation and takeaway.")
 
 
+def _events(result: RunResult, group_key: str | None) -> list[StepResult]:
+    """List attempted actions in one Circle, including setup and rejection trials."""
+    if group_key not in result.initial:
+        raise ValueError(f"{result.story_id} has no Circle with key {group_key!r}.")
+    return [
+        s
+        for s in result.steps
+        if s.location.group_key == group_key and not isinstance(s.observation, Comparison)
+    ]
+
+
+def _event_number(result: RunResult, step: StepResult) -> int:
+    """Translate an executed attempt into this replay's local timeline position."""
+    for number, event in enumerate(_events(result, step.location.group_key), 1):
+        if event is step:
+            return number
+    raise ValueError(f"Expected an attempted action from {result.story_id}.")
+
+
 @dataclass(frozen=True, kw_only=True)
 class Focus:
     """Mark one event for review and explain its effect on the selected member.
@@ -57,15 +79,14 @@ class Focus:
     interpretation: Interpretation
     group_key: str | None = None
 
-    def _validate_for(self, result: RunResult, ids: set[str]) -> None:
-        """Reject guidance that points outside the current replay."""
-        name = result.story_id
-        focus_step(result, self.group_key, self.event, self.member_id)
-        if not isinstance(self.interpretation, Interpretation):
-            raise TypeError(f"{name} needs an interpretation for its review focus.")
-        target = self.interpretation.compare_to
-        if target is not None and (target == name or target not in ids):
-            raise ValueError(f"{name} must link to a different case in this viewer.")
+    def _validate_position(self, result: RunResult) -> None:
+        """Check coordinates supplied by the caller. Casebook checks authored focus."""
+        actions = _events(result, self.group_key)
+        members = result.initial[self.group_key].balances
+        if type(self.member_id) is not int or not any(m.id == self.member_id for m in members):
+            raise ValueError(f"{result.story_id} has no member {self.member_id} in this Circle.")
+        if type(self.event) is not int or not 1 <= self.event <= len(actions):
+            raise ValueError(f"{result.story_id} has no event {self.event} in this Circle.")
 
 
 def _validate(
@@ -93,9 +114,12 @@ def _validate(
 
     if unknown := focus.keys() - ids:
         raise ValueError(f"Unknown focus case(s): {sorted(unknown)}.")
-    for result in runs:
-        if point := focus.get(result.story_id):
-            point._validate_for(result, ids)
+    for name, point in focus.items():
+        if not isinstance(point.interpretation, Interpretation):
+            raise TypeError(f"{name} needs an interpretation for its review focus.")
+        target = point.interpretation.compare_to
+        if target is not None and (target == name or target not in ids):
+            raise ValueError(f"{name} must link to a different case in this viewer.")
 
 
 def _source_id(runs: Sequence[RunResult]) -> str:
@@ -149,13 +173,15 @@ def render(
     guidance = dict(focus or {})
     notes = dict(interpretations or {})
     for result in runs:
+        name = result.story_id
         step = result.focus
         if step is None or not result.passed:
+            if name in guidance:
+                guidance[name]._validate_position(result)
             continue
-        name = result.story_id
         if name in guidance:
             raise ValueError(f"{name} already has a Casebook focus. Supply an interpretation.")
-        event = event_number(result, step)
+        event = _event_number(result, step)
         if name not in notes:
             raise ValueError(f"Missing interpretation for {name} at event {event}.")
         assert step.focus_member is not None
@@ -185,10 +211,10 @@ def render_finding(
     interpretations: Mapping[str, Interpretation] | None = None,
 ) -> str:
     """Show the example and control at their Casebook focus, or show failures first."""
-    source = f"{item.number:03d}"
-    if failed := [r for r in runs if not r.passed]:
-        return render(failed, source=source, title=item.title)
-    selected = select(item, runs)
+    source = item.reference
+    selected = item.for_review(runs)
+    if not selected[0].passed:
+        return render(selected, source=source, title=item.title)
     return render(
         selected,
         source=source,

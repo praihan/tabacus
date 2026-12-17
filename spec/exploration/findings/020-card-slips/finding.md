@@ -1,20 +1,23 @@
 +++
-priority = "routine"
-areas = ["expenses", "payments", "settlement"]
 kind = "coverage"
-expectation_source = "independent"
 example = "cards.keep_one_whole_charge"
 control = "cards.keep_both_contributions"
 +++
 
 # Keeping just one copy of a $90 dinner can cost Jo $20
 
+Test that correcting a duplicate preserves both actual contributions and each diner’s
+share.
+
+## Story
+
 Maya pays $70 and Jo $20 for a dinner split with Leo. Each enters the entire $90 as
 their own payment.
 
 ## Expectation
 
-The model would check both slips and credit both payers on a single expense.
+An independent agent would check both slips and credit both payers on a single
+expense.
 
 ## Rule
 
@@ -29,8 +32,3 @@ that to $10. Leo owes $30 either way. [Replays](cases.py)
 ## Limit
 
 An identical amount and date can also describe two genuine purchases.
-
-## Takeaway
-
-Test that correcting a duplicate preserves both actual contributions and each diner’s
-share.

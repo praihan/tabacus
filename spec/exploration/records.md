@@ -1,75 +1,85 @@
 # Research records
 
 Run the [Python helpers](../tabacus_tools/README.md) from `spec/`. Read the
-[agenda](research.md) and `research.read_index().brief()` to choose leads.
-The index covers unresolved findings, including routine checks. Compare
-matches with the [written rules](../tabacus-rules-of-engagement.md) and
-[accepted scenarios](../scenarios/) before assigning a number.
+[agenda](research.md) and `research.brief()` to choose leads. The brief
+summarizes completed findings in number order. Use `research.list_findings()`
+for the same records as Python objects. Compare matches with the
+[written rules](../tabacus-rules-of-engagement.md) and
+[accepted scenarios](../scenarios/) before starting a new finding.
 
 ## Keep one consequence per folder
 
-Use [`research.draft("short-slug")`](../tabacus_tools/README.md#publishing-a-finding)
-for a distinct consequence. Extend an existing finding with `research.draft(8)`
-when a new amount, search size or payment order supports the same conclusion.
-Edit the returned copy in `scratch/drafts/`. Write links relative to the
-published folder, `findings/NNN-short-slug/`.
+Check `research.unfinished()` for relevant work in progress. Use
+[`research.start("short-slug")`](../tabacus_tools/README.md#starting-and-completing-a-finding)
+for a distinct consequence. Start the slug with a lowercase letter.
+Use `research.start(8)` to extend 008 when a new amount, search size or
+payment order supports the same conclusion. Repeat either call to resume.
+
+Edit the returned folder directly. `WIP-short-slug/` has no number yet.
+`WIP-008-scheduled-payment/` keeps its number while out of review.
+Preserve existing notes and use relative links within the finding.
 
 Keep one-off drivers in ignored `scratch/` and only [repeatable searches with
 a reason to rerun](experiments/README.md) in `experiments/`.
 
-- `finding.md` is the editable source. Name the consequence in the title.
-  Keep the story to a paragraph and each section to one or two sentences.
-  Link the rule and evidence. End with the consequence or missing assertion.
-  The reviewer synthesizes questions from these facts during the conversation.
-- `cases.py` declares deterministic `case_*` [Casebook stories](../casebook/README.md).
-  Include an assertion or expected rejection in each. Use explicit IDs, dates
-  and recording times. Keep all useful variations in declaration order.
-- Optional `notes.md` holds deeper evidence. Append `## YYYY-MM-DD · Research · …`
-  for a boundary or `## YYYY-MM-DD · Review · …` for a useful comparison.
-  Keep notes factual. Omit generated questions, decisions, transcripts and HTML.
+## Write `finding.md`
 
-Use [008](findings/008-scheduled-payment/finding.md) as a worked example.
-For a check without a prediction, the minimal shape is
+Start with a TOML header, a title naming the consequence and a short
+paragraph that explains why it matters. The paragraph appears in the
+brief, so make it understandable on its own. It can wrap across lines.
+Leave a blank line before the rest of the finding.
+
+[Finding 008](findings/008-scheduled-payment/finding.md) opens like this.
+
 ```markdown
 +++
-areas = ["payments", "settlement"]
-kind = "coverage"
-example = "tickets.full_payment_settles_neither_member"
+kind = "surprise"
+example = "tickets.scheduled_and_refreshed"
+control = "tickets.keep_scheduled_recipient"
 +++
 
-# Ana pays a full suggestion and still owes $50
+# Bo’s scheduled payment and Ana’s new instructions leave Cy forwarding $100
 
-Ana owes $60 for tickets. She sends Cy the suggested $10.
-
-## Rule
-Members can pay in any order. [Settlement](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
-
-## Comparison
-Ana still owes $50 and Cy can collect $10. Paying Dev $50 first settles Dev. [Replays](cases.py)
-
-## Limit
-No other entry intervenes.
-
-## Takeaway
-Check both balances and the remaining payment instructions.
+Two equally short plans can have different costs once a member has scheduled a
+transfer outside the app.
 ```
 
-## What the fields mean
+- Choose one `kind` from `surprise`, `ambiguity`, `contradiction` or `coverage`.
+- Set `example` to a story ID in this folder. Add `control` for a different
+  story that clarifies the comparison.
 
-- Pick one `kind` from `surprise`, `ambiguity`, `contradiction` or `coverage`.
-  Areas are `groups`, `expenses`, `splits`, `payments` and `settlement`.
-- Add `expectation_source` (`independent`, `author` or `retrospective`)
-  together with `## Expectation` immediately before `## Rule`. State whose
-  prediction it was and any uncertainty. A model prediction is a hypothesis.
-- `example` and optional `control` name different stories in this folder.
-  Give each selected story exactly one [`.focus_on(member)`](../casebook/README.md#focus-and-notes)
-  in `cases.py`. Choose the decisive action, reusable step or expected
-  rejection in the scenario. Casebook supplies the Circle and position.
-  Other variations can omit the focus. Use `.with_note(text)` for context
-  and `expect(...)` to check the claim. See the
-  [scheduled payment comparison](findings/008-scheduled-payment/cases.py).
-- `priority` defaults to `normal`. Use `routine` for a useful regression or
-  minor consequence. Review can change priority without changing the number.
+Use whatever headings, short narrative or table best explain the evidence.
+The reader only extracts the header, title and opening paragraph. A useful
+finding usually covers the following points.
+
+- **Story** — What did the members do?
+- **Expectation** — If someone predicted a reaction, say whether it came
+  from an independent agent or the author before replay. Label hindsight
+  explicitly. Keep uncertainty visible. A prediction is a hypothesis.
+- **Rule** — Link the relevant clause and state what it implies.
+- **Comparison** — Link the [stories](findings/008-scheduled-payment/cases.py)
+  in your folder. Explain the observed result, what changes in the control
+  or which mistake the nearest accepted check would miss.
+- **Limit** — Identify the assumption or boundary that matters most.
+
+Keep product questions and priorities in the conversation.
+
+## Keep the evidence alongside the finding
+
+Declare deterministic `case_*` [Casebook stories](../casebook/README.md)
+in `cases.py`. Give each a unique ID within this finding, explicit dates
+and recording times, and an assertion with `expect(...)` or an expected
+rejection. Keep useful variations in declaration order.
+
+Mark the decisive attempt in the example and control with exactly one
+[`.focus_on(member)`](../casebook/README.md#focus-and-notes) per story.
+Choose the action, reusable step or expected rejection in the scenario.
+Casebook supplies the Circle and position. Other variations can omit the
+focus. Use `.with_note(text)` to explain individual actions.
+
+Use optional `notes.md` for deeper evidence. Append `## YYYY-MM-DD · Research · …`
+for a boundary or `## YYYY-MM-DD · Review · …` for a useful comparison.
+Keep notes factual. Omit decisions, transcripts and HTML.
 
 ## When evidence leaves the inbox
 
@@ -83,12 +93,14 @@ Look up retired examples in the accepted Casebook and Git history.
 
 ## Checks
 
-Call `checked = research.publish(folder)` as soon as a draft is ready.
-This replays the draft twice and updates `last-number` for new findings.
-Inspect `checked.issues` and the returned replays. Confirm the example and
-control demonstrate the claim. Keep failing assertions intact.
+Call `checked = research.complete(folder)` as soon as the evidence is ready.
+It replays this finding twice. Invalid or unstable work remains under `WIP-`.
+On completion the folder loses the prefix and new findings get a permanent
+number. Use `checked.finding.path` for links. Inspect `checked.issues` and
+`checked.runs`. Confirm the example and control demonstrate the claim.
+Keep failing assertions intact.
 
-After an approved review, inspect `catalog.verify().issues` across the whole
-inbox, including routine findings. Pass any surviving edited numbers to
-`catalog.verify(changed_numbers)` to check those twice in the same pass.
-Research execution is separate from pytest.
+For a single folder, `research.read_finding(folder).verify()` checks the
+record's stories twice in isolation. After an approved review, inspect
+`research.verify_all()` for issues across completed findings. It skips
+work in progress. Research execution is separate from pytest.

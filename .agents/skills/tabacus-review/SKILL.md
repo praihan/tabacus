@@ -11,19 +11,21 @@ Python and the [research helpers](../../../spec/tabacus_tools/README.md).
 
 ## Choose a question
 
-Start with `index = research.read_index()`. This reads metadata only.
+Use `research.brief()` for the same overview the explorer sees and
+`item = research.finding(number)` for one completed finding. Neither runs
+stories. Leave `WIP-` folders to exploration. If a requested number is in
+progress, explain that it will return to review after verification.
 
-- **Bare review** — Read `index.review_brief()`. Group related consequences
-  under a few everyday themes. Offer a short, ranked list of outstanding
-  product questions. For each, give the member impact and supporting numbers.
-  Recommend one starting point and let the owner choose. Skip routine checks
-  unless requested, relevant to a question or all that remain. Say when the
-  inbox is empty.
+- **Bare review** — Consider all completed findings, including ambiguities and
+  Casebook gaps. Group related consequences under a few everyday themes.
+  Offer a short list of product questions ranked by member impact and
+  risk. Give the consequence and supporting numbers for each. Recommend
+  one starting point and let the owner choose. Say when the inbox is empty.
 - **Topic, number or follow-up** — Go straight to it. When following up on
   an exploration digest, start with any failed checks or the recommended
-  question. Check `index.brief()` for related examples, including routine
-  ones. For a retired number look for its story in the accepted Casebook
-  and Git history. Never substitute another finding.
+  question. Check the brief for related examples and rank them by relevance
+  to the owner's goal. For a retired number look for its story in the
+  accepted Casebook and Git history. Never substitute another finding.
 - Check likely matches against the [rules of engagement](../../../spec/tabacus-rules-of-engagement.md),
   [model](../../../spec/tabacus_rules/) and [accepted scenarios](../../../spec/scenarios/).
   Distinguish a product choice from an already specified behavior that lacks
@@ -34,9 +36,12 @@ write a question list, review state or decision log.
 
 ## Show the evidence and discuss the implications
 
-Read the relevant findings, notes and declarations. Replay trusted cases with
-`catalog.run_finding(item)` or `catalog.run_scenarios(*ids)`. Inspect the
-marked attempt in `result.focus`, its member and before/after snapshots.
+Read the relevant findings, notes and declarations. Use `item.replay()`
+for the finding and `replay.run_scenarios(*ids)` for accepted stories.
+Inspect all results. Use `item.for_review(runs)` to select failures or the
+example and control. Check the marked attempt in `result.focus`, its member
+and before/after snapshots. Use `result.at_focus()` for other Circles
+at the same moment when the story reached its focus.
 Use Casebook commentary for context and verify claims against the replay.
 Lead with failed checks, including the expected and observed outcomes.
 Verify a useful variation in `exploration/scratch/` when it could change
@@ -84,7 +89,7 @@ change of scope.
 4. Retire only fully addressed, approved folders. Keep any remaining
    consequence and its evidence under the same number. Repair references,
    preserve `last-number`, run the [record checks](../../../spec/exploration/records.md#checks)
-   and inspect `catalog.verify().issues` for the remaining inbox.
+   and inspect `research.verify_all()` for the remaining inbox.
    Leave Git staging and commits to the owner.
 
 Close briefly with what changed, where the answer now lives, what passed

@@ -1,19 +1,23 @@
 +++
-areas = ["expenses", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "rental.one_cent_redirects_nonparticipant"
 control = "rental.lower_pass_redirects_one_cent"
 +++
 
 # One cent on someone else’s receipt can redirect a whole payment
 
+Ana’s balance stays fixed while a correction to a purchase she never shared redirects
+her payment.
+
+## Story
+
 Ana owes Cy $100 for her pass. A separate rental shifts one cent of its contribution
 from Cy to Dev. Ana had no part in the rental.
 
 ## Expectation
 
-The model kept Ana paying Cy and added a penny transfer. It also allowed pooling.
+An independent agent expected Ana to keep paying Cy, with a separate transfer for
+the penny. The agent also allowed pooling.
 
 ## Rule
 
@@ -29,8 +33,3 @@ changes destination. [Replays](cases.py) · [Notes](notes.md)
 
 The group can still use other routes. The correction changes who pays whom without
 changing Ana’s debt.
-
-## Takeaway
-
-Ana’s balance stays fixed while a correction to a purchase she never shared redirects
-her payment.

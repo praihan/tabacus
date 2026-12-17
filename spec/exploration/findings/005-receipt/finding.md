@@ -1,20 +1,21 @@
 +++
-priority = "routine"
-areas = ["expenses", "settlement"]
 kind = "coverage"
-expectation_source = "independent"
 example = "receipt.itemized"
 control = "receipt.combined"
 +++
 
 # Two $4.99 charges leave Maya owing Jo a cent
 
+Check whether the Casebook catches carrying a rounding adjustment across expenses.
+
+## Story
+
 Maya and Jo each pay $4.99 toward shared purchases. They can enter a combined receipt
 or two individual charges.
 
 ## Expectation
 
-The model expected the extra penny to alternate, leaving both square.
+An independent agent expected the extra penny to alternate, leaving both square.
 
 ## Rule
 
@@ -29,7 +30,3 @@ Separate entries leave Maya owing Jo a cent. One $9.98 expense settles both.
 ## Limit
 
 The amounts and equal weights cause two identical rounding ties.
-
-## Takeaway
-
-Check whether the Casebook catches carrying a rounding adjustment across expenses.

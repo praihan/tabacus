@@ -1,21 +1,23 @@
 +++
-priority = "routine"
-areas = ["expenses", "splits", "payments"]
 kind = "surprise"
-expectation_source = "independent"
 example = "museum.protected_fares_nia_owes"
 control = "museum.free_cancellation_direct"
 +++
 
 # A visitor who drops out can collect $30 or owe another $10
 
+The price change alone cannot establish whether Nia promised to protect the others’
+fares.
+
+## Story
+
 Jo, Leo and Nia advance Maya $30 each. Nia drops out and the two remaining museum
 tickets rise to $50 apiece.
 
 ## Expectation
 
-Separate predictions honored free cancellation or Nia’s promise to cover the price
-increase.
+One independent prediction assumed free cancellation. Another held Nia to her
+promise to cover the price increase.
 
 ## Rule
 
@@ -30,8 +32,3 @@ $30. [Replays](cases.py)
 ## Limit
 
 The original $90 was a quote. There was one purchase and no merchant refund.
-
-## Takeaway
-
-The price change alone cannot establish whether Nia promised to protect the others’
-fares.

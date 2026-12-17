@@ -8,13 +8,13 @@ directory and use wide mode.
 ## Show executed results
 
 Reuse results from the review whenever available. Otherwise, select a
-numbered item with `catalog.run_finding(8)` or request accepted story IDs
+numbered item with `research.finding(8).replay()` or request accepted story IDs
 in the order you want them to appear. Inspect the returned steps directly.
 
 ```python
-from tabacus_tools import catalog, viewer
+from tabacus_tools import replay, viewer
 
-runs = catalog.run_scenarios("payments.partial_rent")
+runs = replay.run_scenarios("payments.partial_rent")
 for result in runs:
     if not result.passed:
         failed = result.steps[-1]
@@ -32,10 +32,10 @@ The example and control each need a note. Use their story IDs so the
 notes stay with the correct cases even if the runs arrive in another order.
 
 ```python
-from tabacus_tools import catalog, research, viewer
+from tabacus_tools import research, viewer
 
-item = research.read_index().finding(8)
-runs = catalog.run_finding(item.number)
+item = research.finding(8)
+runs = item.replay()
 assert item.control is not None
 refreshed, direct = item.example, item.control
 notes = {
@@ -68,6 +68,12 @@ control must have a Casebook focus. If it is missing, report the problem.
 Inspect the marked step's `commentary`, `before`, `after` and `observation`.
 Check related notes on the other steps. The viewer shows this commentary
 separately from the AI interpretation.
+
+For a walkthrough spanning multiple findings, call
+`item.for_review(runs, qualify=True)` separately on each set of results.
+Concatenate the selections for `viewer.render`. Use the returned `story_id`
+values in the notes and in `compare_to`. The number prefix keeps identical
+local story IDs distinct.
 
 For accepted stories with a focus, pass `interpretations=notes` to
 `viewer.render`, as in the rent walkthrough. Only unmarked stories can

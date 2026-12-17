@@ -124,4 +124,4 @@ product conclusion.
 Record the important observation, its scope and its limitations in the
 corresponding finding. Preserve large raw outputs locally.
 
-See the [research record guide](../records.md) for the publication format.
+See [how to write a finding](../records.md).

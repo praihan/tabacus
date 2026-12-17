@@ -1,19 +1,23 @@
 +++
-areas = ["expenses", "splits", "payments"]
 kind = "surprise"
-expectation_source = "independent"
 example = "party.smaller_pizza_after_return"
 control = "party.smaller_pizza_before_return"
 +++
 
 # A lower room price changes who gets $20 back
 
+Equal weights rescale with the price. They cannot preserve who promised to cover the
+first $60.
+
+## Story
+
 Maya pledges the first $60 of a room. Jo offers the next $60, with any remainder for
 pizza. Both send Leo $60. The room drops from $120 to $80.
 
 ## Expectation
 
-With $40 of pizza the model expected $60 and $20 room shares and no further payment.
+With $40 of pizza, an independent agent expected $60 and $20 room shares and no
+further payment.
 
 ## Rule
 
@@ -29,8 +33,3 @@ it to Jo. If Maya already collected, she must forward $20 to Jo. [Replays](cases
 
 A 3-to-1 split expresses this priority at $80. The next price change needs another
 check.
-
-## Takeaway
-
-Equal weights rescale with the price. They cannot preserve who promised to cover the
-first $60.

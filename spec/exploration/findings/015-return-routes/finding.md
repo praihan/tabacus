@@ -1,19 +1,22 @@
 +++
-areas = ["expenses", "payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "supplies.mix_bank_return_with_suggestions"
 control = "supplies.reverse_actual_payments"
 +++
 
 # Dev received Cy’s $10 but the return goes to Bo
 
+Reversing the bank payments and following the new plan both work. Mixing them gives
+Cy an extra transfer.
+
+## Story
+
 After an extra $80 store entry has been reimbursed, the group zeroes the duplicate.
 Dev wants to reverse the $10 received from Cy.
 
 ## Expectation
 
-The model would reverse all four extra bank transfers.
+An independent agent would reverse all four extra bank transfers.
 
 ## Rule
 
@@ -30,8 +33,3 @@ pass $10 to Bo. Reversing all four transfers works. [Replays](cases.py) ·
 ## Limit
 
 The duplicate is an internal entry. No merchant issued a refund.
-
-## Takeaway
-
-Reversing the bank payments and following the new plan both work. Mixing them gives
-Cy an extra transfer.

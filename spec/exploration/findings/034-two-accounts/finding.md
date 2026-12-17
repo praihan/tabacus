@@ -1,19 +1,23 @@
 +++
-areas = ["groups", "payments", "settlement"]
 kind = "surprise"
-expectation_source = "independent"
 example = "two_accounts.return_undoes_second_payment"
 control = "two_accounts.confirm_before_recording"
 +++
 
 # Returning Saturday’s $60 leaves Maya short even though both Circles show settled
 
+Both ledgers can look settled after a mistaken refund leaves Maya $60 short. The bank
+statement exposes the duplicate.
+
+## Story
+
 Maya buys Jo a $60 lamp in Home and a $60 microphone in Studio. They each record
 Friday’s one transfer in a different Circle. Jo pays for the microphone on Saturday.
 
 ## Expectation
 
-The model would remove the duplicate and record Saturday’s payment once.
+An independent agent would remove the duplicate and record Saturday’s payment
+once.
 
 ## Rule
 
@@ -29,8 +33,3 @@ Recording Friday only in Home leaves Studio settled on Saturday. [Replays](cases
 ## Limit
 
 The bank statement is external. The runner has no deletion action.
-
-## Takeaway
-
-Both ledgers can look settled after a mistaken refund leaves Maya $60 short. The bank
-statement exposes the duplicate.

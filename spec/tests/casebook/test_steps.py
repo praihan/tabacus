@@ -45,6 +45,10 @@ def test_delegation_preserves_order_scope_and_independent_annotations() -> None:
     assert result.focus is trace[0]
     assert trace[0].commentary == "Jo pays."
     assert all(s.commentary is None and s.focus_member is None for s in trace[1:])
+    at_focus = result.at_focus()
+    assert at_focus["left"] is trace[0].after
+    assert at_focus["right"] is trace[4].before
+    assert at_focus["right"] != result.final["right"]
     assert result.final["left"] == result.final["right"]
 
 
@@ -92,6 +96,20 @@ def test_an_expected_rejection_is_one_attempt_with_an_unchanged_ledger() -> None
     assert isinstance(result.focus.observation, Rejected)
     assert result.focus.commentary == "Jo still owes Maya."
     assert result.focus.before == result.focus.after == result.final[None]
+    assert result.at_focus()[None] is result.focus.before
+
+
+def test_a_failure_before_the_focus_has_no_focus_snapshot() -> None:
+    @scenario(id="steps.stopped", start=home_utilities_due)
+    def story() -> Steps:
+        """Jo still owes the payment when the first check runs."""
+        yield expect(jo.is_settled())
+        yield pay_bill().focus_on(jo)
+
+    result = run(story)
+    assert not result.passed and result.focus is None
+    with pytest.raises(ValueError, match="steps.stopped did not reach a focus"):
+        result.at_focus()
 
 
 def test_a_step_requires_exactly_one_unscoped_attempt_before_any_checks() -> None:
