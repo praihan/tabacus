@@ -50,8 +50,9 @@ If a verification check itself crashes, say what remains unverified and
 keep the affected findings open.
 
 Inspect all `checked.runs` for useful variations and limits. Use
-`checked.for_review()` to select reproducible failures or the example and
-optional control. Lead with failed checks, including the expected and observed
+`selection = checked.for_review()` to select reproducible failures or the
+example and optional control. Read `selection.runs` in review order. Lead
+with failed checks, including the expected and observed
 outcomes. For reproducible failures, use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
 to open the failure directly without chapters or interpretations.
 
@@ -114,9 +115,8 @@ change of scope.
    findings for regressions. On a discrepancy, show the evidence and keep
    the affected research.
 4. Retire only fully addressed, approved folders. Keep any remaining
-   consequence and its evidence under the same name. Repair references,
-   run the [record checks](../../../spec/exploration/writing-findings.md#checks)
-   and inspect `research.verify_all()` for the remaining inbox.
+   consequence and its evidence under the same name. Repair references and
+   inspect the issues returned by `research.verify_all()` for the remaining inbox.
    Leave Git staging and commits to the owner.
 
 Close briefly with what changed, where the answer now lives, what passed

@@ -154,6 +154,30 @@ class Issue:
 
 
 @dataclass(frozen=True)
+class ReviewCases:
+    """The passing example and optional control selected by the finding's story IDs."""
+
+    example: RunResult
+    control: RunResult | None = None
+
+    @property
+    def runs(self) -> tuple[RunResult] | tuple[RunResult, RunResult]:
+        """Return the original runs in review order, with the example first."""
+        return (self.example,) if self.control is None else (self.example, self.control)
+
+
+@dataclass(frozen=True)
+class FailedCases:
+    """One or more reproducible failures from the first execution, in declaration order."""
+
+    runs: tuple[RunResult, *tuple[RunResult, ...]]
+
+
+type ReviewSelection = ReviewCases | FailedCases
+"""The cases to show after verification. Both selections preserve the original runs."""
+
+
+@dataclass(frozen=True)
 class Verification:
     """The outcome of checking one finding, including unsuccessful checks.
 
@@ -185,20 +209,22 @@ class Verification:
         if blockers := self.blockers:
             raise ValueError("\n".join(f"{issue.kind} · {issue.message}" for issue in blockers))
 
-    def for_review(self) -> tuple[RunResult, ...]:
+    def for_review(self) -> ReviewSelection:
         """Select original results from this verification without rerunning them.
 
-        Blockers raise ValueError. The original runs remain available for
-        diagnosis. Otherwise return only failed stories in declaration
-        order, or the example followed by its optional control if all pass.
-        Story IDs remain local to this finding even in a comparison.
+        Blockers raise ValueError and leave the original runs available for
+        diagnosis. Any reproducible failure selects FailedCases, including
+        failures outside the example and control. When every story passes,
+        ReviewCases identifies the example and optional control by name.
+        Use selection.runs to iterate over either selection.
         """
         self._require_reviewable()
-        failed = tuple(run for run in self.runs if not run.passed)
-        if failed:
-            return failed
+        match [run for run in self.runs if not run.passed]:
+            case [first, *others]:
+                return FailedCases((first, *others))
         by_id = {run.story_id: run for run in self.runs}
-        return tuple(by_id[key] for key in self.finding._review_ids)
+        control = self.finding.control
+        return ReviewCases(by_id[self.finding.example], by_id[control] if control else None)
 
 
 def _record(path: Path) -> tuple[dict[str, object], str, str]:
@@ -278,15 +304,15 @@ def _paths(name: str, *, expect_completed: bool) -> tuple[Path, Path]:
     _validate_name(name)
     ready = ROOT / "findings" / name
     working = ready.with_name(_WIP + name)
-    if ready.exists(follow_symlinks=False):
-        if working.exists(follow_symlinks=False):
+    match ready.exists(follow_symlinks=False), working.exists(follow_symlinks=False):
+        case True, True:
             raise ValueError(f"Conflicting finding folders: {ready} and {working}.")
-        if not expect_completed:
+        case True, False if not expect_completed:
             raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
-    elif expect_completed:
-        if working.exists(follow_symlinks=False):
+        case False, True if expect_completed:
             raise ValueError(f"Finding {name!r} is in progress at {working}.")
-        raise ValueError(f"Unknown finding {name!r}.")
+        case False, False if expect_completed:
+            raise ValueError(f"Unknown finding {name!r}.")
     return ready, working
 
 

@@ -70,7 +70,9 @@ above with the following on the passing path. Keep the same `checked` and
 `notes` in memory. Only write the resulting fragment once.
 
 ```python
-example, control = checked.for_review()
+selection = checked.for_review()
+assert isinstance(selection, research.ReviewCases) and selection.control is not None
+example, control = selection.example, selection.control
 forward = next(
     step for step in example.attempts
     if "forward" not in step.before.payments and "forward" in step.after.payments
@@ -149,11 +151,13 @@ jo = payment.after.payments["part-rent"].sender
 fragment = viewer.render(
     viewer.Case(
         run,
-        focus=viewer.Focus(step=payment, member=jo),
-        interpretation=viewer.Interpretation(
-            question="Why does Jo still owe $150?",
-            explanation="Her $250 payment covered part of her $400 share.",
-            takeaway="The outstanding balance is what remains to be paid.",
+        guide=viewer.Guide(
+            focus=viewer.Focus(step=payment, member=jo),
+            interpretation=viewer.Interpretation(
+                question="Why does Jo still owe $150?",
+                explanation="Her $250 payment covered part of her $400 share.",
+                takeaway="The outstanding balance is what remains to be paid.",
+            ),
         ),
     )
 )
@@ -161,16 +165,16 @@ fragment = viewer.render(
 
 ## Compare cases
 
-For an authored focus, pass the interpretation alone. Across findings,
-select the runs with `checked.for_review()` on each verification. Keep
+For an authored focus, omit the guide's temporary focus. Across findings,
+select the runs with `checked.for_review().runs` on each verification. Keep
 those exact objects. Pass each once, with a label that explains the
 difference. For example, given two marked runs and their interpretations
 you can link them in both directions.
 
 ```python
 fragment = viewer.render(
-    viewer.Case(left, label="Pay today", interpretation=today, compare_to=right),
-    viewer.Case(right, label="Pay tomorrow", interpretation=tomorrow, compare_to=left),
+    viewer.Case(left, label="Pay today", guide=viewer.Guide(interpretation=today, compare_to=right)),
+    viewer.Case(right, label="Pay tomorrow", guide=viewer.Guide(interpretation=tomorrow, compare_to=left)),
     title="When should Jo pay?",
 )
 ```

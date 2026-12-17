@@ -12,8 +12,6 @@ from ..declaration.amounts import cents
 from ..results import (
     Accepted,
     ExpenseFacts,
-    PaymentFacts,
-    Recording,
     Rejected,
     Snapshot,
     UnrecordableEdit,
@@ -202,19 +200,6 @@ class Ledger:
         circle = self._circle
         view = model.explore(circle)
         history = tuple(self._recorded_edit(edit) for edit in circle.history)
-        recorders = {
-            e.action.id: Recording(e.recorder, e.at) for e in history if isinstance(e.action, v.Pay)
-        }
-        payments: dict[str, PaymentFacts] = {
-            p.payment_id: PaymentFacts(
-                sender=self._member(p.sender),
-                recipient=self._member(p.recipient),
-                amount=cents(p.amount_cents),
-                day=p.date,
-                recording=recorders[p.payment_id],
-            )
-            for p in circle.payments
-        }
         expenses: dict[str, ExpenseFacts] = {}
         for expense in circle.expenses:
             breakdown = view.expenses[expense.expense_id]
@@ -240,7 +225,6 @@ class Ledger:
             balances=self._amounts(view.balances_cents),
             definitions=tuple(self._definition(d) for d in circle.definitions),
             expenses=frozendict(expenses),
-            payments=frozendict(payments),
             suggestions=suggestions,
             history=history,
         )

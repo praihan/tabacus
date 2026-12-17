@@ -15,9 +15,9 @@ type CircleStep = RecordedAction | Rejects | Check
 
 @dataclass(frozen=True)
 class Expectations:
-    """Ordered comparisons at the same point in one Circle's history."""
+    """One or more ordered comparisons at the same point in one Circle's history."""
 
-    checks: tuple[Check, ...]
+    checks: tuple[Check, *tuple[Check, ...]]
 
 
 @dataclass(frozen=True)
@@ -79,13 +79,15 @@ def step[**P](declare: Callable[P, Steps]) -> Callable[P, ActionStep]:
     @wraps(declare)
     def build(*args: P.args, **kwargs: P.kwargs) -> ActionStep:
         items = declare(*args, **kwargs)
-        first = next(items, None)
-        if isinstance(first, RecordedAction):
-            first = ActionStep(first)
-        if not isinstance(first, ActionStep):
-            raise TypeError(
-                f"@step {name} must start with one unscoped action or expected rejection."
-            )
+        match next(items, None):
+            case RecordedAction() as action:
+                first = ActionStep(action)
+            case ActionStep() as delegated:
+                first = delegated
+            case _:
+                raise TypeError(
+                    f"@step {name} must start with one unscoped action or expected rejection."
+                )
         checks = list(first.checks)
         for item in items:
             if not isinstance(item, Expectations):
@@ -137,7 +139,11 @@ type Step = DeclaredStep | ScopedStep
 on the story's single unkeyed start.
 """
 
-type Steps = Iterator[Step]
-"""An iterator over the steps of one scenario execution. The runner requests the next item only
-after the preceding step passes.
+type Steps = Iterator[DeclaredStep]
+"""Steps for a single Circle or a reusable @step. Yield actions and expectations directly."""
+
+type GroupedSteps = Iterator[ScopedStep]
+"""Steps for a scenario whose start is a mapping, even with only one key.
+Select the Circle for each declaration with in_group(key). The runner requests
+the next step only after the preceding one passes.
 """

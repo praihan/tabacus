@@ -70,7 +70,9 @@ uv run --locked ruff format --check .
 uv run --locked ty check
 ```
 
-Exploration findings have a separate verification step. [Finding checks](exploration/writing-findings.md#checks)
+Check completed findings separately from pytest. Import `research` from
+[`tabacus_tools`](tabacus_tools/README.md#starting-and-completing-a-finding)
+and inspect the issues returned by `research.verify_all()`. It skips work in progress.
 
 ## Documentation conventions
 

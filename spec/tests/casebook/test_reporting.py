@@ -35,12 +35,12 @@ def test_render_a_result_without_running_a_story() -> None:
     jo = member("Jo", id=1)
     maya = member("Maya", id=2)
     empty = frozendict()
-    state = Snapshot("Home", frozendict({jo: cents(-1), maya: cents(1)}), (), empty, empty, (), ())
+    state = Snapshot("Home", frozendict({jo: cents(-1), maya: cents(1)}), (), empty, (), ())
     groups: Groups = frozendict({None: state})
     location = Location("test.trace", "scenario", 1, None)
     check = BalanceEquals(jo, cents(0))
     step = CheckResult(location, check, Comparison(cents(0), cents(-1)), state)
-    trace = render_failure(RunResult("test.trace", "Jo has a balance.", groups, (step,), groups))
+    trace = render_failure(RunResult("test.trace", "Jo has a balance.", groups, (step,)))
     assert "[Home] step 1" in trace
     assert "observed 'Jo owes $0.01'" in trace
 

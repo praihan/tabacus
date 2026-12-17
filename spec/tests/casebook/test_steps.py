@@ -2,7 +2,18 @@
 
 import pytest
 
-from casebook import Steps, day, dollars, expect, group, in_group, instant, scenario, step
+from casebook import (
+    GroupedSteps,
+    Steps,
+    day,
+    dollars,
+    expect,
+    group,
+    in_group,
+    instant,
+    scenario,
+    step,
+)
 from casebook.execution import run
 from casebook.results import CheckResult, Rejected
 
@@ -26,7 +37,7 @@ def test_delegation_preserves_order_scope_and_independent_annotations() -> None:
     left, right = in_group("left"), in_group("right")
 
     @scenario(id="steps.scoped", start={"left": home_utilities_due, "right": home_utilities_due})
-    def story() -> Steps:
+    def story() -> GroupedSteps:
         """The same payment settles each Circle independently."""
         yield left(payment.with_note("Jo pays.").focus_on(jo))
         yield right(payment)
@@ -133,7 +144,7 @@ def test_a_step_requires_exactly_one_unscoped_attempt_before_any_checks() -> Non
 
     @step
     def scoped() -> Steps:
-        yield in_group("home")(pay_utilities)
+        yield in_group("home")(pay_utilities)  # ty: ignore[invalid-yield]
 
     for invalid in (empty, check_first, scoped):
         with pytest.raises(TypeError, match="must start with one unscoped action"):

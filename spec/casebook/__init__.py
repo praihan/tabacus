@@ -2,7 +2,7 @@
 
 from .declaration.amounts import Money, cents, dollars
 from .declaration.dates import day, instant
-from .declaration.steps import Steps, expect, in_group, step
+from .declaration.steps import GroupedSteps, Steps, expect, in_group, step
 from .declaration.stories import Fixture, Scenario, scenario
 from .declaration.vocabulary import (
     ExpenseRef,
@@ -19,6 +19,7 @@ from .declaration.vocabulary import (
 __all__ = [
     "ExpenseRef",
     "Fixture",
+    "GroupedSteps",
     "Money",
     "Scenario",
     "Steps",

@@ -51,9 +51,9 @@ from tabacus_tools import research
 def compare_payments(folder: Path) -> None:
     finding = research.read_finding(folder)  # Read one finding from disk.
     checked = finding.verify()  # Run its stories twice and compare.
-    stories = checked.for_review()  # Raise ValueError if anything blocks review.
+    selection = checked.for_review()  # Raise ValueError if anything blocks review.
 
-    for run in stories:  # Failures only, or the example and control.
+    for run in selection.runs:  # Failures only, or the example and control.
         if not run.passed:
             print(run.story_id, run.steps[-1].observation)  # Show the failed check.
             continue
@@ -67,6 +67,11 @@ def compare_payments(folder: Path) -> None:
 The first balance is `-500` cents because Jo still owes $5. The second is `0`.
 Looking only at the final balances would hide that difference.
 
+When all stories pass, `ReviewCases` gives you the marked `example` and
+optional `control` by name. If any story fails reproducibly, `FailedCases`
+contains only the failed runs, in declaration order. Both selections use
+the original runs from the verification.
+
 ## Showing the comparison
 
 Pass the same verification to
@@ -77,9 +82,11 @@ Omit `control` for a single example. For reproducible failures,
 `viewer.render_finding(checked)` shows the failed stories on their own.
 
 For a custom walkthrough, `viewer.render(*runs)` shows unmarked stories.
-Wrap a run in [`viewer.Case`](viewer/_render.py) to add a label, explain
-a focus or link to another run. A temporary `Focus` uses the actual step
-and member. The original story, its ID and its commentary stay intact.
+Wrap a run in [`viewer.Case`](viewer/_render.py) to add a label. To explain
+a marked attempt, pass `guide=viewer.Guide(interpretation=partial)`.
+The guide can link to another run with `compare_to`. For an unmarked
+story, give the guide a temporary `Focus` from that run's `attempts`.
+The original story, its ID and its commentary stay intact.
 
 ### Opening a walkthrough on chapters
 
@@ -92,7 +99,9 @@ For example, given the verified payment comparison above and its two
 interpretations, use the same objects throughout the walkthrough.
 
 ```python
-example, control = checked.for_review()
+selection = checked.for_review()
+assert isinstance(selection, research.ReviewCases) and selection.control is not None
+example, control = selection.example, selection.control
 story = viewer.Narrative(
     headline="When is Jo settled?",
     chapters=(viewer.Chapter(run=example, title="Two payments", narration="Jo pays $15 today."),),

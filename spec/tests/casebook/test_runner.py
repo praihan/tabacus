@@ -4,6 +4,7 @@ import pytest
 
 from casebook import (
     Fixture,
+    GroupedSteps,
     Steps,
     cents,
     circle,
@@ -69,7 +70,7 @@ def test_only_one_focus_across_all_circles() -> None:
     starts = {"home": home_utilities_due, "studio": home_utilities_due}
 
     @scenario(id="test.two_focuses", start=starts)
-    def two() -> Steps:
+    def two() -> GroupedSteps:
         """Both actions are in scope, but only one can open the story."""
         yield in_group("home")(pay_utilities.focus_on(jo))
         yield in_group("studio")(pay_utilities.focus_on(jo))
@@ -244,13 +245,16 @@ def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() ->
     result = run(refund)
     assert result.passed, render_failure(result)
     assert result.steps[-1].before is result.steps[-1].after
+    payments = result.final[None].payments
+    assert tuple(payments) == ("utilities", "return", "early")
+    assert payments["early"].recording == Recording(maya, instant("2026-09-16 11:00Z"))
 
 
 def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles() -> None:
     @scenario(
         id="test.count_local", start={"home": home_utilities_settled, "studio": home_utilities_due}
     )
-    def story() -> Steps:
+    def story() -> GroupedSteps:
         """Only Home has an accepted payment."""
         studio = in_group("studio")
         trial = jo.pays(jo, dollars(40), on=day("2026-09-11"), id="trial").recorded_by(
@@ -282,11 +286,17 @@ def test_payment_failure_explains_filters_count_and_money() -> None:
     assert "Gross payment total from Jo after 'utilities': expected $0.01, found $0.00." in trace
 
 
-def test_payment_expectations_require_nonnegative_counts_and_totals() -> None:
-    with pytest.raises(TypeError, match="whole number"):
-        group.has_payment_count(True)
-    with pytest.raises(ValueError, match="negative"):
-        group.has_payment_count(-1)
+def test_counts_require_nonnegative_whole_numbers() -> None:
+    for count in (group.has_edit_count, group.has_payment_count):
+        for value in (True, False):
+            with pytest.raises(TypeError, match="whole number"):
+                count(value)
+        with pytest.raises(ValueError, match="negative"):
+            count(-1)
+        assert count(0).count == 0
+
+
+def test_payment_totals_cannot_be_negative() -> None:
     with pytest.raises(ValueError, match="negative"):
         group.has_payment_total(cents(-1))
 
@@ -321,10 +331,10 @@ def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
     bad = Fixture("test.zero", "Invalid setup", home_utilities_due, (zero,))
 
     @scenario(id="test.setup_fails", start={"left": bad, "right": home_utilities_due})
-    def story() -> Steps:
+    def story() -> GroupedSteps:
         """Stop before opening the story."""
         pytest.fail("The story started after setup failed.")
-        yield expect(jo.is_settled())
+        yield from ()
 
     result = run(story)
     failure = result.steps[-1]
@@ -334,6 +344,8 @@ def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
         1,
         "left",
     )
+    assert result.final["left"] is failure.before
+    assert result.final["right"] is result.initial["right"]
     assert "fixture test.zero, step 1" in render_failure(result)
 
 

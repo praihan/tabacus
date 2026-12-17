@@ -61,6 +61,14 @@ class HistoryEquals:
     actions: tuple[RecordedAction, ...]
 
 
+def _validate_count(count: int, subject: str) -> None:
+    # Python compares True equal to 1 and False equal to 0.
+    if type(count) is not int:
+        raise TypeError(f"Supply a whole number of {subject}s.")
+    if count < 0:
+        raise ValueError(f"{subject.capitalize()} count cannot be negative.")
+
+
 @dataclass(frozen=True)
 class EditCountEquals:
     """Check the number of accepted edits in the selected group, counting its fixture
@@ -68,6 +76,9 @@ class EditCountEquals:
     """
 
     count: int
+
+    def __post_init__(self) -> None:
+        _validate_count(self.count, "edit")
 
 
 @dataclass(frozen=True)
@@ -104,6 +115,9 @@ class PaymentCountEquals:
     sender: Member | None
     recipient: Member | None
     after: Payment | None
+
+    def __post_init__(self) -> None:
+        _validate_count(self.count, "payment")
 
 
 @dataclass(frozen=True)

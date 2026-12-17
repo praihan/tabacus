@@ -1,34 +1,45 @@
 """Read expected and actual values for a check at a single snapshot."""
 
-from typing import assert_never
+from typing import assert_never, overload
 
 from ..declaration import expectations as s
 from ..declaration.amounts import Money, cents
-from ..declaration.vocabulary import Pay
 from ..results import Comparison, Missing, Recording, Snapshot
 from .tabacus import Ledger
+
+
+@overload
+def _payment_value(state: Snapshot, check: s.PaymentCountEquals) -> int | Missing: ...
+
+
+@overload
+def _payment_value(state: Snapshot, check: s.PaymentTotalEquals) -> Money | Missing: ...
 
 
 def _payment_value(
     state: Snapshot, check: s.PaymentCountEquals | s.PaymentTotalEquals
 ) -> int | Money | Missing:
-    """Select accepted transfers in history order before filtering on the participants."""
+    """Count or total accepted payments after the boundary in recording order.
+
+    An unknown member or boundary payment yields Missing. A valid filter
+    with no matches gives zero in the requested unit.
+    """
     for member in (check.sender, check.recipient):
         if member is not None and member not in state.balances:
             return Missing(member.name)
 
-    payments = (edit.action for edit in state.history if isinstance(edit.action, Pay))
+    payments = iter(state.payments.items())
     if check.after is not None:
         # Consume the boundary itself even if it would fail the member filters.
-        for entry in payments:
-            if entry.id == check.after.id:
+        for payment_id, _ in payments:
+            if payment_id == check.after.id:
                 break
         else:
             return Missing(check.after.id)
 
     matches = (
         entry
-        for entry in payments
+        for _, entry in payments
         if (check.sender is None or entry.sender == check.sender)
         and (check.recipient is None or entry.recipient == check.recipient)
     )
@@ -83,15 +94,16 @@ def observe(ledger: Ledger, check: s.Check) -> Comparison:
                 day,
                 Missing(payment.id) if entry is None else entry.day,
             )
-        case s.PaymentRecorder(payment, member, at):
+        case s.PaymentRecorder(payment, member, at) if at is not None:
             entry = state.payments.get(payment.id)
-            if at is None:
-                return Comparison(
-                    member, Missing(payment.id) if entry is None else entry.recording.member
-                )
             return Comparison(
                 Recording(member, at),
                 Missing(payment.id) if entry is None else entry.recording,
+            )
+        case s.PaymentRecorder(payment, member):
+            entry = state.payments.get(payment.id)
+            return Comparison(
+                member, Missing(payment.id) if entry is None else entry.recording.member
             )
         case _:
             assert_never(check)

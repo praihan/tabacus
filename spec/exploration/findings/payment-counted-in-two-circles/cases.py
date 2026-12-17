@@ -1,7 +1,7 @@
 """Observed suggestions when the same Friday deposit is entered in two Circles."""
 
 from casebook import (
-    Steps,
+    GroupedSteps,
     circle,
     day,
     dollars,
@@ -36,7 +36,7 @@ mic_payment = jo.pays(maya, dollars(60), on=saturday, id="mic-payment").recorded
 )
 
 
-def lamp_reimbursed() -> Steps:
+def lamp_reimbursed() -> GroupedSteps:
     yield home(lamp)
     yield studio(mic)
     yield home(expect(group.suggests(transfer(jo, maya, dollars(60)))))
@@ -53,7 +53,7 @@ def lamp_reimbursed() -> Steps:
 
 
 @scenario(id="two_accounts.return_undoes_second_payment", start=accounts)
-def case_friday_deposit_counted_twice() -> Steps:
+def case_friday_deposit_counted_twice() -> GroupedSteps:
     """Both Circles show settled again after Maya sends the second $60 straight back."""
     yield from lamp_reimbursed()
     deposit = jo.pays(maya, dollars(60), on=friday, id="deposit").recorded_by(
@@ -100,7 +100,7 @@ def case_friday_deposit_counted_twice() -> Steps:
 
 
 @scenario(id="two_accounts.confirm_before_recording", start=accounts)
-def case_check_first_deposit() -> Steps:
+def case_check_first_deposit() -> GroupedSteps:
     """Counting Friday only in Home lets Saturday settle Studio with no return."""
     yield from lamp_reimbursed()
     yield studio(mic_payment.focus_on(maya))
@@ -122,7 +122,7 @@ def case_check_first_deposit() -> Steps:
 
 
 @scenario(id="two_accounts.same_payment_id_is_local", start=accounts)
-def case_matching_local_ids() -> Steps:
+def case_matching_local_ids() -> GroupedSteps:
     """The same payment ID is rejected in Home and accepted in Studio."""
     yield from lamp_reimbursed()
     matching_id = jo.pays(maya, dollars(60), on=friday, id="lamp-payment").recorded_by(

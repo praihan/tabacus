@@ -12,7 +12,7 @@ from pathlib import Path
 
 from casebook.execution import run
 from scenarios.splits import test_corrections as cases
-from tabacus_tools.viewer import Case, Interpretation, render
+from tabacus_tools.viewer import Case, Guide, Interpretation, render
 
 
 def rent_replay() -> str:
@@ -36,46 +36,52 @@ def rent_replay() -> str:
         Case(
             settled,
             label="September was settled",
-            compare_to=october,
-            interpretation=Interpretation(
-                question="Why is rent due again?",
-                explanation=(
-                    "Jo paid the full amount the two of them agreed on at the time. "
-                    "Maya then changed the agreement that covered September. The payment "
-                    "still counts, but it no longer covers Jo’s whole share."
-                ),
-                takeaway=(
-                    "It would be easy to expect a new split to apply only to future bills. "
-                    "Here Maya edited an existing agreement. Starting a new agreement "
-                    "in October would leave September alone."
+            guide=Guide(
+                compare_to=october,
+                interpretation=Interpretation(
+                    question="Why is rent due again?",
+                    explanation=(
+                        "Jo paid the full amount the two of them agreed on at the time. "
+                        "Maya then changed the agreement that covered September. The payment "
+                        "still counts, but it no longer covers Jo’s whole share."
+                    ),
+                    takeaway=(
+                        "It would be easy to expect a new split to apply only to future bills. "
+                        "Here Maya edited an existing agreement. Starting a new agreement "
+                        "in October would leave September alone."
+                    ),
                 ),
             ),
         ),
         Case(
             october,
             label="October has its own split",
-            compare_to=settled,
-            interpretation=Interpretation(
-                question="Why only September?",
-                explanation=(
-                    "Both expenses use the rent split. Jo entered a new agreement starting "
-                    "October 1, the very day of the October bill. That bill keeps its own "
-                    "split even after Maya corrects September."
-                ),
-                takeaway=(
-                    "The suggestion combines what was already due for October with the "
-                    "difference from September. Only the September row changed."
+            guide=Guide(
+                compare_to=settled,
+                interpretation=Interpretation(
+                    question="Why only September?",
+                    explanation=(
+                        "Both expenses use the rent split. Jo entered a new agreement starting "
+                        "October 1, the very day of the October bill. That bill keeps its own "
+                        "split even after Maya corrects September."
+                    ),
+                    takeaway=(
+                        "The suggestion combines what was already due for October with the "
+                        "difference from September. Only the September row changed."
+                    ),
                 ),
             ),
         ),
         Case(
             rejected,
             label="Nonmember edit rejected",
-            compare_to=settled,
-            interpretation=Interpretation(
-                question="Why is Jo still settled?",
-                explanation="The proposed split includes someone outside the Circle.",
-                takeaway="The rejection leaves Jo's $400 share and payment intact.",
+            guide=Guide(
+                compare_to=settled,
+                interpretation=Interpretation(
+                    question="Why is Jo still settled?",
+                    explanation="The proposed split includes someone outside the Circle.",
+                    takeaway="The rejection leaves Jo's $400 share and payment intact.",
+                ),
             ),
         ),
         source="rent-corrections",

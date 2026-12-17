@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from casebook import (
+    GroupedSteps,
     Scenario,
     Steps,
     circle,
@@ -88,7 +89,7 @@ def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path
         assert checked.finding is item
         assert checked.runs == (run(case_correct_settled_rent),)
         assert checked.issues == checked.blockers == checked.failures == ()
-        assert checked.for_review() == checked.runs
+        assert checked.for_review() == research.ReviewCases(checked.runs[0])
         fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
         assert _payload(fragment)["source"] == "finding/rent"
 
@@ -108,7 +109,9 @@ def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
     checked.finding.cases.write_text("invalid python", encoding="utf8")
     (folder / "finding.md").write_text(_record().replace("# Rent", "# New"), encoding="utf8")
 
-    assert checked.for_review()[0] is original
+    selection = checked.for_review()
+    assert isinstance(selection, research.ReviewCases) and selection.example is original
+    assert selection.control is None and selection.runs == (original,)
     fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
     assert _payload(fragment)["title"] == "Rent"
 
@@ -227,7 +230,8 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     # The Studio action between the Home edits is in another Circle.
     correction = result.attempts[2]
     focus = viewer.Focus(step=correction, member=jo)
-    case = viewer.Case(result, label="Home", focus=focus, interpretation=_PAINT_NOTE)
+    note = viewer.Guide(interpretation=_PAINT_NOTE, focus=focus)
+    case = viewer.Case(result, label="Home", guide=note)
     (story,) = _payload(viewer.render(case))["stories"]
     guide = story["focus"]
     assert guide["group_key"] == "home" and guide["event"] == 2
@@ -236,8 +240,6 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     assert guide["compare_to"] is None
     assert result.focus is None and story["steps"][2]["focus_member_id"] is None
 
-    with pytest.raises(ValueError, match="Missing interpretation"):
-        viewer.Case(result, focus=focus)
     with pytest.raises(ValueError, match="does not belong"):
         viewer.Focus(step=correction, member=member("Guest", id=99))
     assert result.attempts == result.steps[:3]
@@ -249,14 +251,14 @@ def test_temporary_focus_rejects_an_equal_step_from_another_execution() -> None:
     assert first == second
     focus = viewer.Focus(step=first.attempts[2], member=jo)
     with pytest.raises(ValueError, match="this execution"):
-        viewer.Case(second, focus=focus, interpretation=_PAINT_NOTE)
+        viewer.Case(second, guide=viewer.Guide(interpretation=_PAINT_NOTE, focus=focus))
 
 
 def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
     result = run(case_correct_settled_rent)
     focus = viewer.Focus(step=result.attempts[0], member=maya)
     with pytest.raises(ValueError, match="already has a Casebook focus"):
-        viewer.Case(result, focus=focus, interpretation=_PAINT_NOTE)
+        viewer.Case(result, guide=viewer.Guide(interpretation=_PAINT_NOTE, focus=focus))
     with pytest.raises(ValueError, match="Missing interpretation"):
         viewer.render(result)
 
@@ -264,11 +266,13 @@ def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
 def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
     result = run(case_correct_settled_rent)
     other = run(case_correction_stops_at_next_definition)
-    case = viewer.Case(result, interpretation=_PAINT_NOTE, compare_to=other)
+    guide = viewer.Guide(interpretation=_PAINT_NOTE, compare_to=other)
+    case = viewer.Case(result, guide=guide)
     with pytest.raises(ValueError, match="cannot link to itself"):
-        replace(case, compare_to=result)
+        replace(case, guide=replace(guide, compare_to=result))
     with pytest.raises(ValueError, match="run in this walkthrough"):
-        viewer.render(case, viewer.Case(replace(other), interpretation=_PAINT_NOTE))
+        other_case = viewer.Case(replace(other), guide=viewer.Guide(interpretation=_PAINT_NOTE))
+        viewer.render(case, other_case)
     with pytest.raises(ValueError, match="only once"):
         viewer.render(case, case)
 
@@ -276,7 +280,8 @@ def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
 def test_case_settings_follow_the_run_in_menu_order() -> None:
     marked = run(case_correct_settled_rent)
     plain = run(case_two_receipts_named_paint)
-    case = viewer.Case(marked, label="Rent", interpretation=_PAINT_NOTE, compare_to=plain)
+    guide = viewer.Guide(interpretation=_PAINT_NOTE, compare_to=plain)
+    case = viewer.Case(marked, label="Rent", guide=guide)
     left, right = _payload(viewer.render(case, plain))["stories"]
     assert left["label"] == "Rent" and right["label"] == plain.title
     assert left["focus"]["compare_to"] == right["case_id"]
@@ -402,7 +407,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
             "studio": circle("Studio", members=(maya, jo)),
         },
     )
-    def paint() -> Steps:
+    def paint() -> GroupedSteps:
         """Home's correction precedes a later Studio payment."""
         home, studio = in_group("home"), in_group("studio")
         bill = expense("paint")
@@ -421,7 +426,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
     checked = _verify_story(inbox, paint)
     assert not checked.issues
     with patch.object(replay, "run", side_effect=AssertionError):
-        (result,) = checked.for_review()
+        (result,) = checked.for_review().runs
         circles = result.at_focus()
         fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
     assert circles["studio"].balances[jo].cents == 5000
@@ -486,7 +491,9 @@ def test_review_focus_requires_a_note_for_both_example_and_control(inbox: Path) 
     with patch.object(replay, "_scenarios_in", return_value=[second, first]):
         checked = research.finding("rent").verify()
     assert [run.story_id for run in checked.runs] == [second.id, first.id]
-    assert checked.for_review() == (checked.runs[1], checked.runs[0])
+    selected = checked.for_review()
+    assert selected == research.ReviewCases(example=checked.runs[1], control=checked.runs[0])
+    assert selected.runs == (checked.runs[1], checked.runs[0])
     example = viewer.Interpretation(
         question="Why does Jo owe another $100?",
         explanation="Her share rose to $500 and her $400 payment still counts.",
@@ -517,7 +524,9 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     _rent(inbox / "rent", f'control = "{second.id}"')
     with patch.object(replay, "_scenarios_in", return_value=[second, first]):
         checked = research.finding("rent").verify()
-    example, control = checked.for_review()
+    selected = checked.for_review()
+    assert isinstance(selected, research.ReviewCases) and selected.control is not None
+    example, control = selected.example, selected.control
     payment = next(step for step in example.attempts if step.after.payments)
     chapter = viewer.Chapter(
         run=example,
@@ -639,7 +648,7 @@ def test_receipt_tracks_a_specific_run_and_circle_across_menu_orders() -> None:
 def test_receipt_needs_the_bill_at_both_events() -> None:
     result = run(case_correct_settled_rent)
     before = viewer.Focus(step=result.attempts[0], member=jo)
-    case = viewer.Case(result, interpretation=_PAINT_NOTE)
+    case = viewer.Case(result, guide=viewer.Guide(interpretation=_PAINT_NOTE))
     for at, reference_at in ((before, None), (None, before)):
         receipt = viewer.Receipt(expense="september-rent", reference=result, at=reference_at)
         chapter = viewer.Chapter(
@@ -656,7 +665,7 @@ def test_chapter_can_inspect_a_rejection_without_creating_a_review_focus() -> No
     assert result.attempts[-1] is rejected
     with pytest.raises(ValueError, match="does not belong"):
         viewer.Focus(step=rejected, member=member("Guest", id=99))
-    case = viewer.Case(result, interpretation=_PAINT_NOTE)
+    case = viewer.Case(result, guide=viewer.Guide(interpretation=_PAINT_NOTE))
     chapter = viewer.Chapter(
         run=result,
         at=viewer.Focus(step=rejected, member=maya),
@@ -689,9 +698,10 @@ def test_unmarked_ending_has_no_interpretation() -> None:
     result = run(case_two_receipts_named_paint)
     assert _payload(viewer.render(result))["stories"][0]["focus"] is None
     with pytest.raises(ValueError, match="needs a focus"):
-        viewer.Case(result, interpretation=_PAINT_NOTE)
+        viewer.Case(result, guide=viewer.Guide(interpretation=_PAINT_NOTE))
     with pytest.raises(ValueError, match="needs a focus"):
-        viewer.Case(result, compare_to=run(case_correct_settled_rent))
+        guide = viewer.Guide(interpretation=_PAINT_NOTE, compare_to=run(case_correct_settled_rent))
+        viewer.Case(result, guide=guide)
 
 
 def test_lost_research_focus_is_reported_instead_of_showing_the_ending(inbox: Path) -> None:
@@ -725,7 +735,7 @@ def case_unpaid() -> Steps:
     checked = research.complete(folder)
     passing, failed = checked.runs
     assert passing.passed and not failed.passed
-    assert checked.for_review() == (failed,)
+    assert checked.for_review() == research.FailedCases((failed,))
     assert checked.blockers == ()
     (failure,) = checked.failures
     assert failure.name == checked.finding.name == "rent"
@@ -770,6 +780,19 @@ def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
 def _unpaid_rent() -> Steps:
     """Jo still owes rent."""
     yield expect(jo.is_settled())
+
+
+def test_review_keeps_all_failed_stories_in_declaration_order(inbox: Path) -> None:
+    item = research.read_finding(_rent(inbox / "rent"))
+    stories = [_unpaid_rent, case_correct_settled_rent, replace(_unpaid_rent, id="rent.again")]
+    with patch.object(replay, "_scenarios_in", return_value=stories):
+        checked = item.verify()
+    selected = checked.for_review()
+    assert isinstance(selected, research.FailedCases)
+    first, last = selected.runs
+    assert first is checked.runs[0] and last is checked.runs[2]
+    data = _payload(viewer.render_finding(checked))
+    assert [story["story_id"] for story in data["stories"]] == [first.story_id, last.story_id]
 
 
 def test_unchanged_failure_is_reported_once_when_another_story_changes(inbox: Path) -> None:
@@ -1046,7 +1069,7 @@ def test_name_and_viewer_source_survive_completion(inbox: Path) -> None:
     assert item.name == "rent-correction" and item.title == "Rent"
     checked = item.verify()
     assert not checked.issues
-    (selected,) = checked.for_review()
+    (selected,) = checked.for_review().runs
     assert selected is checked.runs[0] and selected.story_id == item.example
     fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
     assert _payload(fragment)["source"] == "finding/rent-correction"
@@ -1133,12 +1156,14 @@ def test_shared_story_ids_work_across_findings_and_compare_without_collisions(in
     first = research.finding("rent").verify()
     shared_id = first.finding.example
     assert shared_id == checked.finding.example
-    (left,) = first.for_review()
-    (right,) = checked.for_review()
+    (left,) = first.for_review().runs
+    (right,) = checked.for_review().runs
     assert left is first.runs[0] and right is checked.runs[0]
     assert left == right and left is not right
-    left_case = viewer.Case(left, label="First", interpretation=_PAINT_NOTE, compare_to=right)
-    right_case = viewer.Case(right, label="Second", interpretation=_PAINT_NOTE, compare_to=left)
+    left_guide = viewer.Guide(interpretation=_PAINT_NOTE, compare_to=right)
+    right_guide = viewer.Guide(interpretation=_PAINT_NOTE, compare_to=left)
+    left_case = viewer.Case(left, label="First", guide=left_guide)
+    right_case = viewer.Case(right, label="Second", guide=right_guide)
     fragment = viewer.render(left_case, right_case)
     a, b = _payload(fragment)["stories"]
     assert a["story_id"] == b["story_id"] == left.story_id == right.story_id == shared_id
@@ -1158,8 +1183,8 @@ def test_shared_story_ids_work_across_findings_and_compare_without_collisions(in
     again_left, again_right = run(case_correct_settled_rent), run(case_correct_settled_rent)
     assert (
         viewer.render(
-            replace(left_case, run=again_left, compare_to=again_right),
-            replace(right_case, run=again_right, compare_to=again_left),
+            replace(left_case, run=again_left, guide=replace(left_guide, compare_to=again_right)),
+            replace(right_case, run=again_right, guide=replace(right_guide, compare_to=again_left)),
         )
         == fragment
     )

@@ -1,0 +1,15 @@
+set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
+
+bin := if os() == "windows" { ".venv/Scripts" } else { ".venv/bin" }
+
+[private]
+default:
+    @just --list
+
+# Format the Python specification with Ruff.
+format:
+    ./{{bin}}/ruff format .
+
+# Check Python types with ty.
+typecheck:
+    ./{{bin}}/ty check

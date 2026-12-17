@@ -127,7 +127,7 @@ class CurrentGroup:
 
     def has_edit_count(self, count: int) -> checks.EditCountEquals:
         """Require the group's history to contain exactly count accepted edits,
-        including edits recorded during fixture setup.
+        including edits recorded during fixture setup. Supply a nonnegative whole number.
         """
         return checks.EditCountEquals(count)
 
@@ -153,10 +153,6 @@ class CurrentGroup:
         >>> check.count
         2
         """
-        if type(count) is not int:
-            raise TypeError("Supply a whole number of payments.")
-        if count < 0:
-            raise ValueError("A payment count cannot be negative.")
         return checks.PaymentCountEquals(count, sender, recipient, after)
 
     def has_payment_total(

@@ -1,6 +1,7 @@
 """A Circle starts settled. Only its members can add entries to its ledger."""
 
 from casebook import (
+    GroupedSteps,
     Steps,
     cents,
     circle,
@@ -34,7 +35,7 @@ def case_new_circle() -> Steps:
     id="groups.payment_stays_in_its_circle",
     start={"garden": garden, "kitchen": kitchen},
 )
-def case_payment_stays_in_its_circle() -> Steps:
+def case_payment_stays_in_its_circle() -> GroupedSteps:
     """Sol's $4 payment in Garden leaves the same two people settled in Kitchen."""
     garden = in_group("garden")
     kitchen = in_group("kitchen")

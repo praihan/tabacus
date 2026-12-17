@@ -169,40 +169,49 @@ def _describe_attempt(result: AttemptResult) -> str:
 
 
 def _describe_comparison(result: CheckResult) -> str:
-    step, obs = result.step, result.observation
-    if isinstance(step, s.BalanceEquals):
-        expected = f"{step.member.name} {_position(step.amount)}"
-        if result.passed:
-            return expected
-        actual = (
-            f"{step.member.name} {_position(obs.actual)}"
-            if isinstance(obs.actual, Money)
-            else _value(obs.actual)
-        )
-        message = f"Expected '{expected}', observed '{actual}'."
-        state = result.before
-        if len(state.expenses) == 1 and not state.payments and isinstance(obs.actual, Money):
-            expense_id, expense = next(iter(state.expenses.items()))
-            if step.member in expense.shares or step.member in expense.paid_by:
-                zero = Money(cents=0)
-                share = _money(expense.shares.get(step.member, zero))
-                paid = _money(expense.paid_by.get(step.member, zero))
-                message += f" {expense_id}: {step.member.name}'s share {share}, paid {paid}."
-        return message
-    if isinstance(step, s.EveryoneSettled):
-        if result.passed:
-            return "Everyone is settled."
-        balances = result.before.balances
-        return "Expected everyone to be settled. " + ", ".join(
-            f"{m.name} {_position(balances[m])}"
-            for m in sorted(balances, key=lambda m: m.id)
-            if balances[m].cents
-        )
+    match result.step:
+        case s.BalanceEquals(member, amount):
+            return _describe_balance(result, member, amount)
+        case s.EveryoneSettled():
+            return _describe_settlement(result)
+        case s.HistoryEquals(actions) if result.passed:
+            return f"Edit history matches ({len(actions)} entries)."
+        case check:
+            obs = result.observation
+            if result.passed:
+                return f"{_label(check)}: {_value(obs.actual)}"
+            return f"{_label(check)}: expected {_value(obs.expected)}, found {_value(obs.actual)}."
+
+
+def _describe_balance(result: CheckResult, member: v.Member, amount: Money) -> str:
+    expected = f"{member.name} {_position(amount)}"
     if result.passed:
-        if isinstance(step, s.HistoryEquals):
-            return f"Edit history matches ({len(step.actions)} entries)."
-        return f"{_label(step)}: {_value(obs.actual)}"
-    return f"{_label(step)}: expected {_value(obs.expected)}, found {_value(obs.actual)}."
+        return expected
+    actual = result.observation.actual
+    if not isinstance(actual, Money):
+        return f"Expected '{expected}', observed '{_value(actual)}'."
+    message = f"Expected '{expected}', observed '{member.name} {_position(actual)}'."
+    state = result.before
+    if len(state.expenses) != 1 or state.payments:
+        return message
+    expense_id, expense = next(iter(state.expenses.items()))
+    if member not in expense.shares and member not in expense.paid_by:
+        return message
+    zero = Money(cents=0)
+    share = _money(expense.shares.get(member, zero))
+    paid = _money(expense.paid_by.get(member, zero))
+    return f"{message} {expense_id}: {member.name}'s share {share}, paid {paid}."
+
+
+def _describe_settlement(result: CheckResult) -> str:
+    if result.passed:
+        return "Everyone is settled."
+    balances = result.before.balances
+    return "Expected everyone to be settled. " + ", ".join(
+        f"{m.name} {_position(balances[m])}"
+        for m in sorted(balances, key=lambda m: m.id)
+        if balances[m].cents
+    )
 
 
 def render_failure(result: RunResult) -> str:

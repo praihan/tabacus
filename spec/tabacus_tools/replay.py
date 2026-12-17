@@ -111,43 +111,56 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
                 return None
             left_states[id(left)] = right_states[id(right)] = len(left_states)
 
-        if is_dataclass(left) and not isinstance(left, type):
-            if isinstance(left, StepResult):
-                path = f"{_step_label(left)} — "
-            elif path:
-                path += "."
-            for field in fields(left):
-                a, b = getattr(left, field.name), getattr(right, field.name)
-                if change := compare(a, b, path + field.name):
-                    return change
-        elif isinstance(left, Mapping) and isinstance(right, Mapping):
-            if left.keys() != right.keys():
-                return f"{path} keys changed."
-            if path in ("initial", "final") and tuple(left) != tuple(right):
-                return f"{path} Circle order changed."
-            # Member keys can include guests in rejected edits, outside the Circle.
-            names = {key: key.name for key in right if isinstance(key, Member)}
-            for key, value in left.items():
-                entry = path if key is None else f"{path}[{key!r}]"
-                if isinstance(key, Member):
-                    entry = f"{path}[member {key.id}]"
-                    if key.name != names[key]:
-                        return f"{entry} name changed from {key.name!r} to {names[key]!r}."
-                if change := compare(value, right[key], entry):
-                    return change
-        elif isinstance(left, tuple) and isinstance(right, tuple):
-            for index, (a, b) in enumerate(zip(left, right, strict=False), 1):
-                if change := compare(a, b, f"{path}[{index}]"):
-                    return change
-            if len(left) != len(right):
-                if path == "steps":
-                    extra = (left if len(left) > len(right) else right)[min(len(left), len(right))]
-                    which = "first" if len(left) > len(right) else "second"
-                    return f"{_step_label(extra)} appeared only on the {which} replay."
-                return f"{path} count changed from {len(left)} to {len(right)}."
-        elif left != right:
-            return f"{path} changed."
+        match left, right:
+            case Mapping() as a, Mapping() as b:
+                return compare_mappings(a, b, path)
+            case tuple() as a, tuple() as b:
+                return compare_sequences(a, b, path)
+            case _ if is_dataclass(left) and not isinstance(left, type):
+                if isinstance(left, StepResult):
+                    path = f"{_step_label(left)} — "
+                elif path:
+                    path += "."
+                for field in fields(left):
+                    a, b = getattr(left, field.name), getattr(right, field.name)
+                    if change := compare(a, b, path + field.name):
+                        return change
+            case _ if left != right:
+                return f"{path} changed."
         return None
+
+    def compare_mappings(
+        left: Mapping[object, object], right: Mapping[object, object], path: str
+    ) -> str | None:
+        if left.keys() != right.keys():
+            return f"{path} keys changed."
+        if path == "initial" and tuple(left) != tuple(right):
+            return f"{path} Circle order changed."
+        # Member keys can include guests in rejected edits, outside the Circle.
+        names = {key: key.name for key in right if isinstance(key, Member)}
+        for key, value in left.items():
+            entry = path if key is None else f"{path}[{key!r}]"
+            if isinstance(key, Member):
+                entry = f"{path}[member {key.id}]"
+                if key.name != names[key]:
+                    return f"{entry} name changed from {key.name!r} to {names[key]!r}."
+            if change := compare(value, right[key], entry):
+                return change
+        return None
+
+    def compare_sequences(
+        left: tuple[object, ...], right: tuple[object, ...], path: str
+    ) -> str | None:
+        for index, (a, b) in enumerate(zip(left, right, strict=False), 1):
+            if change := compare(a, b, f"{path}[{index}]"):
+                return change
+        if len(left) == len(right):
+            return None
+        longer, which = (left, "first") if len(left) > len(right) else (right, "second")
+        extra = longer[min(len(left), len(right))]
+        if isinstance(extra, StepResult):
+            return f"{_step_label(extra)} appeared only on the {which} replay."
+        return f"{path} count changed from {len(left)} to {len(right)}."
 
     return compare(first, second, "")
 

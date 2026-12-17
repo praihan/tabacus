@@ -3,8 +3,9 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from inspect import getdoc, isgeneratorfunction
+from typing import overload
 
-from .steps import Steps
+from .steps import GroupedSteps, Steps
 from .vocabulary import CircleSpec, RecordedAction
 
 
@@ -53,11 +54,22 @@ class Scenario:
     id: str
     title: str
     start: Start
-    steps: Callable[[], Steps]
+    steps: Callable[[], Steps | GroupedSteps]
     description: str | None = None
 
 
-def scenario(*, id: str, start: Start) -> Callable[[Callable[[], Steps]], Scenario]:
+type _Decorator[S] = Callable[[Callable[[], S]], Scenario]
+
+
+@overload
+def scenario(*, id: str, start: CircleStart) -> _Decorator[Steps]: ...
+
+
+@overload
+def scenario(*, id: str, start: GroupStarts) -> _Decorator[GroupedSteps]: ...
+
+
+def scenario(*, id: str, start: Start) -> _Decorator[Steps] | _Decorator[GroupedSteps]:
     """Declare a story for collection and later execution.
 
     Give the generator a one-line title in its docstring. After a blank line, add a
@@ -65,13 +77,24 @@ def scenario(*, id: str, start: Start) -> Callable[[Callable[[], Steps]], Scenar
     time. The runner opens a fresh iterator for each execution. Pytest uses the ID
     to collect and select the story.
 
-    A starting-group mapping is copied at declaration. Use in_group(key) for every
-    story step when the start is a mapping.
+    Use Steps for one Circle or fixture. A starting-group mapping is copied at
+    declaration and requires GroupedSteps. Select a key with in_group(key) for
+    every step, even when the mapping contains just one Circle.
+
+    >>> from casebook import GroupedSteps, circle, expect, group, in_group, member
+    >>> from casebook.execution import run
+    >>> home = circle("Home", members=(member("Jo", id=1),))
+    >>> @scenario(id="home.start", start={"home": home})
+    ... def story() -> GroupedSteps:
+    ...     "Home starts settled."
+    ...     yield in_group("home")(expect(group.everyone_is_settled()))
+    >>> run(story).steps[0].location.group_key
+    'home'
     """
 
     starting_points = frozendict(start) if isinstance(start, Mapping) else start
 
-    def declare(story: Callable[[], Steps]) -> Scenario:
+    def declare(story: Callable[[], Steps | GroupedSteps]) -> Scenario:
         if not isgeneratorfunction(story):
             raise TypeError(f"Scenario {id!r} needs a generator function that yields steps.")
         doc = (getdoc(story) or "").strip()

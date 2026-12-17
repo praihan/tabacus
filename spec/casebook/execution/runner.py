@@ -67,26 +67,25 @@ class _Run:
 
     def play(self, story: Fixture | Scenario, *, fixture_key: str | None = None) -> bool:
         is_fixture = isinstance(story, Fixture)
-        scoped = not is_fixture and isinstance(story.start, Mapping)
+        scoped = isinstance(story.start, Mapping)
         number = 1
         key = fixture_key
         focused = False
         try:
             steps: Iterable[Step] = story.steps if isinstance(story, Fixture) else story.steps()
             for declared in steps:
-                if isinstance(declared, ScopedStep):
-                    key = declared.key
-                    if not scoped:
-                        raise TypeError(
-                            f"Group key {key!r} requires a mapping of starting fixtures."
-                        )
-                    if key not in self.groups:
-                        raise ValueError(f"Unknown group key {key!r}.")
-                    item = declared.step
-                else:
-                    if scoped:
+                match declared:
+                    case ScopedStep(key, item):
+                        if not scoped:
+                            raise TypeError(
+                                f"Group key {key!r} requires a mapping of starting fixtures."
+                            )
+                        if key not in self.groups:
+                            raise ValueError(f"Unknown group key {key!r}.")
+                    case _ if scoped:
                         raise TypeError("Choose a group with in_group(key)(step).")
-                    item = declared
+                    case item:
+                        key = fixture_key
                 for step in _expand(item):
                     if isinstance(step, ActionStep) and step.focus_member is not None:
                         if focused:
@@ -160,6 +159,5 @@ def run(story: Fixture | Scenario) -> RunResult:
         title=story.title,
         initial=initial,
         steps=tuple(state.steps),
-        final=state.snapshots(),
         description=story.description if isinstance(story, Scenario) else None,
     )

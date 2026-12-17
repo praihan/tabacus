@@ -31,7 +31,7 @@ for passing evidence.
 ## Find the moment that matters
 
 Read all `checked.runs` for limits and counterexamples. Use only the
-original runs selected by `checked.for_review()` in the finding's viewer.
+original runs in `checked.for_review().runs` in the finding's viewer.
 Look at what happened before the focus and what changed afterward.
 The action that caused the problem and the moment someone feels it may
 be different. The ending can hide both.

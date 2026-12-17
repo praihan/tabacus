@@ -1,7 +1,7 @@
 """The same people can share expenses in two Circles. Each Circle keeps its own entries and balances."""
 
 from casebook import (
-    Steps,
+    GroupedSteps,
     circle,
     day,
     dollars,
@@ -24,7 +24,7 @@ from scenarios.fixtures.maya_and_jo import jo, maya
         "studio": circle("Studio", members=(maya, jo)),
     },
 )
-def case_opposite_debts_settle_separately() -> Steps:
+def case_opposite_debts_settle_separately() -> GroupedSteps:
     """Jo settles Home, and Maya's later payment in Studio leaves Home settled."""
     home = in_group("home")
     studio = in_group("studio")
@@ -84,7 +84,7 @@ def case_opposite_debts_settle_separately() -> Steps:
         "studio": circle("Studio", members=(maya, jo)),
     },
 )
-def case_two_receipts_named_paint() -> Steps:
+def case_two_receipts_named_paint() -> GroupedSteps:
     """Correcting Home's paint receipt leaves Studio's receipt with the same ID intact."""
     home, studio = in_group("home"), in_group("studio")
     paint = expense("paint")

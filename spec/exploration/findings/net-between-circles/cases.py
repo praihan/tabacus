@@ -1,6 +1,7 @@
 """Observed balances when two people send the difference between separate Circle debts."""
 
 from casebook import (
+    GroupedSteps,
     Steps,
     circle,
     day,
@@ -33,7 +34,7 @@ net = jo.pays(maya, dollars(20), on=saturday, id="difference").recorded_by(
 
 
 @scenario(id="circles.pay_the_difference", start=both)
-def case_pay_difference() -> Steps:
+def case_pay_difference() -> GroupedSteps:
     """Recording Jo's $20 in Home leaves $50 due in each direction."""
     yield at_home(lamp)
     yield at_studio(mic)
@@ -73,7 +74,7 @@ def case_one_circle() -> Steps:
 
 
 @scenario(id="circles.one_bank_transfer_two_portions", start=both)
-def case_two_portions() -> Steps:
+def case_two_portions() -> GroupedSteps:
     """Jo can apply $70 to Home and $50 to Studio when she owes both amounts to Maya."""
     yield at_home(lamp)
     yield at_studio(

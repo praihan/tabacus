@@ -46,20 +46,21 @@ in the explanation. Use retained runs only for diagnosis in that case.
 If verification itself crashes, report the incomplete check and skip
 the affected walkthrough.
 
-- **One finding** — Inspect `checked.for_review()`. For reproducible
-  failures use `viewer.render_finding(checked)` alone. Otherwise write one
+- **One finding** — Inspect `selection = checked.for_review()`. For
+  `FailedCases` use `viewer.render_finding(checked)` alone. Otherwise
+  inspect `selection.example` and the optional `selection.control`. Write one
   `viewer.Interpretation` per marked moment. Call
   `viewer.render_finding(checked, example=example, control=control)`.
   Omit `control` when absent. The viewer supplies labels and both links.
 - **Accepted stories** — Reuse recorded runs or call
   `replay.run_scenarios(*ids)`. Use `viewer.render(*runs)` for unmarked
-  stories. For each marked story, pass a `viewer.Case` with its
-  interpretation. To guide an unmarked story, add
-  `focus=viewer.Focus(step=attempt, member=member)` from that run.
-- **Custom comparisons** — Take the runs from each `checked.for_review()`
+  stories. For each marked story, pass a `viewer.Case` with
+  `guide=viewer.Guide(interpretation=note)`. For an unmarked story, add
+  `focus=viewer.Focus(step=attempt, member=member)` to the guide.
+- **Custom comparisons** — Take the runs from each `checked.for_review().runs`
   or accepted scenario. Pass cases in menu order to `viewer.render`.
-  Give each a distinct label and use the actual target run for
-  `compare_to`. The viewer handles shared story IDs. See the
+  Give each a distinct label and set the guide's `compare_to` to the
+  actual target run. The viewer handles shared story IDs. See the
   [rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
 
 For a [chapter walkthrough](references/viewer.md#open-a-story-on-chapters),

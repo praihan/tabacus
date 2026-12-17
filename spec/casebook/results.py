@@ -1,7 +1,8 @@
 """Read-only facts shared by execution and reporting. Amounts are in the group's currency."""
 
 from dataclasses import dataclass
-from typing import Literal
+from functools import cached_property
+from typing import TYPE_CHECKING, Literal, overload
 
 from tabacus_rules.dates import CalendarDate, Instant
 
@@ -12,6 +13,7 @@ from .declaration.vocabulary import (
     DatedDefinition,
     DefineTerms,
     Member,
+    Pay,
     RecordedAction,
     ShareWeights,
     Transfer,
@@ -69,6 +71,13 @@ class ExpenseFacts:
         return self.split if isinstance(self.split, DatedDefinition) else None
 
 
+type Suggestions = tuple[Transfer, ...]
+"""The Circle's suggested payments in display order. An empty tuple means no payments are due."""
+
+type History = tuple[RecordedAction, ...]
+"""All edits accepted by the Circle, in acceptance order."""
+
+
 @dataclass(frozen=True)
 class Snapshot:
     """The state of one group at one point in a run. Later steps preserve this snapshot.
@@ -85,10 +94,28 @@ class Snapshot:
 
     definitions: tuple[DefineTerms, ...]
     expenses: frozendict[str, ExpenseFacts]
-    payments: frozendict[str, PaymentFacts]
-    suggestions: tuple[Transfer, ...]
-    history: tuple[RecordedAction, ...]
-    """All edits accepted by this group, in acceptance order."""
+    suggestions: Suggestions
+    history: History
+
+    @cached_property
+    def payments(self) -> frozendict[str, PaymentFacts]:
+        """Look up accepted payments by ID, in the order the Circle recorded them.
+
+        Each transfer and its recording details come from the same history entry.
+        Later expense corrections leave those entries intact.
+        """
+        payments = {}
+        for edit in self.history:
+            match edit.action:
+                case Pay() as payment:
+                    payments[payment.id] = PaymentFacts(
+                        payment.sender,
+                        payment.recipient,
+                        payment.amount,
+                        payment.on,
+                        Recording(edit.recorder, edit.at),
+                    )
+        return frozendict(payments)
 
 
 @dataclass(frozen=True)
@@ -128,6 +155,9 @@ class UnrecordableEdit:
     reason: str
 
 
+type ExpectedHistory = tuple[RecordedAction | UnrecordableEdit, ...]
+"""The edits a story expects, preserving the reason for any invalid entry."""
+
 type Fact = (
     Money
     | Member
@@ -135,25 +165,51 @@ type Fact = (
     | DatedDefinition
     | CalendarDate
     | int
-    | str
     | None
     | AmountsByMember
-    | tuple[Transfer, ...]
-    | tuple[RecordedAction | UnrecordableEdit, ...]
+    | Suggestions
+    | ExpectedHistory
 )
-"""A value a check can compare, such as an amount, date, recorder, or sequence of edits. None
-is a valid value for an absent optional field.
-"""
+"""A value a check can compare. A one-off expense has None for its named split definition."""
 
 
 @dataclass(frozen=True)
 class Comparison:
-    """The expected value and the value read from the snapshot. If the referenced
-    subject could not be found, actual is Missing.
+    """Compare a story's expectation with the same kind of fact from the snapshot.
+
+    A missing subject produces Missing. A one-off expense exists but has no
+    named definition, so its observed definition is None. Suggestions and
+    history are always available, even when empty. Only expected history can
+    contain an edit the Circle could never record.
+
+    >>> from casebook import cents
+    >>> Comparison(cents(0), cents(0)).matches
+    True
+    >>> Comparison(cents(0), Missing("rent")).matches
+    False
     """
 
     expected: Fact
     actual: Fact | Missing
+
+    # Constrain pairs for type checkers while keeping the generated dataclass constructor.
+    if TYPE_CHECKING:
+
+        @overload
+        def __init__[T: (Money, int, Member, Recording, CalendarDate, AmountsByMember)](
+            self, expected: T, actual: T | Missing
+        ) -> None: ...
+
+        @overload
+        def __init__(
+            self, expected: DatedDefinition, actual: DatedDefinition | None | Missing
+        ) -> None: ...
+
+        @overload
+        def __init__(self, expected: Suggestions, actual: Suggestions) -> None: ...
+
+        @overload
+        def __init__(self, expected: ExpectedHistory, actual: History) -> None: ...
 
     @property
     def matches(self) -> bool:
@@ -258,10 +314,9 @@ class RunResult:
     title: str
     initial: Groups
     steps: tuple[StepResult, ...]
-    final: Groups
     description: str | None = None
 
-    @property
+    @cached_property
     def attempts(self) -> tuple[AttemptResult, ...]:
         """Return the original attempts in execution order, including setup and rejections."""
         return tuple(step for step in self.steps if isinstance(step, AttemptResult))
@@ -271,17 +326,32 @@ class RunResult:
         """Return the marked attempt if the story reached it."""
         return next((step for step in self.attempts if step.focus_member is not None), None)
 
+    def _states_through(self, stop: AttemptResult | None = None) -> Groups:
+        states = dict(self.initial)
+        for attempt in self.attempts:
+            states[attempt.location.group_key] = attempt.after
+            if attempt is stop:
+                break
+        return frozendict(states)
+
+    @cached_property
+    def final(self) -> Groups:
+        """Return each Circle's last recorded snapshot, including when setup failed.
+
+        A Circle with no attempts keeps its founding snapshot. Reading the result
+        never executes the story again.
+        """
+        return self._states_through()
+
     def at_focus(self) -> Groups:
         """Return every Circle just after the marked attempt, excluding later edits.
 
         Raise ValueError if the story has no focus or stopped before reaching it.
         """
-        states = dict(self.initial)
-        for step in self.attempts:
-            states[step.location.group_key] = step.after
-            if step.focus_member is not None:
-                return frozendict(states)
-        raise ValueError(f"{self.story_id} did not reach a focus.")
+        focus = self.focus
+        if focus is None:
+            raise ValueError(f"{self.story_id} did not reach a focus.")
+        return self._states_through(focus)
 
     @property
     def passed(self) -> bool:

@@ -184,14 +184,21 @@ that ran and the information needed to explain the failure.
 
 ### Multiple groups
 
-A story can involve several Circles. Each Circle has a local key and an
-independent history.
+Use `Steps` when a story starts with a single Circle or fixture. If
+`start` is a mapping, use `GroupedSteps` and select a key for every
+declaration, even when the mapping contains only one Circle.
 
 ```python
-home = in_group("home")
+from casebook import GroupedSteps, in_group, scenario
 
-yield home(expect(maya.owes(dollars(10))))
-yield home(return_advance_and_settle().focus_on(leo))
+
+@scenario(id="groups.advance", start={"home": home_due, "studio": studio})
+def case_return_home_advance() -> GroupedSteps:
+    """Maya returns Leo's advance at Home. Studio stays settled."""
+    home = in_group("home")
+    yield home(expect(maya.owes(dollars(10))))
+    yield home(return_advance_and_settle().focus_on(leo))
+    yield in_group("studio")(expect(group.everyone_is_settled()))
 ```
 
 Scope a reusable step at the call site. The same Circle applies to the
@@ -201,6 +208,9 @@ group, allowing a story to move between them.
 ### Inspecting a recorded moment
 
 A `RunResult` lets you inspect the story without running it again.
+Each Circle keeps its most recent snapshot, or its starting snapshot if
+the runner made no attempts there. A snapshot's `payments` lookup follows
+the order of accepted payments in its history.
 
 | Question | Use |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 import pytest
 
-from casebook import Steps, cents, dollars, expect, group, in_group, scenario
+from casebook import GroupedSteps, Steps, cents, dollars, expect, group, in_group, scenario
 from casebook.declaration.steps import DeclaredStep
 from casebook.execution import run
 
@@ -13,7 +13,7 @@ def test_reusing_a_fixture_resolves_it_independently_per_key_and_per_run() -> No
     starts = {"left": home_utilities_due, "right": home_utilities_due}
 
     @scenario(id="test.shared_start", start=starts)
-    def pay_on_left() -> Steps:
+    def pay_on_left() -> GroupedSteps:
         """A payment on the left leaves the right ledger untouched."""
         left = in_group("left")
         yield left(expect(jo.owes(dollars(40))))
@@ -36,10 +36,10 @@ def test_invalid_group_reference_reports_scenario_and_step(
     @scenario(
         id="test.invalid_scope", start={"home": home_utilities_due, "studio": studio_supplies_due}
     )
-    def invalid_scope() -> Steps:
+    def invalid_scope() -> GroupedSteps:
         """Only declared keys can select a ledger."""
         yield in_group("home")(expect(jo.owes(dollars(40))))
-        yield step if key is None else in_group(key)(step)
+        yield step if key is None else in_group(key)(step)  # ty: ignore[invalid-yield]
         pytest.fail("The runner resumed the story after an invalid group reference.")
 
     message = "Choose a group with in_group" if key is None else "Unknown group key 'Home'"
@@ -54,7 +54,7 @@ def test_group_key_requires_a_mapped_start() -> None:
     @scenario(id="test.single_start", start=home_utilities_due)
     def unexpected_key() -> Steps:
         """A bare starting fixture has no group keys."""
-        yield in_group("home")(expect(group.has_edit_count(2)))
+        yield in_group("home")(expect(group.has_edit_count(2)))  # ty: ignore[invalid-yield]
 
     with pytest.raises(TypeError, match=r"(?s)Group key 'home'.*test\.single_start, step 1"):
         run(unexpected_key)

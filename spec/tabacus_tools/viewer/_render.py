@@ -12,16 +12,14 @@ from hashlib import sha256
 from html import escape
 from pathlib import Path
 from textwrap import indent
-from typing import TYPE_CHECKING
+from typing import assert_never
 
 from casebook.declaration.vocabulary import Member
 from casebook.results import AttemptResult, RunResult
 
+from ..research import FailedCases, ReviewCases, Verification
 from ._chapters import Narrative
 from ._serialize import capture
-
-if TYPE_CHECKING:
-    from ..research import Verification
 
 ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
@@ -68,14 +66,27 @@ class Focus:
             raise ValueError(f"{self.member.name} does not belong to {self.step.before.name}.")
 
 
+@dataclass(frozen=True, kw_only=True)
+class Guide:
+    """Explain one attempt without changing the recorded story.
+
+    Omit focus to use the author's mark. Supply a temporary Focus only for
+    an unmarked story. A comparison links to the exact run in this walkthrough,
+    even when two runs have the same story ID.
+    """
+
+    interpretation: Interpretation
+    focus: Focus | None = None
+    compare_to: RunResult | None = None
+
+
 @dataclass(frozen=True)
 class Case:
-    """Present one recorded run in a custom walkthrough.
+    """Present a recorded run with an optional label and review guidance.
 
-    A passing story with a Casebook focus needs an interpretation.
-    To guide an unmarked story, supply both focus and interpretation.
-    Otherwise it opens at the ending. A failed story always opens at
-    the failure without guidance.
+    A passing story with an authored focus requires a Guide. An unmarked
+    story opens at its ending unless a Guide supplies a temporary focus.
+    A failed story always opens at the failure without guidance.
     """
 
     run: RunResult
@@ -83,18 +94,7 @@ class Case:
     label: str | None = None
     """Menu text for this case. Defaults to the story title."""
 
-    interpretation: Interpretation | None = None
-    """Explain the marked attempt without changing Casebook commentary."""
-
-    focus: Focus | None = None
-    """Temporary focus for an unmarked story in this walkthrough."""
-
-    compare_to: RunResult | None = None
-    """Link to another run in this walkthrough from the expanded interpretation.
-
-    Use the actual target run. Two findings may use the same story ID
-    and even produce equal results.
-    """
+    guide: Guide | None = None
 
     def __post_init__(self) -> None:
         if not self.run.story_id.strip() or not self.run.initial:
@@ -105,21 +105,23 @@ class Case:
             return
         name = self.run.story_id
         marked = self.run.focus
-        if self.focus is not None:
+        if self.guide is None:
             if marked is not None:
-                raise ValueError(f"{name} already has a Casebook focus.")
-            self._position(self.focus)
-        if marked is None and self.focus is None:
-            if self.interpretation is not None or self.compare_to is not None:
+                raise ValueError(f"Missing interpretation for {name}.")
+            return
+        match marked, self.guide.focus:
+            case None, None:
                 raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
-        elif self.interpretation is None:
-            raise ValueError(f"Missing interpretation for {name}.")
-        if self.compare_to is self.run:
+            case None, point:
+                self._position(point)
+            case _, Focus():
+                raise ValueError(f"{name} already has a Casebook focus.")
+        if self.guide.compare_to is self.run:
             raise ValueError(f"{name} cannot link to itself.")
 
     def _position(self, at: Focus | None = None) -> tuple[AttemptResult, int, Member]:
         """Locate the chapter or default focus on this execution's Circle timeline."""
-        point = at if at is not None else self.focus
+        point = at or (self.guide.focus if self.guide else None)
         step = point.step if point else self.run.focus
         if step is None:
             raise ValueError(f"{self.run.story_id} has no focus. Supply a Focus for this chapter.")
@@ -137,14 +139,14 @@ class Case:
                 return current, event, person
         raise ValueError(f"Choose an attempt from this execution of {self.run.story_id}.")
 
-    def _guide(self, keys: dict[int, str]) -> dict[str, object] | None:
+    def _serialize_guide(self, keys: dict[int, str]) -> dict[str, object] | None:
         """Only the review focus carries an interpretation and comparison link."""
-        if not self.run.passed or self.interpretation is None:
+        if not self.run.passed or self.guide is None:
             return None
         step, event, member = self._position()
         target = None
-        if self.compare_to is not None:
-            target = keys.get(id(self.compare_to))
+        if self.guide.compare_to is not None:
+            target = keys.get(id(self.guide.compare_to))
             if target is None:
                 raise ValueError(f"{self.run.story_id} must link to a run in this walkthrough.")
 
@@ -152,7 +154,7 @@ class Case:
             "group_key": step.location.group_key,
             "event": event,
             "member_id": member.id,
-            "interpretation": asdict(self.interpretation),
+            "interpretation": asdict(self.guide.interpretation),
             "compare_to": target,
         }
 
@@ -214,8 +216,8 @@ def render(
 ) -> str:
     """Return a self-contained HTML fragment in the supplied case order.
 
-    Pass unmarked runs directly. Use Case for a label, interpretation,
-    temporary focus or comparison link. Each run can appear once. Runs
+    Pass unmarked runs directly. Use Case for a label and Guide for an
+    interpretation, temporary focus or comparison. Each run can appear once. Runs
     from different findings may share local story IDs. Optional chapters
     refer to those exact runs. Failed runs bypass the chapter reader.
 
@@ -250,7 +252,7 @@ def render(
             **capture(case.run),
             "case_id": keys[id(case.run)],
             "label": case.label or case.run.title,
-            "focus": case._guide(keys),
+            "focus": case._serialize_guide(keys),
         }
         for case in cases
     ]
@@ -272,20 +274,29 @@ def render_finding(
     the walkthrough across revisions, including while work is in progress.
 
     Blockers raise ValueError. Reproducible failures appear on their own
-    without interpretations or chapters. Use the runs from checked.for_review()
+    without interpretations or chapters. Use checked.for_review().runs
     for any narrative destinations.
     """
-    selected = checked.for_review()
     item = checked.finding
     source = f"finding/{item.name}"
-    if checked.failures:
-        return render(*selected, source=source, title=item.title)
 
-    first = selected[0]
-    second = selected[1] if len(selected) == 2 else None
-    if second is None and control is not None:
-        raise ValueError(f"Finding {item.name} has no control.")
-    cases = [Case(first, label="Example", interpretation=example, compare_to=second)]
-    if second is not None:
-        cases.append(Case(second, label="Control", interpretation=control, compare_to=first))
-    return render(*cases, source=source, title=item.title, narrative=narrative)
+    def guided(
+        run: RunResult, label: str, note: Interpretation | None, other: RunResult | None
+    ) -> Case:
+        if note is None:
+            raise ValueError(f"Missing interpretation for {run.story_id}.")
+        return Case(run, label=label, guide=Guide(interpretation=note, compare_to=other))
+
+    selected = checked.for_review()
+    match selected:
+        case FailedCases(runs):
+            return render(*runs, source=source, title=item.title)
+        case ReviewCases(first, second):
+            if second is None and control is not None:
+                raise ValueError(f"Finding {item.name} has no control.")
+            cases = [guided(first, "Example", example, second)]
+            if second is not None:
+                cases.append(guided(second, "Control", control, first))
+            return render(*cases, source=source, title=item.title, narrative=narrative)
+        case _:
+            assert_never(selected)
