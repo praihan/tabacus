@@ -212,12 +212,13 @@ class AttemptResult:
     @property
     def passed(self) -> bool:
         """An ordinary action must succeed. An expected rejection must match the exact reason."""
-        if isinstance(self.step, s.Rejects):
-            return (
-                isinstance(self.observation, Rejected)
-                and self.observation.reason == self.step.because
-            )
-        return isinstance(self.observation, Accepted)
+        match self.step, self.observation:
+            case RecordedAction(), Accepted():
+                return True
+            case s.Rejects(because=expected), Rejected(actual):
+                return expected == actual
+            case _:
+                return False
 
 
 type _Lookup[C, T] = tuple[C, T, T | Missing]

@@ -2,16 +2,14 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, overload
+from typing import overload
 
 from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
 
 from . import expectations as checks
 from .amounts import Money, cents
-
-if TYPE_CHECKING:
-    from .steps import ActionStep
+lazy from .steps import ActionStep
 
 
 def _positive(amount: Money) -> int:
@@ -487,14 +485,10 @@ class RecordedAction:
 
     def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
         """Open the replay at this attempt from the member's perspective."""
-        from .steps import ActionStep
-
         return ActionStep(self).focus_on(member, note=note)
 
     def with_note(self, text: str) -> ActionStep:
         """Attach an explanation to this attempt without selecting a focus."""
-        from .steps import ActionStep
-
         return ActionStep(self).with_note(text)
 
 

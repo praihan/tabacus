@@ -49,12 +49,9 @@ def _action(edit: v.RecordedAction) -> str:
         case v.Pay():
             detail = f"{action.id}: {action.sender.name} to {action.recipient.name}, {_money(action.amount)} on {_value(action.on)}"
         case v.Charge():
-            split = (
-                action.split.id if isinstance(action.split, v.NamedSplit) else _value(action.split)
-            )
             detail = (
                 f"{action.expense.id}: charge {_money(action.amount)} on {_value(action.on)}, "
-                f"paid by {_payer_text(action.paid_by)}, split {split}"
+                f"paid by {_payer_text(action.paid_by)}, split {_value(action.split)}"
             )
         case v.CorrectCharge():
             detail = f"{action.expense.id}: correct charge to {_money(action.amount)}"
@@ -77,6 +74,8 @@ def _value(value: object) -> str:
             return value.value.isoformat().replace("+00:00", "Z")
         case Money():
             return _money(value)
+        case v.NamedSplit():
+            return value.id
         case v.DatedDefinition():
             return f"{value.split_id}/{value.id}"
         case v.Member():

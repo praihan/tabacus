@@ -134,17 +134,13 @@ def run(story: Fixture | Scenario) -> RunResult:
     >>> isinstance(result.steps[0], CheckResult), result.attempts
     (True, ())
     """
-    if isinstance(story, Fixture):
-        starts: Mapping[str | None, CircleStart] = {None: story}
-    elif isinstance(story.start, Mapping):
-        starts = dict(story.start)
-    else:
-        starts = {None: story.start}
+    start = story if isinstance(story, Fixture) else story.start
+    groups = start.items() if isinstance(start, Mapping) else ((None, start),)
 
     state = _Run()
     setup: list[tuple[str | None, Fixture]] = []
-    for key, start in starts.items():
-        circle, fixtures = _setup(start)
+    for key, starting_point in groups:
+        circle, fixtures = _setup(starting_point)
         state.groups[key] = Ledger.create(circle)
         setup.extend((key, f) for f in fixtures)
     initial = state.snapshots()

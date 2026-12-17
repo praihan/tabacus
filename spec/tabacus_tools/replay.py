@@ -9,7 +9,6 @@ can run independently of research storage and the viewer.
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import fields, is_dataclass
-from itertools import zip_longest
 from pathlib import Path
 from runpy import run_path
 
@@ -179,7 +178,8 @@ def first_difference(first: Sequence[RunResult], second: Sequence[RunResult]) ->
 
     Compare the supplied results without executing the stories again.
     A changed step is identified by its fixture or scenario location.
-    Return None when the recorded facts agree.
+    Report a trailing story only if all earlier stories agree. Return None
+    when the recorded facts agree.
 
     Casebook identifies members by ID. Reproducibility also checks names
     because a changed name can alter the story a reviewer sees.
@@ -190,14 +190,13 @@ def first_difference(first: Sequence[RunResult], second: Sequence[RunResult]) ->
     >>> first_difference(runs, [revised])
     'payments.partial_rent · title changed.'
     """
-    for position, (a, b) in enumerate(zip_longest(first, second), 1):
-        if a is None:
-            assert b is not None
-            return f"{b.story_id} appeared only on the second replay."
-        if b is None:
-            return f"{a.story_id} was missing on the second replay."
+    for position, (a, b) in enumerate(zip(first, second, strict=False), 1):
         if a.story_id != b.story_id:
             return f"Story {position} changed from {a.story_id} to {b.story_id}."
         if change := _story_difference(a, b):
             return f"{a.story_id} · {change}"
+    if len(first) < len(second):
+        return f"{second[len(first)].story_id} appeared only on the second replay."
+    if len(first) > len(second):
+        return f"{first[len(second)].story_id} was missing on the second replay."
     return None
