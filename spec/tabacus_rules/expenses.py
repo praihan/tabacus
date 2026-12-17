@@ -10,9 +10,9 @@ from typing import assert_never
 
 from ._amounts import NonNegativeCents
 from ._errors import RuleViolation
+from .dates import CalendarDate
 from .ids import ExpenseId, MemberId, SplitId
 from .splits import DefineSplit, SplitWeights, _definition_for
-lazy from .dates import CalendarDate
 
 type ExpensePayers = MemberId | Mapping[MemberId, NonNegativeCents]
 """One member who covers the full charge, or a mapping from payers to the exact cents each

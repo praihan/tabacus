@@ -3,7 +3,7 @@
 from dataclasses import KW_ONLY, dataclass
 from typing import Literal, assert_never, get_args
 
-lazy from casebook.results import AttemptResult, RunResult
+from casebook.results import AttemptResult, RunResult
 
 lazy from ._render import Case, Focus
 

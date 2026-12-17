@@ -11,8 +11,8 @@ from typing import Self, final
 
 from ._amounts import _validated_int
 from ._errors import RuleViolation
+from .dates import CalendarDate
 from .ids import DefinitionId, ExpenseId, MemberId, SplitId
-lazy from .dates import CalendarDate
 
 
 @final

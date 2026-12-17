@@ -7,10 +7,10 @@ from ..declaration.actions import ActionStep, RecordedAction
 from ..declaration.expectations import Rejects
 from ..declaration.steps import Expectations, ScopedStep
 from ..declaration.stories import CircleStart, Fixture, Scenario
+from ..declaration.vocabulary import CircleSpec
 from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
 from .adapter import CircleAdapter
 from .observations import observe
-lazy from ..declaration.vocabulary import CircleSpec
 
 
 def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:

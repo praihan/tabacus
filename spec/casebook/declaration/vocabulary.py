@@ -4,8 +4,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import assert_never, overload
 
+from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
-lazy from tabacus_rules.dates import CalendarDate, Instant
 
 from . import expectations as checks
 from .actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction

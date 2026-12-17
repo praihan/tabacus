@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass
 
-lazy from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.dates import CalendarDate, Instant
 
+from .amounts import Money
 lazy from .actions import RecordedAction
-lazy from .amounts import Money
 lazy from .vocabulary import (
     AmountsByMember,
     DatedDefinition,

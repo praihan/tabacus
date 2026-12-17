@@ -14,8 +14,8 @@ from pathlib import Path
 from traceback import format_exception_only
 from typing import Literal, cast, get_args
 
+from casebook.results import AttemptResult, CheckResult, Rejected, RunResult
 lazy from casebook.reporting import render_failure
-lazy from casebook.results import AttemptResult, CheckResult, Rejected, RunResult
 
 from . import _storage
 lazy from . import replay

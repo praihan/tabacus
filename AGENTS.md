@@ -69,9 +69,10 @@ patterns for older Python versions.
   unhandled variants.
 - Prefer `type` statements, inline generic parameters, built-in collection
   types and `X | Y` unions.
-- Keep ordinary imports eager and at module scope. Prefer explicit `lazy import`
-  or `lazy from` for deferred dependencies, circular references and imports
-  used only in annotations that need to resolve at runtime.
+- Keep imports eager and at module scope by default. Use explicit `lazy import`
+  or `lazy from` to resolve circular dependencies or defer functionality that
+  callers may never use. Annotation-only usage alone does not justify a lazy
+  import.
 - Follow surrounding idioms where they remain appropriate.
 
 ## Verification

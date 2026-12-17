@@ -13,9 +13,9 @@ from typing import assert_never
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
 from .expenses import ExpenseView, _allocate
+from .groups import Circle
+from .ids import ExpenseId, MemberId
 from .splits import DefineSplit, SplitWeights
-lazy from .groups import Circle
-lazy from .ids import ExpenseId, MemberId
 
 
 @dataclass(frozen=True, order=True)

@@ -6,7 +6,7 @@ from typing import Never
 from ..declaration import expectations as s
 from ..declaration.amounts import Money, cents
 from ..results import Checked, Missing, Recording, Snapshot
-lazy from .adapter import CircleAdapter
+from .adapter import CircleAdapter
 
 
 def _matching_amounts(
