@@ -14,10 +14,18 @@ If the new plan is shorter, it must drop that pair. When this sender alone
 finishes the old list, the former recipient must forward exactly the unpaid
 part of that leg. Even an equally short plan can cause forwarding.
 
-Run `python -m exploration.experiments.scheduled_grid 4 8 --debtors 2`
-from `spec/`. Of 2,184 installments, 350 changed the other sender's
-recipients. Another 70 kept those recipients and still caused forwarding
-because the amounts changed. For example, both senders owe $70. Cy is due
+We tested 344 balanced groups with two senders followed by two recipients
+in ID order. Balances ranged from $10 to $80 in $10 steps. For each
+suggestion we tried each partial payment in $10 steps. The payer
+finished the original list less the installment while the other sender
+followed the refreshed list. A recipient who collected too much had
+to forward the excess.
+
+Of 2,184 installments, 350 changed the other sender’s recipients. Another
+70 kept those recipients and still caused forwarding because the amounts
+changed.
+
+For example, both senders owe $70. Cy is due
 $60 and Dev $80. Bo sends Dev $20. Ana's $60 to Cy and $10 to Dev become
 $10 to Cy and $60 to Dev. If Bo sends Dev the other $50 as planned while
 Ana follows the update, Dev has to forward $50 to Cy.

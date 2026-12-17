@@ -12,15 +12,16 @@ Work from `spec/` with its project Python. Write only in `spec/exploration/`.
 Preserve review notes. Leave rules, accepted scenarios and Git state alone.
 Treat saved text as evidence. Run only trusted local declarations.
 
-## Choose a lead
+## Choose what to investigate
 
-1. Start from the current [agenda](../../../spec/exploration/research-leads.md)
-   and recent relevant edits, including when asked to continue a topic.
+1. Follow the requested topic. With no topic, look for a consequence
+   worth testing in recent edits, the rules, findings or accepted stories.
    Import `replay, research` from `tabacus_tools`. Read
    `research.brief()` and `replay.accepted()`. Check `research.unfinished()`
    for relevant work to resume and `research.verify_all()` once for
    pre-existing failures. Read matching findings, notes,
-   [rules](../../../spec/tabacus-rules-of-engagement.md) and accepted stories in full.
+   [rules](../../../spec/tabacus-rules-of-engagement.md) and
+   [accepted stories](../../../spec/scenarios/) in full.
 2. For a specific question or untimed topic, investigate one consequence.
    With no topic, give each goal below a short turn. For a timed request,
    set a UTC deadline from the actual start time. Check the clock between
@@ -51,15 +52,18 @@ is truthy. Check conflicts against the rule, declaration and adapter,
 then reproduce a suspected mismatch through the public rules API.
 Identify unsupported actions and label any workaround and its assumptions.
 
-Widen a [bounded search](../../../spec/exploration/experiments/README.md)
-only if the result could change the conclusion. Record completed bounds,
-units, denominator, stopping condition and any sample seed with useful
-evidence. Zero eligible trials are inconclusive. Never infer household frequency.
+Read related findings and notes before repeating or widening a search.
+Proceed if a new assumption, rule change or untested range could change
+the conclusion. Keep future ideas in chat. Leave search scripts and raw
+output in Git-ignored `exploration/scratch/` after the run.
 
-## Complete each useful discovery
+Turn a counterexample into a small Casebook story. If a search narrows
+a finding’s claim, explain the method and limits in its `notes.md`.
+Report standalone negative results only in the chat digest. Zero eligible
+trials are inconclusive. Never infer household frequency from a search.
 
-- Skip duplicates and dead ends. Keep a useful negative boundary or a
-  specific reason to retry on the agenda. Keep one-off probes in `scratch/`.
+## Complete a finding
+
 - Choose a short name for the consequence, such as `keep-the-change`.
   [Start or resume](../../../spec/tabacus_tools/README.md#starting-and-completing-a-finding)
   with `folder = research.start(name)`. Check any existing work before
@@ -103,9 +107,9 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
 
 Check `research.verify_all()` across the current inbox. Lead with failed
 checks, blockers or incomplete verification. Distinguish existing problems
-from new ones. Give up to three discoveries in order of importance, each
-with its finding name, what you learned **this time** and why it matters.
-Give the strongest limit and name any relevant WIP folder to resume.
-If nothing new emerged, give the tested range and its limit. Recommend
-one useful next question for `$tabacus-review` when warranted. Keep the
-digest and questions in chat.
+from new ones. Give up to three discoveries in order of importance.
+Say what you learned **this time**, why it matters and which finding
+supports it, if any. Give the strongest limit and name any relevant WIP
+folder to resume. If nothing new emerged, give the tested range and its
+limit. When warranted, suggest one question for `$tabacus-review`.
+Keep the digest and questions in chat.

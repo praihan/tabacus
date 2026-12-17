@@ -1,6 +1,6 @@
 ---
 name: tabacus-review
-description: Review Tabacus product questions with the owner. Use to see outstanding questions by theme, investigate a finding or digest, compare alternatives, or apply an explicitly approved answer to the rules and Casebook. Use tabacus-explore for independent research and tabacus-visualize for a standalone replay.
+description: Review Tabacus product questions with the owner. Use to prioritize open questions, review a finding through a member story, compare product responses or apply an explicitly approved answer to the rules and Casebook. Use tabacus-explore for independent research and tabacus-story for a standalone walkthrough.
 ---
 
 # Review Tabacus with the owner
@@ -36,37 +36,51 @@ in progress, explain that it will return to review after verification.
 Keep product questions and tentative answers in the conversation. Never
 write a question list, review state or decision log.
 
-## Show the evidence and discuss the implications
+## Verify the evidence
 
 Read the relevant findings, notes and declarations. Use
-`checked = item.verify()` for each finding and `replay.run_scenarios(*ids)`
-for accepted stories. Inspect `checked.runs`. If `checked.blockers` is
-nonempty, leave the finding out of the walkthrough. Explain the problem
+`checked = item.verify()` once per finding and `replay.run_scenarios(*ids)`
+for accepted stories. Keep these objects through rendering in one Python
+execution. If the evidence changes, read and verify it again.
+
+If `checked.blockers` is nonempty, leave the finding out of the walkthrough.
+Use retained runs only for diagnosis in that case. Explain the problem
 using the reported story, step or first difference when available.
 If a verification check itself crashes, say what remains unverified and
 keep the affected findings open.
 
-Use `checked.for_review()` to select reproducible failures or the example
-and optional control. Check the marked attempt in `result.focus`, its
+Inspect all `checked.runs` for useful variations and limits. Use
+`checked.for_review()` to select reproducible failures or the example and
+optional control. Lead with failed checks, including the expected and observed
+outcomes. For reproducible failures, use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
+to open the failure directly without chapters or interpretations.
+
+For a passing finding, check the marked attempt in `result.focus`, its
 member and before/after snapshots. Use `result.at_focus()` for other
 Circles at that moment when the story reached its focus.
 Use Casebook commentary for context. Find the check supporting each
-central claim in both stories. Distinguish [recorded payments](../../../spec/casebook/README.md#counting-recorded-payments)
+central claim in each story. Distinguish [recorded payments](../../../spec/casebook/README.md#counting-recorded-payments)
 from suggestions. Flag any claim that could change while its checks pass.
 A single replay cannot establish that every route costs as much.
-Lead with failed checks, including the expected and observed outcomes.
-Verify a useful variation in `exploration/scratch/` when it could change
+Verify a further variation in `exploration/scratch/` when it could change
 the answer.
 
-For the selected question, proactively use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
-with the same verification for each finding. Tell one short member story.
-Show the smallest useful contrast, drawing on multiple findings when
-helpful. Give **every Review focus**, including each control, a collapsible
-**AI interpretation** with a short question, the rule explaining what
-happened and a practical takeaway. The viewer links the example and
-control automatically. Open each interpretation and check both directions.
-For a comparison across findings, keep each explanation with its recorded
-run. If the viewer is unavailable, explain the contrast in text and say why.
+## Tell the story and pick up the discussion
+
+For a selected question with passing evidence, use
+[$tabacus-story](../tabacus-story/SKILL.md). Give the storyteller the
+question, the smallest useful contrast and the existing verification for
+each finding or the recorded scenario runs. The storyteller chooses the
+member and chapters, checks the integrated replay and challenges
+the significance and realism of the outcome. For an explicit request
+to inspect the ledger directly, use
+[$tabacus-visualize](../tabacus-visualize/SKILL.md) instead.
+
+Present one walkthrough. After the storyteller's assessment and any fresh
+observation, resume as reviewer in the same response. Pick up the key
+uncertainty or consequence without retelling the story. Keep the product
+discussion in chat. On follow-up, address the owner's point directly.
+Reopen the story only when a different view or new evidence would help.
 
 Separate the observed outcome, the written rule and any predicted member
 reaction. Explain what changes under each plausible choice, including

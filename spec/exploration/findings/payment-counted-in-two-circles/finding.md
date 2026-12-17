@@ -32,4 +32,6 @@ Recording Friday only in Home leaves Studio settled on Saturday. [Replays](cases
 
 ## Limit
 
-The bank statement is external. The runner has no deletion action.
+The bank statement is external. Neither the rules API nor Casebook can
+delete a payment or move it between Circles. Maya’s return transfer adds
+a new payment and leaves Friday’s duplicate in place.

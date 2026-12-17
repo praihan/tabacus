@@ -101,6 +101,8 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
 
     def compare(left: object, right: object, path: str) -> str | None:
         if type(left) is not type(right):
+            if isinstance(left, StepResult):
+                return f"{_step_label(left)} — step changed."
             return f"{path} changed."
         if isinstance(left, Snapshot):
             if id(left) in left_states or id(right) in right_states:

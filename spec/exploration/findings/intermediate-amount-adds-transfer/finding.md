@@ -27,7 +27,7 @@ not form a continuous range.
 ## Comparison
 
 Either $10 or $30 to Cy allows three transfers after Bo’s installment. Sending $20
-takes four. [Replays](cases.py)
+takes four. [Replays](cases.py) · [Notes](notes.md)
 
 ## Limit
 

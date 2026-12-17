@@ -1,6 +1,6 @@
 ---
 name: tabacus-visualize
-description: Show a read-only Tabacus Casebook replay in the shared group viewer. Use for a named finding, an accepted scenario ID, member perspectives, payment history or comparisons between variations, alone or during tabacus-review.
+description: Open or inspect a read-only Tabacus Casebook replay. Use for direct access to a finding, accepted scenario, member ledger, payment history, failed check or comparison. Provides the detailed replay inside tabacus-story.
 ---
 
 # Visualize a Tabacus story
@@ -13,9 +13,12 @@ this skill. Keep the viewer read-only. Selections are never decisions.
 
 Read the [finding](../../../spec/exploration/findings/), relevant
 [scenarios](../../../spec/scenarios/), fixtures, prior notes and
-[written rules](../../../spec/tabacus-rules-of-engagement.md). When invoked
-during a review, use the product question and contrasts from
-[the reviewer](../tabacus-review/SKILL.md).
+[written rules](../../../spec/tabacus-rules-of-engagement.md). For a direct
+replay, open the usual viewer without chapters. When supporting
+[$tabacus-story](../tabacus-story/SKILL.md), use the supplied question,
+selected evidence and narrative to produce one walkthrough with an
+integrated replay. The storyteller assesses the impact. The reviewer
+discusses product choices.
 
 Identify the consequential event and the member whose experience makes
 it easiest to see. Prefer an ordinary household example. A cent of rounding
@@ -34,7 +37,8 @@ Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 
 Read [the walkthrough recipe](references/viewer.md). Import `replay`,
 `research` and `viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
-Reuse the reviewer's verification for each finding. Otherwise call
+Reuse any verification and accepted runs from review or storytelling.
+For a standalone finding without a verification, call
 `checked = research.finding(name).verify()` or
 `checked = research.read_finding(folder).verify()`. If `checked.blockers`
 is nonempty, omit that finding and include any reported story and step
@@ -43,7 +47,7 @@ If verification itself crashes, report the incomplete check and skip
 the affected walkthrough.
 
 - **One finding** — Inspect `checked.for_review()`. For reproducible
-  failures use `viewer.render_finding(checked)`. Otherwise write one
+  failures use `viewer.render_finding(checked)` alone. Otherwise write one
   `viewer.Interpretation` per marked moment. Call
   `viewer.render_finding(checked, example=example, control=control)`.
   Omit `control` when absent. The viewer supplies labels and both links.
@@ -57,6 +61,13 @@ the affected walkthrough.
   Give each a distinct label and use the actual target run for
   `compare_to`. The viewer handles shared story IDs. See the
   [rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
+
+For a [chapter walkthrough](references/viewer.md#open-a-story-on-chapters),
+add `narrative=story` to that same render call. Build it from the exact
+selected runs and their `attempts`. Leave each case's review focus intact.
+Keep the fragment within the host limit by narrowing the comparison if
+needed. If the narrative cannot be assembled, explain why and try direct
+replay from the verified evidence.
 
 Keep temporary drivers outside the repo. Use a short shared title.
 Check each result's `passed` flag. Preserve failed runs and point out the
@@ -76,7 +87,7 @@ The author's **Casebook** commentary explains individual attempts. Check it
 against the observed changes. Keep it separate from the conversational
 interpretation and avoid repeating it.
 
-Every **Review focus** must have a collapsible **AI interpretation**.
+Every passing **Review focus** must have a collapsible **AI interpretation**.
 Write a short question, explain the observed result using the relevant
 rule and give a practical takeaway. Distinguish likely expectations from
 what the replay shows. For a control, briefly explain which change led
@@ -90,8 +101,9 @@ when money changed hands from when someone recorded it. For a
 [payment count or total](../../../spec/casebook/README.md#counting-recorded-payments),
 identify the sender or recipient and any starting payment used by the
 check. Keep outstanding suggestions separate. Never infer which
-suggestion a person saw. Point the reader to one useful event or contrast
-without repeating the screen.
+suggestion a person saw. In a standalone replay, point the reader to one
+useful event or contrast without repeating the screen. In a story, let the
+storyteller handle the accompanying text.
 
 Keep the shared layout, controls, styling and semantic checks. Never add
 settlement or allocation logic in JavaScript. Never load code from a view,

@@ -939,6 +939,19 @@ def test_replay_compares_order_and_location_before_later_differences() -> None:
     )
 
 
+def test_replay_locates_a_check_replaced_by_an_attempt_after_setup() -> None:
+    def pay_rent() -> Steps:
+        yield jo.pays(maya, dollars(400), on=day("2026-09-29"), id="rent").recorded_by(
+            jo, at=instant("2026-10-01 17:00Z")
+        )
+
+    first = run(_unpaid_rent)
+    second = run(replace(_unpaid_rent, steps=pay_rent))
+    assert replay.first_difference([first], [second]) == (
+        f"{first.story_id} · scenario step 1 — step changed."
+    )
+
+
 def test_replay_distinguishes_an_unchanged_snapshot_from_a_copy() -> None:
     result = run(case_correct_settled_rent)
     *earlier, check = result.steps
@@ -1233,14 +1246,3 @@ def test_expected_rejection_is_a_passing_uncommitted_event(inbox: Path) -> None:
     assert point and point.passed and isinstance(point.observation, Rejected)
     assert point.before is point.after and not point.after.payments
     assert "positive" in point.observation.reason
-
-
-def test_search_distinguishes_empty_from_negative_and_records_a_sample_seed() -> None:
-    from exploration.experiments import bank_outcomes, full_payment_grid
-
-    empty = json.loads(bank_outcomes.search(5, 2).line())
-    assert empty["status"] == "empty" and empty["measures"]["groups"] == 100
-    assert empty["measures"][empty["denominator"]] == 0
-    sampled = json.loads(full_payment_grid.search(5, 3, sample=4).line())
-    assert sampled["status"] == "measured" and sampled["bounds"]["seed"]
-    assert sampled["measures"]["transfers"] > 0 and sampled["measures"]["changes"] == 0

@@ -26,7 +26,7 @@ splits](../../../tabacus-rules-of-engagement.md#named-split-definition)
 ## Comparison
 
 Paying after each edit with Sunday first means Jo sends $30 twice. With Saturday
-first Jo sends $60 once. Either route moves $90 in total. [Replays](cases.py)
+first Jo sends $60 once. Either route moves $90 in total. [Replays](cases.py) · [Notes](notes.md)
 
 ## Limit
 

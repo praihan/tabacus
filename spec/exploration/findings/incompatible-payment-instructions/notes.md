@@ -15,5 +15,10 @@ payment. Once every pastry buyer pays Dev, Ana has to send $10 to each
 shopper. Every proper subset works and the full set costs one extra.
 
 The original sweep checked all 508 subsets for two through eight pastries.
-The [replays](cases.py) cover two and three. The [pair search](../../experiments/joint_bank_choice.py)
-looks for this interaction outside the bakery example.
+The [replays](cases.py) cover two and three.
+
+To check a set of earlier instructions, compare the minimum payment
+count after the installment with the cost of keeping the set. Count
+each kept payment once, then add the minimum needed for the balances
+left over. Here either pastry buyer can leave Eli’s $10 to the other.
+Once both pay Dev, only Ana can pay Eli.

@@ -4,14 +4,25 @@
 
 ## What the market search established
 
-The [workload search](../../experiments/workload_limits.py) counts each
-allocation once up to member order. Across 13,630,352 allocations, the best
-send and receipt limits conflicted on every shortest plan in 36,648 cases.
-Extra transfers met both targets in 353. The completed grids used $10 units.
-For buyer/shopper counts 3/4, 3/5, 3/6, 4/4, 4/5, 4/6, 5/5 and 5/6, the
-respective maximum bills were $600, $460, $400, $420, $350, $310, $300 and
-$280. These are search counts. [Independent table enumeration](../../experiments/workload_tables.py)
-checks small examples.
+For each allocation we found the fewest transfers. Among plans that
+short, we minimized the busiest diner’s sends and the busiest shopper’s
+receipts separately. We then tested whether one plan could meet both
+limits and whether allowing more transfers helped.
+
+A cycle of payments can be shortened by alternately adding and
+subtracting the same amount until one payment vanishes. Nobody gains
+a transfer. In a cycle-free plan, someone with a balance has just one
+payment. That payment clears the smaller of the remaining debt and
+credit. Trying each such pair in turn, tracking the sends and receipts
+each person has left, covers all feasible limits. For small cases we
+also checked by enumerating tables of payments between diners and shoppers.
+
+We counted each allocation once up to member order. Across 13,630,352
+allocations, the limits conflicted on every shortest plan in 36,648
+cases. Extra transfers met both targets in 353. The search used $10
+steps. For diner/shopper counts 3/4, 3/5, 3/6, 4/4, 4/5, 4/6, 5/5 and
+5/6, the respective maximum bills were $600, $460, $400, $420, $350,
+$310, $300 and $280.
 
 In the nine-person story every one of the 72 plans that kept everyone
 to two transfers omitted Hal paying Ida. Trying each of the 38 possible

@@ -16,7 +16,15 @@ before payment, since inserting the same transfer into two sorted lists
 preserves their order. A repeated pair could be combined to beat the
 minimum. This assumes no intervening changes.
 
-All 24 orders in the ticket story held. The [full-payment search](../../experiments/full_payment_grid.py)
-also preserved the unpaid list for 584,736 individual payments in groups
-of five through eight with signed balances of $10, $20 or $30, at least
-two senders and two recipients. Each trial began from the original ledger.
+All 24 orders in the ticket story held. A separate search covered
+balanced groups of five through eight with at least two senders and two
+recipients. Each member owed or was due $10, $20 or $30. Starting from
+the original ledger each time, we recorded one full suggestion. All
+584,736 payments preserved the remaining senders, recipients, amounts
+and order.
+
+## 2026-12-16 · Research · Five-member check
+
+Repeating the five-member subset covered 600 ledgers and 1,820 payments.
+None changed the unpaid list. This check assumes no intervening entry
+and depends on the planner’s tie-break.

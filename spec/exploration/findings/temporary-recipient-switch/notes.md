@@ -30,10 +30,24 @@ Thus seven members are necessary to reach the two-extra example here.
 
 ## Intermediate outcomes
 
-Run [bank_outcomes](../../experiments/bank_outcomes.py) with `5 5`.
-Of 8,290 matching instructions, 1,570 disappeared after one bank cleared.
-Only 480 actually cost an extra transfer. For three banks, `7 3 --banks 3`
-gave no extra cost among 3,220 matches. At `7 8 --banks 3 --sample 1500`,
-29 of 25,429 matches could cost two. The historical exhaustive seven-person
-search through $60 found 1,295 of 7,821,513. Each instruction counts once
-at its worst intermediate outcome. Bank confirmations are story assumptions.
+Different senders each scheduled part of a suggested payment. We looked
+at instructions for other senders that matched in sender, recipient and
+amount before and after all confirmations. What if someone followed
+that instruction while only some of the payments had cleared?
+
+For each possible subset of confirmations, we counted the payment plus
+the fewest transfers needed afterward. We compared that with the shortest
+plan at the same moment. Each instruction counted once per schedule,
+using its largest extra cost.
+
+We used nonzero balances and installments in $10 steps with at least two
+creditors. Bank timing was an assumption.
+
+- **Two banks, five members, balances through $50.** Of 8,290 matches,
+  1,570 disappeared after one confirmation. Following the missing
+  instruction actually cost an extra transfer in 480 cases.
+- **Three banks, seven members.** Through $30, none of 3,220 matches cost
+  extra. Through $60, the exhaustive search found 1,295 of 7,821,513
+  matches that could cost two extra transfers. A separate sample of
+  1,500 groups through $80 (seed `20261213`) found 29 of 25,429 matches
+  with that cost.

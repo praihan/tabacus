@@ -1,8 +1,7 @@
 # Research records
 
-Run the [Python helpers](../tabacus_tools/README.md) from `spec/`. Read the
-[agenda](research-leads.md) and `research.brief()` to choose leads. The brief
-lists completed findings alphabetically by name. Use
+Run the [Python helpers](../tabacus_tools/README.md) from `spec/`.
+`research.brief()` lists completed findings alphabetically by name. Use
 `research.list_findings()` for the same records as Python objects.
 Compare matches with the
 [written rules](../tabacus-rules-of-engagement.md) and
@@ -28,9 +27,6 @@ Use one writer per checkout.
 
 Edit the returned folder directly. Preserve existing notes and use
 relative links within the finding.
-
-Keep one-off drivers in ignored `scratch/` and only [repeatable searches with
-a reason to rerun](experiments/README.md) in `experiments/`.
 
 ## Write `finding.md`
 
@@ -110,13 +106,20 @@ Use optional `notes.md` for deeper evidence. Append `## YYYY-MM-DD · Research �
 for a boundary or `## YYYY-MM-DD · Review · …` for a useful comparison.
 Keep notes factual. Omit decisions, transcripts and HTML.
 
+Keep search scripts and raw output in Git-ignored `scratch/`. When a
+search qualifies a finding, explain the result in `notes.md` so it makes
+sense without the script. Describe the method, assumptions, tested range
+and units, eligible count and stopping point. For a sample, include its
+size and seed. Distinguish historical counts from checks in `cases.py`.
+A negative result with no related finding belongs only in the chat digest.
+
 ## When evidence leaves the inbox
 
 Follow [the review skill](../../.agents/skills/tabacus-review/SKILL.md).
 Discuss the impact and obtain explicit permission before updating the
 specification or removing research. Keep partly covered findings under
 their existing names. Retire a folder only after the approved changes
-pass verification. Repair links in the agenda, notes and examples.
+pass verification. Repair links in guides, notes and examples.
 
 Retiring a finding frees its name. Prefer a different name for unrelated
 research so old references stay clear. Look up retired examples in the

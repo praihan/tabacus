@@ -27,6 +27,12 @@ splits](../../../tabacus-rules-of-engagement.md#named-split-definition)
 If Leo pays the surcharge before the rosters are fixed, Jo must repay Leo $20.
 Correcting first lets Jo pay Maya directly. [Replays](cases.py)
 
+At equal prices, swapping the rosters leaves each pupil’s combined
+share unchanged. Once the wrong charges are settled, compare each
+pupil’s share of the increase under the two rosters. Add up what the
+undercharged pupils still owe to get the amount that must move. Here
+Jo owes the full $20 and Leo has overpaid by the same $20.
+
 ## Limit
 
 Attendance comes from the family. Equal prices hid the original mistake.
