@@ -1,4 +1,4 @@
-# Research notes for 019
+# Research notes for `fewer-sends-more-receipts`
 
 2026-12-13
 

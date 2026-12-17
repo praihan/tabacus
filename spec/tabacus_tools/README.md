@@ -83,7 +83,14 @@ and member. The original story, its ID and its commentary stay intact.
 
 ## Starting and completing a finding
 
-`research.start` opens a new or existing finding in a `WIP-` folder.
+A finding’s **name** identifies its folder. Its **title** explains what
+happened. You can change the title without changing how you look it up.
+
+- `research.start(name)` creates or resumes `WIP-<name>/`.
+- `research.finding(name)` reads a completed finding from `<name>/`.
+- `research.reopen(name)` moves it back to `WIP-<name>/` for editing.
+  Its stories and notes stay with it. It leaves review until completion.
+
 To inspect work in place, use `checked = research.read_finding(folder).verify()`.
 
 - **Blockers** in `checked.blockers` mean the stories need fixing or the
@@ -91,9 +98,9 @@ To inspect work in place, use `checked = research.read_finding(folder).verify()`
 - **Failures** in `checked.failures` are unmet expectations. When there
   are no blockers, those failures are reproducible evidence for review.
 
-`research.complete(folder)` verifies the current files before renaming
-the folder. It returns a verification with the updated finding path and
-number. Blockers leave the folder in progress. See the
+`research.complete(folder)` verifies the current files and removes the
+`WIP-` prefix. The returned verification has the same finding name and
+the updated path. Blockers leave the folder in progress. See the
 [finding guide](../exploration/writing-findings.md).
 
 ## Further reading

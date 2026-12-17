@@ -214,7 +214,7 @@ def render(
     The source identifies the walkthrough when restoring a saved selection.
     It defaults to the ordered case IDs. Give runs with the same local ID
     distinct labels to keep their bookmarks stable under a shared source.
-    A numeric source also appears as the finding number in the header.
+    The viewer reserves the finding/ prefix for named finding walkthroughs.
     A fragment over the host's 1,000,000-byte UTF-8 limit raises ValueError.
     """
     if not stories:
@@ -257,21 +257,23 @@ def render_finding(
 
     Supply an interpretation for the example and one for the control
     if present. The viewer labels and links the pair in both directions.
-    A single example has no comparison link.
+    A single example has no comparison link. The finding name identifies
+    the walkthrough across revisions, including while work is in progress.
 
     Blockers raise ValueError. Reproducible failures appear on their own
     without interpretations, even when notes were supplied.
     """
     selected = checked.for_review()
     item = checked.finding
+    source = f"finding/{item.name}"
     if checked.failures:
-        return render(*selected, source=item.reference, title=item.title)
+        return render(*selected, source=source, title=item.title)
 
     first = selected[0]
     second = selected[1] if len(selected) == 2 else None
     if second is None and control is not None:
-        raise ValueError(f"Finding {item.reference} has no control.")
+        raise ValueError(f"Finding {item.name} has no control.")
     cases = [Case(first, label="Example", interpretation=example, compare_to=second)]
     if second is not None:
         cases.append(Case(second, label="Control", interpretation=control, compare_to=first))
-    return render(*cases, source=item.reference, title=item.title)
+    return render(*cases, source=source, title=item.title)

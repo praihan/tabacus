@@ -1,6 +1,6 @@
 ---
 name: tabacus-visualize
-description: Show a read-only Tabacus Casebook replay in the shared group viewer. Use for a numbered finding, an accepted scenario ID, member perspectives, payment history or comparisons between variations, alone or during tabacus-review.
+description: Show a read-only Tabacus Casebook replay in the shared group viewer. Use for a named finding, an accepted scenario ID, member perspectives, payment history or comparisons between variations, alone or during tabacus-review.
 ---
 
 # Visualize a Tabacus story
@@ -11,7 +11,7 @@ this skill. Keep the viewer read-only. Selections are never decisions.
 
 ## Choose what to show
 
-Read the [numbered finding](../../../spec/exploration/findings/), relevant
+Read the [finding](../../../spec/exploration/findings/), relevant
 [scenarios](../../../spec/scenarios/), fixtures, prior notes and
 [written rules](../../../spec/tabacus-rules-of-engagement.md). When invoked
 during a review, use the product question and contrasts from
@@ -35,7 +35,7 @@ Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 Read [the walkthrough recipe](references/viewer.md). Import `replay`,
 `research` and `viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
 Reuse the reviewer's verification for each finding. Otherwise call
-`checked = research.finding(number).verify()` or
+`checked = research.finding(name).verify()` or
 `checked = research.read_finding(folder).verify()`. If `checked.blockers`
 is nonempty, report the problem and omit that finding. Keep
 `checked.runs` available for diagnosis.

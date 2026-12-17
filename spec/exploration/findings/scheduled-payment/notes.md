@@ -1,4 +1,4 @@
-# Research notes for 008
+# Research notes for `scheduled-payment`
 
 2026-12-13
 

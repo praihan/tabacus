@@ -1,4 +1,4 @@
-# Research notes for 027
+# Research notes for `incompatible-payment-instructions`
 
 2026-12-13
 

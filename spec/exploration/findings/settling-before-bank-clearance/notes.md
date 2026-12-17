@@ -1,4 +1,4 @@
-# Research notes for 024
+# Research notes for `settling-before-bank-clearance`
 
 2026-12-13
 

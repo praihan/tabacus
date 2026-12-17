@@ -1,8 +1,8 @@
 """Manage research findings from the first observation through review.
 
 Each folder holds one finding and its Casebook stories. A WIP- prefix
-keeps a finding out of review. Completed findings appear in the brief
-under their permanent numbers.
+keeps a finding out of review. The folder name without that prefix
+identifies the finding throughout editing and review.
 
 Reading a finding does not run its stories. Verify only trusted files
 because verification executes cases.py twice.
@@ -22,7 +22,7 @@ from . import replay
 
 ROOT = Path(__file__).resolve().parents[1] / "exploration"
 _KINDS = ("surprise", "ambiguity", "contradiction", "coverage")
-_SLUG = r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*"
+_WIP = "WIP-"
 _FILES = ("finding.md", "cases.py", "notes.md")
 
 
@@ -34,8 +34,8 @@ class Finding:
     after editing the text. Verification loads the current cases.py.
     """
 
-    number: int | None
-    """Permanent number, or None until a new finding is first completed."""
+    name: str
+    """The folder name without WIP-. Editing the title leaves the name unchanged."""
 
     path: Path
     """Path to finding.md when read. After a folder rename, use the updated record."""
@@ -54,15 +54,6 @@ class Finding:
     """Local ID of a second story that clarifies the comparison, if present."""
 
     @property
-    def reference(self) -> str:
-        """Identify this finding in a walkthrough.
-
-        A numbered finding uses at least three digits, including during
-        revisions. New work uses the WIP folder name until completion.
-        """
-        return self.path.parent.name if self.number is None else f"{self.number:03d}"
-
-    @property
     def cases(self) -> Path:
         """Return the path to the adjacent cases.py without executing it."""
         return self.path.with_name("cases.py")
@@ -75,10 +66,10 @@ class Finding:
             if story_id is None:
                 continue
             if story_id not in by_id:
-                raise ValueError(f"Unknown case {story_id!r} for {self.reference}.")
+                raise ValueError(f"Unknown case {story_id!r} for {self.name}.")
             result = by_id[story_id]
             if result.passed and result.focus is None:
-                raise ValueError(f"{story_id} needs a focus for finding {self.reference}.")
+                raise ValueError(f"{story_id} needs a focus for finding {self.name}.")
             selected.append(result)
         return tuple(selected)
 
@@ -99,25 +90,25 @@ class Finding:
             runs = tuple(replay.run_file(self.cases))
             for result in runs:
                 if not result.passed:
-                    issues.append(Issue(self.number, "failure", render_failure(result)))
+                    issues.append(Issue(self.name, "failure", render_failure(result)))
                 elif not any(
                     isinstance(s.observation, Comparison) or isinstance(s.step, Rejects)
                     for s in result.steps
                 ):
                     message = f"{result.story_id} has no assertion or rejection."
-                    issues.append(Issue(self.number, "authoring", message))
+                    issues.append(Issue(self.name, "authoring", message))
             repeated = replay.run_file(self.cases)
             if change := replay.first_difference(runs, repeated):
-                issues.append(Issue(self.number, "unstable", change))
+                issues.append(Issue(self.name, "unstable", change))
                 for result in repeated:
                     if not result.passed:
-                        failure = Issue(self.number, "failure", render_failure(result))
+                        failure = Issue(self.name, "failure", render_failure(result))
                         if failure not in issues:
                             issues.append(failure)
             self._example_and_control(runs)
         except Exception as error:  # noqa: BLE001 - isolate broken declarations across findings
             message = f"{self.cases.parent.name}: {type(error).__name__}: {error}"
-            issues.append(Issue(self.number, "authoring", message))
+            issues.append(Issue(self.name, "authoring", message))
         return Verification(self, runs, tuple(issues))
 
 
@@ -125,8 +116,8 @@ class Finding:
 class Issue:
     """One problem observed while reading or verifying a finding."""
 
-    number: int | None
-    """The finding's permanent number, if it has one."""
+    name: str
+    """The finding name, or the offending folder name if discovery failed."""
 
     kind: Literal["failure", "authoring", "unstable"]
     """A failure records an unmet expectation. An authoring issue identifies
@@ -147,7 +138,7 @@ class Verification:
     """
 
     finding: Finding
-    """The record being checked. After completion this uses the new path and number."""
+    """Completion updates the record path and preserves the name."""
 
     runs: tuple[RunResult, ...]
     """First execution in declaration order. Empty if that execution could not finish."""
@@ -214,26 +205,28 @@ def _story_id(path: Path, key: str, value: object) -> str:
     return value
 
 
-def _folder_number(folder: Path) -> int | None:
-    """Return the permanent number, or None for a new WIP folder."""
+def _validate_name(name: str) -> None:
+    if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name):
+        raise ValueError(f"Invalid finding name {name!r}. Use lowercase words joined by hyphens.")
+    if name.startswith(_WIP.lower()):
+        raise ValueError(f"Invalid finding name {name!r}. The wip- prefix is reserved.")
+
+
+def _check_folder(folder: Path) -> None:
     if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
         raise ValueError(f"{folder}: expected a local finding directory.")
-    if re.fullmatch(rf"WIP-{_SLUG}", folder.name):
-        return None
-    match = re.fullmatch(r"(?:WIP-)?([0-9]{3,})-[a-z0-9]+(?:-[a-z0-9]+)*", folder.name)
-    if not match or int(match[1]) < 1 or match[1] != f"{int(match[1]):03d}":
-        raise ValueError(f"{folder}: expected a folder like 001-short-name or WIP-short-name.")
-    return int(match[1])
 
 
 def read_finding(folder: Path) -> Finding:
     """Read a completed or unfinished finding directly from its folder.
 
-    The folder may be outside the collection if it retains its name.
-    Both finding.md and cases.py must exist. Only the written record is
-    read, so no other findings or numbering information are needed.
+    The folder may be outside the collection. Both finding.md and
+    cases.py must exist. Only the written record is read. The name
+    comes from the folder, even when the finding is in progress.
     """
-    number = _folder_number(folder)
+    _check_folder(folder)
+    name = folder.name.removeprefix(_WIP)
+    _validate_name(name)
     path = folder / "finding.md"
     if not path.is_file() or not (folder / "cases.py").is_file():
         raise ValueError(f"{folder}: expected finding.md and cases.py.")
@@ -245,34 +238,25 @@ def read_finding(folder: Path) -> Finding:
     control = _story_id(path, "control", fields["control"]) if "control" in fields else None
     if control == example:
         raise ValueError(f"{path}: control must name a different case.")
-    return Finding(number, path, title, summary, kind, example, control)
+    return Finding(name, path, title, summary, kind, example, control)
 
 
-def _folders(*, include_wip: bool = False, only: int | None = None) -> dict[int, Path]:
-    """Find numbered folders without opening records. Extensions keep their number."""
-    folders: dict[int, Path] = {}
-    for folder in (ROOT / "findings").glob("*"):
-        name = folder.name
-        if name == "__pycache__" or (name.startswith("WIP-") and not include_wip):
-            continue
-        if only is not None and not name.removeprefix("WIP-").startswith(f"{only:03d}-"):
-            continue
-        number = _folder_number(folder)
-        if number is None:
-            continue
-        if number in folders:
-            raise ValueError(f"{folder}: duplicate inbox number {number}.")
-        folders[number] = folder
-    return dict(sorted(folders.items()))
+def _paths(name: str) -> tuple[Path, Path]:
+    """Check just this name. A finding can occupy only one of its two paths."""
+    _validate_name(name)
+    ready = ROOT / "findings" / name
+    working = ready.with_name(_WIP + name)
+    if ready.exists(follow_symlinks=False) and working.exists(follow_symlinks=False):
+        raise ValueError(f"Conflicting finding folders: {ready} and {working}.")
+    return ready, working
 
 
-def _numbered_folder(number: int) -> Path:
-    if type(number) is not int or number < 1:
-        raise ValueError("Supply a positive item number.")
-    folder = _folders(only=number, include_wip=True).get(number)
-    if folder is None:
-        raise ValueError(f"Unknown item {number:03d}.")
-    return folder
+def _completed_names() -> list[str]:
+    return sorted(
+        path.name
+        for path in (ROOT / "findings").glob("*")
+        if path.name != "__pycache__" and not path.name.startswith(_WIP)
+    )
 
 
 def unfinished() -> list[Path]:
@@ -281,131 +265,127 @@ def unfinished() -> list[Path]:
     Even an empty folder or a partially written record can be found
     and resumed after an interruption.
     """
-    return sorted(folder for folder in (ROOT / "findings").glob("WIP-*") if folder.is_dir())
+    return sorted(
+        folder
+        for folder in (ROOT / "findings").glob(f"{_WIP}*", case_sensitive=True)
+        if folder.is_dir()
+    )
 
 
-def finding(number: int) -> Finding:
-    """Read one completed finding by its permanent number.
+def _completed_folder(name: str) -> Path:
+    ready, working = _paths(name)
+    if working.exists(follow_symlinks=False):
+        raise ValueError(f"Finding {name!r} is in progress at {working}.")
+    if not ready.exists(follow_symlinks=False):
+        raise ValueError(f"Unknown finding {name!r}.")
+    return ready
 
-    Raise ValueError if the number is unknown or the finding is in
-    progress. Other findings' records and stories are never loaded.
+
+def finding(name: str) -> Finding:
+    """Read one completed finding by name without running any stories.
+
+    Raise ValueError for an unknown or unfinished finding. Other
+    findings do not need to be readable.
     """
-    folder = _numbered_folder(number)
-    if folder.name.startswith("WIP-"):
-        raise ValueError(f"Item {number:03d} is in progress at {folder}.")
-    return read_finding(folder)
+    return read_finding(_completed_folder(name))
 
 
 def list_findings() -> list[Finding]:
-    """Read completed records in number order without executing stories.
+    """Read completed records in alphabetical order by name without executing stories.
 
     Skip work in progress. An invalid completed record raises an error
     so it cannot silently disappear from review.
     """
-    return [read_finding(folder) for folder in _folders().values()]
+    return [finding(name) for name in _completed_names()]
 
 
 def brief() -> str:
-    """Summarize completed findings in number order.
+    """Summarize completed findings in alphabetical order by name.
 
-    Each entry gives the reference, kind, title and opening paragraph.
+    Each entry gives the name, kind, title and opening paragraph.
     Exploration and review share this overview. An empty collection
     produces an empty string.
     """
     return "\n\n".join(
-        f"{item.reference} · {item.kind.title()}\n{item.title}\n{item.summary}"
+        f"{item.name} · {item.kind.title()}\n{item.title}\n{item.summary}"
         for item in list_findings()
     )
 
 
 def verify_all() -> list[Issue]:
-    """Check completed findings in number order and return their issues.
+    """Check completed findings in alphabetical order by name and return their issues.
 
     Verify each finding independently. A broken record or story is
     reported alongside issues from the other findings. Skip WIP folders,
     whose contents may still be incomplete.
     """
     issues = []
-    for number, folder in _folders().items():
+    for name in _completed_names():
         try:
-            item = read_finding(folder)
+            item = finding(name)
         except (OSError, ValueError) as error:
-            issues.append(Issue(number, "authoring", str(error)))
+            issues.append(Issue(name, "authoring", str(error)))
         else:
             issues.extend(item.verify().issues)
     return issues
 
 
-def start(target: str | int) -> Path:
-    """Start or resume work on a finding and return the folder to edit.
+def start(name: str) -> Path:
+    """Create or resume a WIP folder, preserving any existing work.
 
-    Use a slug such as "rent-correction" for new work. Use a permanent
-    number to reopen an existing finding. Repeating either call while
-    work is in progress preserves the existing files.
+    Use a short name such as "rent-correction". Begin with a lowercase
+    letter and use lowercase letters, digits and single hyphens.
+    The wip- prefix is reserved so that a completed finding cannot
+    match a WIP folder on case-insensitive filesystems.
 
-    Reopening renames the folder in place. The finding keeps its number
-    and notes and leaves review until completion. Use one writer per
-    checkout.
+    Names are unique among current findings. Retiring a finding frees
+    its name. Use one writer per checkout.
+
+    A completed finding stays in review until explicitly reopened.
     """
-    if isinstance(target, int):
-        folder = _numbered_folder(target)
-        if folder.name.startswith("WIP-"):
-            return folder
-        return folder.rename(folder.with_name(f"WIP-{folder.name}"))
-
-    if not isinstance(target, str) or not re.fullmatch(_SLUG, target):
-        raise ValueError("Supply a lowercase slug beginning with a letter.")
-    for number, folder in _folders(include_wip=True).items():
-        if folder.name.removeprefix("WIP-").partition("-")[2] == target:
-            raise ValueError(f"{target} already exists. Use research.start({number}) to extend it.")
-    folder = ROOT / "findings" / f"WIP-{target}"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    ready, working = _paths(name)
+    if ready.exists(follow_symlinks=False):
+        raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
+    if working.exists(follow_symlinks=False):
+        _check_folder(working)
+    else:
+        working.mkdir(parents=True)
+    return working
 
 
-def _next_number(folders: dict[int, Path]) -> int:
-    counter = ROOT / "last-number"
-    last = counter.read_text(encoding="ascii").strip() if counter.exists() else "0"
-    if not last.isdecimal():
-        raise ValueError(f"{counter}: expected the last issued finding number.")
-    return max(int(last), max(folders, default=0)) + 1
+def reopen(name: str) -> Path:
+    """Withdraw a completed finding for editing and return its WIP folder.
+
+    Renaming the folder preserves the finding name, stories and notes.
+    An unknown or unfinished name raises ValueError. Use start(name)
+    to resume work already in progress.
+    """
+    ready = _completed_folder(name)
+    _check_folder(ready)
+    return ready.rename(ready.with_name(_WIP + name))
 
 
 def complete(folder: Path) -> Verification:
-    """Verify a WIP folder and make the finding available for review.
+    """Verify one WIP folder and make the finding available for review.
 
-    Use the folder returned by start. It must contain finding.md and
-    cases.py and may also contain notes.md. New findings receive numbers
-    in completion order. Reopened findings keep their numbers. After the
-    rename, use the returned verification's finding.path.
+    Use the folder returned by start or reopen. It must contain finding.md
+    and cases.py and may also contain notes.md. Completion removes WIP-
+    from the folder name. Use the returned finding.path after the rename.
 
     An authoring problem or inconsistent replay raises ValueError and
     leaves the work in place. A reproducible failed expectation goes to
-    review with its evidence intact. Inspect failures on the returned
-    verification even after successful completion.
+    review with its evidence intact. Inspect the returned failures.
     """
-    if folder.parent.resolve() != ROOT / "findings" or not folder.name.startswith("WIP-"):
-        raise ValueError("Complete a WIP folder returned by research.start().")
+    if folder.parent.resolve() != ROOT / "findings" or not folder.name.startswith(_WIP):
+        raise ValueError("Complete a WIP folder returned by research.start() or research.reopen().")
     folder = ROOT / "findings" / folder.name
+    destination, _ = _paths(folder.name.removeprefix(_WIP))
     item = read_finding(folder)
     for path in folder.iterdir():
         if path.name not in _FILES or path.is_symlink() or not path.is_file():
             raise ValueError(f"Unexpected file in finding: {path}")
 
-    folders = _folders(include_wip=True)
     checked = item.verify()
     checked._require_reviewable()
-
-    name = folder.name.removeprefix("WIP-")
-    number = item.number
-    if number is None:
-        number = _next_number(folders)
-        name = f"{number:03d}-{name}"
-    destination = folder.rename(folder.with_name(name))
-    if item.number is None:
-        (ROOT / "last-number").write_text(f"{number}\n", encoding="ascii", newline="\n")
-    return replace(
-        checked,
-        finding=replace(item, number=number, path=destination / "finding.md"),
-        issues=tuple(replace(issue, number=number) for issue in checked.issues),
-    )
+    folder.rename(destination)
+    return replace(checked, finding=replace(item, path=destination / "finding.md"))

@@ -164,7 +164,7 @@ an action was rejected.
 
 ### Reuse an action and its checks
 
-In the [grocery stories](../exploration/findings/006-grocery-advance/cases.py),
+In the [grocery stories](../exploration/findings/early-grocery-refund/cases.py),
 Maya paid $60 and Jo paid $30 toward a $90 bill. Leo sent Maya $40,
 which was $10 more than his share. Jo later corrects her contribution.
 

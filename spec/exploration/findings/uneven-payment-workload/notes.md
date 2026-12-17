@@ -1,4 +1,4 @@
-# Research notes for 017
+# Research notes for `uneven-payment-workload`
 
 2026-12-13
 
@@ -20,5 +20,6 @@ and then picking the first $10 shopper herself yielded 3–4 in seven transfers.
 In a separate [ordered table comparison](../../experiments/workload_tables.py)
 with three buyers and three shoppers through $180, 6,588 of 70,584 starting
 plans could lower peak sends without raising peak receipts. Both minima
-were jointly feasible in every group on that grid. [019](../019-market-receipts/finding.md)
+were jointly feasible in every group on that grid.
+[Fewer sends, more receipts](../fewer-sends-more-receipts/finding.md)
 shows where that stops holding.

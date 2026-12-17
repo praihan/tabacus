@@ -12,20 +12,22 @@ Python and the [research helpers](../../../spec/tabacus_tools/README.md).
 ## Choose a question
 
 Use `research.brief()` for the same overview the explorer sees and
-`item = research.finding(number)` for one completed finding. Neither runs
-stories. Leave `WIP-` folders to exploration. If a requested number is in
-progress, explain that it will return to review after verification.
+`item = research.finding(name)` for one completed finding. Neither runs
+stories. Leave `WIP-` folders to exploration. If a requested finding is
+in progress, explain that it will return to review after verification.
 
 - **Bare review** — Consider all completed findings, including ambiguities and
   Casebook gaps. Group related consequences under a few everyday themes.
   Offer a short list of product questions ranked by member impact and
-  risk. Give the consequence and supporting numbers for each. Recommend
-  one starting point and let the owner choose. Say when the inbox is empty.
-- **Topic, number or follow-up** — Go straight to it. When following up on
+  risk. Give the consequence and link supporting findings by name.
+  Recommend one starting point and let the owner choose. Say when the
+  inbox is empty.
+- **Topic, finding name or follow-up** — Go straight to it. When following up on
   an exploration digest, start with any failed checks or the recommended
   question. Check the brief for related examples and rank them by relevance
-  to the owner's goal. For a retired number look for its story in the
-  accepted Casebook and Git history. Never substitute another finding.
+  to the owner's goal. A retired name can be reused. For older references,
+  check that the story matches. Look for retired evidence in the accepted
+  Casebook and Git history.
 - Check likely matches against the [rules of engagement](../../../spec/tabacus-rules-of-engagement.md),
   [model](../../../spec/tabacus_rules/) and [accepted scenarios](../../../spec/scenarios/).
   Distinguish a product choice from an already specified behavior that lacks
@@ -92,8 +94,8 @@ change of scope.
    findings for regressions. On a discrepancy, show the evidence and keep
    the affected research.
 4. Retire only fully addressed, approved folders. Keep any remaining
-   consequence and its evidence under the same number. Repair references,
-   preserve `last-number`, run the [record checks](../../../spec/exploration/writing-findings.md#checks)
+   consequence and its evidence under the same name. Repair references,
+   run the [record checks](../../../spec/exploration/writing-findings.md#checks)
    and inspect `research.verify_all()` for the remaining inbox.
    Leave Git staging and commits to the owner.
 

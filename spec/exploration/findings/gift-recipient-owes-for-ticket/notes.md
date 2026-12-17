@@ -1,4 +1,4 @@
-# Research notes for 021
+# Research notes for `gift-recipient-owes-for-ticket`
 
 2026-12-13
 

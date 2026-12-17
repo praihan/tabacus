@@ -178,7 +178,7 @@ A `RunResult` lets you inspect the story without running it again.
 | Where did **all** Circles stand immediately after that attempt? | `result.at_focus()` |
 | Where did the story stop? | `result.final` |
 
-In [finding 009](../exploration/findings/009-net-between-circles/finding.md),
+In [the example of netting between Circles](../exploration/findings/net-between-circles/finding.md),
 Jo pays Maya $20 at Home. At that moment Jo still owes $50 at Home and can
 collect $50 at Studio. Later payments settle both Circles. Reading only
 the final balances would hide the problem.

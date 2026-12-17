@@ -1,7 +1,7 @@
 """Measure forwarding when the partial payer finishes the original instructions.
 
 Run from spec with python -m exploration.experiments.scheduled_grid 5 4.
-Use 4 8 --debtors 2 to reproduce the two-sender comparison in 002.
+Use 4 8 --debtors 2 for the two-sender comparison.
 Try every $10 installment up to and including the full suggestion. The installment
 payer finishes their OLD list minus the installment. Everyone else pays the
 refreshed list. Count what original creditors would then have to forward.

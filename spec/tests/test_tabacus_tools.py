@@ -65,25 +65,24 @@ def _rent(folder: Path, fields: str = "", *, kind: str = "coverage") -> Path:
 
 
 def test_discovery_reads_only_active_records_without_executing_them(inbox: Path) -> None:
-    item = _rent(inbox / "001-rent")
+    item = _rent(inbox / "rent")
     cases = item / "cases.py"
     cases.write_text('raise AssertionError("Executed evidence")', encoding="utf-8")
     assert (
-        research.brief() == "001 · Coverage\nRent\nJo’s payment still counts after the correction."
+        research.brief() == "rent · Coverage\nRent\nJo’s payment still counts after the correction."
     )
-    assert research.finding(1).cases == cases
+    assert research.finding("rent").cases == cases
 
     item.rename(inbox.parent / item.name)
     assert not research.brief()
     assert not research.verify_all()
-    with pytest.raises(ValueError, match="Unknown item 001"):
-        research.finding(1)
+    with pytest.raises(ValueError, match="Unknown finding 'rent'"):
+        research.finding("rent")
 
 
 def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path) -> None:
-    moved = _rent(inbox.parent / "elsewhere" / "008-rent")
-    (inbox.parent / "last-number").write_text("invalid", encoding="ascii")
-    with patch.object(research, "_folders", side_effect=AssertionError("read other findings")):
+    moved = _rent(inbox.parent / "elsewhere" / "rent")
+    with patch.object(Path, "glob", side_effect=AssertionError("read other findings")):
         item = research.read_finding(moved)
         checked = item.verify()
         assert checked.finding is item
@@ -91,12 +90,12 @@ def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path
         assert checked.issues == checked.blockers == checked.failures == ()
         assert checked.for_review() == checked.runs
         fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
-        assert _payload(fragment)["source"] == "008"
+        assert _payload(fragment)["source"] == "finding/rent"
 
 
 def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
-    folder = _rent(inbox / "001-rent")
-    checked = research.finding(1).verify()
+    folder = _rent(inbox / "rent")
+    checked = research.finding("rent").verify()
     (original,) = checked.runs
     checked.finding.cases.write_text("invalid python", encoding="utf8")
     (folder / "finding.md").write_text(_record().replace("# Rent", "# New"), encoding="utf8")
@@ -105,7 +104,7 @@ def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
     fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
     assert _payload(fragment)["title"] == "Rent"
 
-    broken = research.finding(1).verify()
+    broken = research.finding("rent").verify()
     assert broken.finding.title == "New"
     assert broken.runs == () and not broken.failures
     assert broken.blockers == broken.issues
@@ -116,29 +115,29 @@ def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
 
 
 def test_one_finding_is_independent_of_bad_metadata_and_declarations(inbox: Path) -> None:
-    invalid = _rent(inbox / "001-broken", kind="invalid")
+    invalid = _rent(inbox / "broken", kind="invalid")
     (invalid / "cases.py").write_text("invalid python", encoding="utf8")
-    _rent(inbox / "008-rent")
+    _rent(inbox / "rent")
     with pytest.raises(ValueError, match="finding.md: kind"):
         research.list_findings()
 
     with patch.object(replay, "run", wraps=run) as execute:
         (issue,) = research.verify_all()
-        assert issue.number == 1 and "kind" in issue.message
+        assert issue.name == "broken" and "kind" in issue.message
         assert execute.call_count == 2
 
-    item = research.finding(8)
+    item = research.finding("rent")
     with patch.object(replay, "run_path", wraps=replay.run_path) as load:
         assert not item.verify().issues
         assert [call.args[0] for call in load.call_args_list] == [str(item.cases)] * 2
-    extension = _rent(research.start(8), kind="surprise")
+    extension = _rent(research.reopen("rent"), kind="surprise")
     assert research.complete(extension).finding.kind == "surprise"
-    assert research.complete(_rent(research.start("bills"))).finding.number == 9
+    assert research.complete(_rent(research.start("bills"))).finding.name == "bills"
 
 
 def test_verify_all_reloads_each_file_twice_and_isolates_broken_stories(inbox: Path) -> None:
-    first = _rent(inbox / "001-rent")
-    other = _rent(inbox / "002-other")
+    first = _rent(inbox / "rent")
+    other = _rent(inbox / "water")
     with patch.object(replay, "run_path", wraps=replay.run_path) as load:
         assert not research.verify_all()
         assert [call.args[0] for call in load.call_args_list] == [
@@ -148,7 +147,7 @@ def test_verify_all_reloads_each_file_twice_and_isolates_broken_stories(inbox: P
     (first / "cases.py").write_text("invalid python", encoding="utf8")
     with patch.object(replay, "run", wraps=run) as execute:
         (issue,) = research.verify_all()
-        assert issue.number == 1 and "SyntaxError" in issue.message
+        assert issue.name == "rent" and "SyntaxError" in issue.message
         assert execute.call_count == 2
 
 
@@ -305,35 +304,33 @@ def inbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     ],
 )
 def test_inbox_rejects_malformed_records(inbox: Path, invalid: str, error: str) -> None:
-    _rent(inbox / "001-rent", invalid)
+    _rent(inbox / "rent", invalid)
     with pytest.raises(ValueError, match=f"finding.md: .*{error}"):
         research.list_findings()
 
 
-def test_unnumbered_and_duplicate_folders_are_visible_errors(inbox: Path) -> None:
-    _rent(inbox / "001-rent")
-    other = _rent(inbox / "draft")
-    with pytest.raises(ValueError, match="expected a folder"):
+def test_invalid_folder_is_reported_without_blocking_other_findings(inbox: Path) -> None:
+    _rent(inbox / "rent")
+    _rent(inbox / "bad_name")
+    with pytest.raises(ValueError, match="Invalid finding name 'bad_name'"):
         research.list_findings()
-    other.rename(inbox / "001-bills")
-    with pytest.raises(ValueError, match="duplicate inbox"):
-        research.finding(1)
-    with pytest.raises(ValueError, match="duplicate inbox"):
-        research.list_findings()
+    (issue,) = research.verify_all()
+    assert issue.name == "bad_name" and issue.kind == "authoring"
+    assert research.finding("rent").name == "rent"
 
 
-def test_shared_brief_includes_every_kind_in_numeric_order(inbox: Path) -> None:
-    _rent(inbox / "1000-water", kind="contradiction")
-    _rent(inbox / "009-bills", kind="ambiguity")
-    _rent(inbox / "008-tickets", kind="surprise")
-    _rent(inbox / "003-rent", kind="coverage")
-    assert [f.number for f in research.list_findings()] == [3, 8, 9, 1000]
+def test_shared_brief_includes_every_kind_in_name_order(inbox: Path) -> None:
+    _rent(inbox / "water", kind="contradiction")
+    _rent(inbox / "bills", kind="ambiguity")
+    _rent(inbox / "tickets", kind="surprise")
+    _rent(inbox / "rent", kind="coverage")
+    assert [f.name for f in research.list_findings()] == ["bills", "rent", "tickets", "water"]
     entries = research.brief().split("\n\n")
     assert [entry.splitlines()[0] for entry in entries] == [
-        "003 · Coverage",
-        "008 · Surprise",
-        "009 · Ambiguity",
-        "1000 · Contradiction",
+        "bills · Ambiguity",
+        "rent · Coverage",
+        "tickets · Surprise",
+        "water · Contradiction",
     ]
 
 
@@ -346,11 +343,11 @@ def test_shared_brief_includes_every_kind_in_numeric_order(inbox: Path) -> None:
     ],
 )
 def test_only_the_opening_paragraph_enters_the_brief(inbox: Path, body: str) -> None:
-    folder = _rent(inbox / "001-rent")
+    folder = _rent(inbox / "rent")
     (folder / "finding.md").write_text(_record() + "\n" + body, encoding="utf8")
-    item = research.finding(1)
+    item = research.finding("rent")
     assert item.summary == "Jo’s payment still counts after the correction."
-    assert research.brief().splitlines() == ["001 · Coverage", "Rent", item.summary]
+    assert research.brief().splitlines() == ["rent · Coverage", "Rent", item.summary]
 
 
 @pytest.mark.parametrize(
@@ -363,7 +360,7 @@ def test_only_the_opening_paragraph_enters_the_brief(inbox: Path, body: str) -> 
     ],
 )
 def test_a_title_and_opening_summary_are_required(inbox: Path, body: str, error: str) -> None:
-    folder = _rent(inbox / "001-rent")
+    folder = _rent(inbox / "rent")
     header = _record().partition("# Rent")[0]
     (folder / "finding.md").write_text(header + body, encoding="utf8")
     with pytest.raises(ValueError, match=error):
@@ -372,18 +369,18 @@ def test_a_title_and_opening_summary_are_required(inbox: Path, body: str, error:
 
 @pytest.mark.parametrize("missing", ["kind", "example"])
 def test_required_fields_cannot_be_omitted(inbox: Path, missing: str) -> None:
-    folder = _rent(inbox / "001-rent")
+    folder = _rent(inbox / "rent")
     lines = [line for line in _record().splitlines() if not line.startswith(f"{missing} =")]
     (folder / "finding.md").write_text("\n".join(lines), encoding="utf8")
     with pytest.raises(ValueError, match=missing):
-        research.finding(1)
+        research.finding("rent")
 
 
 def _verify_story(inbox: Path, story: Scenario) -> research.Verification:
-    folder = _rent(inbox / "001-example")
+    folder = _rent(inbox / "example")
     (folder / "finding.md").write_text(_record(story_id=story.id), encoding="utf8")
     with patch.object(replay, "_scenarios_in", return_value=[story]):
-        return research.finding(1).verify()
+        return research.finding("example").verify()
 
 
 def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Path) -> None:
@@ -474,9 +471,9 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
 
 def test_review_focus_requires_a_note_for_both_example_and_control(inbox: Path) -> None:
     first, second = case_correct_settled_rent, case_correction_stops_at_next_definition
-    _rent(inbox / "001-rent", f'control = "{second.id}"')
+    _rent(inbox / "rent", f'control = "{second.id}"')
     with patch.object(replay, "_scenarios_in", return_value=[second, first]):
-        checked = research.finding(1).verify()
+        checked = research.finding("rent").verify()
     assert [run.story_id for run in checked.runs] == [second.id, first.id]
     assert checked.for_review() == (checked.runs[1], checked.runs[0])
     example = viewer.Interpretation(
@@ -556,20 +553,20 @@ def case_unpaid() -> Steps:
     assert checked.for_review() == (failed,)
     assert checked.blockers == ()
     (failure,) = checked.failures
-    assert failure.number == checked.finding.number == 1
+    assert failure.name == checked.finding.name == "rent"
     assert failure.kind == "failure" and "400" in failure.message
     assert checked.issues == (failure,)
     assert research.verify_all() == [failure]
     payload = _payload(viewer.render_finding(checked))
     assert payload == _payload(viewer.render_finding(checked, example=_PAINT_NOTE))
     (story,) = payload["stories"]
-    assert payload["source"] == "001"
+    assert payload["source"] == "finding/rent"
     assert not story["passed"] and story["story_id"] == failed.story_id
     assert story["focus"] is None
 
 
 def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
-    item = research.read_finding(_rent(inbox / "001-rent"))
+    item = research.read_finding(_rent(inbox / "rent"))
 
     @scenario(id=item.example, start=september_rent_due)
     def unpaid() -> Steps:
@@ -591,7 +588,7 @@ def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
 
 
 def test_failed_variation_does_not_hide_an_invalid_example(inbox: Path) -> None:
-    _rent(inbox / "001-rent")
+    _rent(inbox / "rent")
 
     @scenario(id="rent.unpaid", start=september_rent_due)
     def unpaid() -> Steps:
@@ -599,7 +596,7 @@ def test_failed_variation_does_not_hide_an_invalid_example(inbox: Path) -> None:
         yield expect(jo.is_settled())
 
     with patch.object(replay, "_scenarios_in", return_value=[unpaid]):
-        checked = research.finding(1).verify()
+        checked = research.finding("rent").verify()
     assert not checked.runs[0].passed
     assert checked.failures and checked.blockers
     with pytest.raises(ValueError, match="Unknown case"):
@@ -739,11 +736,11 @@ def test_unstable_display_names_block_completion(inbox: Path) -> None:
     ):
         research.complete(folder)
     assert research.unfinished() == [folder]
-    assert not research.list_findings() and not (inbox.parent / "last-number").exists()
+    assert not research.list_findings()
 
 
 def test_empty_generator_and_unknown_focus_fail_verification(inbox: Path) -> None:
-    _rent(inbox / "001-rent")
+    _rent(inbox / "rent")
 
     @scenario(id="empty.story", start=september_rent_due)
     def empty() -> Steps:
@@ -751,7 +748,7 @@ def test_empty_generator_and_unknown_focus_fail_verification(inbox: Path) -> Non
         yield from ()
 
     with patch.object(replay, "_scenarios_in", return_value=[empty]):
-        checked = research.finding(1).verify()
+        checked = research.finding("rent").verify()
     assert len(checked.issues) == 2
     assert "no assertion" in checked.issues[0].message
     assert "Unknown case" in checked.issues[1].message
@@ -760,7 +757,6 @@ def test_empty_generator_and_unknown_focus_fail_verification(inbox: Path) -> Non
 def test_new_work_resumes_in_place_and_is_invisible_to_review(inbox: Path) -> None:
     folder = research.start("rent")
     assert folder == inbox / "WIP-rent"
-    assert not (inbox.parent / "last-number").exists()
     (folder / "finding.md").write_text("incomplete TOML", encoding="utf8")
     (folder / "cases.py").write_text("invalid python", encoding="utf8")
     empty = research.start("bills")
@@ -773,44 +769,55 @@ def test_new_work_resumes_in_place_and_is_invisible_to_review(inbox: Path) -> No
         assert research.verify_all() == []
 
 
-def test_new_work_can_be_verified_and_rendered_without_a_number(inbox: Path) -> None:
-    folder = _rent(research.start("rent"))
+def test_name_and_viewer_source_survive_completion(inbox: Path) -> None:
+    folder = _rent(research.start("rent-correction"))
     item = research.read_finding(folder)
-    assert item.number is None
+    assert item.name == "rent-correction" and item.title == "Rent"
     checked = item.verify()
     assert not checked.issues
-    assert not (inbox.parent / "last-number").exists()
     (selected,) = checked.for_review()
     assert selected is checked.runs[0] and selected.story_id == item.example
     fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
-    assert _payload(fragment)["source"] == "WIP-rent"
+    assert _payload(fragment)["source"] == "finding/rent-correction"
+
+    completed = research.complete(folder)
+    assert completed.finding == research.finding(item.name)
+    assert completed.finding.path == inbox / item.name / "finding.md"
+    assert not folder.exists() and not research.unfinished()
+    assert _payload(viewer.render_finding(completed, example=_PAINT_NOTE)) == _payload(fragment)
 
 
-def test_completion_order_assigns_numbers_and_never_reuses_retired_ids(inbox: Path) -> None:
-    later = _rent(research.start("rent"))
-    first = _rent(research.start("bills"))
-    checked = research.complete(first)
-    assert checked.finding.path == inbox / "001-bills" / "finding.md"
-    assert checked.finding == research.finding(1)
-    assert not first.exists()
-    (inbox / "001-bills").rename(inbox.parent / "001-bills")
-
-    checked = research.complete(later)
-    assert research.list_findings() == [checked.finding]
-    assert checked.finding.path == inbox / "002-rent" / "finding.md"
-    assert (inbox.parent / "last-number").read_text().strip() == "2"
-    assert not research.unfinished()
+def test_retiring_a_finding_frees_its_name(inbox: Path) -> None:
+    live = _rent(inbox / "rent")
+    live.rename(inbox.parent / "rent")
+    with patch.object(Path, "glob", side_effect=AssertionError("scanned other findings")):
+        checked = research.complete(_rent(research.start("rent"), kind="surprise"))
+        assert checked.finding == research.finding("rent")
+    assert checked.finding.kind == "surprise"
+    assert research.read_finding(inbox.parent / "rent").kind == "coverage"
 
 
-@pytest.mark.parametrize("slug", ["../rent", "Rent", "008-rent", "1000-new", "WIP-rent", ""])
-def test_new_work_requires_an_unambiguous_slug(inbox: Path, slug: str) -> None:
-    with pytest.raises(ValueError, match="slug"):
-        research.start(slug)
+@pytest.mark.parametrize(
+    "name", ["../rent", "Rent", "3-rent", "WIP-rent", "a--b", "rent-", "a_b", "", "8"]
+)
+def test_operations_require_valid_finding_names(inbox: Path, name: str) -> None:
+    for operation in (research.start, research.reopen, research.finding):
+        with pytest.raises(ValueError, match="Invalid finding name"):
+            operation(name)
     assert not inbox.exists()
 
 
+def test_names_cannot_collide_with_the_wip_prefix(inbox: Path) -> None:
+    folder = _rent(research.start("rent"))
+    for operation in (research.start, research.finding, research.reopen):
+        with pytest.raises(ValueError, match="wip- prefix is reserved"):
+            operation("wip-rent")
+    assert research.unfinished() == [folder]
+    assert not research.list_findings()
+
+
 def test_only_local_wip_folders_can_be_completed(inbox: Path) -> None:
-    for folder in (inbox / "001-rent", inbox.parent / "WIP-rent"):
+    for folder in (inbox / "rent", inbox.parent / "WIP-rent"):
         with pytest.raises(ValueError, match="research.start"):
             research.complete(_rent(folder))
         assert folder.exists()
@@ -831,7 +838,7 @@ def test_invalid_work_stays_in_place_for_correction(inbox: Path, source: str, er
     (folder / "cases.py").write_text(source, encoding="utf8")
     with pytest.raises(ValueError, match=error):
         research.complete(folder)
-    assert research.unfinished() == [folder] and not (inbox.parent / "last-number").exists()
+    assert research.unfinished() == [folder]
     assert not research.complete(_rent(folder)).issues
 
 
@@ -847,12 +854,12 @@ def test_duplicate_ids_within_one_finding_block_completion_before_execution(inbo
 
 
 def test_shared_story_ids_work_across_findings_and_compare_without_collisions(inbox: Path) -> None:
-    _rent(inbox / "001-rent")
+    _rent(inbox / "rent")
     with patch.object(replay, "run", wraps=run) as execute:
         checked = research.complete(_rent(research.start("other")))
         assert execute.call_count == 2
     assert not research.verify_all()
-    first = research.finding(1).verify()
+    first = research.finding("rent").verify()
     shared_id = first.finding.example
     assert shared_id == checked.finding.example
     (left,) = first.for_review()
@@ -887,52 +894,53 @@ def test_shared_story_ids_work_across_findings_and_compare_without_collisions(in
     )
 
 
-def test_extension_withdraws_then_restores_the_same_number_and_notes(inbox: Path) -> None:
-    live = _rent(inbox / "008-rent")
+def test_reopening_withdraws_then_restores_the_same_name_and_notes(inbox: Path) -> None:
+    live = _rent(inbox / "rent")
     (live / "notes.md").write_text("Review", encoding="utf8")
-    folder = research.start(8)
-    assert folder == inbox / "WIP-008-rent"
+    folder = research.reopen("rent")
+    assert folder == inbox / "WIP-rent"
     assert not live.exists()
-    assert research.read_finding(folder).number == 8
+    assert research.read_finding(folder).name == "rent"
     (folder / "cases.py").write_text("invalid python", encoding="utf8")
     with pytest.raises(ValueError, match="SyntaxError"):
         research.complete(folder)
     assert research.unfinished() == [folder]
     assert not research.brief() and not research.verify_all()
-    with pytest.raises(ValueError, match="in progress"):
-        research.finding(8)
-    assert research.start(8) == folder
+    for operation in (research.finding, research.reopen):
+        with pytest.raises(ValueError, match="in progress"):
+            operation("rent")
+    assert research.start("rent") == folder
     assert (folder / "cases.py").read_text() == "invalid python"
 
-    # The missing number is still taken, even without a counter.
-    assert research.complete(_rent(research.start("bills"))).finding.number == 9
     checked = research.complete(_rent(folder, kind="surprise"))
-    assert checked.finding == research.finding(8)
+    assert checked.finding == research.finding("rent")
     assert checked.finding.kind == "surprise"
     assert checked.finding.path.parent == live
     assert (live / "notes.md").read_text() == "Review"
-    assert (inbox.parent / "last-number").read_text().strip() == "9"
     assert not research.unfinished()
 
 
-def test_start_by_slug_cannot_duplicate_or_withdraw_a_numbered_finding(inbox: Path) -> None:
-    live = _rent(inbox / "008-rent")
-    with pytest.raises(ValueError, match=r"start\(8\)"):
+def test_only_explicit_reopen_withdraws_a_completed_finding(inbox: Path) -> None:
+    with pytest.raises(ValueError, match="Unknown finding 'rent'"):
+        research.reopen("rent")
+    live = _rent(inbox / "rent")
+    with pytest.raises(ValueError, match=r"research\.reopen\('rent'\)"):
         research.start("rent")
     assert live.exists() and not research.unfinished()
-    folder = research.start(8)
-    with pytest.raises(ValueError, match=r"start\(8\)"):
-        research.start("rent")
-    assert research.unfinished() == [folder]
 
 
-def test_conflicting_extension_cannot_overwrite_a_numbered_finding(inbox: Path) -> None:
-    live = _rent(inbox / "008-rent")
-    conflict = _rent(inbox / "WIP-008-other")
-    with pytest.raises(ValueError, match="duplicate inbox number"):
-        research.start(8)
-    with pytest.raises(ValueError, match="duplicate inbox number"):
+def test_conflicting_folders_cannot_overwrite_each_other(inbox: Path) -> None:
+    live = _rent(inbox / "rent")
+    conflict = _rent(inbox / "WIP-rent")
+    for operation in (research.finding, research.start, research.reopen):
+        with pytest.raises(ValueError, match="Conflicting finding folders"):
+            operation("rent")
+    with pytest.raises(ValueError, match="Conflicting finding folders"):
         research.complete(conflict)
+    with pytest.raises(ValueError, match="Conflicting finding folders"):
+        research.list_findings()
+    (issue,) = research.verify_all()
+    assert issue.name == "rent" and issue.kind == "authoring"
     assert live.is_dir() and conflict.is_dir()
 
 
@@ -943,22 +951,9 @@ def test_interrupted_rename_leaves_new_work_resumable(inbox: Path) -> None:
         pytest.raises(KeyboardInterrupt),
     ):
         research.complete(folder)
-    assert not (inbox.parent / "last-number").exists()
     assert not research.list_findings()
     assert research.start("rent") == folder
-    assert research.complete(folder).finding.number == 1
-
-
-def test_invalid_last_number_blocks_only_new_number_assignment(inbox: Path) -> None:
-    (inbox.parent / "last-number").write_text("unknown", encoding="ascii")
-    _rent(inbox / "008-rent")
-    assert research.list_findings() == [research.finding(8)]
-    assert "008 · Coverage" in research.brief()
-    assert research.complete(research.start(8)).finding.number == 8
-    folder = _rent(research.start("new-finding"))
-    with pytest.raises(ValueError, match="last issued"):
-        research.complete(folder)
-    assert research.unfinished() == [folder]
+    assert research.complete(folder).finding.name == "rent"
 
 
 def test_expected_rejection_is_a_passing_uncommitted_event(inbox: Path) -> None:

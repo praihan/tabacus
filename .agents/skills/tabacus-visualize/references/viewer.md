@@ -26,10 +26,11 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
 
 ## Guide a review
 
-Reuse the verification from review. For a standalone walkthrough, the
-example below verifies finding 008. Inspect `checked.for_review()` before
-writing interpretations. Blockers prevent rendering. For reproducible
-failures, use `viewer.render_finding(checked)` without notes.
+Reuse the verification from review. This standalone example verifies
+the [scheduled payment finding](../../../../spec/exploration/findings/scheduled-payment/finding.md).
+Inspect `checked.for_review()` before writing interpretations. Blockers
+prevent rendering. For reproducible failures, use
+`viewer.render_finding(checked)` without notes.
 
 Inspect each `result.focus`, the selected member and the snapshots before
 and after the attempt. Keep Casebook commentary separate from the AI
@@ -39,7 +40,7 @@ interpretation. Give each interpretation its role in the finding. Omit
 ```python
 from tabacus_tools import research, viewer
 
-checked = research.finding(8).verify()
+checked = research.finding("scheduled-payment").verify()
 fragment = viewer.render_finding(
     checked,
     example=viewer.Interpretation(

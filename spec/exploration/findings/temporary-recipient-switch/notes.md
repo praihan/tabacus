@@ -1,4 +1,4 @@
-# Research notes for 025
+# Research notes for `temporary-recipient-switch`
 
 2026-12-13
 
@@ -20,7 +20,8 @@ payment suffices. Consider a payment that fits both remaining balances.
   costs at most one extra transfer, plus the payment itself. If either
   person settles, the remaining group is smaller and the bound drops to one.
 - After a single proper installment, the old plan with that amount reduced
-  still works. Its cost is at most one above the new minimum. See [008](../008-scheduled-payment/notes.md).
+  still works. Its cost is at most one above the new minimum. See the
+  [scheduled payment notes](../scheduled-payment/notes.md).
 
 Three distinct installment senders plus Ana require four debtors. With
 only two creditors, the original plan has at most one more transfer than

@@ -1,4 +1,4 @@
-# Research notes for 013
+# Research notes for `unrelated-receipt-redirects-payment`
 
 ## 2026-12-13 · Research · Changed recipients outside the original purchase
 

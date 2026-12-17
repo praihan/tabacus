@@ -1,4 +1,4 @@
-# Research notes for 007
+# Research notes for `full-payment-settles-neither-member`
 
 2026-12-13
 

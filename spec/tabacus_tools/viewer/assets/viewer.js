@@ -104,8 +104,9 @@ function mountViewer(root) {
   let view;
 
   populate(cases, Array.from(labels));
-  find("source").textContent = /^\d+$/.test(source)
-    ? `Casebook / Item ${source.padStart(3, "0")}` : "Casebook";
+  const prefix = "finding/";
+  find("source").textContent = source.startsWith(prefix)
+    ? `Casebook / ${source.slice(prefix.length)}` : "Casebook";
 
   function buildNavigation() {
     const { story, group, stops, guide, failure } = view;

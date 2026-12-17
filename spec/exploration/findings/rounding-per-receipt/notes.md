@@ -1,4 +1,4 @@
-# Research notes for 005
+# Research notes for `rounding-per-receipt`
 
 2026-12-13
 

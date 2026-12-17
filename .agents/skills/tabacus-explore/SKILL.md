@@ -60,12 +60,13 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
 
 - Skip duplicates and dead ends. Keep a useful negative boundary or a
   specific reason to retry on the agenda. Keep one-off probes in `scratch/`.
-- [Start or resume](../../../spec/tabacus_tools/README.md#starting-and-completing-a-finding)
-  with `folder = research.start("short-slug")` for a new consequence or
-  `folder = research.start(8)` for an existing number. Use a lowercase
-  slug starting with a letter. Edit the returned `WIP-` folder in place.
-  Starting an extension takes it out of review until completion, so
-  investigate in scratch first and start the edit when ready.
+- Choose a short name for the consequence, such as `keep-the-change`.
+  [Start or resume](../../../spec/tabacus_tools/README.md#starting-and-completing-a-finding)
+  with `folder = research.start(name)`. Check any existing work before
+  adding evidence. If the finding is already complete, investigate in
+  scratch first. Use `folder = research.reopen(name)` only when ready to
+  edit. This takes it out of review until completion. Edit the returned
+  `WIP-` folder in place. Resume interrupted edits with `research.start(name)`.
   Follow the [record guide](../../../spec/exploration/writing-findings.md).
   Set `kind`, `example` and an optional `control`. Name the consequence in
   the title. Write a short opening paragraph that stands on its own in
@@ -82,7 +83,7 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
   checks. Choose the focus in the scenario.
 - Call `checked = research.complete(folder)` as soon as the evidence is
   ready. It verifies the current files and renames the folder. Use
-  `checked.finding.number` and `checked.finding.path` after completion.
+  `checked.finding.name` and `checked.finding.path` after completion.
   Inspect `checked.runs`, including each focus, and preserve the failed
   expectations in `checked.failures`. Blockers raise `ValueError` and
   leave the WIP folder in place. Fix authoring errors there. If unstable,
@@ -95,7 +96,7 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
 Check `research.verify_all()` across the current inbox. Lead with failed
 checks, blockers or incomplete verification. Distinguish existing problems
 from new ones. Give up to three discoveries in order of importance, each
-with its finding number, what you learned **this time** and why it matters.
+with its finding name, what you learned **this time** and why it matters.
 Give the strongest limit and name any relevant WIP folder to resume.
 If nothing new emerged, give the tested range and its limit. Recommend
 one useful next question for `$tabacus-review` when warranted. Keep the
