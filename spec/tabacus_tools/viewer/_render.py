@@ -66,27 +66,12 @@ class Focus:
             raise ValueError(f"{self.member.name} does not belong to {self.step.before.name}.")
 
 
-@dataclass(frozen=True, kw_only=True)
-class Guide:
-    """Customize how a recorded story is presented.
-
-    Omit focus to use the author's mark. Supply a temporary Focus only for
-    an unmarked story. Interpretations and comparison links are independent.
-    A link targets the exact run, even when two runs share a story ID.
-    """
-
-    interpretation: Interpretation | None = None
-    focus: Focus | None = None
-    compare_to: RunResult | None = None
-
-
 @dataclass(frozen=True)
 class Case:
-    """Present a recorded run with an optional label and review guidance.
+    """Customize the presentation of one recorded run.
 
     A passing story opens at the author's focus or, if unmarked, at the
-    ending. A Guide can supply a temporary focus for an unmarked story.
-    A failed story always opens at the failure without guidance.
+    ending. A failed story always opens at the failure without guidance.
     """
 
     run: RunResult
@@ -94,30 +79,37 @@ class Case:
     label: str | None = None
     """Menu text for this case. Defaults to the story title."""
 
-    guide: Guide | None = None
+    at: Focus | None = None
+    """Choose an opening moment for an unmarked story without changing the run."""
+
+    interpretation: Interpretation | None = None
+    """Explain the focused moment independently of any comparison."""
+
+    compare_to: RunResult | None = None
+    """Link the focus to this exact run in the walkthrough, even when story IDs match."""
 
     def __post_init__(self) -> None:
         if not self.run.story_id.strip() or not self.run.initial:
             raise ValueError("Each run needs a story ID and a starting Circle.")
         if self.label is not None and not self.label.strip():
             raise ValueError("Supply a nonempty label or omit it to use the story title.")
-        if not self.run.passed or self.guide is None:
+        if not self.run.passed:
             return
         name = self.run.story_id
-        match self.run.focus, self.guide.focus:
-            case None, None:
-                if self.guide.interpretation is not None or self.guide.compare_to is not None:
-                    raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
-            case None, point:
-                self._position(point)
-            case _, Focus():
+        if self.at is not None:
+            if self.run.focus is not None:
                 raise ValueError(f"{name} already has a Casebook focus.")
-        if self.guide.compare_to is self.run:
+            self._position()
+        elif self.run.focus is None and (
+            self.interpretation is not None or self.compare_to is not None
+        ):
+            raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
+        if self.compare_to is self.run:
             raise ValueError(f"{name} cannot link to itself.")
 
     def _position(self, at: Focus | None = None) -> tuple[AttemptResult, int, Member]:
         """Locate the chapter or default focus on this execution's Circle timeline."""
-        point = at or (self.guide.focus if self.guide else None)
+        point = at or self.at
         step = point.step if point else self.run.focus
         if step is None:
             raise ValueError(f"{self.run.story_id} has no focus. Supply a Focus for this chapter.")
@@ -137,13 +129,12 @@ class Case:
 
     def _serialize_focus(self, keys: dict[int, str]) -> dict[str, object] | None:
         """Keep the opening position even when the viewer has no notes to show."""
-        guide = self.guide or Guide()
-        if not self.run.passed or (self.run.focus is None and guide.focus is None):
+        if not self.run.passed or (self.run.focus is None and self.at is None):
             return None
         step, event, member = self._position()
         target = None
-        if guide.compare_to is not None:
-            target = keys.get(id(guide.compare_to))
+        if self.compare_to is not None:
+            target = keys.get(id(self.compare_to))
             if target is None:
                 raise ValueError(f"{self.run.story_id} must link to a run in this walkthrough.")
 
@@ -151,7 +142,7 @@ class Case:
             "group_key": step.location.group_key,
             "event": event,
             "member_id": member.id,
-            "interpretation": asdict(guide.interpretation) if guide.interpretation else None,
+            "interpretation": asdict(self.interpretation) if self.interpretation else None,
             "compare_to": target,
         }
 
@@ -213,9 +204,9 @@ def render(
 ) -> str:
     """Return a self-contained HTML fragment in the supplied case order.
 
-    Pass runs directly to preserve their focus. Use Case for a label and Guide for an
-    interpretation, temporary focus or comparison. Each run can appear once. Runs
-    from different findings may share local story IDs. Optional chapters
+    Pass runs directly to preserve their focus. Use Case to add a label,
+    temporary focus, interpretation or comparison. Each run can appear once.
+    Runs from different findings may share local story IDs. Optional chapters
     refer to those exact runs. Failed runs bypass the chapter reader.
 
     >>> from tabacus_tools import replay
@@ -277,11 +268,6 @@ def render_finding(
     item = checked.finding
     source = f"finding/{item.name}"
 
-    def guided(
-        run: RunResult, label: str, note: Interpretation | None, other: RunResult | None
-    ) -> Case:
-        return Case(run, label=label, guide=Guide(interpretation=note, compare_to=other))
-
     selected = checked.for_review()
     match selected:
         case FailedCases(runs):
@@ -289,9 +275,11 @@ def render_finding(
         case ReviewCases(first, second):
             if second is None and control is not None:
                 raise ValueError(f"Finding {item.name} has no control.")
-            cases = [guided(first, "Example", example, second)]
+            cases = [Case(first, label="Example", interpretation=example, compare_to=second)]
             if second is not None:
-                cases.append(guided(second, "Control", control, first))
+                cases.append(
+                    Case(second, label="Control", interpretation=control, compare_to=first)
+                )
             return render(*cases, source=source, title=item.title, narrative=narrative)
         case _:
             assert_never(selected)

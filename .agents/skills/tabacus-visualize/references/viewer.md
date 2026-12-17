@@ -49,7 +49,7 @@ fragment = viewer.render(half, part)
 If either story fails, preserve the failure and present it directly.
 Continue to the guided walkthrough only when both stories pass.
 
-## Guide an unmarked story
+## Choose a focus for an unmarked story
 
 The accepted lunch stories have no authored focus. Choose the payment
 that creates the contrast and show it from Ana's perspective.
@@ -71,8 +71,8 @@ def at_payment(run, key):
 
 The viewer derives the Circle and timeline position from the attempt.
 
-For an authored focus, omit the guide's temporary `focus`. Keep the
-original Casebook annotation intact.
+Pass the temporary focus as `Case(..., at=moment)`. When the author has
+already marked a focus, omit `at` to preserve it.
 
 ## Explain the review focus
 
@@ -100,28 +100,24 @@ Verify each explanation against the recorded before and after snapshots.
 
 ## Compare cases
 
-Pass each run once. Provide distinct labels and link each guide to the
-actual target run.
+Pass each run once. Give each case a distinct label and set `compare_to`
+to the exact run that the comparison should open.
 
 ```python
 cases = (
     viewer.Case(
         half,
         label="Bo pays $10",
-        guide=viewer.Guide(
-            focus=at_payment(half, "half"),
-            interpretation=switch,
-            compare_to=part,
-        ),
+        at=at_payment(half, "half"),
+        interpretation=switch,
+        compare_to=part,
     ),
     viewer.Case(
         part,
         label="Bo pays $9",
-        guide=viewer.Guide(
-            focus=at_payment(part, "part"),
-            interpretation=same,
-            compare_to=half,
-        ),
+        at=at_payment(part, "part"),
+        interpretation=same,
+        compare_to=half,
     ),
 )
 

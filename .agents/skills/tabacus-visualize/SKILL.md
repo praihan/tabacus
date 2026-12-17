@@ -66,12 +66,12 @@ the affected walkthrough.
   Omit `control` when absent. The viewer supplies labels and both links.
 - **Accepted stories** — Reuse recorded runs or call
   `replay.run_scenarios(*ids)`. Pass plain runs to `viewer.render(*runs)`
-  for a factual replay. For each passing review focus, pass a `viewer.Case`
-  with `guide=viewer.Guide(interpretation=note)`. To highlight an unmarked
-  story, also supply `focus=viewer.Focus(step=attempt, member=member)`.
+  for a factual replay. For each passing review focus, pass
+  `viewer.Case(run, interpretation=note)`. To highlight an unmarked
+  story, also supply `at=viewer.Focus(step=attempt, member=member)`.
 - **Custom comparisons** — Take the runs from each `checked.for_review().runs`
   or accepted scenario. Pass cases in menu order to `viewer.render`.
-  Give each a distinct label and set the guide's `compare_to` to the
+  Give each a distinct label and set the case's `compare_to` to the
   actual target run. The viewer handles shared story IDs. See the
   [rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
 
