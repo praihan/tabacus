@@ -73,7 +73,12 @@ def case_confirmation() -> Steps:
         .recorded_by(maya, at=confirmation_at)
         .focus_on(jo, note="The confirmation counts the same bank transfer a second time.")
     )
-    yield expect(group.suggests(transfer(maya, jo, dollars(80))))
+    yield expect(
+        group.suggests(transfer(maya, jo, dollars(80))),
+        maya.owes(dollars(80)),
+        group.has_payment_count(2, sender=jo, recipient=maya),
+        group.has_payment_total(dollars(160), sender=jo, recipient=maya),
+    )
 
 
 @scenario(id="payments.record_only_when_received", start=home)
@@ -86,6 +91,8 @@ def case_wait_for_bank() -> Steps:
     yield expect(
         payment("bank").was_recorded_by(maya, at=confirmation_at),
         group.everyone_is_settled(),
+        group.has_payment_count(1, sender=jo, recipient=maya),
+        group.has_payment_total(dollars(80), sender=jo, recipient=maya),
     )
 
 

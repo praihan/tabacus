@@ -81,6 +81,46 @@ Wrap a run in [`viewer.Case`](viewer/_render.py) to add a label, explain
 a focus or link to another run. A temporary `Focus` uses the actual step
 and member. The original story, its ID and its commentary stay intact.
 
+### Opening a walkthrough on chapters
+
+Pass an optional [`Narrative`](viewer/_chapters.py) to either render function.
+Each chapter uses a selected run and opens at its review focus by default.
+For a supporting event, set `at` to a `Focus` from that execution. This
+keeps the interpretation and comparison at the original review focus.
+
+For example, given the verified payment comparison above and its two
+interpretations, use the same objects throughout the walkthrough.
+
+```python
+example, control = checked.for_review()
+story = viewer.Narrative(
+    headline="When is Jo settled?",
+    chapters=(viewer.Chapter(run=example, title="Two payments", narration="Jo pays $15 today."),),
+    comparison=viewer.Chapter(run=control, title="One payment", narration="Jo pays $20 today."),
+)
+fragment = viewer.render_finding(checked, example=partial, control=full, narrative=story)
+```
+
+Use `visual="account"` for a member's before and after, `"members"` for the
+Circle's balances, `"payments"` for recorded payments and balances, or
+`"plan"` for suggested payments. **Inspect replay** opens the chapter's
+event. **Return to story** keeps the reader's place even after exploring
+another case. Failed runs bypass the chapters.
+
+Use a receipt only when the story independently establishes who paid and
+how much. In [stale-payer-edit](../exploration/findings/stale-payer-edit/finding.md),
+the control's marked edit records that bill. Set the chapter's
+`visual=viewer.Receipt(expense="delivery", reference=control)` using the
+selected control run. To refer to another event, give the receipt its own
+`at=viewer.Focus(...)`. Both events must contain the expense in the same
+Circle. The reader highlights differences from the receipt and strikes
+through any values the chapter's event replaced.
+
+Use the optional `assessment` chapter to weigh the impact, when the situation
+could arise, who could notice it and what the evidence leaves uncertain.
+In chat, the storyteller can add a verified variation. Leave product options,
+tradeoffs and the decision question to the reviewer.
+
 ## Starting and completing a finding
 
 A finding’s **name** comes from its folder, without the `WIP-` prefix.

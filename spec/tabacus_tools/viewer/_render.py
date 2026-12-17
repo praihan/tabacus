@@ -8,14 +8,16 @@ text, member names and ledger facts travel in an escaped JSON block.
 import json
 from collections import Counter
 from dataclasses import KW_ONLY, asdict, dataclass
+from hashlib import sha256
 from html import escape
 from pathlib import Path
 from textwrap import indent
 from typing import TYPE_CHECKING
 
 from casebook.declaration.vocabulary import Member
-from casebook.results import Comparison, RunResult, StepResult
+from casebook.results import AttemptResult, RunResult
 
+from ._chapters import Narrative
 from ._serialize import capture
 
 if TYPE_CHECKING:
@@ -50,22 +52,18 @@ class Interpretation:
 
 @dataclass(frozen=True, kw_only=True)
 class Focus:
-    """Open an unmarked story at a recorded attempt from a member's perspective.
+    """Choose a recorded attempt and member for an unmarked case or a chapter.
 
-    Use the StepResult from the run being shown. The viewer derives the
+    Choose an attempt from run.attempts. The viewer derives the
     Circle and timeline position, including setup and rejected attempts.
     A comparison attaches to an attempt and cannot itself be selected.
     """
 
-    step: StepResult
+    step: AttemptResult
     member: Member
     """A member of the Circle where the attempt took place."""
 
     def __post_init__(self) -> None:
-        if not isinstance(self.step, StepResult) or not isinstance(self.member, Member):
-            raise TypeError("A focus needs a recorded step and a member.")
-        if isinstance(self.step.observation, Comparison):
-            raise TypeError("A focus must select an attempted action.")
         if self.member not in self.step.before.balances:
             raise ValueError(f"{self.member.name} does not belong to {self.step.before.name}.")
 
@@ -99,8 +97,6 @@ class Case:
     """
 
     def __post_init__(self) -> None:
-        if not isinstance(self.run, RunResult):
-            raise TypeError("Supply a recorded run or a Case for each story.")
         if not self.run.story_id.strip() or not self.run.initial:
             raise ValueError("Each run needs a story ID and a starting Circle.")
         if self.label is not None and not self.label.strip():
@@ -110,45 +106,50 @@ class Case:
         name = self.run.story_id
         marked = self.run.focus
         if self.focus is not None:
-            if not isinstance(self.focus, Focus):
-                raise TypeError(f"{name} needs a Focus with a recorded step and member.")
             if marked is not None:
                 raise ValueError(f"{name} already has a Casebook focus.")
-            if not any(step is self.focus.step for step in self.run.steps):
-                raise ValueError(f"Choose an attempt from this execution of {name}.")
+            self._position(self.focus)
         if marked is None and self.focus is None:
             if self.interpretation is not None or self.compare_to is not None:
                 raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
-        elif not isinstance(self.interpretation, Interpretation):
+        elif self.interpretation is None:
             raise ValueError(f"Missing interpretation for {name}.")
         if self.compare_to is self.run:
             raise ValueError(f"{name} cannot link to itself.")
 
+    def _position(self, at: Focus | None = None) -> tuple[AttemptResult, int, Member]:
+        """Locate the chapter or default focus on this execution's Circle timeline."""
+        point = at if at is not None else self.focus
+        step = point.step if point else self.run.focus
+        if step is None:
+            raise ValueError(f"{self.run.story_id} has no focus. Supply a Focus for this chapter.")
+        member = point.member if point else step.focus_member
+        assert member is not None
+        group = step.location.group_key
+        event = 0
+        for current in self.run.attempts:
+            if current.location.group_key != group:
+                continue
+            event += 1
+            if current is step:
+                # Names and local IDs in bookmarks must come from the captured Circle.
+                person = next(m for m in current.before.balances if m == member)
+                return current, event, person
+        raise ValueError(f"Choose an attempt from this execution of {self.run.story_id}.")
+
     def _guide(self, keys: dict[int, str]) -> dict[str, object] | None:
-        """Translate a recorded attempt to its position on the selected Circle's timeline."""
+        """Only the review focus carries an interpretation and comparison link."""
         if not self.run.passed or self.interpretation is None:
             return None
-        step = self.focus.step if self.focus else self.run.focus
-        assert step is not None
-        member = self.focus.member if self.focus else step.focus_member
-        assert member is not None
+        step, event, member = self._position()
         target = None
         if self.compare_to is not None:
             target = keys.get(id(self.compare_to))
             if target is None:
                 raise ValueError(f"{self.run.story_id} must link to a run in this walkthrough.")
 
-        group = step.location.group_key
-        event = 0
-        for current in self.run.steps:
-            if current.location.group_key == group and not isinstance(
-                current.observation, Comparison
-            ):
-                event += 1
-            if current is step:
-                break
         return {
-            "group_key": group,
+            "group_key": step.location.group_key,
             "event": event,
             "member_id": member.id,
             "interpretation": asdict(self.interpretation),
@@ -183,11 +184,20 @@ def _assemble_html(payload: dict[str, object]) -> str:
     """Embed the evidence as inert data and keep the fragment within the host's byte limit."""
     data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
     script_names = json.loads(_asset("scripts.json"))
+    styles = _asset("viewer.css")
+    chapters = ""
+    if "narrative" in payload:
+        # A finding name can be reused. Resume only with the same evidence and text.
+        version = sha256(data.encode("utf-8")).hexdigest()
+        chapters = _asset("chapters.html").replace("<!-- version -->", version)
+        styles += "\n" + _asset("chapters.css")
+        script_names.append("chapters.js")
     scripts = "\n\n".join(_asset(name) for name in script_names)
     # Insert data last so even literal template markers in a member name stay text.
     fragment = (
         _asset("viewer.html")
-        .replace("/* styles */", indent(_asset("viewer.css"), "    "))
+        .replace("<!-- chapters -->", chapters)
+        .replace("/* styles */", indent(styles, "    "))
         .replace("/* scripts */", indent(scripts, "      "))
         .replace("<!-- evidence -->", escape(data, quote=False))
     )
@@ -200,12 +210,14 @@ def render(
     *stories: RunResult | Case,
     source: str | None = None,
     title: str | None = None,
+    narrative: Narrative | None = None,
 ) -> str:
     """Return a self-contained HTML fragment in the supplied case order.
 
     Pass unmarked runs directly. Use Case for a label, interpretation,
     temporary focus or comparison link. Each run can appear once. Runs
-    from different findings may share local story IDs.
+    from different findings may share local story IDs. Optional chapters
+    refer to those exact runs. Failed runs bypass the chapter reader.
 
     >>> from tabacus_tools import replay
     >>> runs = replay.run_scenarios("payments.partial_rent")
@@ -230,21 +242,19 @@ def render(
         ids = list(keys.values())
         source = ids[0] if len(ids) == 1 else json.dumps(ids)
 
-    return _assemble_html(
+    payload: dict[str, object] = {"source": source, "title": title}
+    if narrative is not None and all(case.run.passed for case in cases):
+        payload["narrative"] = narrative._prepare(cases, keys)
+    payload["stories"] = [
         {
-            "source": source,
-            "title": title,
-            "stories": [
-                {
-                    **capture(case.run),
-                    "case_id": keys[id(case.run)],
-                    "label": case.label or case.run.title,
-                    "focus": case._guide(keys),
-                }
-                for case in cases
-            ],
+            **capture(case.run),
+            "case_id": keys[id(case.run)],
+            "label": case.label or case.run.title,
+            "focus": case._guide(keys),
         }
-    )
+        for case in cases
+    ]
+    return _assemble_html(payload)
 
 
 def render_finding(
@@ -252,6 +262,7 @@ def render_finding(
     *,
     example: Interpretation | None = None,
     control: Interpretation | None = None,
+    narrative: Narrative | None = None,
 ) -> str:
     """Present a verified finding without rerunning its stories.
 
@@ -261,7 +272,8 @@ def render_finding(
     the walkthrough across revisions, including while work is in progress.
 
     Blockers raise ValueError. Reproducible failures appear on their own
-    without interpretations, even when notes were supplied.
+    without interpretations or chapters. Use the runs from checked.for_review()
+    for any narrative destinations.
     """
     selected = checked.for_review()
     item = checked.finding
@@ -276,4 +288,4 @@ def render_finding(
     cases = [Case(first, label="Example", interpretation=example, compare_to=second)]
     if second is not None:
         cases.append(Case(second, label="Control", interpretation=control, compare_to=first))
-    return render(*cases, source=source, title=item.title)
+    return render(*cases, source=source, title=item.title, narrative=narrative)

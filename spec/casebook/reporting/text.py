@@ -10,7 +10,8 @@ from ..declaration import vocabulary as v
 from ..declaration.amounts import Money
 from ..results import (
     Accepted,
-    Comparison,
+    AttemptResult,
+    CheckResult,
     Missing,
     Recording,
     Rejected,
@@ -138,22 +139,37 @@ def _label(step: s.Check) -> str:
 
 
 def _describe(result: StepResult) -> str:
+    match result:
+        case AttemptResult():
+            return _describe_attempt(result)
+        case CheckResult():
+            return _describe_comparison(result)
+        case _:
+            assert_never(result)
+
+
+def _describe_attempt(result: AttemptResult) -> str:
+    outcome = result.step, result.observation
+    match outcome:
+        case s.Rejects(attempt, because), Accepted():
+            return f"{_action(attempt)} — expected rejection ({because}), accepted"
+        case s.Rejects(attempt, because), Rejected(reason):
+            if result.passed:
+                return f"{_action(attempt)} — rejected as expected. {reason}"
+            return (
+                f"{_action(attempt)} — expected rejection ({because}), "
+                f"observed rejection ({reason})"
+            )
+        case v.RecordedAction(), Accepted(edit):
+            return _action(edit)
+        case v.RecordedAction() as step, Rejected(reason):
+            return f"{_action(step)} — rejected. {reason}"
+        case _:
+            assert_never(outcome)
+
+
+def _describe_comparison(result: CheckResult) -> str:
     step, obs = result.step, result.observation
-    if isinstance(step, s.Rejects):
-        if isinstance(obs, Accepted):
-            reason = f"expected rejection ({step.because}), accepted"
-        elif isinstance(obs, Rejected) and result.passed:
-            reason = f"rejected as expected. {obs.reason}"
-        else:
-            assert isinstance(obs, Rejected)
-            reason = f"expected rejection ({step.because}), observed rejection ({obs.reason})"
-        return f"{_action(step.attempt)} — {reason}"
-    if isinstance(step, v.RecordedAction):
-        if isinstance(obs, Accepted):
-            return _action(obs.edit)
-        assert isinstance(obs, Rejected)
-        return f"{_action(step)} — rejected. {obs.reason}"
-    assert isinstance(obs, Comparison)
     if isinstance(step, s.BalanceEquals):
         expected = f"{step.member.name} {_position(step.amount)}"
         if result.passed:

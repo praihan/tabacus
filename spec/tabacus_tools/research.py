@@ -241,7 +241,7 @@ def _story_id(path: Path, key: str, value: object) -> str:
 
 
 def _validate_name(name: str) -> None:
-    if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name):
+    if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name):
         raise ValueError(f"Invalid finding name {name!r}. Use lowercase words joined by hyphens.")
     if name.startswith(_WIP.lower()):
         raise ValueError(f"Invalid finding name {name!r}. The wip- prefix is reserved.")

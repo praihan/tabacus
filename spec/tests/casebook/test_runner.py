@@ -16,6 +16,7 @@ from casebook import (
     in_group,
     instant,
     member,
+    payment,
     scenario,
 )
 from casebook.declaration.steps import Expectations
@@ -59,7 +60,7 @@ def test_commentary_alone_keeps_an_ordinary_replay_unfocused() -> None:
 
     result = run(notes)
     assert result.passed and result.focus is None
-    assert result.steps[-1].commentary == "Jo sends her share."
+    assert result.attempts[-1].commentary == "Jo sends her share."
     with pytest.raises(ValueError, match="nonempty"):
         pay_utilities.with_note("   ")
 
@@ -162,6 +163,28 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
             Missing(utilities_payment.id),
         ),
         (home_utilities_settled, expect(utilities_payment.has_amount(dollars(39))), dollars(40)),
+        (home_utilities_settled, expect(group.has_payment_count(0)), 1),
+        (home_utilities_settled, expect(group.has_payment_total(dollars(0))), dollars(40)),
+        (
+            home_utilities_due,
+            expect(group.has_payment_count(0, after=utilities_payment)),
+            Missing("utilities"),
+        ),
+        (
+            home_utilities_settled,
+            expect(group.has_payment_total(cents(0), after=payment("electricity"))),
+            Missing("electricity"),
+        ),
+        (
+            home_utilities_settled,
+            expect(group.has_payment_count(0, sender=member("Sam", id=9))),
+            Missing("Sam"),
+        ),
+        (
+            home_utilities_due,
+            expect(group.has_payment_total(cents(0), recipient=member("Sam", id=9))),
+            Missing("Sam"),
+        ),
         (
             home_utilities_settled,
             expect(utilities_payment.was_paid_on(day("2026-09-13"))),
@@ -187,6 +210,85 @@ def test_payment_observations_report_actual_values(
     observed = result.steps[-1].observation
     assert not result.passed and isinstance(observed, Comparison)
     assert observed.actual == actual
+
+
+def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() -> None:
+    @scenario(id="test.refund", start=home_utilities_settled)
+    def refund() -> Steps:
+        """Jo paid $40 in setup. A return and a second payment are entered out of date order."""
+        yield expect(
+            group.has_payment_count(1),
+            group.has_payment_count(0, after=utilities_payment),
+            group.has_payment_total(cents(0), after=utilities_payment),
+        )
+        yield maya.pays(jo, dollars(40), on=day("2026-09-15"), id="return").recorded_by(
+            jo, at=instant("2026-09-16 10:00Z")
+        )
+        yield jo.pays(maya, cents(101), on=day("2026-09-11"), id="early").recorded_by(
+            maya, at=instant("2026-09-16 11:00Z")
+        )
+        yield expect(
+            group.has_payment_count(3),
+            group.has_payment_total(cents(8101)),
+            group.has_payment_count(2, sender=jo),
+            group.has_payment_total(cents(4101), recipient=maya),
+            group.has_payment_count(1, sender=maya, recipient=jo, after=utilities_payment),
+            group.has_payment_total(
+                dollars(40), sender=maya, recipient=jo, after=utilities_payment
+            ),
+            group.has_payment_count(1, sender=jo, after=utilities_payment),
+            group.has_payment_total(cents(101), after=payment("return")),
+            group.has_payment_count(0, after=payment("early")),
+        )
+
+    result = run(refund)
+    assert result.passed, render_failure(result)
+    assert result.steps[-1].before is result.steps[-1].after
+
+
+def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles() -> None:
+    @scenario(
+        id="test.count_local", start={"home": home_utilities_settled, "studio": home_utilities_due}
+    )
+    def story() -> Steps:
+        """Only Home has an accepted payment."""
+        studio = in_group("studio")
+        trial = jo.pays(jo, dollars(40), on=day("2026-09-11"), id="trial").recorded_by(
+            jo, at=instant("2026-09-11 14:00Z")
+        )
+        yield studio(expect(group.rejects(trial, because="A payment needs two distinct members.")))
+        yield studio(expect(group.has_payment_count(0), group.has_payment_total(cents(0))))
+        yield in_group("home")(
+            expect(group.has_payment_count(1), group.has_payment_total(dollars(40)))
+        )
+        yield studio(expect(group.has_payment_count(0, after=utilities_payment)))
+
+    result = run(story)
+    assert not result.passed
+    assert result.steps[-1].observation == Comparison(0, Missing("utilities"))
+
+
+def test_payment_failure_explains_filters_count_and_money() -> None:
+    @scenario(id="test.payment_trace", start=home_utilities_settled)
+    def story() -> Steps:
+        """The recorded payment is excluded from both checks."""
+        yield expect(
+            group.has_payment_count(0, sender=jo, recipient=maya, after=utilities_payment),
+            group.has_payment_total(cents(1), sender=jo, after=utilities_payment),
+        )
+
+    trace = render_failure(run(story))
+    assert "Payment count from Jo to Maya after 'utilities': 0" in trace
+    assert "Gross payment total from Jo after 'utilities': expected $0.01, found $0.00." in trace
+
+
+def test_payment_expectations_require_nonnegative_counts_and_totals() -> None:
+    with pytest.raises(TypeError, match="whole number"):
+        group.has_payment_count(True)
+    with pytest.raises(ValueError, match="negative"):
+        group.has_payment_count(-1)
+    with pytest.raises(ValueError, match="negative"):
+        group.has_payment_total(cents(-1))
 
 
 @pytest.mark.parametrize("valid", [True, False], ids=["unexpected_acceptance", "wrong_reason"])

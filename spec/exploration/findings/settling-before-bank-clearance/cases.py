@@ -72,7 +72,10 @@ def case_confirmed_at_tie() -> Steps:
     """With a $40 second ticket, the cleared bank transfer sends Ana to Bo and Cy to Dev."""
     yield from corrected(40)
     yield send(bo, cy, 100, "bank", 10).focus_on(bo)
-    yield expect(group.suggests(transfer(ana, bo, dollars(40)), transfer(cy, dev, dollars(40))))
+    yield expect(
+        group.suggests(transfer(ana, bo, dollars(40)), transfer(cy, dev, dollars(40))),
+        bo.can_collect(dollars(40)),
+    )
     yield send(ana, bo, 40, "ana", 11)
     yield send(cy, dev, 40, "cy", 12)
     yield expect(group.everyone_is_settled())
@@ -88,6 +91,8 @@ def case_acted_too_early() -> Steps:
         group.suggests(transfer(bo, cy, dollars(100))),
         ana.is_settled(),
         dev.is_settled(),
+        bo.owes(dollars(100)),
+        cy.can_collect(dollars(100)),
     )
     yield send(bo, cy, 100, "settle", 12)
     yield expect(group.everyone_is_settled())

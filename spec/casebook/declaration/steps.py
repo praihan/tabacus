@@ -31,8 +31,6 @@ class ActionStep:
 
     def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
         """Select the member and attempt a replay opens on, keeping any existing note."""
-        if not isinstance(member, Member):
-            raise TypeError("A focus needs a member.")
         if self.focus_member is not None:
             raise ValueError("A step may have only one focus.")
         focused = replace(self, focus_member=member)
@@ -40,7 +38,7 @@ class ActionStep:
 
     def with_note(self, text: str) -> ActionStep:
         """Explain the attempt without changing its checks or focus."""
-        if not isinstance(text, str) or not text.strip():
+        if not text.strip():
             raise ValueError("Supply a nonempty note.")
         if self.commentary is not None:
             raise ValueError("A step already has a note.")
@@ -65,13 +63,7 @@ def expect(first: Check | Rejects, /, *others: Check) -> Expectations | ActionSt
         if others:
             raise TypeError("Declare an expected rejection on its own.")
         return ActionStep(first)
-    checks = (first, *others)
-    for check in checks:
-        if not isinstance(check, Check):
-            raise TypeError(
-                f"expect() received {type(check).__name__}. Supply a check such as jo.is_settled()."
-            )
-    return Expectations(checks)
+    return Expectations((first, *others))
 
 
 def step[**P](declare: Callable[P, Steps]) -> Callable[P, ActionStep]:

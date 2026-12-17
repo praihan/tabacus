@@ -75,7 +75,7 @@ def case_original_suggestions() -> Steps:
         .recorded_by(bo, at=instant("2026-10-10 18:06Z"))
         .focus_on(cy, note="Keeping the original recipients leaves only the extra cent unpaid.")
     )
-    yield expect(group.suggests(transfer(ana, dev, cents(1))))
+    yield expect(group.suggests(transfer(ana, dev, cents(1))), cy.is_settled(), ana.owes(cents(1)))
 
 
 def _through_bos_payment() -> Steps:

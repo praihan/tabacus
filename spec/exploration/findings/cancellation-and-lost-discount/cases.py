@@ -75,7 +75,8 @@ def case_free_cancellation() -> Steps:
             transfer(jo, maya, dollars(10)),
             transfer(jo, nia, dollars(10)),
             transfer(leo, nia, dollars(20)),
-        )
+        ),
+        nia.can_collect(dollars(30)),
     )
     yield pay(jo, maya, 10, "jo-maya", 15)
     yield pay(jo, nia, 10, "jo-nia", 16)
@@ -100,7 +101,7 @@ def case_nia_owes_ten() -> Steps:
     """Regular $50 tickets leave Nia covering $40 despite getting no ticket."""
     yield from update_price(50)
     yield adjust_shares(50, protect=True).focus_on(nia)
-    yield expect(group.suggests(transfer(nia, maya, dollars(10))))
+    yield expect(group.suggests(transfer(nia, maya, dollars(10))), nia.owes(dollars(10)))
     yield pay(nia, maya, 10, "protected-fares", 15)
     yield expect(group.everyone_is_settled())
 
@@ -118,6 +119,6 @@ def case_nia_collects_ten() -> Steps:
     """At $40 per remaining visitor Nia can collect $10 of her original $30."""
     yield from update_price(40)
     yield adjust_shares(40, protect=True)
-    yield expect(group.suggests(transfer(maya, nia, dollars(10))))
+    yield expect(group.suggests(transfer(maya, nia, dollars(10))), nia.can_collect(dollars(10)))
     yield pay(maya, nia, 10, "returned-advance", 15)
     yield expect(group.everyone_is_settled())

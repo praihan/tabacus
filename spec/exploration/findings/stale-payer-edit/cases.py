@@ -39,6 +39,7 @@ def friday_receipt() -> Steps:
 
 
 both_corrections_stand = expect(
+    cy.can_collect(dollars(100)),
     delivery.has_contributions({cy: dollars(100)}),
     delivery.has_shares({maya: dollars(50), bo: dollars(50)}),
     payment("bo-to-maya").has_amount(dollars(40)),
@@ -61,13 +62,17 @@ def case_stale_payer_edit() -> Steps:
         delivery.has_shares({maya: dollars(40), bo: dollars(40)}),
         bo.is_settled(),
         group.suggests(transfer(maya, cy, dollars(80))),
+        cy.can_collect(dollars(80)),
     )
     yield maya.pays(cy, dollars(80), on=day("2026-12-12"), id="repay-cy").recorded_by(
         maya, at=instant("2026-12-12 13:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(group.everyone_is_settled(), group.has_payment_total(dollars(80), recipient=cy))
     yield delivery.correct_charge(dollars(100)).recorded_by(cy, at=instant("2026-12-12 14:00Z"))
-    yield expect(group.suggests(transfer(maya, cy, dollars(10)), transfer(bo, cy, dollars(10))))
+    yield expect(
+        group.suggests(transfer(maya, cy, dollars(10)), transfer(bo, cy, dollars(10))),
+        cy.can_collect(dollars(20)),
+    )
 
 
 @scenario(id="delivery.amount_edit_after_payer", start=home)

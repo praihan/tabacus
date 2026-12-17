@@ -6,7 +6,7 @@ from casebook import Steps, cents, dollars, expect, group, in_group, scenario
 from casebook.declaration.steps import DeclaredStep
 from casebook.execution import run
 
-from .home_and_studio import home, home_utilities_due, jo, maya, pay_utilities, studio_supplies_due
+from .home_and_studio import home_utilities_due, jo, maya, pay_utilities, studio_supplies_due
 
 
 def test_reusing_a_fixture_resolves_it_independently_per_key_and_per_run() -> None:
@@ -58,9 +58,3 @@ def test_group_key_requires_a_mapped_start() -> None:
 
     with pytest.raises(TypeError, match=r"(?s)Group key 'home'.*test\.single_start, step 1"):
         run(unexpected_key)
-
-
-@pytest.mark.parametrize("subject", [home, "jo"], ids=["fixed_circle", "stray_string"])
-def test_expect_requires_a_check(subject: object) -> None:
-    with pytest.raises(TypeError, match=rf"expect\(\) received {type(subject).__name__}\."):
-        expect(subject)  # ty: ignore[no-matching-overload]

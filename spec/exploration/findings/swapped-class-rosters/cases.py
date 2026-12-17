@@ -93,6 +93,7 @@ def case_wrong_student_pays() -> Steps:
     yield expect(
         payment("surcharge").has_amount(dollars(20)),
         group.suggests(transfer(jo, leo, dollars(20))),
+        leo.can_collect(dollars(20)),
     )
 
 

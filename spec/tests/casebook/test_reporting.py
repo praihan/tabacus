@@ -20,7 +20,15 @@ from casebook import (
 from casebook.declaration.expectations import BalanceEquals
 from casebook.execution import run
 from casebook.reporting import render_failure
-from casebook.results import Comparison, Groups, Location, Rejected, RunResult, Snapshot, StepResult
+from casebook.results import (
+    CheckResult,
+    Comparison,
+    Groups,
+    Location,
+    Rejected,
+    RunResult,
+    Snapshot,
+)
 
 
 def test_render_a_result_without_running_a_story() -> None:
@@ -31,7 +39,7 @@ def test_render_a_result_without_running_a_story() -> None:
     groups: Groups = frozendict({None: state})
     location = Location("test.trace", "scenario", 1, None)
     check = BalanceEquals(jo, cents(0))
-    step = StepResult(location, check, Comparison(cents(0), cents(-1)), False, state, state)
+    step = CheckResult(location, check, Comparison(cents(0), cents(-1)), state)
     trace = render_failure(RunResult("test.trace", "Jo has a balance.", groups, (step,), groups))
     assert "[Home] step 1" in trace
     assert "observed 'Jo owes $0.01'" in trace

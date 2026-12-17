@@ -57,6 +57,31 @@ share the same fixture and investigate different continuations.
 The [scenario authoring guide](../scenarios/README.md) explains how to
 construct complete stories.
 
+### Counting recorded payments
+
+Two stories can settle the same bill with different amounts of work.
+Suppose Jo sends Maya $60 in a payment named `jo-to-maya` and Maya
+returns it. Both balances end where they started. The Circle recorded
+two payments totalling $120.
+
+```python
+yield expect(
+    group.has_payment_count(2),
+    group.has_payment_total(dollars(120)),
+    group.has_payment_count(1, sender=jo, recipient=maya),
+    group.has_payment_total(dollars(60), after=payment("jo-to-maya")),
+)
+```
+
+Both checks include fixture payments in the selected Circle. Combine
+`sender` and `recipient` to follow money in one direction. Use `after` to
+exclude an earlier payment and everything accepted before it. The payment
+date can differ from the order in which the Circle accepted the entries.
+An unknown member or payment fails the check. No matches give zero.
+
+Expenses and suggested transfers do not contribute to these totals.
+Use `group.suggests(...)` to check the plan still on screen.
+
 ### Steps
 
 Use `@step` to give one attempt and its checks a name. A step starts with
@@ -124,9 +149,9 @@ yield expect(refusal).focus_on(jo)
 yield expect(jo.owes(dollars(400)))
 ```
 
-The runner records `focus_member` and `commentary` on the existing
-`StepResult`. These annotations add no steps or edits. `result.focus`
-returns that step, or `None` if the story has no focus or failed before it.
+Only an `AttemptResult` carries `focus_member` and `commentary`. These
+annotations add no steps or edits. `result.focus` returns the marked
+attempt, or `None` if the story has no focus or failed before it.
 
 ## Execution
 
@@ -136,7 +161,13 @@ time.
 For each action, it asks the reference model to apply the change. For each
 expectation, it compares the expected result with the observed state.
 
-The result records what happened and whether it matched the expectation.
+Each entry in `result.steps` is one of two [recorded results](results.py).
+
+- An `AttemptResult` records whether the Circle accepted or rejected an
+  action. An ordinary action passes on acceptance. An expected rejection
+  passes only when the reason matches exactly.
+- A `CheckResult` compares an expected value with the observed value.
+  Both `before` and `after` refer to the same snapshot.
 
 | Outcome | Expectation | Verdict |
 | --- | --- | --- |
@@ -145,8 +176,8 @@ The result records what happened and whether it matched the expectation.
 | Payment rejected | Acceptance | Fail |
 | Balance is $150 | Balance should be $200 | Fail |
 
-An expected rejection is a useful passing test. The group's ledger remains
-unchanged.
+An expected rejection always preserves the ledger, even if the Circle
+would have accepted the action. In that case the expectation fails.
 
 Execution stops at the first failed step. The result preserves the steps
 that ran and the information needed to explain the failure.
@@ -174,6 +205,7 @@ A `RunResult` lets you inspect the story without running it again.
 | Question | Use |
 | --- | --- |
 | Where did each Circle start? | `result.initial` |
+| Which actions did the runner try? | `result.attempts`, including fixture actions and rejections in execution order |
 | What did the author mark? | `result.focus`, including its member, note and before/after snapshots |
 | Where did **all** Circles stand immediately after that attempt? | `result.at_focus()` |
 | Where did the story stop? | `result.final` |

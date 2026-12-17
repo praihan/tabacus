@@ -65,7 +65,20 @@ def case_net_balances() -> Steps:
     yield from outing_receipts()
     yield bus_first()
     yield send(ana, cy, 10, 1)
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(30)),
+    )
+
+
+all_cards_reimbursed = expect(
+    group.has_payment_total(dollars(90)),
+    group.has_payment_total(dollars(20), sender=ana, recipient=bo),
+    group.has_payment_total(dollars(30), sender=ana, recipient=cy),
+    group.has_payment_total(dollars(20), sender=cy, recipient=dev),
+    group.has_payment_total(dollars(20), sender=dev, recipient=ana),
+)
 
 
 @scenario(id="outing.four_whole_receipts", start=outing)
@@ -77,7 +90,8 @@ def case_reimburse_each_receipt() -> Steps:
     yield send(cy, dev, 20, 1)
     yield send(dev, ana, 20, 2)
     yield send(ana, bo, 20, 3)
-    yield expect(group.everyone_is_settled())
+    yield expect(group.everyone_is_settled(), group.has_payment_count(4))
+    yield all_cards_reimbursed
 
 
 @scenario(id="outing.bus_first_eight_transfers", start=outing)
@@ -90,7 +104,8 @@ def case_bus_first_then_installments() -> Steps:
         yield send(cy, dev, 10, start + 1)
         yield send(dev, ana, 10, start + 2)
     yield send(ana, cy, 10, 7)
-    yield expect(group.everyone_is_settled())
+    yield expect(group.everyone_is_settled(), group.has_payment_count(8))
+    yield all_cards_reimbursed
 
 
 @scenario(id="outing.no_money_left_for_receipts", start=outing)

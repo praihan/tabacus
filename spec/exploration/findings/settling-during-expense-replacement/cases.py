@@ -74,7 +74,11 @@ def case_wait() -> Steps:
     yield expect(group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30))))
     yield recreate(10).focus_on(jo)
     yield old_transfers
-    yield expect(group.suggests(*due))
+    yield expect(
+        group.suggests(*due),
+        jo.can_collect(dollars(30)),
+        group.has_payment_count(0, after=payment(leo.name)),
+    )
 
 
 @scenario(id="dinner.one_off_zero_then_settle", start=home)
@@ -90,7 +94,11 @@ def case_zero_first() -> Steps:
     yield expect(group.suggests(transfer(leo, maya, dollars(45))))
     yield send(leo, maya, 45, "leo-final", 10)
     yield old_transfers
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(3, after=payment(leo.name)),
+        group.has_payment_total(dollars(105), after=payment(leo.name)),
+    )
 
 
 @scenario(id="dinner.one_off_reenter_then_settle", start=home)
@@ -106,7 +114,11 @@ def case_replace_first() -> Steps:
     for person in (jo, leo):
         yield send(maya, person, 30, f"return-{person.name}", 10)
     yield old_transfers
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(3, after=payment(leo.name)),
+        group.has_payment_total(dollars(105), after=payment(leo.name)),
+    )
 
 
 @scenario(id="dinner.isolated_named_terms_correct_in_place", start=home)
@@ -121,4 +133,8 @@ def case_named_control() -> Steps:
         original.has_shares({maya: dollars(45), leo: dollars(45)}),
     )
     yield old_transfers
-    yield expect(group.suggests(*due))
+    yield expect(
+        group.suggests(*due),
+        jo.can_collect(dollars(30)),
+        group.has_payment_count(0, after=payment(leo.name)),
+    )

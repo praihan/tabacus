@@ -89,9 +89,9 @@ function renderInterpretation(find, focus, stop, id, expanded, labels) {
   if (focus.compare_to) link.textContent = `Compare with “${labels.get(focus.compare_to)}” →`;
 }
 
-function renderChange(find, stop, focus, expanded, labels) {
+function renderChange(find, stop, focus, expanded, labels, preferred = "") {
   const { before, state } = stop;
-  const id = affectedMember(stop, focus ? String(focus.member_id) : "");
+  const id = affectedMember(stop, focus ? String(focus.member_id) : preferred);
   const [headline, detail] = describeChange(stop, id);
   const showPlan = id && partnersChanged(before, state, id);
   find("change").classList.toggle("routine", !focus && !showPlan);

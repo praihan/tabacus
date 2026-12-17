@@ -73,7 +73,7 @@ check is attached to an attempt and cannot be selected separately.
 from tabacus_tools import replay, viewer
 
 (run,) = replay.run_scenarios("payments.partial_rent")
-payment = next(step for step in run.steps if "part-rent" in step.after.payments)
+payment = next(step for step in run.attempts if "part-rent" in step.after.payments)
 jo = payment.after.payments["part-rent"].sender
 fragment = viewer.render(
     viewer.Case(

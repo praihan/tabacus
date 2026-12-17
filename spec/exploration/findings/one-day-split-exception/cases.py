@@ -78,7 +78,11 @@ def case_restore_first() -> Steps:
     yield maya.pays(jo, dollars(30), on=tue, id="saturday-return").recorded_by(
         maya, at=instant("2026-12-15 10:30Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(1, after=payment("three-dinners")),
+        group.has_payment_total(dollars(30), after=payment("three-dinners")),
+    )
 
 
 @scenario(id="meals.pay_after_exception_first", start=home)
@@ -99,7 +103,11 @@ def case_exception_first() -> Steps:
     yield jo.pays(maya, dollars(60), on=tue, id="restore-two-shares").recorded_by(
         jo, at=instant("2026-12-15 10:30Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2, after=payment("three-dinners")),
+        group.has_payment_total(dollars(150), after=payment("three-dinners")),
+    )
 
 
 @scenario(id="meals.wait_for_both_dated_changes", start=home)
@@ -110,7 +118,11 @@ def case_wait_for_both() -> Steps:
     yield expect(group.suggests(transfer(maya, jo, dollars(90))))
     yield restore(10).focus_on(jo)
     yield from correct_shares()
-    yield expect(group.suggests(transfer(maya, jo, dollars(30))))
+    yield expect(
+        group.suggests(transfer(maya, jo, dollars(30))),
+        group.has_payment_count(0, after=payment("three-dinners")),
+        group.has_payment_total(dollars(0), after=payment("three-dinners")),
+    )
 
 
 @scenario(id="meals.restored_usual_is_a_separate_definition", start=home)

@@ -50,7 +50,10 @@ Use `checked.for_review()` to select reproducible failures or the example
 and optional control. Check the marked attempt in `result.focus`, its
 member and before/after snapshots. Use `result.at_focus()` for other
 Circles at that moment when the story reached its focus.
-Use Casebook commentary for context and verify claims against the replay.
+Use Casebook commentary for context. Find the check supporting each
+central claim in both stories. Distinguish [recorded payments](../../../spec/casebook/README.md#counting-recorded-payments)
+from suggestions. Flag any claim that could change while its checks pass.
+A single replay cannot establish that every route costs as much.
 Lead with failed checks, including the expected and observed outcomes.
 Verify a useful variation in `exploration/scratch/` when it could change
 the answer.

@@ -90,7 +90,10 @@ def case_start_today() -> Steps:
     )
     yield dinner(meals)
     yield brunch(meals).focus_on(leo)
-    yield expect(group.suggests(transfer(jo, maya, dollars(50)), transfer(jo, leo, dollars(20))))
+    yield expect(
+        group.suggests(transfer(jo, maya, dollars(50)), transfer(jo, leo, dollars(20))),
+        leo.can_collect(dollars(20)),
+    )
 
 
 @scenario(id="meals.tomorrow_alone_misses_dinner", start=home)

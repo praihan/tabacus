@@ -81,6 +81,11 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
   `yield expect(jo.is_settled())` for assertions and
   [`@step`](../../../spec/casebook/README.md#steps) for shared actions with
   checks. Choose the focus in the scenario.
+- Identify which check would fail if each central claim changed. Cover
+  both the example and the control. Check workload and money moved with
+  [payment counts and totals](../../../spec/casebook/README.md#counting-recorded-payments).
+  Use `group.suggests(...)` for outstanding instructions. Settlement alone
+  can hide extra transfers.
 - Call `checked = research.complete(folder)` as soon as the evidence is
   ready. It verifies the current files and renames the folder. Use
   `checked.finding.name` and `checked.finding.path` after completion.

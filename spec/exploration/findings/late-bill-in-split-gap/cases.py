@@ -86,6 +86,7 @@ def case_cover_gap_before_invoice() -> Steps:
         unit.uses_definition(move),
         unit.has_shares({jo: dollars(240)}),
         group.everyone_is_settled(),
+        group.has_payment_count(0, after=payment("last-half")),
     )
 
 
@@ -113,7 +114,11 @@ def case_maya_pays_before_checking() -> Steps:
     yield jo.pays(maya, dollars(120), on=december, id="return-half").recorded_by(
         jo, at=instant("2026-12-02 13:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2, after=payment("last-half")),
+        group.has_payment_total(dollars(240), after=payment("last-half")),
+    )
 
 
 @scenario(id="storage.invoice_on_last_shared_day", start=home)

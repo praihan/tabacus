@@ -90,6 +90,12 @@ def case_current_suggestions() -> Steps:
     yield picnic()
     yield from all_but_last(usual, check_suggestions=True)
     yield last_payment(usual).focus_on(gia)
+    yield expect(
+        group.has_payment_count(2, recipient=gia),
+        group.has_payment_total(dollars(90), recipient=gia),
+        group.has_payment_count(3, sender=ana),
+        group.has_payment_count(6),
+    )
 
 
 @scenario(id="picnic.two_each_means_gia_receives_three", start=market)
@@ -99,6 +105,16 @@ def case_two_each() -> Steps:
     yield expect(group.suggests(*usual))
     yield from all_but_last(two_sends, check_suggestions=False)
     yield last_payment(two_sends).focus_on(gia)
+    yield expect(
+        group.has_payment_count(3, recipient=gia),
+        group.has_payment_total(dollars(90), recipient=gia),
+        group.has_payment_count(6),
+    )
+    for diner in (ana, bo, cy):
+        yield expect(
+            group.has_payment_count(2, sender=diner),
+            group.has_payment_total(dollars(30), sender=diner, recipient=gia),
+        )
 
 
 @scenario(id="picnic.one_stall_ten_more", start=market)
@@ -114,6 +130,12 @@ def case_different_advances() -> Steps:
             transfer(cy, gia, dollars(50)),
         ),
         check_suggestions=True,
+    )
+    yield expect(
+        group.has_payment_count(5),
+        group.has_payment_count(2, sender=ana),
+        group.has_payment_count(2, sender=bo),
+        group.has_payment_count(1, sender=cy),
     )
 
 
@@ -143,6 +165,11 @@ def case_smaller_boxes_five() -> Steps:
         ),
         check_suggestions=True,
     )
+    yield expect(
+        group.has_payment_count(5),
+        group.has_payment_count(3, sender=ana),
+        group.has_payment_count(2, recipient=gia),
+    )
 
 
 @scenario(id="picnic.smaller_boxes_two_per_diner", start=market)
@@ -159,6 +186,13 @@ def case_smaller_boxes_two_each() -> Steps:
             transfer(cy, gia, dollars(20)),
         ),
         check_suggestions=False,
+    )
+    yield expect(
+        group.has_payment_count(6),
+        group.has_payment_count(2, sender=ana),
+        group.has_payment_count(2, sender=bo),
+        group.has_payment_count(2, sender=cy),
+        group.has_payment_count(3, recipient=gia),
     )
 
 
@@ -182,6 +216,7 @@ def case_seven_payments() -> Steps:
     """Hal reimburses Ida directly and the nine friends settle in seven payments."""
     yield from add_family_box()
     yield from settle(seven, check_suggestions=True)
+    yield expect(group.has_payment_count(7), group.has_payment_count(1, sender=hal, recipient=ida))
 
 
 @scenario(id="picnic.extra_payment_caps_both_workloads", start=family_picnic)
@@ -200,6 +235,13 @@ def case_eight_payments() -> Steps:
             transfer(hal, gia, dollars(50)),
         ),
         check_suggestions=False,
+    )
+    yield expect(
+        group.has_payment_count(8),
+        *(group.has_payment_count(2, sender=person) for person in (ana, bo, cy, hal)),
+        *(group.has_payment_count(2, recipient=person) for person in (fay, gia, ida)),
+        group.has_payment_count(1, recipient=dev),
+        group.has_payment_count(1, recipient=eli),
     )
 
 
@@ -221,3 +263,4 @@ def case_refresh_after_first_agreed_payment() -> Steps:
         ),
         check_suggestions=True,
     )
+    yield expect(group.has_payment_count(3, sender=ana))

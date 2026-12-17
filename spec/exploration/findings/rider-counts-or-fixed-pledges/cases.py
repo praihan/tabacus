@@ -96,6 +96,7 @@ def case_guests_after_transfers() -> Steps:
         payment("jo-van").has_amount(dollars(30)),
         payment("leo-van").has_amount(dollars(60)),
         group.suggests(transfer(jo, maya, dollars(6)), transfer(jo, leo, dollars(12))),
+        leo.can_collect(dollars(12)),
     )
     yield send(jo, maya, 6, "jo-fare", 15)
     yield send(jo, leo, 12, "leo-overpayment", 16)

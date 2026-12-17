@@ -52,10 +52,7 @@ def case_wait() -> Steps:
     yield expect(group.suggests(transfer(jo, maya, dollars(60))))
     yield two.recorded_by(jo, at=afternoon).focus_on(jo)
     yield correct_receipts
-    yield expect(
-        group.everyone_is_settled(),
-        group.suggests(),
-    )
+    yield expect(group.everyone_is_settled(), group.suggests(), group.has_payment_count(0))
 
 
 @scenario(id="cleaning.pay_between_edits", start=home)
@@ -78,7 +75,13 @@ def case_pay_between() -> Steps:
     yield maya.pays(jo, dollars(60), on=sunday, id="afternoon-payment").recorded_by(
         maya, at=instant("2026-12-13 15:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(120)),
+        group.has_payment_total(dollars(60), sender=maya, recipient=jo),
+        group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+    )
 
 
 @scenario(id="cleaning.correct_second_first", start=home)
@@ -90,7 +93,7 @@ def case_wait_reverse() -> Steps:
     yield expect(group.suggests(transfer(maya, jo, dollars(60))))
     yield one.recorded_by(maya, at=afternoon)
     yield correct_receipts
-    yield expect(group.everyone_is_settled())
+    yield expect(group.everyone_is_settled(), group.has_payment_count(0))
 
 
 @scenario(id="cleaning.unequal_visits_wait", start=home)

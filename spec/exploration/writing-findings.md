@@ -81,6 +81,25 @@ in `cases.py`. Give each a unique ID within this finding, explicit dates
 and recording times, and an assertion with `expect(...)` or an expected
 rejection. Keep useful variations in declaration order.
 
+For each central claim, identify the check that would fail if it stopped
+being true. Check both sides of the comparison. For example, if Gia
+receives the same $90 in two payments or three, check both the count
+and the amount in each story.
+
+```python
+yield expect(
+    group.has_payment_count(3, recipient=gia),
+    group.has_payment_total(dollars(90), recipient=gia),
+)
+```
+
+[Payment checks](../casebook/README.md#counting-recorded-payments) read
+the ledger through the current step. Use `after=payment("deposit")` when
+the claim covers only the remaining payments. Check an unpaid plan with
+`group.suggests(...)`. A replay demonstrates one route. A claim that
+every route needs that many payments also needs a proof or a search
+with stated bounds.
+
 Mark the decisive attempt in the example and control with exactly one
 [`.focus_on(member)`](../casebook/README.md#focus-and-notes) per story.
 Choose the action, reusable step or expected rejection in the scenario.

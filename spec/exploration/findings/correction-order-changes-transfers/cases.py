@@ -83,7 +83,12 @@ def case_latest_first() -> Steps:
     yield correct_receipts
     yield expect(group.suggests(transfer(jo, maya, dollars(30))))
     yield pay(jo, 30, "jo-sat", 10)
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2, sender=jo, recipient=maya),
+        group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+        group.has_payment_total(dollars(90)),
+    )
 
 
 @scenario(id="rehearsal.earliest_first_two_transfers", start=band)
@@ -104,7 +109,12 @@ def case_earliest_first() -> Steps:
         group.suggests(transfer(leo, maya, dollars(30))),
     )
     yield pay(leo, 30, "leo-sun", 10)
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(1, sender=jo, recipient=maya),
+        group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+        group.has_payment_total(dollars(90)),
+    )
 
 
 @scenario(id="rehearsal.finish_both_edits", start=band)
@@ -145,7 +155,11 @@ def case_maya_gets_one_payment() -> Steps:
     yield leo.pays(jo, dollars(60), on=mon, id="sunday").recorded_by(
         leo, at=instant("2026-12-14 10:30Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(1, recipient=maya),
+        group.has_payment_total(dollars(180)),
+    )
 
 
 @scenario(id="rehearsal.two_receipts_for_maya", start=band)
@@ -157,4 +171,8 @@ def case_maya_gets_two_payments() -> Steps:
     yield expect(group.suggests(transfer(jo, maya, dollars(60)), transfer(leo, maya, dollars(60))))
     yield pay(jo, 60, "saturday", 10)
     yield pay(leo, 60, "sunday", 11)
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2, recipient=maya),
+        group.has_payment_total(dollars(120)),
+    )

@@ -8,7 +8,7 @@ const { runInNewContext } = require("node:vm");
 
 const model = {};
 const scripts = require("../assets/scripts.json");
-for (const script of scripts) {
+for (const script of [...scripts, "chapters.js"]) {
   const source = join(__dirname, "../assets", script);
   runInNewContext(readFileSync(source, "utf8"), model, { filename: source });
 }
@@ -278,4 +278,86 @@ test("comparison links and bookmarks distinguish cases with the same local story
   const saved = { source: "comparison", story: "right", focusEvent: 1, focusGroup: null };
   assert.equal(model.restoreReplay(evidence, saved).story, second);
   assert.equal(model.switchReplay(evidence, left, {}, "right").story, second);
+});
+
+test("a supporting chapter opens the exact attempt without moving the review focus", () => {
+  const group = { key: "home", state: 0 };
+  const attempt = {
+    location: { group_key: group.key }, step: { kind: "Rejects" },
+    observation: { kind: "Rejected" }, before: 0, after: 0, passed: true,
+  };
+  const story = {
+    story_id: "local", case_id: "first", initial: [group], final: [group], passed: true,
+    states: [{ name: "Home", members }], steps: [attempt, attempt],
+    focus: { group_key: group.key, event: 1, member_id: 1 },
+  };
+  const other = { ...story, case_id: "second" };
+  const evidence = { stories: [story, other] };
+  const at = { story: "second", group: "home", circle: "Home", position: 2, member: { id: "3", name: "Cy" } };
+  const view = model.chapterView(evidence, at);
+  assert.equal(view.story, other);
+  assert.equal(view.position, 2);
+  assert.equal(view.id, "3");
+  assert.equal(view.guide.event, 1);
+  assert.equal(model.openReplay(evidence, { story: "second" }).position, 1);
+
+  // Even if openReplay could find a plausible default, the chapter must fail closed.
+  for (const change of [
+    { story: "local" }, { group: "work" }, { position: 0 }, { position: 3 },
+    { circle: "Other" }, { member: { id: "1", name: "Cy" } }, { member: null },
+  ]) {
+    assert.equal(model.chapterView(evidence, { ...at, ...change }), null);
+  }
+});
+
+test("a receipt follows the exact reference and reads the chapter's prior and current bill", () => {
+  const state = (id, charge) => ({
+    name: "Home", members, expenses: { dinner: { charge, paid_by: { [id]: charge } } },
+  });
+  const initial = { key: null, state: 0 };
+  const step = {
+    location: { group_key: null }, step: { kind: "RecordedAction" },
+    observation: { kind: "Accepted" }, before: 0, after: 1, passed: true,
+  };
+  const story = {
+    story_id: "dinner", case_id: "original", passed: true,
+    initial: [initial], final: [{ ...initial, state: 1 }], steps: [step],
+    states: [state(1, 10000), state(3, 8000)],
+    focus: { group_key: null, event: 1, member_id: 3 },
+  };
+  const control = { ...story, case_id: "other", states: [state(1, 10000), state(3, 10000)] };
+  const evidence = { stories: [story, control] };
+  const at = { story: "original", group: null, circle: "Home", position: 1, member: { id: "3", name: "Cy" } };
+  const page = { at, reference: { ...at, story: "other" }, expense: "dinner" };
+  const stop = model.chapterView(evidence, at).stops[1];
+  const bills = model.receiptBills(evidence, page, stop);
+  assert.equal(bills.receipt.charge, 10000);
+  assert.equal(bills.previous.paid_by[1], 10000);
+  assert.equal(bills.current.charge, 8000);
+  assert.equal(model.samePayers(bills.current, bills.receipt), true);
+  assert.equal(model.samePayers(bills.previous, bills.receipt), false);
+  const empty = { expenses: {} };
+  assert.equal(model.receiptBills(evidence, page, { ...stop, before: empty }).previous, null);
+  assert.equal(model.receiptBills(evidence, page, { ...stop, state: empty }), null);
+  assert.equal(model.receiptBills(evidence, { ...page, expense: "constructor" }, stop), null);
+  assert.equal(model.receiptBills(evidence, { ...page, reference: { ...at, story: "gone" } }, stop), null);
+});
+
+test("a shared receipt distinguishes different contributions and people with the same name", () => {
+  const names = { 1: "Jo", 2: "Jo", 3: "Maya" };
+  const bill = paid_by => ({ names, paid_by });
+  assert.equal(model.samePayers(bill({ 1: 10 }), bill({ 2: 10 })), false);
+  assert.equal(model.samePayers(bill({ 1: 10, 3: 90 }), bill({ 1: 11, 3: 89 })), false);
+  assert.equal(model.samePayers(bill({ 1: 10, 3: 90 }), bill({ 3: 90, 1: 10 })), true);
+});
+
+test("resume a different replay case while retaining the chapter, only for the same revision", () => {
+  const state = { version: "now", index: 2, replay: { story: "control", position: 4 } };
+  const saved = { privateContent: state };
+  assert.equal(model.chapterBookmark(saved, "now", 3), state);
+  for (const change of [{ version: "old" }, { index: 3 }, { index: -1 }, { index: "1" }]) {
+    const restored = model.chapterBookmark({ privateContent: { ...state, ...change } }, "now", 3);
+    assert.equal(restored.index, 0);
+    assert.equal(restored.replay, null);
+  }
 });

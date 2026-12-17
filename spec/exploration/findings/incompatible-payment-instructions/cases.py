@@ -85,6 +85,10 @@ def case_bo_pays_dev() -> Steps:
     yield bank()
     yield pastry(bo, "bo-pastry", 0).focus_on(ana)
     yield from settle((transfer(ana, dev, dollars(20)), transfer(cy, eli, dollars(10))))
+    yield expect(
+        group.has_payment_count(3, after=payment("cake-installment")),
+        group.has_payment_count(1, sender=ana, after=payment("cake-installment")),
+    )
 
 
 @scenario(id="bakery.cy_keeps_dev", start=bakery)
@@ -94,6 +98,10 @@ def case_cy_pays_dev() -> Steps:
     yield bank()
     yield pastry(cy, "cy-pastry", 0)
     yield from settle((transfer(ana, dev, dollars(20)), transfer(bo, eli, dollars(10))))
+    yield expect(
+        group.has_payment_count(3, after=payment("cake-installment")),
+        group.has_payment_count(1, sender=ana, after=payment("cake-installment")),
+    )
 
 
 @scenario(id="bakery.both_keep_dev", start=bakery)
@@ -105,6 +113,10 @@ def case_both_pay_dev() -> Steps:
     yield pastry(cy, "cy-pastry", 1).focus_on(ana)
     yield expect(ana.owes(dollars(20)))
     yield from settle((transfer(ana, dev, dollars(10)), transfer(ana, eli, dollars(10))))
+    yield expect(
+        group.has_payment_count(4, after=payment("cake-installment")),
+        group.has_payment_count(2, sender=ana, after=payment("cake-installment")),
+    )
 
 
 @scenario(id="bakery.no_installment", start=bakery)
@@ -150,6 +162,10 @@ def case_dia_refreshes() -> Steps:
     """After Bo and Cy pay Dev, Dia can use the refreshed list and finish in one payment each."""
     yield from two_of_three_pay()
     yield from settle((transfer(ana, dev, dollars(20)), transfer(dia, eli, dollars(10))))
+    yield expect(
+        group.has_payment_count(4, after=payment("cake-installment")),
+        group.has_payment_count(1, sender=ana, after=payment("cake-installment")),
+    )
 
 
 @scenario(id="bakery.dia_uses_note", start=larger_order)
@@ -158,3 +174,7 @@ def case_dia_uses_note() -> Steps:
     yield from two_of_three_pay()
     yield pastry(dia, "dia-pastry", 2)
     yield from settle((transfer(ana, dev, dollars(10)), transfer(ana, eli, dollars(10))))
+    yield expect(
+        group.has_payment_count(5, after=payment("cake-installment")),
+        group.has_payment_count(2, sender=ana, after=payment("cake-installment")),
+    )

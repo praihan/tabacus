@@ -72,7 +72,11 @@ def case_suggested_returns() -> Steps:
         yield leg.sender.pays(
             leg.recipient, leg.amount, on=sunday, id=f"return-{index}"
         ).recorded_by(leg.sender, at=instant("2026-12-13 12:00Z"))
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(4, after=payment("extra-copy-3")),
+        group.has_payment_total(dollars(80), after=payment("extra-copy-3")),
+    )
 
 
 @scenario(id="supplies.reverse_actual_payments", start=weekend)
@@ -84,7 +88,11 @@ def case_reverse_actual_payments() -> Steps:
             leg.sender, leg.amount, on=sunday, id=f"return-{index}"
         ).recorded_by(leg.recipient, at=instant("2026-12-13 12:00Z"))
         yield edit.focus_on(cy) if leg.sender == cy else edit
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(4, after=payment("extra-copy-3")),
+        group.has_payment_total(dollars(80), after=payment("extra-copy-3")),
+    )
 
 
 @scenario(id="supplies.mix_bank_return_with_suggestions", start=weekend)
@@ -99,7 +107,13 @@ def case_mixed_returns() -> Steps:
             leg.recipient, leg.amount, on=sunday, id=f"return-{index}"
         ).recorded_by(leg.sender, at=instant("2026-12-13 12:01Z"))
         yield edit.focus_on(cy) if leg.recipient == cy else edit
-    yield expect(group.suggests(transfer(cy, bo, dollars(10))))
+    yield expect(
+        cy.owes(dollars(10)),
+        bo.can_collect(dollars(10)),
+        group.suggests(transfer(cy, bo, dollars(10))),
+        group.has_payment_count(4, after=payment("extra-copy-3")),
+        group.has_payment_total(dollars(80), after=payment("extra-copy-3")),
+    )
 
 
 @scenario(id="supplies.refresh_after_bank_return", start=weekend)

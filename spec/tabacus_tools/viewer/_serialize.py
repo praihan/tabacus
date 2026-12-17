@@ -14,7 +14,7 @@ from typing import TypedDict
 
 from casebook import Money
 from casebook.declaration.vocabulary import Member
-from casebook.results import Groups, RunResult, Snapshot, StepResult
+from casebook.results import AttemptResult, Groups, RunResult, Snapshot, StepResult
 from tabacus_rules.dates import CalendarDate, Instant
 
 type _Record = dict[str, object]
@@ -102,24 +102,32 @@ def _fact(value: object, names: dict[str, str] | None = None) -> object:
     A rejected split can mention someone outside the Circle. That name belongs
     on the attempt's receipt and must never extend the Circle's membership.
     """
-    if isinstance(value, Money):
-        return value.cents
-    if isinstance(value, (CalendarDate, Instant)):
-        return value.value.isoformat()
-    if isinstance(value, Mapping):
-        result = {}
-        for key, item in value.items():
-            if isinstance(key, Member):
-                if names is not None:
-                    names[str(key.id)] = key.name
-                key = str(key.id)
-            result[key] = _fact(item, names)
-        return result
-    if isinstance(value, tuple):
-        return [_fact(item, names) for item in value]
-    if is_dataclass(value):
-        return _record(value, names)
-    return value
+    match value:
+        case Money():
+            return value.cents
+        case CalendarDate() | Instant():
+            return value.value.isoformat()
+        case Mapping():
+            return _serialize_mapping(value, names)
+        case tuple():
+            return [_fact(item, names) for item in value]
+        case _ if is_dataclass(value):
+            return _record(value, names)
+        case _:
+            return value
+
+
+def _serialize_mapping(
+    value: Mapping[object, object], names: dict[str, str] | None
+) -> dict[object, object]:
+    result = {}
+    for key, item in value.items():
+        if isinstance(key, Member):
+            if names is not None:
+                names[str(key.id)] = key.name
+            key = str(key.id)
+        result[key] = _fact(item, names)
+    return result
 
 
 def _capture_state(snapshot: Snapshot) -> State:
@@ -158,13 +166,17 @@ def capture(result: RunResult) -> Story:
     def step_result(item: StepResult) -> Step:
         names: dict[str, str] = {}
         declaration = _record(item.step, names)
+        member = None
+        commentary = None
+        if isinstance(item, AttemptResult):
+            member, commentary = item.focus_member, item.commentary
         return {
             "location": _record(item.location),
             "step": declaration,
             "observation": _record(item.observation),
             "participants": names,
-            "focus_member_id": item.focus_member.id if item.focus_member else None,
-            "commentary": item.commentary,
+            "focus_member_id": member.id if member else None,
+            "commentary": commentary,
             "passed": item.passed,
             "before": index(item.before),
             "after": index(item.after),

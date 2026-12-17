@@ -130,11 +130,13 @@ def case_check_room_before_return() -> Steps:
     yield expect(
         pizza.has_shares({jo: dollars(20)}),
         group.suggests(transfer(leo, maya, dollars(20))),
+        maya.can_collect(dollars(20)),
     )
     yield room_first("2026-12-12 16:00Z").focus_on(jo)
     yield expect(
         pizza.has_shares({jo: dollars(20)}),
         group.suggests(transfer(leo, jo, dollars(20))),
+        jo.can_collect(dollars(20)),
     )
     yield leo.pays(jo, dollars(20), on=saturday, id="unused-pledge").recorded_by(
         leo, at=instant("2026-12-12 17:00Z")
@@ -154,8 +156,11 @@ def case_check_room_after_return() -> Steps:
         pizza.has_shares({jo: dollars(20)}),
         payment("room-return").has_amount(dollars(20)),
         group.suggests(transfer(maya, jo, dollars(20))),
+        jo.can_collect(dollars(20)),
     )
     yield maya.pays(jo, dollars(20), on=saturday, id="forward").recorded_by(
         maya, at=instant("2026-12-12 17:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(), group.has_payment_total(dollars(20), sender=maya, recipient=jo)
+    )

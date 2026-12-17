@@ -86,7 +86,10 @@ the supporting figures from Casebook.
 Open each marked event and verify that its interpretation expands.
 Follow comparison links and check that they open the intended events.
 Verify the opening view and comparison against the executed steps. Distinguish
-when money changed hands from when someone recorded it. Never infer which
+when money changed hands from when someone recorded it. For a
+[payment count or total](../../../spec/casebook/README.md#counting-recorded-payments),
+identify the sender or recipient and any starting payment used by the
+check. Keep outstanding suggestions separate. Never infer which
 suggestion a person saw. Point the reader to one useful event or contrast
 without repeating the screen.
 

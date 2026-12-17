@@ -4,7 +4,7 @@ import pytest
 
 from casebook import Steps, day, dollars, expect, group, in_group, instant, scenario, step
 from casebook.execution import run
-from casebook.results import Rejected
+from casebook.results import CheckResult, Rejected
 
 from .home_and_studio import home_utilities_due, jo, pay_utilities, utilities_payment
 
@@ -42,9 +42,13 @@ def test_delegation_preserves_order_scope_and_independent_annotations() -> None:
         jo.is_settled(),
         group.everyone_is_settled(),
     ] * 2
-    assert result.focus is trace[0]
-    assert trace[0].commentary == "Jo pays."
-    assert all(s.commentary is None and s.focus_member is None for s in trace[1:])
+    first, second = (s for s in result.attempts if s.location.phase == "scenario")
+    assert result.focus is first is trace[0]
+    assert first.commentary == "Jo pays."
+    assert second is trace[4] and second.commentary is None and second.focus_member is None
+    for check in trace[1:4] + trace[5:]:
+        assert isinstance(check, CheckResult)
+        assert check.before is check.after
     at_focus = result.at_focus()
     assert at_focus["left"] is trace[0].after
     assert at_focus["right"] is trace[4].before
@@ -149,9 +153,7 @@ def test_annotations_cannot_silently_overwrite_an_inner_step() -> None:
         already_annotated().with_note("Another note.")
 
 
-def test_attempts_and_comparisons_cannot_be_mixed_in_expect() -> None:
+def test_expected_rejection_cannot_silently_discard_trailing_checks() -> None:
     rejection = group.rejects(pay_utilities, because="An expected rule message.")
     with pytest.raises(TypeError, match="on its own"):
         expect(rejection, jo.is_settled())  # ty: ignore[invalid-argument-type]
-    with pytest.raises(TypeError, match="Supply a check"):
-        expect(jo.is_settled(), rejection)  # ty: ignore[invalid-argument-type]

@@ -41,6 +41,7 @@ def after_delivery(correction: RecordedAction) -> Steps:
     yield expect(
         shelf.has_shares({maya: dollars(24), jo: dollars(24)}),
         payment("friday-payment").has_amount(dollars(20)),
+        jo.owes(dollars(4)),
         group.suggests(transfer(jo, maya, dollars(4))),
     )
 

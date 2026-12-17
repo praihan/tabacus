@@ -67,6 +67,12 @@ def case_four_fridays() -> Steps:
     for date in ("2026-11-27", "2026-12-04", "2026-12-11"):
         yield lunch(date)
         yield from follow(standard, date)
+    yield expect(
+        group.has_payment_count(12, sender=ana),
+        group.has_payment_count(4, sender=bo),
+        group.has_payment_total(dollars(120), sender=ana),
+        group.has_payment_total(dollars(120), sender=bo),
+    )
 
 
 @scenario(id="lunch.two_transfers_each", start=lunch_club)
@@ -87,6 +93,12 @@ def case_two_each() -> Steps:
         ),
         friday,
     )
+    yield expect(
+        group.has_payment_count(2, sender=ana),
+        group.has_payment_count(2, sender=bo),
+        group.has_payment_total(dollars(30), sender=ana),
+        group.has_payment_total(dollars(30), sender=bo),
+    )
 
 
 @scenario(id="lunch.one_pickup_matches_an_order", start=lunch_club)
@@ -101,3 +113,4 @@ def case_one_pickup_matches() -> Steps:
         ),
         friday,
     )
+    yield expect(group.has_payment_count(3))

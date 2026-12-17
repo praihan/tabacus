@@ -70,7 +70,11 @@ def case_carry_advance() -> Steps:
     yield maya.pays(jo, dollars(20), on=sunday, id="maya-jo").recorded_by(
         maya, at=instant("2026-12-13 11:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(1, sender=leo),
+        group.has_payment_total(dollars(40), sender=leo),
+    )
 
 
 @scenario(id="groceries.return_the_advance", start=home)
@@ -90,7 +94,11 @@ def case_return_advance() -> Steps:
     yield leo.pays(jo, dollars(10), on=sunday, id="leo-jo").recorded_by(
         leo, at=instant("2026-12-13 12:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2, sender=leo),
+        group.has_payment_total(dollars(50), sender=leo),
+    )
 
 
 @scenario(id="groceries.some_advance_remains", start=home)

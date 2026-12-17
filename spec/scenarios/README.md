@@ -155,12 +155,12 @@ The reader should be able to follow the story without opening the fixture.
 
 Place expectations immediately after the actions they explain.
 
-Check the facts that distinguish the intended behavior from a plausible
-mistake.
-
-Depending on the story, that might mean checking both members' balances,
-the exact settlement suggestions, the applied expense shares or the reason
-an action was rejected.
+Choose a check that would fail if the consequence changed. For a debt,
+check the member’s balance. For a change of recipient, check the exact
+suggestions. For the work involved in settling, check the
+[number or total of recorded payments](../casebook/README.md#counting-recorded-payments).
+Two routes can leave everyone settled while one requires an extra trip
+to the bank.
 
 ### Reuse an action and its checks
 

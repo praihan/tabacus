@@ -41,10 +41,13 @@ def case_pay_difference() -> Steps:
     yield at_home(
         expect(
             payment("difference").has_amount(dollars(20)),
+            jo.owes(dollars(50)),
             group.suggests(transfer(jo, maya, dollars(50))),
         )
     )
-    yield at_studio(expect(group.suggests(transfer(maya, jo, dollars(50)))))
+    yield at_studio(
+        expect(jo.can_collect(dollars(50)), group.suggests(transfer(maya, jo, dollars(50))))
+    )
     yield at_home(
         jo.pays(maya, dollars(50), on=saturday, id="lamp-rest").recorded_by(
             jo, at=instant("2026-12-12 13:00Z")

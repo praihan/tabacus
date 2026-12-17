@@ -59,6 +59,8 @@ def case_only_bank_record() -> Steps:
     yield expect(
         maya.is_settled(),
         group.suggests(transfer(jo, leo, dollars(60))),
+        jo.owes(dollars(60)),
+        leo.can_collect(dollars(60)),
     )
     yield jo.pays(leo, dollars(60), on=saturday, id="jo-to-leo").recorded_by(
         jo, at=instant("2026-12-12 10:00Z")
@@ -81,6 +83,7 @@ def case_bear_cost() -> Steps:
         ticket.has_shares({leo: dollars(60)}),
         payment("leo-to-maya").has_amount(dollars(60)),
         group.everyone_is_settled(),
+        group.has_payment_count(0, sender=jo),
     )
 
 

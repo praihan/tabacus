@@ -102,6 +102,7 @@ function mountViewer(root) {
   const history = find("history");
   const inspector = find("inspector");
   let view;
+  let reader = null;
 
   populate(cases, Array.from(labels));
   const prefix = "finding/";
@@ -174,7 +175,11 @@ function mountViewer(root) {
     const { stops, position, guide, expanded, disclosed } = view;
     const point = guide?.event === position ? guide : null;
     updateHistory(history, position, disclosed);
-    renderChange(find, stops[position], point, expanded, labels);
+    // A supporting chapter can highlight a different participant in this event.
+    const origin = reader?.origin;
+    const atOrigin = origin && origin.story === view.story.case_id
+      && origin.group === view.group.key && origin.position === position;
+    renderChange(find, stops[position], point, expanded, labels, atOrigin ? origin.member.id : "");
     renderMember();
     showInspector();
   }
@@ -192,17 +197,19 @@ function mountViewer(root) {
     if (!window.openai?.setWidgetState) return;
     const selection = bookmark();
     const point = view.story.focus;
-    window.openai.setWidgetState({
+    const saved = {
       modelContent: { ...selection, event: eventTitle(view.stops[view.position]) },
       privateContent: {
         ...selection, expanded: view.expanded, disclosed: [...view.disclosed],
         focusEvent: point?.event ?? null, focusGroup: point?.group_key ?? null,
       },
-    }).catch(() => {});
+    };
+    if (reader) reader.save(saved);
+    else window.openai.setWidgetState(saved).catch(() => {});
   }
 
-  function restore(saved) {
-    view = restoreReplay(evidence, saved?.privateContent);
+  function openSelection(next) {
+    view = next;
     buildNavigation();
     render();
   }
@@ -265,6 +272,19 @@ function mountViewer(root) {
     target.focus({ preventScroll: true });
   });
   inspector.addEventListener("toggle", showInspector);
+  if (evidence.narrative) {
+    reader = mountChapters(root, evidence, next => {
+      inspector.open = false;
+      openSelection(next);
+      save();
+    });
+  }
+
+  function restore(saved) {
+    const next = reader ? reader.restore(saved) : restoreReplay(evidence, saved?.privateContent);
+    if (next) openSelection(next);
+  }
+
   window.addEventListener("openai:set_globals", event => {
     const globals = event.detail?.globals;
     if (globals && "widgetState" in globals) restore(globals.widgetState);

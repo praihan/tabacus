@@ -177,8 +177,6 @@ class CurrentGroup:
         >>> group.has_payment_total(dollars(120)).amount.cents
         12000
         """
-        if not isinstance(amount, Money):
-            raise TypeError("Supply a payment total in dollars or cents.")
         if amount.cents < 0:
             raise ValueError("A gross payment total cannot be negative.")
         return checks.PaymentTotalEquals(amount, sender, recipient, after)

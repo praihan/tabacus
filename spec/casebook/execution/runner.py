@@ -1,27 +1,29 @@
 """Execute each yielded step once against its selected group."""
 
 from collections.abc import Iterable, Mapping
+from typing import assert_never
 
 from ..declaration.expectations import Check, Rejects
 from ..declaration.steps import ActionStep, CircleStep, DeclaredStep, Expectations, ScopedStep, Step
 from ..declaration.stories import CircleStart, Fixture, Scenario
 from ..declaration.vocabulary import CircleSpec, RecordedAction
-from ..results import Accepted, Groups, Location, Rejected, RunResult, StepResult
+from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
 from .observations import observe
 from .tabacus import Ledger
 
 
 def _expand(declaration: DeclaredStep) -> Iterable[RecordedAction | ActionStep | Check]:
     """Keep the attempt and each comparison separately addressable in the trace."""
-    if isinstance(declaration, Expectations):
-        yield from declaration.checks
-    elif isinstance(declaration, ActionStep):
-        yield declaration
-        yield from declaration.checks
-    elif isinstance(declaration, RecordedAction):
-        yield declaration
-    else:
-        raise TypeError("Yield an action, a step or expect(...).")
+    match declaration:
+        case Expectations(checks=checks):
+            yield from checks
+        case ActionStep(checks=checks):
+            yield declaration
+            yield from checks
+        case RecordedAction():
+            yield declaration
+        case _:
+            assert_never(declaration)
 
 
 def _advance(
@@ -38,15 +40,12 @@ def _advance(
     match step:
         case RecordedAction():
             ledger, observation = ledger.attempt(step)
-            passed = isinstance(observation, Accepted)
         case Rejects():
             _, observation = ledger.attempt(step.attempt)
-            passed = isinstance(observation, Rejected) and observation.reason == step.because
         case _:
-            observation = observe(ledger, step)
-            passed = observation.matches
-    return ledger, StepResult(
-        location, step, observation, passed, before, ledger.snapshot, member, commentary
+            return ledger, CheckResult(location, step, observe(ledger, step), before)
+    return ledger, AttemptResult(
+        location, step, observation, before, ledger.snapshot, member, commentary
     )
 
 
@@ -133,6 +132,8 @@ def run(story: Fixture | Scenario) -> RunResult:
     >>> result = run(story)
     >>> result.passed, len(result.steps), result.initial == result.final
     (True, 1, True)
+    >>> isinstance(result.steps[0], CheckResult), result.attempts
+    (True, ())
     """
     if isinstance(story, Fixture):
         starts: Mapping[str | None, CircleStart] = {None: story}

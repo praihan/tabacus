@@ -58,11 +58,14 @@ def case_scheduled_and_refreshed() -> Steps:
     yield expect(
         payment("first-half").has_amount(dollars(100)),
         group.suggests(transfer(cy, dev, dollars(100))),
+        cy.owes(dollars(100)),
     )
     yield cy.pays(dev, dollars(100), on=saturday, id="forward").recorded_by(
         cy, at=instant("2026-12-12 19:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(), group.has_payment_total(dollars(100), sender=cy, recipient=dev)
+    )
 
 
 @scenario(id="tickets.keep_scheduled_recipient", start=club)
@@ -76,7 +79,7 @@ def case_original_recipients() -> Steps:
     )
     yield expect(group.suggests(transfer(bo, cy, dollars(100))))
     yield bank_transfer().focus_on(cy, note="The same scheduled transfer now settles everyone.")
-    yield expect(group.everyone_is_settled())
+    yield expect(group.everyone_is_settled(), group.has_payment_count(0, sender=cy))
 
 
 @scenario(id="tickets.bank_record_before_refresh", start=club)

@@ -89,10 +89,7 @@ def case_ana_bank_first() -> Steps:
         group.suggests(*just_ana),
     )
     yield ten(bo, dev, "bo-bank", 11)
-    yield expect(
-        cy.owes(dollars(10)),
-        group.suggests(*both),
-    )
+    yield expect(cy.owes(dollars(10)), group.suggests(*both), group.has_payment_count(0, sender=cy))
 
 
 @scenario(id="books.bo_bank_first_preserves_cys_recipient", start=club)
@@ -104,7 +101,7 @@ def case_bo_bank_first() -> Steps:
     )
     yield expect(group.suggests(*just_bo))
     yield ten(ana, eli, "ana-bank", 11)
-    yield expect(group.suggests(*both))
+    yield expect(group.suggests(*both), group.has_payment_count(0, sender=cy))
 
 
 @scenario(id="books.cy_pays_before_only_ana_clears", start=club)
@@ -121,6 +118,7 @@ def case_cy_commits() -> Steps:
             transfer(bo, dev, dollars(20)),
         )
     )
+    yield expect(group.has_payment_count(3, after=payment("ana-bank")))
 
 
 @scenario(id="books.cy_waits_for_only_ana", start=club)
@@ -129,6 +127,7 @@ def case_cy_waits() -> Steps:
     yield order()
     yield ten(ana, eli, "ana-bank", 10)
     yield from settle(just_ana)
+    yield expect(group.has_payment_count(3, after=payment("ana-bank")))
 
 
 # Team order with three banks. The four kits and the three card totals both sum to $230.
@@ -180,6 +179,7 @@ def case_two_banks_ana_waits() -> Steps:
     yield from eli_and_gia_pay()
     yield expect(ana.owes(dollars(50)))
     yield from settle(just_eli_and_gia)
+    yield expect(group.has_payment_count(1, sender=ana))
 
 
 @scenario(id="kits.two_banks_ana_sends_twenty", start=team)
@@ -203,6 +203,7 @@ def case_two_banks_ana_sends_twenty() -> Steps:
             transfer(gia, fay, dollars(40)),
         )
     )
+    yield expect(group.has_payment_count(2, sender=ana, after=payment("ana-fay")))
 
 
 @scenario(id="kits.all_three_banks_ana_pays_fay_again", start=team)

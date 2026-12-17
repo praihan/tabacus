@@ -73,6 +73,10 @@ def case_ten() -> Steps:
     yield from boxes()
     yield ana_sends(10).focus_on(ana)
     yield from finish((transfer(ana, dev, dollars(30)), transfer(bo, cy, dollars(20))))
+    yield expect(
+        group.has_payment_count(3, after=payment("bo-installment")),
+        group.has_payment_count(2, sender=ana),
+    )
 
 
 @scenario(id="produce.ana_keeps_original_thirty", start=market)
@@ -81,6 +85,10 @@ def case_thirty() -> Steps:
     yield from boxes()
     yield ana_sends(30)
     yield from finish((transfer(ana, dev, dollars(10)), transfer(bo, dev, dollars(20))))
+    yield expect(
+        group.has_payment_count(3, after=payment("bo-installment")),
+        group.has_payment_count(2, sender=ana),
+    )
 
 
 @scenario(id="produce.ana_sends_twenty", start=market)
@@ -94,4 +102,8 @@ def case_twenty() -> Steps:
             transfer(ana, dev, dollars(10)),
             transfer(bo, dev, dollars(20)),
         )
+    )
+    yield expect(
+        group.has_payment_count(4, after=payment("bo-installment")),
+        group.has_payment_count(3, sender=ana),
     )

@@ -74,6 +74,7 @@ def case_friday_deposit_counted_twice() -> Steps:
         expect(
             payment("mic-payment").was_paid_on(saturday),
             group.has_history(mic, deposit, mic_payment),
+            maya.owes(dollars(60)),
             group.suggests(transfer(maya, jo, dollars(60))),
         )
     )
@@ -86,6 +87,7 @@ def case_friday_deposit_counted_twice() -> Steps:
     yield studio(
         expect(
             group.has_history(mic, deposit, mic_payment, returned),
+            group.has_payment_total(dollars(60), sender=maya, recipient=jo),
             group.everyone_is_settled(),
         )
     )
@@ -106,6 +108,7 @@ def case_check_first_deposit() -> Steps:
         expect(
             payment("mic-payment").was_paid_on(saturday),
             group.has_history(mic, mic_payment),
+            group.has_payment_count(0, sender=maya),
             group.everyone_is_settled(),
             group.suggests(),
         )

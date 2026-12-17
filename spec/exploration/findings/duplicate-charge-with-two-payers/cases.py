@@ -57,7 +57,7 @@ def case_keep_both_contributions() -> Steps:
     yield from entries()
     yield remove_duplicate
     yield combine().focus_on(jo)
-    yield expect(group.suggests(*accurate))
+    yield expect(group.suggests(*accurate), jo.owes(dollars(10)), leo.owes(dollars(30)))
 
 
 @scenario(id="cards.keep_one_whole_charge", start=dinner)
@@ -68,6 +68,8 @@ def case_only_one_price() -> Steps:
     yield expect(
         first.has_contributions({maya: dollars(90)}),
         group.suggests(transfer(jo, maya, dollars(30)), transfer(leo, maya, dollars(30))),
+        jo.owes(dollars(30)),
+        leo.owes(dollars(30)),
     )
 
 

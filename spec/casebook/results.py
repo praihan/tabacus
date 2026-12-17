@@ -6,7 +6,7 @@ from typing import Literal
 from tabacus_rules.dates import CalendarDate, Instant
 
 from .declaration.amounts import Money
-from .declaration.steps import CircleStep
+from .declaration.expectations import Check, Rejects
 from .declaration.vocabulary import (
     AmountsByMember,
     DatedDefinition,
@@ -179,25 +179,18 @@ class Location:
 
 
 @dataclass(frozen=True)
-class StepResult:
-    """The outcome of one step in its selected group.
+class AttemptResult:
+    """An attempted action and the Circle's response.
 
-    observation records what happened: an action was accepted or rejected, or a check
-    compared an expected value with an actual value. passed tells whether that
-    observation matched the story's expectation.
-
-    before and after describe the group's state on either side of the step. Only an
-    accepted action step advances the group. Every expectation leaves the group in
-    the same state, including expect(group.rejects(...)).
-
-    A failed step is the last step in the run. For example, if rejects(...) tries a
-    valid action, observation is Accepted, passed is False, and after equals before.
+    Only an ordinary action that the Circle accepts advances the ledger.
+    An expected rejection preserves the previous snapshot even if the
+    action would succeed. In that case the observation is Accepted and
+    the attempt fails its expectation.
     """
 
     location: Location
-    step: CircleStep
-    observation: Accepted | Rejected | Comparison
-    passed: bool
+    step: RecordedAction | Rejects
+    observation: Accepted | Rejected
     before: Snapshot
     after: Snapshot
     focus_member: Member | None = None
@@ -205,6 +198,40 @@ class StepResult:
 
     commentary: str | None = None
     """The author's explanation of this attempt. It has no effect on the verdict."""
+
+    @property
+    def passed(self) -> bool:
+        """An ordinary action must succeed. An expected rejection must match the exact reason."""
+        if isinstance(self.step, Rejects):
+            return (
+                isinstance(self.observation, Rejected)
+                and self.observation.reason == self.step.because
+            )
+        return isinstance(self.observation, Accepted)
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    """A comparison against the Circle's state at one point in the story."""
+
+    location: Location
+    step: Check
+    observation: Comparison
+    before: Snapshot
+
+    @property
+    def passed(self) -> bool:
+        """True when the observed value matches the expected value."""
+        return self.observation.matches
+
+    @property
+    def after(self) -> Snapshot:
+        """A check leaves the Circle unchanged and reuses the same snapshot."""
+        return self.before
+
+
+StepResult = AttemptResult | CheckResult
+"""One executed attempt or check, in the order the runner reached it."""
 
 
 type Groups = frozendict[str | None, Snapshot]
@@ -235,9 +262,14 @@ class RunResult:
     description: str | None = None
 
     @property
-    def focus(self) -> StepResult | None:
+    def attempts(self) -> tuple[AttemptResult, ...]:
+        """Return the original attempts in execution order, including setup and rejections."""
+        return tuple(step for step in self.steps if isinstance(step, AttemptResult))
+
+    @property
+    def focus(self) -> AttemptResult | None:
         """Return the marked attempt if the story reached it."""
-        return next((step for step in self.steps if step.focus_member is not None), None)
+        return next((step for step in self.attempts if step.focus_member is not None), None)
 
     def at_focus(self) -> Groups:
         """Return every Circle just after the marked attempt, excluding later edits.
@@ -245,7 +277,7 @@ class RunResult:
         Raise ValueError if the story has no focus or stopped before reaching it.
         """
         states = dict(self.initial)
-        for step in self.steps:
+        for step in self.attempts:
             states[step.location.group_key] = step.after
             if step.focus_member is not None:
                 return frozendict(states)

@@ -62,6 +62,7 @@ def case_named_split_at_issue() -> Steps:
         bill.uses_definition(alone),
         bill.has_shares({maya: dollars(240)}),
         group.suggests(transfer(maya, jo, dollars(70))),
+        jo.can_collect(dollars(70)),
     )
 
 
@@ -73,6 +74,7 @@ def case_days_each_person_lived_there() -> Steps:
     yield expect(
         bill.has_shares({maya: dollars(160), jo: dollars(80)}),
         group.suggests(transfer(jo, maya, dollars(10))),
+        jo.owes(dollars(10)),
     )
     yield jo.pays(maya, dollars(10), on=issued, id="top-up").recorded_by(
         jo, at=instant("2026-12-01 11:00Z")
@@ -89,6 +91,7 @@ def case_split_the_daily_cost() -> Steps:
     yield expect(
         bill.has_shares({maya: dollars(180), jo: dollars(60)}),
         group.suggests(transfer(maya, jo, dollars(10))),
+        jo.can_collect(dollars(10)),
     )
     yield maya.pays(jo, dollars(10), on=issued, id="unused-advance").recorded_by(
         maya, at=instant("2026-12-01 11:00Z")
