@@ -33,13 +33,13 @@ focus and any comparison links without adding notes.
 
 For `research.ReviewCases`, write an [interpretation](#explain-the-review-focus)
 for `selection.example` and one for `selection.control` if present.
-Omit `control` or pass `None` for a single example.
+Omit `control_note` or pass `None` for a single example.
 
 ```python
 fragment = viewer.render_finding(
     checked,
-    example=example_note,
-    control=control_note,
+    example_note=example_note,
+    control_note=control_note,
 )
 ```
 
@@ -77,20 +77,18 @@ Continue to the guided walkthrough only when both stories pass.
 
 A plain run opens at its authored focus or the ending. For an authored
 focus, use `viewer.Case(run, interpretation=note)` and omit `at`.
-For an unmarked story, choose an actual attempt and a member of its Circle.
-Setup and rejected actions count. The viewer derives the timeline position.
+For an unmarked story, choose the attempt and a member of its Circle.
+Use `recorded_step()` to find the original charge or payment, including
+setup. Supply `group=` when Circles share an ID. For corrections and
+rejected actions, choose the relevant attempt from `run.attempts`.
 
 ```python
+from casebook import expense, payment
 from scenarios.settlement.test_plans import ana
 
-
-def at_payment(run, key):
-    attempt = next(
-        step
-        for step in run.attempts
-        if key not in step.before.payments and key in step.after.payments
-    )
-    return viewer.Focus(step=attempt, member=ana)
+# Locate Bo's payment in each run.
+half_payment = half.recorded_step(payment("half"))
+part_payment = part.recorded_step(payment("part"))
 ```
 
 ## Explain the review focus
@@ -124,20 +122,21 @@ cases = (
     viewer.Case(
         half,
         label="Bo pays $10",
-        at=at_payment(half, "half"),
+        at=viewer.Focus(half_payment, member=ana),
         interpretation=switch,
         compare_to=part,
     ),
     viewer.Case(
         part,
         label="Bo pays $9",
-        at=at_payment(part, "part"),
+        at=viewer.Focus(part_payment, member=ana),
         interpretation=same,
         compare_to=half,
     ),
 )
 
-fragment = viewer.render(*cases, title="Who gets Ana's $10?")
+title = "Who gets Ana's $10?"
+fragment = viewer.render(*cases, title=title)
 ```
 
 Keep the same `source` across related versions to restore a saved selection.
@@ -149,18 +148,13 @@ A chapter defaults to the case's focus. Use `at` for a supporting event
 without changing the review focus. Begin here when Cy records lunch.
 
 ```python
-lunch = next(
-    step
-    for step in half.attempts
-    if "lunch" not in step.before.expenses and "lunch" in step.after.expenses
-)
+lunch = half.recorded_step(expense("lunch"))
 
 story = viewer.Narrative(
-    headline="Who gets Ana's $10?",
     chapters=(
         viewer.Chapter(
-            run=half,
-            at=viewer.Focus(step=lunch, member=ana),
+            half,
+            at=viewer.Focus(lunch, member=ana),
             label="Two bills",
             title="Ana owes $10 for coffee",
             narration="Dev paid for Ana's coffee. Cy covered Bo's $20 lunch.",
@@ -168,7 +162,7 @@ story = viewer.Narrative(
             visual="plan",
         ),
         viewer.Chapter(
-            run=half,
+            half,
             label="Bo pays",
             title="Ana's suggestion switches to Cy",
             narration=(
@@ -179,15 +173,13 @@ story = viewer.Narrative(
         ),
     ),
     comparison=viewer.Chapter(
-        run=part,
-        label="Compare",
+        part,
         title="What if Bo sends $9?",
         narration="Bo still owes $11. Ana's suggested recipient stays Dev.",
         visual="plan",
     ),
     assessment=viewer.Chapter(
-        run=half,
-        label="Assessment",
+        half,
         title="Ana's balance alone hides the change",
         narration="Ana would need to check the recipient again to follow the new suggestion.",
         caption="The story does not establish whether Ana saw or acted on either suggestion.",
@@ -195,8 +187,12 @@ story = viewer.Narrative(
     ),
 )
 
-fragment = viewer.render(*cases, narrative=story)
+fragment = viewer.render(*cases, title=title, narrative=story)
 ```
+
+The story uses the replay title unless you supply `headline`. Navigation
+uses chapter titles, **Compare** and **Assessment** by default. Set `label`
+when a shorter tab would help.
 
 Choose a visual that makes the relevant consequence easy to inspect.
 
@@ -219,7 +215,7 @@ the replay only when someone records it.
 Use a [receipt comparison](../../../../spec/tabacus_tools/viewer/_chapters.py)
 only when the scenario independently establishes the real payer and total.
 
-Point `viewer.Receipt(expense=key, reference=run)` at a selected run whose
+Point `viewer.Receipt(run, expense=key)` at a selected run whose
 focus shows that bill, or supply its own `at`.
 
 The same expense must exist in the same Circle at both events. A control

@@ -82,7 +82,7 @@ def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
     with pytest.raises(ValueError, match="unstable"):
         checked.for_review()
     with pytest.raises(ValueError, match="unstable"):
-        viewer.render_finding(checked, example=PAINT_NOTE)
+        viewer.render_finding(checked, example_note=PAINT_NOTE)
 
 
 def test_unchanged_failure_is_reported_once_when_another_story_changes(inbox: Path) -> None:

@@ -1,6 +1,7 @@
 """Rendering individual runs with their focus, interpretation and comparison links."""
 
 from dataclasses import replace
+from inspect import Parameter, signature
 from pathlib import Path
 from unittest.mock import patch
 
@@ -34,6 +35,13 @@ from tabacus_tools import replay, viewer
 from .helpers import PAINT_NOTE, verify_story, viewer_payload
 
 
+def test_only_the_recorded_evidence_is_positional() -> None:
+    for constructor in (viewer.Case, viewer.Focus, viewer.Chapter, viewer.Receipt):
+        evidence, *options = signature(constructor).parameters.values()
+        assert evidence.kind is Parameter.POSITIONAL_OR_KEYWORD
+        assert all(option.kind is Parameter.KEYWORD_ONLY for option in options)
+
+
 def test_render_preserves_a_failed_check_and_keeps_the_title_inert() -> None:
     @scenario(id="test.unpaid", start=september_rent_due)
     def unpaid() -> Steps:
@@ -61,7 +69,7 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     result = run(case_two_receipts_named_paint)
     # The Studio action between the Home edits is in another Circle.
     correction = result.attempts[2]
-    focus = viewer.Focus(step=correction, member=jo)
+    focus = viewer.Focus(correction, member=jo)
     case = viewer.Case(result, label="Home", at=focus, interpretation=PAINT_NOTE)
     (story,) = viewer_payload(viewer.render(case))["stories"]
     recorded = story["focus"]
@@ -75,7 +83,7 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     assert result.focus is None and story["steps"][2]["focus_member_id"] is None
 
     with pytest.raises(ValueError, match="does not belong"):
-        viewer.Focus(step=correction, member=member("Guest", id=99))
+        viewer.Focus(correction, member=member("Guest", id=99))
     assert result.attempts == result.steps[:3]
 
 
@@ -83,14 +91,14 @@ def test_temporary_focus_rejects_an_equal_step_from_another_execution() -> None:
     first = run(case_two_receipts_named_paint)
     second = run(case_two_receipts_named_paint)
     assert first == second
-    focus = viewer.Focus(step=first.attempts[2], member=jo)
+    focus = viewer.Focus(first.attempts[2], member=jo)
     with pytest.raises(ValueError, match="this execution"):
         viewer.Case(second, at=focus, interpretation=PAINT_NOTE)
 
 
 def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
     result = run(case_correct_settled_rent)
-    focus = viewer.Focus(step=result.attempts[0], member=maya)
+    focus = viewer.Focus(result.attempts[0], member=maya)
     with pytest.raises(ValueError, match="already has a Casebook focus"):
         viewer.Case(result, at=focus, interpretation=PAINT_NOTE)
 
@@ -163,7 +171,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
     with patch.object(replay, "run", side_effect=AssertionError):
         (result,) = checked.for_review().runs
         circles = result.at_focus()
-        fragment = viewer.render_finding(checked, example=PAINT_NOTE)
+        fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
     assert circles["studio"].balances[jo].cents == 5000
     assert result.final["studio"].balances[jo].cents == 0
     assert circles["home"] is result.final["home"]
@@ -206,7 +214,7 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
     (result,) = verified.runs
     point = result.focus
     assert point and point.focus_member
-    fragment = viewer.render_finding(verified, example=PAINT_NOTE)
+    fragment = viewer.render_finding(verified, example_note=PAINT_NOTE)
     assert note not in fragment
     data = viewer_payload(fragment)
     focus = data["stories"][0]["focus"]

@@ -25,7 +25,7 @@ def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path
         assert checked.runs == (run(case_correct_settled_rent),)
         assert checked.issues == checked.blockers == checked.failures == ()
         assert checked.for_review() == research.ReviewCases(checked.runs[0])
-        fragment = viewer.render_finding(checked, example=PAINT_NOTE)
+        fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
         assert viewer_payload(fragment)["source"] == "finding/rent"
 
 
@@ -39,7 +39,7 @@ def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
     selection = checked.for_review()
     assert isinstance(selection, research.ReviewCases) and selection.example is original
     assert selection.control is None and selection.runs == (original,)
-    fragment = viewer.render_finding(checked, example=PAINT_NOTE)
+    fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
     assert viewer_payload(fragment)["title"] == "Rent"
 
     broken = research.finding("rent").verify()
@@ -72,7 +72,7 @@ def test_review_links_the_example_and_control_with_or_without_notes(inbox: Path)
         takeaway="October keeps its own agreement.",
     )
     for a, b in ((None, None), (example, None), (None, control), (example, control)):
-        fragment = viewer.render_finding(checked, example=a, control=b)
+        fragment = viewer.render_finding(checked, example_note=a, control_note=b)
         left, right = viewer_payload(fragment)["stories"]
         assert (left["label"], right["label"]) == ("Example", "Control")
         assert (left["story_id"], right["story_id"]) == (first.id, second.id)
@@ -88,7 +88,7 @@ def test_single_example_has_no_control_or_link(inbox: Path) -> None:
     assert story["label"] == "Example" and story["focus"]["compare_to"] is None
     assert story["focus"]["interpretation"] is None
     with pytest.raises(ValueError, match="has no control"):
-        viewer.render_finding(checked, example=PAINT_NOTE, control=PAINT_NOTE)
+        viewer.render_finding(checked, example_note=PAINT_NOTE, control_note=PAINT_NOTE)
 
 
 def test_completion_keeps_a_reproducible_failed_expectation_for_review(inbox: Path) -> None:
@@ -117,8 +117,8 @@ def case_unpaid() -> Steps:
     assert checked.issues == (failure,)
     assert research.verify_all() == [failure]
     payload = viewer_payload(viewer.render_finding(checked))
-    assert payload == viewer_payload(viewer.render_finding(checked, example=PAINT_NOTE))
-    draft = viewer.Chapter(run=passing, title="Payment", narration="A passing variation.")
+    assert payload == viewer_payload(viewer.render_finding(checked, example_note=PAINT_NOTE))
+    draft = viewer.Chapter(passing, title="Payment", narration="A passing variation.")
     story = viewer.Narrative(chapters=(draft,))
     assert payload == viewer_payload(viewer.render_finding(checked, narrative=story))
     assert "narrative" not in viewer_payload(viewer.render(passing, failed, narrative=story))
@@ -149,16 +149,15 @@ def test_name_and_viewer_source_survive_completion(inbox: Path) -> None:
     assert not checked.issues
     (selected,) = checked.for_review().runs
     assert selected is checked.runs[0] and selected.story_id == item.example
-    fragment = viewer.render_finding(checked, example=PAINT_NOTE)
+    fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
     assert viewer_payload(fragment)["source"] == "finding/rent-correction"
 
     completed = research.complete(folder)
     assert completed.finding == research.finding(item.name)
     assert completed.finding.path == inbox / item.name / "finding.md"
     assert not folder.exists() and not research.unfinished()
-    assert viewer_payload(viewer.render_finding(completed, example=PAINT_NOTE)) == viewer_payload(
-        fragment
-    )
+    completed_fragment = viewer.render_finding(completed, example_note=PAINT_NOTE)
+    assert viewer_payload(completed_fragment) == viewer_payload(fragment)
 
 
 def test_shared_story_ids_work_across_findings_and_compare_without_collisions(inbox: Path) -> None:

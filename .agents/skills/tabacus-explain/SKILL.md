@@ -44,9 +44,10 @@ example. A small difference can matter if it redirects a large payment.
 
 1. Trace the few events that explain the outcome. The cause and the moment
    someone feels it may differ. The ending can hide both.
-2. Anchor each chapter to a member and recorded attempt. Give it a short
-   navigation label, title and brief narration. Use a caption for what the
-   illustration leaves unsaid. Leave detailed accounting and checks in replay.
+2. Anchor each chapter to a member and recorded attempt. Give it a title
+   and brief narration. Shorten the navigation label when useful. Use a
+   caption for what the illustration leaves unsaid. Leave detailed accounting
+   and checks in replay.
 3. Show the smallest useful contrast. Say what changed and what stayed
    the same. A single example can stand alone. Never invent a control,
    a receipt, intent or a screen someone saw.

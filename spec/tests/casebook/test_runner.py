@@ -64,6 +64,27 @@ def test_annotations_stay_on_executed_actions_and_out_of_the_ledger() -> None:
     assert result.final == run(home_utilities_settled).final
 
 
+def test_recorded_step_distinguishes_a_payment_from_a_corrected_fixture_expense() -> None:
+    bill = expense("electricity")
+    transfer = payment("electricity")
+    date = day("2026-09-12")
+    noon = instant("2026-09-12 12:00Z")
+
+    @scenario(id="test.recorded_step", start=home_utilities_due)
+    def story() -> Steps:
+        """The expense and payment share an ID. Only the expense is corrected."""
+        yield jo.pays(maya, dollars(40), on=date, id=transfer.id).recorded_by(jo, at=noon)
+        yield bill.correct_charge(dollars(90)).recorded_by(maya, at=noon)
+
+    result = run(story)
+    assert result.passed
+    original = result.recorded_step(bill)
+    assert original is result.attempts[1] and original.location.phase == "fixture"
+    assert original.after.expenses[bill.id].charge == dollars(80)
+    assert result.final[None].expenses[bill.id].charge == dollars(90)
+    assert result.recorded_step(transfer) is result.attempts[2]
+
+
 def test_commentary_alone_keeps_an_ordinary_replay_unfocused() -> None:
     @scenario(id="test.notes", start=home_utilities_due)
     def notes() -> Steps:
@@ -329,6 +350,11 @@ def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles
     assert not result.passed and isinstance(failed, CheckResult)
     assert failed.expected == 0
     assert failed.actual == Missing("utilities")
+    assert result.recorded_step(utilities_payment).location.group_key == "home"
+    with pytest.raises(ValueError, match="did not record.*utilities.*studio"):
+        result.recorded_step(utilities_payment, group="studio")
+    with pytest.raises(ValueError, match="did not record.*trial"):
+        result.recorded_step(payment("trial"))
 
 
 def test_payment_failure_explains_filters_count_and_money() -> None:
@@ -378,6 +404,8 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
     assert not failure.passed
     assert failure.before == failure.after == result.final[None]
     assert "payment" not in result.final[None].payments
+    with pytest.raises(ValueError, match="did not record.*payment"):
+        result.recorded_step(payment("payment"))
     assert failure.observation == (
         Accepted(action) if valid else Rejected("A payment needs two distinct members.")
     )
@@ -407,6 +435,8 @@ def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
     assert result.final["left"] is failure.before
     assert result.final["right"] is result.initial["right"]
     assert "fixture test.zero, step 1" in render_failure(result)
+    with pytest.raises(ValueError, match="did not record.*zero"):
+        result.recorded_step(payment("zero"))
 
 
 def test_input_mappings_are_captured_before_execution() -> None:

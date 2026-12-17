@@ -48,7 +48,7 @@ class Interpretation:
             raise ValueError("An interpretation needs a question, explanation and takeaway.")
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True)
 class Focus:
     """Choose a recorded attempt and member for an unmarked case or a chapter.
 
@@ -58,6 +58,7 @@ class Focus:
     """
 
     step: AttemptResult
+    _: KW_ONLY
     member: Member
     """A member of the Circle where the attempt took place."""
 
@@ -250,14 +251,14 @@ def render(
 def render_finding(
     checked: Verification,
     *,
-    example: Interpretation | None = None,
-    control: Interpretation | None = None,
+    example_note: Interpretation | None = None,
+    control_note: Interpretation | None = None,
     narrative: Narrative | None = None,
 ) -> str:
     """Present a verified finding without rerunning its stories.
 
-    Interpretations for the example and control are optional. The viewer
-    labels and links the pair in both directions even without interpretations.
+    Use example_note and control_note to explain the selected runs. Both
+    notes are optional. The viewer always labels and links a pair both ways.
     A single example has no comparison link. The finding name identifies
     the walkthrough across revisions, including while work is in progress.
 
@@ -272,13 +273,15 @@ def render_finding(
     match selected:
         case FailedCases(runs):
             return render(*runs, source=source, title=item.title)
-        case ReviewCases(first, second):
-            if second is None and control is not None:
+        case ReviewCases(example, control):
+            if control is None and control_note is not None:
                 raise ValueError(f"Finding {item.name} has no control.")
-            cases = [Case(first, label="Example", interpretation=example, compare_to=second)]
-            if second is not None:
+            cases = [
+                Case(example, label="Example", interpretation=example_note, compare_to=control)
+            ]
+            if control is not None:
                 cases.append(
-                    Case(second, label="Control", interpretation=control, compare_to=first)
+                    Case(control, label="Control", interpretation=control_note, compare_to=example)
                 )
             return render(*cases, source=source, title=item.title, narrative=narrative)
         case _:

@@ -1,17 +1,16 @@
 """Link a temporary reading order to the same recorded runs as the detailed replay."""
 
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Literal, get_args
+from dataclasses import KW_ONLY, dataclass
+from typing import Literal, get_args
 
 from casebook.results import AttemptResult, RunResult
 
-if TYPE_CHECKING:
-    from ._render import Case, Focus
+lazy from ._render import Case, Focus
 
 type _ReplayView = Literal["account", "plan", "plan-change", "members", "payments"]
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True)
 class Receipt:
     """Compare a recorded expense with a known bill for the same Circle.
 
@@ -20,8 +19,9 @@ class Receipt:
     defaults to its review focus and never changes where Inspect opens.
     """
 
-    expense: str
     reference: RunResult
+    _: KW_ONLY
+    expense: str
     at: Focus | None = None
 
     def __post_init__(self) -> None:
@@ -29,7 +29,7 @@ class Receipt:
             raise ValueError("Supply the expense ID for the receipt.")
 
 
-@dataclass(frozen=True, kw_only=True)
+@dataclass(frozen=True)
 class Chapter:
     """Tell one part of a story from a member's perspective.
 
@@ -38,11 +38,12 @@ class Chapter:
     """
 
     run: RunResult
+    _: KW_ONLY
     title: str
     narration: str
     at: Focus | None = None
     label: str | None = None
-    """Short navigation label. Defaults to the title."""
+    """Navigation label. Defaults to the chapter title, Compare or Assessment by role."""
 
     caption: str | None = None
     """Optional takeaway or limit on what can be inferred from this event."""
@@ -66,6 +67,7 @@ class Narrative:
 
     chapters: tuple[Chapter, ...]
     headline: str | None = None
+    """Override the replay title in the chapter reader. If neither is set, use the first story."""
     comparison: Chapter | None = None
     assessment: Chapter | None = None
 
@@ -93,11 +95,13 @@ class Narrative:
                 "member": {"id": str(member.id), "name": member.name},
             }
 
+        default_labels = {"comparison": "Compare", "assessment": "Assessment"}
+
         def page(chapter: Chapter, kind: str) -> dict[str, object]:
             step, at = resolve(chapter.run, chapter.at)
             result: dict[str, object] = {
                 "kind": kind,
-                "label": chapter.label or chapter.title,
+                "label": chapter.label or default_labels.get(kind, chapter.title),
                 "title": chapter.title,
                 "narration": chapter.narration,
                 "caption": chapter.caption,

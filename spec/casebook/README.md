@@ -69,15 +69,18 @@ The [accepted scenario](../scenarios/groups/test_opposite_debts.py)
 demonstrates that the two Circles remain independent.
 
 ```python
+from casebook import expense
 from casebook.execution import run
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 
 result = run(case_two_receipts_named_paint)  # Execute the story once.
 assert result.passed  # Check the verdict before interpreting the ending.
 
+original = result.recorded_step(expense("paint"), group="home")  # Find Home's first charge.
 home = result.final["home"]  # Read Home's last snapshot.
 studio = result.final["studio"]  # Read Studio's last snapshot.
 
+print(original.after.expenses["paint"].charge.cents)  # 2000
 print(home.expenses["paint"].charge.cents)  # 1200
 print(studio.expenses["paint"].charge.cents)  # 5000
 ```

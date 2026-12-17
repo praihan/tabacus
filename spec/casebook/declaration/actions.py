@@ -133,6 +133,15 @@ class RecordedAction:
         """
         return ActionStep(self, (first, *others))
 
+    def expect_rejection(self, *, because: str) -> ActionStep:
+        """Try this action and require the exact rule message given by because.
+
+        The Circle keeps its previous state even if the action unexpectedly
+        succeeds. A different reason or an acceptance fails the attempt.
+        Attached checks run on the preserved state only after a matching rejection.
+        """
+        return ActionStep(Rejects(self, because))
+
     def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
         """Open the replay at this attempt from the member's perspective."""
         return ActionStep(self).focus_on(member, note=note)

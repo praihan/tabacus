@@ -6,10 +6,11 @@ from unittest.mock import patch
 
 import pytest
 
-from casebook import member
+from casebook import expense, member, payment
 from casebook.execution import run
 from casebook.results import Rejected
 from scenarios.fixtures.maya_and_jo import jo, maya
+from scenarios.fixtures.september_rent_60_40 import rent_payment
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from scenarios.settlement.test_plans import case_half_payment_changes_both_recipients
 from scenarios.splits.test_corrections import (
@@ -30,15 +31,15 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     selected = checked.for_review()
     assert isinstance(selected, research.ReviewCases) and selected.control is not None
     example, control = selected.example, selected.control
-    payment = next(step for step in example.attempts if step.after.payments)
+    installment = example.recorded_step(rent_payment)
     chapter = viewer.Chapter(
-        run=example,
+        example,
         title="September",
         narration="Jo pays Maya.",
-        at=viewer.Focus(step=payment, member=maya),
+        at=viewer.Focus(installment, member=maya),
         visual="payments",
     )
-    receipt = viewer.Receipt(expense="september-rent", reference=control)
+    receipt = viewer.Receipt(control, expense="september-rent")
     story = viewer.Narrative(
         headline="Rent </template> & <!-- chapters -->",
         chapters=(chapter, replace(chapter, at=None, title="Correction", visual=receipt)),
@@ -47,9 +48,9 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     note = viewer.Interpretation(
         question="Why $100 more?", explanation="Jo’s share rose.", takeaway="Her payment stands."
     )
-    plain = viewer.render_finding(checked, example=note, control=note)
+    plain = viewer.render_finding(checked, example_note=note, control_note=note)
     with patch.object(replay, "run_file", side_effect=AssertionError("unexpected execution")):
-        page = viewer.render_finding(checked, example=note, control=note, narrative=story)
+        page = viewer.render_finding(checked, example_note=note, control_note=note, narrative=story)
     assert "function mountChapters" not in plain
     assert story.headline and story.headline not in page
     data = viewer_payload(page)
@@ -71,14 +72,34 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     assert "run" not in paid and "step" not in paid["at"]
 
 
+def test_navigation_labels_follow_the_chapter_role_unless_overridden() -> None:
+    result = run(case_correct_settled_rent)
+    chapter = viewer.Chapter(result, title="Rent", narration="Jo paid her original share.")
+    contrast = replace(chapter, title="Equal shares")
+    assessment = replace(chapter, title="A reopened balance")
+    story = viewer.Narrative(chapters=(chapter,), comparison=contrast, assessment=assessment)
+
+    def labels(narrative: viewer.Narrative) -> list[str]:
+        data = viewer_payload(viewer.render(result, narrative=narrative))
+        return [page["label"] for page in data["narrative"]["pages"]]
+
+    assert labels(story) == ["Rent", "Compare", "Assessment"]
+    custom = replace(
+        story,
+        comparison=replace(contrast, label="Split"),
+        assessment=replace(assessment, label="Impact"),
+    )
+    assert labels(custom) == ["Rent", "Split", "Impact"]
+
+
 def test_plan_change_uses_the_attempt_that_switches_another_members_recipient() -> None:
     result = run(case_half_payment_changes_both_recipients)
-    installment = next(step for step in result.attempts if "half" in step.after.payments)
+    installment = result.recorded_step(payment("half"))
     ana = installment.before.suggestions[0].sender
     assert installment.before.balances[ana] == installment.after.balances[ana]
     chapter = viewer.Chapter(
-        run=result,
-        at=viewer.Focus(step=installment, member=ana),
+        result,
+        at=viewer.Focus(installment, member=ana),
         title="Ana still owes $10",
         narration="Bo paid half. Ana's suggested recipient changed.",
         visual="plan-change",
@@ -91,8 +112,8 @@ def test_plan_change_uses_the_attempt_that_switches_another_members_recipient() 
     (story,) = data["stories"]
     assert story["focus"] is None
     attempts = [step for step in story["steps"] if step["observation"]["kind"] != "Comparison"]
-    payment = attempts[page["at"]["position"] - 1]
-    before, after = (story["states"][payment[key]] for key in ("before", "after"))
+    event = attempts[page["at"]["position"] - 1]
+    before, after = (story["states"][event[key]] for key in ("before", "after"))
     assert before["suggestions"][0]["recipient"]["name"] == "Dev"
     assert after["suggestions"][0]["recipient"]["name"] == "Cy"
     assert list(after["payments"]) == ["half"]
@@ -102,8 +123,8 @@ def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:
     first = run(case_two_receipts_named_paint)
     second = run(case_two_receipts_named_paint)
     assert first == second and first is not second
-    home = viewer.Focus(step=first.attempts[2], member=jo)
-    chapter = viewer.Chapter(run=first, at=home, title="Home", narration="The price fell.")
+    home = viewer.Focus(first.attempts[2], member=jo)
+    chapter = viewer.Chapter(first, at=home, title="Home", narration="The price fell.")
     story = viewer.Narrative(chapters=(chapter,))
     with patch("tabacus_tools.viewer._render.capture", side_effect=AssertionError("captured")):
         with pytest.raises(ValueError, match="run in this walkthrough"):
@@ -117,7 +138,7 @@ def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:
         with pytest.raises(ValueError, match="at least one chapter"):
             viewer.Narrative(chapters=())
 
-    studio = viewer.Focus(step=second.attempts[1], member=maya)
+    studio = viewer.Focus(second.attempts[1], member=maya)
     contrast = replace(chapter, run=second, at=studio, title="Studio")
     page = viewer.render(
         viewer.Case(second, label="Other"),
@@ -138,11 +159,11 @@ def test_receipt_tracks_a_specific_run_and_circle_across_menu_orders() -> None:
     original = viewer.Case(first, label="Original")
     corrected = viewer.Case(second, label="Corrected")
     receipt = viewer.Receipt(
-        expense="paint", reference=second, at=viewer.Focus(step=second.attempts[2], member=jo)
+        second, expense="paint", at=viewer.Focus(second.attempts[2], member=jo)
     )
     chapter = viewer.Chapter(
-        run=first,
-        at=viewer.Focus(step=first.attempts[0], member=maya),
+        first,
+        at=viewer.Focus(first.recorded_step(expense("paint"), group="home"), member=maya),
         title="Home",
         narration="Maya entered the higher price.",
         visual=receipt,
@@ -169,7 +190,7 @@ def test_receipt_tracks_a_specific_run_and_circle_across_menu_orders() -> None:
             (first.attempts[2], "this execution"),
             (second.attempts[1], "same Circle"),
         ):
-            other = replace(receipt, at=viewer.Focus(step=step, member=jo))
+            other = replace(receipt, at=viewer.Focus(step, member=jo))
             invalid = replace(story, chapters=(replace(chapter, visual=other),))
             with pytest.raises(ValueError, match=error):
                 viewer.render(first, second, narrative=invalid)
@@ -177,12 +198,12 @@ def test_receipt_tracks_a_specific_run_and_circle_across_menu_orders() -> None:
 
 def test_receipt_needs_the_bill_at_both_events() -> None:
     result = run(case_correct_settled_rent)
-    before = viewer.Focus(step=result.attempts[0], member=jo)
+    before = viewer.Focus(result.attempts[0], member=jo)
     case = viewer.Case(result, interpretation=PAINT_NOTE)
     for at, reference_at in ((before, None), (None, before)):
-        receipt = viewer.Receipt(expense="september-rent", reference=result, at=reference_at)
+        receipt = viewer.Receipt(result, expense="september-rent", at=reference_at)
         chapter = viewer.Chapter(
-            run=result, at=at, title="Rent", narration="September rent.", visual=receipt
+            result, at=at, title="Rent", narration="September rent.", visual=receipt
         )
         with pytest.raises(ValueError, match="september-rent"):
             viewer.render(case, narrative=viewer.Narrative(chapters=(chapter,)))
@@ -194,17 +215,17 @@ def test_chapter_can_inspect_a_rejection_without_creating_a_review_focus() -> No
     assert rejected is not None and isinstance(rejected.observation, Rejected)
     assert result.attempts[-1] is rejected
     with pytest.raises(ValueError, match="does not belong"):
-        viewer.Focus(step=rejected, member=member("Guest", id=99))
+        viewer.Focus(rejected, member=member("Guest", id=99))
     case = viewer.Case(result, interpretation=PAINT_NOTE)
     chapter = viewer.Chapter(
-        run=result,
-        at=viewer.Focus(step=rejected, member=maya),
+        result,
+        at=viewer.Focus(rejected, member=maya),
         title="Rejected",
         narration="The agreement stays in place.",
         visual=viewer.Receipt(
+            result,
             expense="september-rent",
-            reference=result,
-            at=viewer.Focus(step=result.attempts[1], member=maya),
+            at=viewer.Focus(result.attempts[1], member=maya),
         ),
     )
     data = viewer_payload(viewer.render(case, narrative=viewer.Narrative(chapters=(chapter,))))

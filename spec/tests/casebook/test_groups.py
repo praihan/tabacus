@@ -2,7 +2,7 @@
 
 import pytest
 
-from casebook import GroupedSteps, Steps, cents, dollars, expect, group, in_group, scenario
+from casebook import GroupedSteps, Steps, cents, dollars, expect, expense, group, in_group, scenario
 from casebook.declaration.steps import DeclaredStep
 from casebook.execution import run
 
@@ -26,6 +26,16 @@ def test_reusing_a_fixture_resolves_it_independently_per_key_and_per_run() -> No
     assert first.passed
     assert first.final["left"].balances == {maya: cents(0), jo: cents(0)}
     assert first.final["right"] == run(home_utilities_due).final[None]
+
+    bill = expense("electricity")
+    with pytest.raises(ValueError, match="electricity.*multiple Circles"):
+        first.recorded_step(bill)
+    with pytest.raises(ValueError, match="Unknown group key 'other'"):
+        first.recorded_step(bill, group="other")
+    for key in first.initial:
+        original = first.recorded_step(bill, group=key)
+        assert original.location.group_key == key
+        assert original is not second.recorded_step(bill, group=key)
 
 
 @pytest.mark.parametrize("step", [pay_utilities, expect(jo.is_settled())], ids=["action", "check"])

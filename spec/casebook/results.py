@@ -7,12 +7,14 @@ from typing import Literal
 from tabacus_rules.dates import CalendarDate, Instant
 
 from .declaration import expectations as s
-from .declaration.actions import DefineTerms, Pay, RecordedAction
+from .declaration.actions import Charge, DefineTerms, Pay, RecordedAction
 from .declaration.amounts import Money
 from .declaration.vocabulary import (
     AmountsByMember,
     DatedDefinition,
+    ExpenseRef,
     Member,
+    Payment,
     ShareWeights,
     Transfer,
 )
@@ -314,6 +316,44 @@ class RunResult:
     def attempts(self) -> tuple[AttemptResult, ...]:
         """Return the original attempts in execution order, including setup and rejections."""
         return tuple(step for step in self.steps if isinstance(step, AttemptResult))
+
+    def recorded_step(
+        self, reference: ExpenseRef | Payment, *, group: str | None = None
+    ) -> AttemptResult:
+        """Return the original attempt that recorded an expense or payment.
+
+        Pass expense("lunch") or payment("rent"). Setup actions count.
+        Corrections, rejected actions and rejection trials do not. Supply
+        the local group key when several Circles recorded the same reference.
+
+        Raise ValueError for an unknown group, missing record or ambiguous reference.
+        """
+        if group is not None and group not in self.initial:
+            raise ValueError(f"Unknown group key {group!r} in {self.story_id}.")
+
+        found = None
+        for attempt in self.attempts:
+            if group is not None and attempt.location.group_key != group:
+                continue
+            if not attempt.passed or not isinstance(attempt.step, RecordedAction):
+                continue
+            action = attempt.step.action
+            if isinstance(reference, Payment):
+                if not isinstance(action, Pay) or action.id != reference.id:
+                    continue
+            elif not isinstance(action, Charge) or action.expense != reference:
+                continue
+            if found is not None:
+                raise ValueError(
+                    f"{self.story_id} recorded {reference!r} in multiple Circles. "
+                    "Specify a group key."
+                )
+            found = attempt
+
+        if found is None:
+            where = f" in group {group!r}" if group is not None else ""
+            raise ValueError(f"{self.story_id} did not record {reference!r}{where}.")
+        return found
 
     @property
     def focus(self) -> AttemptResult | None:
