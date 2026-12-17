@@ -1,248 +1,320 @@
 # Build a Casebook walkthrough
 
-Use the project's Python from `spec/`. For a temporary driver elsewhere,
-feed its contents to `python -B -` on standard input from that directory.
+Use the project's Python from `spec/`.
+
+For a temporary driver elsewhere, feed its contents to `python -B -` on
+standard input from that directory.
+
 Choose a fresh absolute `Path` named `output` in the thread's visualization
-directory and use wide mode.
+directory. Use wide mode.
+
+## Start with recorded evidence
+
+Reuse recorded results from review or storytelling whenever available.
+Keep them in the same Python execution through rendering.
+
+Choose the entry point that matches the evidence you have.
+
+| Evidence | Entry point |
+| --- | --- |
+| Accepted scenarios | `replay.run_scenarios(*ids)` |
+| Completed finding | `research.finding(name).verify()` |
+| Finding folder | `research.read_finding(folder).verify()` |
+
+The following walkthrough uses the
+[accepted settlement scenarios](../../../../spec/scenarios/settlement/test_plans.py)
+involving Ana's coffee and Bo's lunch.
 
 ## Show accepted scenarios
-
-Reuse recorded results from the review when available. Otherwise request
-accepted story IDs in the order you want them to appear.
 
 ```python
 from casebook.reporting import render_failure
 from tabacus_tools import replay, viewer
 
-runs = replay.run_scenarios("payments.partial_rent")
-for result in runs:
-    if not result.passed:
-        print(render_failure(result))
+# Load the two accepted stories in presentation order.
+half, part = replay.run_scenarios(
+    "settlement.half_payment_changes_both_recipients",
+    "settlement.below_half_keeps_recipients",
+)
 
-fragment = viewer.render(*runs)
-with output.open("x", encoding="utf-8", newline="\n") as stream:
-    stream.write(fragment)
+# Inspect failures before adding interpretations or chapters.
+failed = [run for run in (half, part) if not run.passed]
+for run in failed:
+    print(render_failure(run))
+
+# Produce a factual replay from the recorded evidence.
+fragment = viewer.render(half, part)
 ```
 
-## Explain a finding's review focus
+If either story fails, preserve the failure and present it directly.
+Continue to the guided walkthrough only when both stories pass.
 
-Reuse the verification from review. This standalone example verifies
-the [scheduled payment finding](../../../../spec/exploration/findings/scheduled-payment/finding.md).
-Inspect `checked.for_review()` before writing interpretations. Blockers
-prevent rendering. For reproducible failures, use
-`viewer.render_finding(checked)` without notes.
+## Guide an unmarked story
 
-Inspect each `result.focus`, the selected member and the snapshots before
-and after the attempt. Keep Casebook commentary separate from the AI
-interpretation. Give each interpretation its role in the finding. Omit
-`control` for a single example. The viewer links a pair automatically.
+The accepted lunch stories have no authored focus. Choose the payment
+that creates the contrast and show it from Ana's perspective.
+
+Use the exact attempt object from the corresponding run.
+
+```python
+from scenarios.settlement.test_plans import ana
+
+
+def at_payment(run, key):
+    attempt = next(
+        step
+        for step in run.attempts
+        if key not in step.before.payments and key in step.after.payments
+    )
+    return viewer.Focus(step=attempt, member=ana)
+```
+
+The viewer derives the Circle and timeline position from the attempt.
+
+For an authored focus, omit the guide's temporary `focus`. Keep the
+original Casebook annotation intact.
+
+## Explain the review focus
+
+An interpretation supplies a question, an explanation grounded in the
+rules and a practical takeaway.
+
+Make the example and control complementary.
+
+```python
+switch = viewer.Interpretation(
+    question="Why is Ana now asked to pay Cy?",
+    explanation="Two plans tie. Ana comes first by member ID and Cy has the lower recipient ID.",
+    takeaway="Ana still owes $10. Only her suggested recipient changed.",
+)
+
+same = viewer.Interpretation(
+    question="Why is Ana still asked to pay Dev?",
+    explanation="Bo owes $11. Only the original pairing settles everyone in two transfers.",
+    takeaway="Ana can follow the original suggestion.",
+)
+```
+
+Keep interpretations separate from the scenario author's commentary.
+Verify each explanation against the recorded before and after snapshots.
+
+## Compare cases
+
+Pass each run once. Provide distinct labels and link each guide to the
+actual target run.
+
+```python
+cases = (
+    viewer.Case(
+        half,
+        label="Bo pays $10",
+        guide=viewer.Guide(
+            focus=at_payment(half, "half"),
+            interpretation=switch,
+            compare_to=part,
+        ),
+    ),
+    viewer.Case(
+        part,
+        label="Bo pays $9",
+        guide=viewer.Guide(
+            focus=at_payment(part, "part"),
+            interpretation=same,
+            compare_to=half,
+        ),
+    ),
+)
+
+fragment = viewer.render(*cases, title="Who gets Ana's $10?")
+```
+
+The viewer assigns navigation IDs, even when stories from different
+findings share local IDs.
+
+Keep the same `source` across related versions of a walkthrough when you
+want to restore a saved selection.
+
+A comparison link opens the target's focus directly. A failed run opens
+at its failure. Recheck interpretations whenever the action or outcome
+changes.
+
+## Open a story on chapters
+
+For [$tabacus-story](../../tabacus-story/SKILL.md), add a temporary
+narrative using the same selected runs.
+
+Each chapter identifies a recorded moment. A chapter can follow the
+case's focus or point to a supporting event.
+
+For this example, begin when Cy records the lunch bill.
+
+```python
+lunch = next(
+    step
+    for step in half.attempts
+    if "lunch" not in step.before.expenses and "lunch" in step.after.expenses
+)
+```
+
+Build the narrative.
+
+```python
+story = viewer.Narrative(
+    headline="Who gets Ana's $10?",
+    chapters=(
+        viewer.Chapter(
+            run=half,
+            at=viewer.Focus(step=lunch, member=ana),
+            label="Two bills",
+            title="Ana owes $10 for coffee",
+            narration="Dev paid for Ana's coffee. Cy covered Bo's $20 lunch.",
+            caption="Tabacus suggests Ana pay Dev and Bo pay Cy.",
+            visual="plan",
+        ),
+        viewer.Chapter(
+            run=half,
+            label="Bo pays",
+            title="Ana's suggestion switches to Cy",
+            narration=(
+                "Bo sends Cy $10. Now both debtors owe $10 and both creditors can collect $10."
+            ),
+            caption="Either pairing takes two transfers. Member IDs break the tie.",
+            visual="plan-change",
+        ),
+    ),
+    comparison=viewer.Chapter(
+        run=part,
+        label="Compare",
+        title="What if Bo sends $9?",
+        narration="Bo still owes $11. Ana's suggested recipient stays Dev.",
+        visual="plan",
+    ),
+    assessment=viewer.Chapter(
+        run=half,
+        label="Assessment",
+        title="Ana's balance alone hides the change",
+        narration="Ana would need to check the recipient again to follow the new suggestion.",
+        caption="The story does not establish whether Ana saw or acted on either suggestion.",
+        visual="plan-change",
+    ),
+)
+
+fragment = viewer.render(*cases, narrative=story)
+```
+
+Choose a visual that makes the relevant consequence easy to inspect.
+
+| Visual | Use for |
+| --- | --- |
+| `"account"` | A member's balance before and after an action |
+| `"members"` | Balances across the Circle |
+| `"payments"` | Recorded transfers |
+| `"plan"` | Current settlement suggestions |
+| `"plan-change"` | Changes to suggested recipients and amounts |
+| `viewer.Receipt(...)` | Comparing a recorded expense with a known bill |
+
+Use `"plan-change"` at the attempt that changes the suggestions.
+
+Keep outside commitments in the narration. A scheduled transfer enters
+the replay only when someone records it.
+
+### Comparing a receipt
+
+Use a [receipt comparison](../../../../spec/tabacus_tools/viewer/_chapters.py)
+only when the scenario independently establishes the real payer and total.
+
+Point `viewer.Receipt(expense=key, reference=run)` at a selected run whose
+focus shows that bill, or supply its own `at`.
+
+The same expense must exist in the same Circle at both events. A control
+alone cannot establish reality.
+
+## Show a finding
+
+Reuse the verification from review. For standalone rendering, supply the
+name of a current completed finding.
 
 ```python
 from tabacus_tools import research, viewer
 
-checked = research.finding("scheduled-payment").verify()
-notes = dict(
-    example=viewer.Interpretation(
-        question="Why does Cy now owe Dev $100?",
-        explanation=(
-            "After Bo paid half, two pairings tied for fewest payments. "
-            "Ana comes first by member ID and Cy has the lower recipient ID. "
-            "Ana paid Cy, clearing his balance before Bo’s bank paid him again."
-        ),
-        takeaway="Tabacus only saw the bank payment once recorded. Dev is still owed $100.",
-    ),
-    control=viewer.Interpretation(
-        question="Why is Cy settled here?",
-        explanation=(
-            "Ana paid Dev instead. Cy was still owed $100 when Bo's bank sent the remaining $100."
-        ),
-        takeaway="Cy can keep the full payment. Nobody needs to forward money.",
-    ),
+# Supply the selected finding's name.
+checked = research.finding(name).verify()
+
+# Diagnose blockers before selecting evidence.
+for issue in checked.blockers:
+    print(issue.kind, issue.message)
+```
+
+If verification is blocked, explain the problem and stop rendering that finding.
+
+Otherwise inspect the selected evidence.
+
+```python
+selection = checked.for_review()
+
+for result in selection.runs:
+    print(result.story_id, result.passed, result.focus)
+```
+
+For reproducible failures, use the factual replay directly.
+
+```python
+fragment = viewer.render_finding(checked)
+```
+
+For passing evidence, inspect the marked attempts and write interpretations
+specific to those observations.
+
+Given `example_note` and an optional `control_note`, render the finding.
+
+```python
+fragment = viewer.render_finding(
+    checked,
+    example=example_note,
+    control=control_note,
 )
-fragment = viewer.render_finding(checked, **notes)
+```
+
+Supply `None` or omit `control` when the finding has no control. The viewer
+supplies labels and comparison links.
+
+For a narrated finding, construct chapters from the exact runs in
+`selection.runs` and add `narrative=story` to the same render call.
+
+A supporting chapter may select a different event without changing the
+story's authored review focus.
+
+## Save and inspect the walkthrough
+
+Write the final fragment once to the prepared output path.
+
+```python
 with output.open("x", encoding="utf-8", newline="\n") as stream:
     stream.write(fragment)
 ```
 
-## Open a story on chapters
+Check the resulting walkthrough before presenting it.
 
-For [$tabacus-story](../../tabacus-story/SKILL.md), replace the render call
-above with the following on the passing path. Keep the same `checked` and
-`notes` in memory. Only write the resulting fragment once.
-
-```python
-selection = checked.for_review()
-assert isinstance(selection, research.ReviewCases) and selection.control is not None
-example, control = selection.example, selection.control
-
-def payment(key):
-    return next(
-        step for step in example.attempts
-        if key not in step.before.payments and key in step.after.payments
-    )
-
-half = payment("first-half")
-ticket = payment("ana-ticket")
-forward = payment("forward")
-ana = ticket.after.payments["ana-ticket"].sender
-cy = forward.after.payments["forward"].sender
-story = viewer.Narrative(
-    headline="Cy covered $200 in tickets. Why does he get $300?",
-    chapters=(
-        viewer.Chapter(
-            run=example, at=viewer.Focus(step=half, member=ana),
-            label="Bo pays half", title="Ana still owes $100. Who gets it?",
-            narration=(
-                "Dev paid $100 for Ana’s ticket. Cy paid $200 for Bo’s tickets. "
-                "Bo sends Cy $100 and schedules another $100 to Cy for tomorrow."
-            ),
-            caption=(
-                "Either pairing now takes two payments. Tabacus breaks the tie by member ID, "
-                "so Ana’s suggested recipient switches from Dev to Cy."
-            ),
-            visual="plan-change",
-        ),
-        viewer.Chapter(
-            run=example, at=viewer.Focus(step=ticket, member=cy),
-            label="Ana pays", title="Ana pays Cy the last $100 he’s owed",
-            narration=(
-                "Cy has now received $100 from Bo and $100 from Ana. "
-                "Tabacus suggests Bo pay Dev the remaining $100."
-            ),
-            caption="Bo’s bank is still set to pay Cy. That instruction is outside Tabacus.",
-            visual="plan",
-        ),
-        viewer.Chapter(
-            run=example, label="Bank pays", title="Another $100 reaches Cy",
-            narration=(
-                "Bo’s scheduled payment goes through. Once it’s recorded, "
-                "Cy has received $300 against the $200 he paid for tickets."
-            ),
-            caption="Bo and Ana are settled. Dev is still waiting for the $100 he spent.",
-        ),
-        viewer.Chapter(
-            run=example, at=viewer.Focus(step=forward, member=cy),
-            label="Cy forwards", title="It takes a fourth transfer",
-            narration="Cy sends the extra $100 to Dev. All four friends are now settled.",
-            caption="Cy had to send money even though he was the one who covered Bo’s tickets.",
-            visual="payments",
-        ),
-    ),
-    comparison=viewer.Chapter(
-        run=control, label="Compare", title="Ana pays Dev instead",
-        narration=(
-            "Bo still pays in two installments. This time Ana sends her $100 to Dev, "
-            "the person who covered her ticket."
-        ),
-        caption="The same bank payment is now the third and final transfer. Cy sends nothing.",
-        visual="payments",
-    ),
-    assessment=viewer.Chapter(
-        run=example, label="Assessment", title="Dev has to wait for Cy",
-        narration=(
-            "Cy can see the new debt once Bo’s transfer is recorded. "
-            "He clears it in this story. Until he acts, Dev is still out $100."
-        ),
-        caption=(
-            "This can happen if Ana uses the new suggestion while Bo’s bank follows the old plan. "
-            "We don’t know how often that timing occurs or whether Bo could redirect the payment."
-        ),
-        visual="plan-change",
-    ),
-)
-fragment = viewer.render_finding(checked, **notes, narrative=story)
-```
-
-Omit `comparison` and the control note for a single example. For accepted
-stories or custom cases use `viewer.render(*cases, narrative=story)`.
-A chapter defaults to the case's focus. For an unmarked case or a supporting
-event, use `at=viewer.Focus(step=attempt, member=member)` from the selected
-run and Circle. Setup and rejected attempts count. Never use a check,
-an event number or a step from a fresh execution.
-
-Use `"account"` (default) for a member's before and after, `"members"` for
-balances, `"payments"` for recorded transfers or `"plan"` for suggestions.
-Use `"plan-change"` at the attempt that changes the suggestions. It shows
-each sender’s recipients and amounts before and after that attempt.
-Keep outside commitments in the narration. A scheduled transfer enters
-the replay only when someone records it.
-
-Use [a receipt comparison](../../../../spec/tabacus_tools/viewer/_chapters.py)
-only when the scenario independently establishes the real payer and total.
-Point `viewer.Receipt(expense=key, reference=run)` at a selected run whose
-focus shows that bill, or add its own `at`. The same expense must exist in
-the same Circle at both events. A control alone cannot establish reality.
-
-Inspect a supporting chapter and check its member, Circle and event.
-Visit the marked action, expand its interpretation, compare both ways when
-available and return. The originating chapter should still be selected.
-
-## Guide an unmarked story
-
-A temporary focus takes an attempted action from this execution and a
-member of its Circle. The viewer finds the timeline position. A balance
-check is attached to an attempt and cannot be selected separately.
-
-```python
-from tabacus_tools import replay, viewer
-
-(run,) = replay.run_scenarios("payments.partial_rent")
-payment = next(step for step in run.attempts if "part-rent" in step.after.payments)
-jo = payment.after.payments["part-rent"].sender
-fragment = viewer.render(
-    viewer.Case(
-        run,
-        guide=viewer.Guide(
-            focus=viewer.Focus(step=payment, member=jo),
-            interpretation=viewer.Interpretation(
-                question="Why does Jo still owe $150?",
-                explanation="Her $250 payment covered part of her $400 share.",
-                takeaway="The outstanding balance is what remains to be paid.",
-            ),
-        ),
-    )
-)
-```
-
-## Compare cases
-
-For an authored focus, omit the guide's temporary focus. Across findings,
-select the runs with `checked.for_review().runs` on each verification. Keep
-those exact objects. Pass each once, with a label that explains the
-difference. For example, given two marked runs and their interpretations
-you can link them in both directions.
-
-```python
-fragment = viewer.render(
-    viewer.Case(left, label="Pay today", guide=viewer.Guide(interpretation=today, compare_to=right)),
-    viewer.Case(right, label="Pay tomorrow", guide=viewer.Guide(interpretation=tomorrow, compare_to=left)),
-    title="When should Jo pay?",
-)
-```
-
-The viewer assigns navigation IDs, even when the stories have identical
-local IDs. Keep the same `source` across related versions of a walkthrough
-when you want to restore a saved selection.
-
-A selected focus maps to the next case’s focus. Other selections follow the
-ending or the same action number, capped at the last available event. A
-comparison link opens the target’s focus directly. Without guidance the
-viewer opens at the end and chooses a member from the observed changes.
-A failed run opens on its failure. Recheck the interpretation when the
-action or outcome changes.
+- Verify the opening member, Circle and event.
+- Expand the AI interpretation at each passing review focus.
+- Follow comparison links in both directions.
+- Confirm that figures agree with the recorded results.
+- For a chapter walkthrough, use **Inspect replay** and **Return to story** at both the cause and consequence.
+- Confirm that returning restores the originating chapter.
 
 ## Recreate the rent walkthrough
 
-Run [the example](../../../../spec/tabacus_tools/viewer/examples/rent.py)
-from `spec/`. Substitute a fresh absolute output path. The example refuses
-to overwrite a file.
+The [rent walkthrough](../../../../spec/tabacus_tools/viewer/examples/rent.py)
+demonstrates a comparison involving three accepted scenarios with authored focuses.
+
+Run it from `spec/` with a fresh absolute output path.
 
 ```console
 python -B -m tabacus_tools.viewer.examples.rent "/absolute/path/to/rent.html"
 ```
 
-The correction occurs at event four or six depending on whether the October
-agreement and bill have already been entered. The third case tries to
-include a nonmember. All three use the same viewer. See the
-[maintenance guide](../../../../spec/tabacus_tools/README.md) for the
-renderer, assets and tests.
+The correction occurs at different points in the two payment histories.
+The third case demonstrates a rejected correction involving a nonmember.
+
+See the [viewer implementation](../../../../spec/tabacus_tools/viewer/) and
+[development checks](../../../../spec/README.md#development) for maintenance.

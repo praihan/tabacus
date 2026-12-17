@@ -1,8 +1,14 @@
 # Exploration and review
 
-Exploration investigates member surprises, possible rule discrepancies
-and gaps in Casebook coverage. Review is where you look at the evidence
-together and decide whether to change the specification.
+Exploration investigates what the current Tabacus rules mean for members.
+Review is where we examine the evidence together and decide whether
+anything should change.
+
+We look for three things.
+
+- **Member surprises** — Outcomes someone might reasonably find unexpected.
+- **Rule discrepancies** — Contradictions or ambiguities in the specification.
+- **Casebook gaps** — Important behavior that our accepted scenarios leave unprotected.
 
 ## Quick start
 
@@ -15,24 +21,26 @@ Open the Tabacus repository in Codex and choose a prompt.
 | Explore within a time budget | `$tabacus-explore for 8 hours on settlement suggestions` |
 | Catch up on open product questions | `$tabacus-review` |
 | Review a topic | `$tabacus-review What have we learned about changing payment suggestions?` |
-| Review a finding and discuss a product choice | `$tabacus-review stale-payer-edit` |
-| See the story and its limits on their own | `$tabacus-story stale-payer-edit` |
-| Open a standalone replay | `$tabacus-visualize Show an accepted Casebook example of a partial payment` |
+| Discuss a particular finding | `$tabacus-review <finding-name>` |
+| See a finding's story and assessment | `$tabacus-story <finding-name>` |
+| Inspect an accepted scenario | `$tabacus-visualize payments.partial_rent` |
+
+Replace `<finding-name>` with a name from an exploration digest or the review list.
 
 ## Run, stop and resume
 
-Run one explorer at a time per checkout. Without a topic, Codex uses
-recent edits, the rules, existing findings and accepted scenarios to
-choose what to test.
+Run one explorer at a time per checkout. Codex investigates independently
+and saves findings as it goes.
 
-Codex saves verified findings as it goes. Search scripts and raw results
-stay local in `scratch/`. The short digest links to findings, explains
-what remains uncertain and suggests a review question when useful.
-If a search turns up no counterexample, the digest says what was tested.
+Each finding contains a written explanation and executable stories
+demonstrating the consequence. Search scripts and raw results stay local
+in `scratch/`.
+
+The final digest highlights the most important discoveries, links to the
+evidence and explains what remains uncertain.
 
 **You can stop at any time.** Unfinished findings stay in `WIP-` folders.
-An existing finding under revision temporarily leaves review and returns
-with the same name once verified.
+An existing finding under revision temporarily leaves review until verified again.
 
 To resume, give Codex the same topic.
 
@@ -42,60 +50,55 @@ $tabacus-explore Continue exploring settlement suggestions
 
 ## Review the evidence
 
-Choose a question from the review list, give a finding name such as
-`scheduled-payment` or bring your own question. The reviewer compares what
-the model did with the written rule and discusses what a member might
-reasonably expect.
+Start with `$tabacus-review` for a curated list of outstanding product
+questions, grouped by theme.
 
-A reproducible failed check opens at the failure so you can compare the
-expected and observed outcomes. If a story breaks or changes between
-runs, the reviewer points to the affected step when available. If the
-verification tool itself fails, the reviewer tells you what went unchecked.
+Choose a question or bring your own. The reviewer compares the observed
+behavior with the written rules, accepted scenarios and reasonable member
+expectations.
 
-For a passing finding, the [storyteller](../../.agents/skills/tabacus-story/SKILL.md)
-walks through the events from a member's perspective. The assessment
-weighs the consequences, how realistic the situation is and what the
-evidence leaves open. The reviewer then discusses the choices in chat
-and asks one question at a time.
+For a passing finding, you'll see a member story, its consequences and
+the limits of the evidence. Use **Inspect replay** to examine the
+underlying events and **Return to story** to continue.
 
-**Inspect replay** opens the event behind a chapter. At a marked action,
-read the **Casebook** notes and expand **AI interpretation**. When
-**Compare with** appears, jump to the other case and back. **Return to
-story** takes you back to the chapter you left, even after switching cases.
-Use `$tabacus-visualize` to open the replay directly.
+A reproducible failed check opens directly at the discrepancy. If evidence
+cannot be verified, the reviewer explains what remains unchecked.
+
+Casebook commentary and AI interpretations are presented separately.
 
 ## Decide what to change
 
-The reviewer summarizes the proposed changes, their impact on members
-and any findings the changes would resolve. **Applying the proposal
-requires your explicit approval.**
+Discuss the implications and alternatives together. The reviewer summarizes
+the proposed changes, their impact on members and the findings they would resolve.
+
+**Applying a proposal requires your explicit approval.**
 
 ```mermaid
 flowchart TD
     accTitle: From a finding to a decision
-    accDescr: You can investigate further, defer or explicitly approve changes. Retire only covered findings after verification passes.
+    accDescr: Explore a question, review the evidence, then investigate further, defer or approve a change. Verification precedes retirement.
 
     explore[Explore] -->|Findings| review[Review together]
     review --> choice{Next step?}
     choice -->|Investigate| explore
     choice -->|Defer| keep([Keep open])
-    choice -->|You approve edits| update["Update the spec<br/>and run checks"]
-    update -->|Fail| keep
-    update -->|Pass| retire([Retire covered findings])
+    choice -->|Approve| update[Update the specification]
+    update --> verify{Checks pass?}
+    verify -->|No| keep
+    verify -->|Yes| retire([Retire covered findings])
 ```
 
-A behavior change belongs in the written rules, reference model and
-accepted scenarios. Correct behavior that surprises members can get a
-note in the rules. A gap in coverage can be addressed by adding or
-strengthening an accepted scenario.
+An approved outcome might involve a product rule change, an explanatory
+note about surprising behavior, or an additional accepted scenario.
 
-Keep open questions and tentative answers in the conversation. Record
-agreed decisions and their rationale in the specification. Retire only
-findings that the approved changes fully address and that verification
-confirms.
+Open questions and tentative answers stay in conversation. Agreed decisions
+and their rationale live in the specification.
+
+A finding is retired only when the approved changes fully address it and
+verification confirms the result.
 
 ## Further reading
 
 - [Writing a finding](writing-findings.md)
 - [Python research tools](../tabacus_tools/README.md)
-- [Accepted Casebook scenarios](../scenarios/README.md)
+- [Accepted scenarios](../scenarios/README.md)
