@@ -41,13 +41,7 @@ def _amounts(values: Mapping[v.Member, Money]) -> str:
 
 
 def _payer_text(payers: v.Payers) -> str:
-    match payers:
-        case v.Member(name=name):
-            return name
-        case Mapping():
-            return _amounts(payers)
-        case _:
-            assert_never(payers)
+    return payers.name if isinstance(payers, v.Member) else _amounts(payers)
 
 
 def _action(edit: actions.RecordedAction) -> str:
@@ -196,11 +190,10 @@ def _describe_balance(result: CheckResult, member: v.Member, amount: Money) -> s
     expected = f"{member.name} {_position(amount)}"
     if result.passed:
         return expected
-    match result.actual:
-        case Money() as actual:
-            message = f"Expected '{expected}', observed '{member.name} {_position(actual)}'."
-        case other:
-            return f"Expected '{expected}', observed '{_value(other)}'."
+    actual = result.actual
+    if not isinstance(actual, Money):
+        return f"Expected '{expected}', observed '{_value(actual)}'."
+    message = f"Expected '{expected}', observed '{member.name} {_position(actual)}'."
     state = result.before
     if len(state.expenses) != 1 or state.payments:
         return message

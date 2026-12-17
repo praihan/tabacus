@@ -59,14 +59,15 @@ a new contributor needs to understand to make a change confidently.
 
 ### Python conventions
 
+**Use modern Python features where they simplify the resulting code.**
 Target the Python version declared in [spec/pyproject.toml](spec/pyproject.toml).
-Use modern language features and standard library APIs. Avoid compatibility
-patterns for older Python versions.
+Avoid compatibility patterns for older Python versions.
 
-- Prefer `match`/`case` when branching on types, values or object structure,
-  including two-way type dispatch. Keep `isinstance` for simple predicates.
-- Match closed sets of variants exhaustively. Use `assert_never()` to catch
-  unhandled variants.
+- Prefer `match`/`case` for dispatch across domain variants, matching combinations
+  of values and destructuring nested data. Use `if`, `isinstance` and conditional
+  expressions for simple checks, guards and transformations.
+- Use exhaustive matching with `assert_never()` where introducing a new variant
+  should require revisiting the implementation.
 - Prefer `type` statements, inline generic parameters, built-in collection
   types and `X | Y` unions.
 - Keep imports eager and at module scope by default. Use explicit `lazy import`

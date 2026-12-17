@@ -8,11 +8,9 @@ from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot
 
 
 def _step_label(value: object) -> str | None:
-    match value:
-        case AttemptResult() | CheckResult():
-            location = value.location
-        case _:
-            return None
+    if not isinstance(value, AttemptResult | CheckResult):
+        return None
+    location = value.location
     origin = f"fixture {location.story_id}" if location.phase == "fixture" else "scenario"
     circle = f" in {location.group_key}" if location.group_key is not None else ""
     return f"{origin} step {location.number}{circle}"
@@ -51,13 +49,12 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
                     path += "."
                 for field in fields(left):
                     a, b = getattr(left, field.name), getattr(right, field.name)
-                    match left, field.name:
-                        case CheckResult(), "checked":
-                            # Use the same paths as the viewer for the three recorded values.
-                            labels = ("step", "observation.expected", "observation.actual")
-                            parts = zip(labels, a, b, strict=True)
-                        case _:
-                            parts = ((field.name, a, b),)
+                    if isinstance(left, CheckResult) and field.name == "checked":
+                        # Use the same paths as the viewer for the three recorded values.
+                        labels = ("step", "observation.expected", "observation.actual")
+                        parts = zip(labels, a, b, strict=True)
+                    else:
+                        parts = ((field.name, a, b),)
                     for name, first_value, second_value in parts:
                         if change := compare(first_value, second_value, path + name):
                             return change

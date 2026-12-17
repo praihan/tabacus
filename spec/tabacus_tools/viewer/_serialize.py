@@ -121,11 +121,11 @@ def _serialize_mapping(
 ) -> dict[object, object]:
     result = {}
     for key, item in value.items():
-        match key:
-            case Member(id=member_id, name=name):
-                key = str(member_id)
-                if names is not None:
-                    names[key] = name
+        if isinstance(key, Member):
+            member_id = str(key.id)
+            if names is not None:
+                names[member_id] = key.name
+            key = member_id
         result[key] = _fact(item, names)
     return result
 

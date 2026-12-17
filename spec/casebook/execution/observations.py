@@ -81,17 +81,15 @@ def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
             facts = state.expenses.get(expense.id)
             return check, definition, Missing(expense.id) if facts is None else facts.definition
         case s.PaymentCountEquals(count):
-            match _matching_amounts(state, check):
-                case Missing() as missing:
-                    return check, count, missing
-                case amounts:
-                    return check, count, sum(1 for _ in amounts)
+            matches = _matching_amounts(state, check)
+            actual = matches if isinstance(matches, Missing) else sum(1 for _ in matches)
+            return check, count, actual
         case s.PaymentTotalEquals(amount):
-            match _matching_amounts(state, check):
-                case Missing() as missing:
-                    return check, amount, missing
-                case amounts:
-                    return check, amount, cents(sum(m.cents for m in amounts))
+            matches = _matching_amounts(state, check)
+            actual = (
+                matches if isinstance(matches, Missing) else cents(sum(m.cents for m in matches))
+            )
+            return check, amount, actual
         case s.PaymentAmount(payment, amount):
             entry = state.payments.get(payment.id)
             return check, amount, Missing(payment.id) if entry is None else entry.amount

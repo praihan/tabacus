@@ -8,14 +8,13 @@ transfer is a separate change to the Circle.
 from collections.abc import Mapping
 from dataclasses import dataclass
 from functools import cache
-from typing import assert_never
 
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
 from .expenses import ExpenseView, _allocate
 from .groups import Circle
 from .ids import ExpenseId, MemberId
-from .splits import DefineSplit, SplitWeights
+from .splits import DefineSplit
 
 
 @dataclass(frozen=True, order=True)
@@ -141,13 +140,7 @@ def explore(group: Circle) -> GroupView:
     expenses: dict[ExpenseId, ExpenseView] = {}
     for expense in group.expenses:
         split = expense.resolve_split(group.definitions)
-        match split:
-            case DefineSplit():
-                weights = split.weights
-            case SplitWeights():
-                weights = split
-            case _:
-                assert_never(split)
+        weights = split.weights if isinstance(split, DefineSplit) else split
         shares = _allocate(expense.charge_cents, weights)
         expenses[expense.expense_id] = ExpenseView(split, shares)
         for member, amount in expense.contributions.items():

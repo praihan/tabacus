@@ -116,23 +116,22 @@ class Finding:
         A reproducible failed expectation is evidence for review.
         Verification leaves the finding in its current folder.
         """
-        match self._run_cases():
-            case Issue() as issue:
-                return Verification(self, (), (issue,))
-            case runs:
-                issues = list(self._check_evidence(runs))
+        runs = self._run_cases()
+        if isinstance(runs, Issue):
+            return Verification(self, (), (runs,))
 
-        match self._run_cases():
-            case Issue() as issue:
-                issues.append(issue)
-            case repeated if change := replay.first_difference(runs, repeated):
-                issues.append(Issue(self.name, "unstable", change))
-                for run in repeated:
-                    if run.passed:
-                        continue
-                    failure = Issue(self.name, "failure", render_failure(run))
-                    if failure not in issues:
-                        issues.append(failure)
+        issues = list(self._check_evidence(runs))
+        repeated = self._run_cases()
+        if isinstance(repeated, Issue):
+            issues.append(repeated)
+        elif change := replay.first_difference(runs, repeated):
+            issues.append(Issue(self.name, "unstable", change))
+            for run in repeated:
+                if run.passed:
+                    continue
+                failure = Issue(self.name, "failure", render_failure(run))
+                if failure not in issues:
+                    issues.append(failure)
 
         issues.extend(self._check_references(runs))
         return Verification(self, runs, tuple(issues))
