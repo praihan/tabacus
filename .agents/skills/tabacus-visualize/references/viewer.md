@@ -45,10 +45,11 @@ notes = dict(
     example=viewer.Interpretation(
         question="Why does Cy now owe Dev $100?",
         explanation=(
-            "Ana paid Cy while Bo's bank payment was pending. The plan used "
-            "recorded balances. When Bo also pays Cy, Cy has $100 too much."
+            "After Bo paid half, two pairings tied for fewest payments. "
+            "Ana comes first by member ID and Cy has the lower recipient ID. "
+            "Ana paid Cy, clearing his balance before Bo’s bank paid him again."
         ),
-        takeaway="Cy has the full ticket cost back and still needs to pass $100 on to Dev.",
+        takeaway="Tabacus only saw the bank payment once recorded. Dev is still owed $100.",
     ),
     control=viewer.Interpretation(
         question="Why is Cy settled here?",
@@ -73,45 +74,80 @@ above with the following on the passing path. Keep the same `checked` and
 selection = checked.for_review()
 assert isinstance(selection, research.ReviewCases) and selection.control is not None
 example, control = selection.example, selection.control
-forward = next(
-    step for step in example.attempts
-    if "forward" not in step.before.payments and "forward" in step.after.payments
-)
+
+def payment(key):
+    return next(
+        step for step in example.attempts
+        if key not in step.before.payments and key in step.after.payments
+    )
+
+half = payment("first-half")
+ticket = payment("ana-ticket")
+forward = payment("forward")
+ana = ticket.after.payments["ana-ticket"].sender
 cy = forward.after.payments["forward"].sender
 story = viewer.Narrative(
-    headline="Why does Cy have to send $100 on to Dev?",
+    headline="Cy covered $200 in tickets. Why does he get $300?",
     chapters=(
         viewer.Chapter(
-            run=example, label="Bo pays", title="Two payments reach Cy",
+            run=example, at=viewer.Focus(step=half, member=ana),
+            label="Bo pays half", title="Ana still owes $100. Who gets it?",
             narration=(
-                "Cy paid $200 for Bo’s tickets. Bo sent him half and scheduled the rest. "
-                "Ana paid Cy $100 for her ticket before Bo’s bank sent the other $100."
+                "Dev paid $100 for Ana’s ticket. Cy paid $200 for Bo’s tickets. "
+                "Bo sends Cy $100 and schedules another $100 to Cy for tomorrow."
             ),
-            caption="Dev paid for Ana’s ticket. He is still owed $100.",
+            caption=(
+                "Either pairing now takes two payments. Tabacus breaks the tie by member ID, "
+                "so Ana’s suggested recipient switches from Dev to Cy."
+            ),
+            visual="plan-change",
+        ),
+        viewer.Chapter(
+            run=example, at=viewer.Focus(step=ticket, member=cy),
+            label="Ana pays", title="Ana pays Cy the last $100 he’s owed",
+            narration=(
+                "Cy has now received $100 from Bo and $100 from Ana. "
+                "Tabacus suggests Bo pay Dev the remaining $100."
+            ),
+            caption="Bo’s bank is still set to pay Cy. That instruction is outside Tabacus.",
             visual="plan",
         ),
         viewer.Chapter(
+            run=example, label="Bank pays", title="Another $100 reaches Cy",
+            narration=(
+                "Bo’s scheduled payment goes through. Once it’s recorded, "
+                "Cy has received $300 against the $200 he paid for tickets."
+            ),
+            caption="Bo and Ana are settled. Dev is still waiting for the $100 he spent.",
+        ),
+        viewer.Chapter(
             run=example, at=viewer.Focus(step=forward, member=cy),
-            label="Cy pays", title="Cy forwards the extra $100",
-            narration="Cy sends Dev the extra money. Now all four friends are settled.",
+            label="Cy forwards", title="It takes a fourth transfer",
+            narration="Cy sends the extra $100 to Dev. All four friends are now settled.",
+            caption="Cy had to send money even though he was the one who covered Bo’s tickets.",
             visual="payments",
         ),
     ),
     comparison=viewer.Chapter(
         run=control, label="Compare", title="Ana pays Dev instead",
-        narration="Bo’s bank sends Cy the same $100. Everyone settles without Cy sending money.",
-        visual="members",
+        narration=(
+            "Bo still pays in two installments. This time Ana sends her $100 to Dev, "
+            "the person who covered her ticket."
+        ),
+        caption="The same bank payment is now the third and final transfer. Cy sends nothing.",
+        visual="payments",
     ),
     assessment=viewer.Chapter(
-        run=example, label="Assessment", title="One extra transfer",
+        run=example, label="Assessment", title="Dev has to wait for Cy",
         narration=(
-            "Cy can see the new debt when Bo’s payment is recorded. "
-            "Forwarding it works here because Cy can act right away."
+            "Cy can see the new debt once Bo’s transfer is recorded. "
+            "He clears it in this story. Until he acts, Dev is still out $100."
         ),
         caption=(
-            "The bank instruction is part of the story. The replay cannot tell us "
-            "whether Ana knew about it or how often this happens."
+            "This can happen if Ana uses the new suggestion while Bo’s bank follows the old plan. "
+            "We don’t know how often that timing occurs or whether Bo could redirect the payment."
         ),
+        visual="plan-change",
     ),
 )
 fragment = viewer.render_finding(checked, **notes, narrative=story)
@@ -126,6 +162,10 @@ an event number or a step from a fresh execution.
 
 Use `"account"` (default) for a member's before and after, `"members"` for
 balances, `"payments"` for recorded transfers or `"plan"` for suggestions.
+Use `"plan-change"` at the attempt that changes the suggestions. It shows
+each sender’s recipients and amounts before and after that attempt.
+Keep outside commitments in the narration. A scheduled transfer enters
+the replay only when someone records it.
 Use [a receipt comparison](../../../../spec/tabacus_tools/README.md#opening-a-walkthrough-on-chapters)
 only when the scenario independently establishes the real payer and total.
 Point `viewer.Receipt(expense=key, reference=run)` at a selected run whose

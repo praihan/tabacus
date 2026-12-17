@@ -76,10 +76,48 @@ function receiptScene({ receipt, current, previous }, state) {
     plan.length ? "Suggested  ·  " + plan.join("  ·  ") : "No payments suggested"));
 }
 
+/** Align suggestions by sender. A plan can split, combine or drop a sender's transfers. */
+function suggestionsBySender({ before, state }) {
+  const rows = new Map();
+  function collect(suggestions, column) {
+    for (const transfer of suggestions) {
+      const { sender } = transfer;
+      if (!rows.has(sender.id)) rows.set(sender.id, { sender, before: [], now: [] });
+      rows.get(sender.id)[column].push(transfer);
+    }
+  }
+  collect(before.suggestions, "before");
+  collect(state.suggestions, "now");
+  return Array.from(rows.values());
+}
+
+function planChange(stop) {
+  const rows = suggestionsBySender(stop);
+  if (!rows.length) return suggestedRoutes(stop.state, "Before and now");
+
+  function destinations(transfers) {
+    if (!transfers.length) return element("td", "muted", "None");
+    return element("td", "", ...transfers.map(({ recipient, amount }) =>
+      element("div", "destination", person(recipient.name, recipient.id),
+        element("strong", "", money(amount)))
+    ));
+  }
+  const headers = ["Sender", "Before", "Now"].map(label => element("th", "", label));
+  const body = rows.map(({ sender, before, now }) => element("tr", "",
+    element("th", "", person(sender.name, sender.id)), destinations(before), destinations(now)
+  ));
+  return element("table", "plan-change",
+    element("caption", "caps", "Suggested payments"),
+    element("thead", "", element("tr", "", ...headers)),
+    element("tbody", "", ...body),
+  );
+}
+
 function chapterEvidence(evidence, page, stop, member) {
   switch (page.visual) {
     case "account": return accountComparison(stop, member);
     case "plan": return suggestedRoutes(stop.state, "Suggested payments");
+    case "plan-change": return planChange(stop);
     case "members": return element("div", "entries", ...members(stop.state, member));
     case "payments": {
       const records = payments(stop.state, "");

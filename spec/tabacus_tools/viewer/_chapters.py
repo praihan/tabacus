@@ -8,7 +8,7 @@ from casebook.results import AttemptResult, RunResult
 if TYPE_CHECKING:
     from ._render import Case, Focus
 
-_ReplayView = Literal["account", "plan", "members", "payments"]
+_ReplayView = Literal["account", "plan", "plan-change", "members", "payments"]
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -14,6 +14,10 @@
   color: var(--green);
 }
 
+#reader .imprint > :is(svg, strong) {
+  flex-shrink: 0;
+}
+
 #chapter-source {
   padding-left: 12px;
   border-left: 1px solid var(--line);
@@ -144,6 +148,91 @@
 
 #reader #chapter-view .proof tbody tr:last-child > * {
   color: var(--green);
+}
+
+#reader .plan-change {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  padding: 0 12px 12px;
+  text-align: left;
+}
+
+#reader .plan-change caption {
+  text-align: left;
+  color: var(--green);
+  padding: 14px 16px 8px;
+}
+
+#reader .plan-change :is(th, td) {
+  padding: 10px 6px;
+  vertical-align: middle;
+  text-align: left;
+  font-weight: 500;
+}
+
+#reader .plan-change thead th {
+  padding-block: 6px;
+  color: var(--sub);
+  font-size: 12px;
+}
+
+#reader .plan-change tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+
+#reader .plan-change tr > :last-child {
+  background: var(--tint);
+  color: var(--green);
+  padding-left: 14px;
+}
+
+#reader .plan-change td.muted {
+  color: var(--sub);
+}
+
+#reader .plan-change thead th:last-child {
+  border-radius: 9px 9px 0 0;
+  font-weight: 650;
+}
+
+#reader .plan-change tr:last-child td:last-child {
+  border-radius: 0 0 9px 9px;
+}
+
+#reader .plan-change .together {
+  gap: 6px;
+}
+
+#reader .plan-change .avatar {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
+}
+
+#reader .destination strong {
+  display: block;
+  padding-left: 30px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#reader .destination + .destination {
+  margin-top: 9px;
+}
+
+@container (max-width: 420px) {
+  #reader .plan-change {
+    padding-inline: 6px;
+  }
+
+  #reader .plan-change .avatar {
+    display: none;
+  }
+
+  #reader .destination strong {
+    padding-left: 0;
+  }
 }
 
 #reader .chapter-balances {

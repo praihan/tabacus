@@ -46,6 +46,10 @@ be different. The ending can hide both.
 - Show the smallest useful contrast. Say what stayed the same and what
   changed. A single example can stand alone. Never invent a control,
   a receipt, a member's intent or a screen they saw.
+- When suggestions change, show the switch at the attempt that caused it.
+  Follow the recorded transfers to see who actually paid whom. Keep outside
+  commitments such as bank instructions separate from both. A shorter list
+  of suggestions need not mean fewer transfers in practice.
 - Close a finding with a brief **assessment**. Challenge its significance.
   Who is affected and by how much? What must happen in real use? Who could
   detect it and what would recovery take? Use a checked recovery if one

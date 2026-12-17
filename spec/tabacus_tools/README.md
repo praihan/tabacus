@@ -112,7 +112,13 @@ fragment = viewer.render_finding(checked, example=partial, control=full, narrati
 
 Use `visual="account"` for a member's before and after, `"members"` for the
 Circle's balances, `"payments"` for recorded payments and balances, or
-`"plan"` for suggested payments. **Inspect replay** opens the chapter's
+`"plan"` for current suggestions. Use `"plan-change"` to compare each
+sender's suggested recipients and amounts before and after an attempt.
+The [scheduled payment walkthrough](../../.agents/skills/tabacus-visualize/references/viewer.md#open-a-story-on-chapters)
+shows how to separate these suggestions from a bank instruction outside
+Tabacus and the later recorded payment.
+
+**Inspect replay** opens the chapter's
 event. **Return to story** keeps the reader's place even after exploring
 another case. Failed runs bypass the chapters.
 

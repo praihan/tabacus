@@ -31,6 +31,7 @@ from casebook.results import Rejected
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
+from scenarios.settlement.test_plans import case_half_payment_changes_both_recipients
 from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
     case_correction_stops_at_next_definition,
@@ -566,6 +567,33 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     assert contrast["at"]["story"] == left["focus"]["compare_to"] == right["case_id"]
     assert contrast["at"]["position"] == right["focus"]["event"] == 6
     assert "run" not in paid and "step" not in paid["at"]
+
+
+def test_plan_change_uses_the_attempt_that_switches_another_members_recipient() -> None:
+    result = run(case_half_payment_changes_both_recipients)
+    installment = next(step for step in result.attempts if "half" in step.after.payments)
+    ana = installment.before.suggestions[0].sender
+    assert installment.before.balances[ana] == installment.after.balances[ana]
+    chapter = viewer.Chapter(
+        run=result,
+        at=viewer.Focus(step=installment, member=ana),
+        title="Ana still owes $10",
+        narration="Bo paid half. Ana's suggested recipient changed.",
+        visual="plan-change",
+    )
+    data = _payload(viewer.render(result, narrative=viewer.Narrative(chapters=(chapter,))))
+    (page,) = data.pop("narrative")["pages"]
+    assert data == _payload(viewer.render(result))
+    assert page["visual"] == "plan-change"
+    assert page["at"]["member"]["name"] == "Ana"
+    (story,) = data["stories"]
+    assert story["focus"] is None
+    attempts = [step for step in story["steps"] if step["observation"]["kind"] != "Comparison"]
+    payment = attempts[page["at"]["position"] - 1]
+    before, after = (story["states"][payment[key]] for key in ("before", "after"))
+    assert before["suggestions"][0]["recipient"]["name"] == "Dev"
+    assert after["suggestions"][0]["recipient"]["name"] == "Cy"
+    assert list(after["payments"]) == ["half"]
 
 
 def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:

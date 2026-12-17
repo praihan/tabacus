@@ -117,6 +117,32 @@ test("an unchanged debt can hide a new recipient, even for a bystander", () => {
   assert.equal(model.affectedMember(stop, "2"), "2");
 });
 
+test("a chapter aligns suggestions by sender across a recipient swap", () => {
+  const before = { suggestions: [transfer(ana, dev, 10000), transfer(bo, cy, 20000)] };
+  const state = { suggestions: [transfer(bo, dev, 10000), transfer(ana, cy, 10000)] };
+  const [first, second] = model.suggestionsBySender({ before, state });
+  assert.equal(first.sender, ana);
+  assert.equal(first.before[0], before.suggestions[0]);
+  assert.equal(first.now[0], state.suggestions[1]);
+  assert.equal(second.sender, bo);
+  assert.equal(second.before[0], before.suggestions[1]);
+  assert.equal(second.now[0], state.suggestions[0]);
+});
+
+test("plan changes preserve split payments, new and former senders, and empty plans", () => {
+  const other = { id: 5, name: ana.name };
+  const before = { suggestions: [transfer(ana, dev, 1001), transfer(ana, cy, 999)] };
+  const state = { suggestions: [transfer(other, dev, 1001)] };
+  const rows = model.suggestionsBySender({ before, state });
+  assert.equal(rows.length, 2);
+  assert.deepEqual(Array.from(rows[0].before), before.suggestions);
+  assert.equal(rows[0].now.length, 0);
+  assert.equal(rows[1].before.length, 0);
+  assert.deepEqual(Array.from(rows[1].now), state.suggestions);
+  const empty = { suggestions: [] };
+  assert.equal(model.suggestionsBySender({ before: empty, state: empty }).length, 0);
+});
+
 test("a correction names the changed share and leaves the other agreement alone", () => {
   const october = { shares: { 1: 25000, 2: 75000 } };
   const snapshot = amount => ({
