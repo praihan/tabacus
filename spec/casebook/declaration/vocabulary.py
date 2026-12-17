@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, overload
 
 from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
@@ -355,7 +355,8 @@ def expense(id: str) -> ExpenseRef:
 @dataclass(frozen=True)
 class Payment:
     """A reference to one recorded transfer in the selected group. Use expect() to check
-    its amount, payment date, or recorder.
+    its amount, payment date, or recorder. A recorder check can include the recording
+    instant.
     """
 
     id: str
@@ -372,14 +373,32 @@ class Payment:
         """
         return checks.PaymentDate(self, day)
 
+    @overload
+    def was_recorded_by(self, person: Member, *, at: None = None) -> checks.PaymentRecorder: ...
+
+    @overload
+    def was_recorded_by(self, person: Member, *, at: Instant) -> checks.PaymentRecording: ...
+
     def was_recorded_by(
         self, person: Member, *, at: Instant | None = None
-    ) -> checks.PaymentRecorder:
-        """Require this member to have recorded the payment. Supplying at also checks
-        the recording instant. Different time-zone offsets can describe the same
-        instant.
+    ) -> checks.PaymentRecorder | checks.PaymentRecording:
+        """Require this member to have recorded the payment.
+
+        Omit at or pass None to check only the recorder. Supply an instant
+        to check both facts in one verdict. Different UTC offsets can
+        describe the same instant.
+
+        >>> from casebook import instant, member, payment
+        >>> jo, rent = member("Jo", id=1), payment("rent")
+        >>> rent.was_recorded_by(jo) == rent.was_recorded_by(jo, at=None)
+        True
+        >>> check = rent.was_recorded_by(jo, at=instant("2026-10-01 10:00-07:00"))
+        >>> check.at == instant("2026-10-01 17:00Z")
+        True
         """
-        return checks.PaymentRecorder(self, person, at)
+        if at is None:
+            return checks.PaymentRecorder(self, person)
+        return checks.PaymentRecording(self, person, at)
 
 
 def payment(id: str) -> Payment:

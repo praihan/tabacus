@@ -1,5 +1,7 @@
 """Reporting renders the observations and snapshots captured in a RunResult."""
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from casebook import (
@@ -21,8 +23,8 @@ from casebook.declaration.expectations import BalanceEquals
 from casebook.execution import run
 from casebook.reporting import render_failure
 from casebook.results import (
+    AttemptResult,
     CheckResult,
-    Comparison,
     Groups,
     Location,
     Rejected,
@@ -39,7 +41,11 @@ def test_render_a_result_without_running_a_story() -> None:
     groups: Groups = frozendict({None: state})
     location = Location("test.trace", "scenario", 1, None)
     check = BalanceEquals(jo, cents(0))
-    step = CheckResult(location, check, Comparison(cents(0), cents(-1)), state)
+    if TYPE_CHECKING:
+        # Both values must be money even when they agree with each other.
+        CheckResult(location, (check, 0, 0), state)  # ty: ignore[invalid-argument-type]
+        CheckResult(location, (check, cents(0), 0), state)  # ty: ignore[invalid-argument-type]
+    step = CheckResult(location, (check, cents(0), cents(-1)), state)
     trace = render_failure(RunResult("test.trace", "Jo has a balance.", groups, (step,)))
     assert "[Home] step 1" in trace
     assert "observed 'Jo owes $0.01'" in trace
@@ -119,6 +125,7 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
 
     result = run(story)
     _, refusal, correction, failure = result.steps
+    assert isinstance(refusal, AttemptResult)
     assert refusal.passed and isinstance(refusal.observation, Rejected)
     assert refusal.before == refusal.after
     assert refusal.after.expenses[parking.id].charge == dollars(80)

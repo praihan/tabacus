@@ -18,7 +18,7 @@ from casebook.results import AttemptResult, Groups, RunResult, Snapshot, StepRes
 from tabacus_rules.dates import CalendarDate, Instant
 
 type _Record = dict[str, object]
-"""A Casebook record with a kind field identifying its original dataclass."""
+"""A record with a kind field identifying how the viewer should display it."""
 
 
 class Group(TypedDict):
@@ -170,10 +170,17 @@ def capture(result: RunResult) -> Story:
         commentary = None
         if isinstance(item, AttemptResult):
             member, commentary = item.focus_member, item.commentary
+            observation = _record(item.observation)
+        else:
+            observation = {
+                "kind": "Comparison",
+                "expected": _fact(item.expected),
+                "actual": _fact(item.actual),
+            }
         return {
             "location": _record(item.location),
             "step": declaration,
-            "observation": _record(item.observation),
+            "observation": observation,
             "participants": names,
             "focus_member_id": member.id if member else None,
             "commentary": commentary,

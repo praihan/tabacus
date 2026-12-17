@@ -265,9 +265,8 @@ function mountViewer(root) {
     save();
   });
   find("compare").addEventListener("click", () => {
-    const comparison = view.guide?.compare_to;
-    if (!view.expanded || !comparison) return;
-    changeCase(comparison, true);
+    if (view.guide?.event !== view.position || !view.guide.compare_to) return;
+    changeCase(view.guide.compare_to, true);
     const target = find("interpret").hidden ? cases : find("interpret");
     target.focus({ preventScroll: true });
   });

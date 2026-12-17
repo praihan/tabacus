@@ -62,8 +62,12 @@ function accountComparison({ before, state }, id) {
   return element("table", "proof", element("thead", "", headers), body);
 }
 
-/** Only explicit editorial notes get a disclosure. The supporting figures always come from the replay. */
-function renderInterpretation(find, focus, stop, id, expanded, labels) {
+/** A comparison belongs to the marked event even when no interpretation is shown. */
+function renderFocus(find, focus, stop, id, expanded, labels) {
+  const link = find("compare");
+  link.hidden = !focus?.compare_to;
+  if (focus?.compare_to) link.textContent = `Compare with “${labels.get(focus.compare_to)}” →`;
+
   const note = focus?.interpretation;
   const toggle = find("interpret");
   const panel = find("focus-note");
@@ -84,9 +88,6 @@ function renderInterpretation(find, focus, stop, id, expanded, labels) {
     evidence,
     element("p", "", note.takeaway),
   );
-  const link = find("compare");
-  link.hidden = !focus.compare_to;
-  if (focus.compare_to) link.textContent = `Compare with “${labels.get(focus.compare_to)}” →`;
 }
 
 function renderChange(find, stop, focus, expanded, labels, preferred = "") {
@@ -104,5 +105,5 @@ function renderChange(find, stop, focus, expanded, labels, preferred = "") {
   if (text) commentary.append(element("strong", "", "Casebook · "), text);
   find("focus-before").replaceChildren(...comparisonCard("Before", before, id, showPlan));
   find("focus-after").replaceChildren(...comparisonCard("Now", state, id, showPlan));
-  renderInterpretation(find, focus, stop, id, expanded, labels);
+  renderFocus(find, focus, stop, id, expanded, labels);
 }

@@ -21,19 +21,24 @@ jobs:
       matrix:
         include:
           - check: type check
-            command: ty check
+            recipe: typecheck
           - check: tests and scenarios
-            command: python -m pytest
+            recipe: test
           - check: doctests
-            command: python -m pytest --doctest-modules tabacus_rules casebook
+            recipe: doctest
           - check: Ruff lint
-            command: ruff check .
+            recipe: lint
           - check: Ruff format
-            command: ruff format --check .
+            recipe: format-check
+          - check: viewer
+            recipe: viewer
+          - check: completed findings
+            recipe: findings
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: latest-known
-      - run: uv run --locked ${{ matrix.command }}
+      - run: uv sync --locked
+      - run: uvx --from rust-just==1.59.0 just ${{ matrix.recipe }}

@@ -2,12 +2,12 @@
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import TYPE_CHECKING, Literal, overload
+from typing import Literal
 
 from tabacus_rules.dates import CalendarDate, Instant
 
+from .declaration import expectations as s
 from .declaration.amounts import Money
-from .declaration.expectations import Check, Rejects
 from .declaration.vocabulary import (
     AmountsByMember,
     DatedDefinition,
@@ -174,52 +174,6 @@ type Fact = (
 
 
 @dataclass(frozen=True)
-class Comparison:
-    """Compare a story's expectation with the same kind of fact from the snapshot.
-
-    A missing subject produces Missing. A one-off expense exists but has no
-    named definition, so its observed definition is None. Suggestions and
-    history are always available, even when empty. Only expected history can
-    contain an edit the Circle could never record.
-
-    >>> from casebook import cents
-    >>> Comparison(cents(0), cents(0)).matches
-    True
-    >>> Comparison(cents(0), Missing("rent")).matches
-    False
-    """
-
-    expected: Fact
-    actual: Fact | Missing
-
-    # Constrain pairs for type checkers while keeping the generated dataclass constructor.
-    if TYPE_CHECKING:
-
-        @overload
-        def __init__[T: (Money, int, Member, Recording, CalendarDate, AmountsByMember)](
-            self, expected: T, actual: T | Missing
-        ) -> None: ...
-
-        @overload
-        def __init__(
-            self, expected: DatedDefinition, actual: DatedDefinition | None | Missing
-        ) -> None: ...
-
-        @overload
-        def __init__(self, expected: Suggestions, actual: Suggestions) -> None: ...
-
-        @overload
-        def __init__(self, expected: ExpectedHistory, actual: History) -> None: ...
-
-    @property
-    def matches(self) -> bool:
-        """True when the expected and actual values compare equal. A missing subject
-        fails the comparison.
-        """
-        return self.expected == self.actual
-
-
-@dataclass(frozen=True)
 class Location:
     """Where an executed step came from within a fixture or scenario."""
 
@@ -245,7 +199,7 @@ class AttemptResult:
     """
 
     location: Location
-    step: RecordedAction | Rejects
+    step: RecordedAction | s.Rejects
     observation: Accepted | Rejected
     before: Snapshot
     after: Snapshot
@@ -258,7 +212,7 @@ class AttemptResult:
     @property
     def passed(self) -> bool:
         """An ordinary action must succeed. An expected rejection must match the exact reason."""
-        if isinstance(self.step, Rejects):
+        if isinstance(self.step, s.Rejects):
             return (
                 isinstance(self.observation, Rejected)
                 and self.observation.reason == self.step.because
@@ -266,19 +220,60 @@ class AttemptResult:
         return isinstance(self.observation, Accepted)
 
 
+type _Lookup[C, T] = tuple[C, T, T | Missing]
+"""A check whose member, expense, or payment may be missing."""
+
+type Checked = (
+    _Lookup[s.BalanceEquals | s.PaymentAmount | s.PaymentTotalEquals, Money]
+    | _Lookup[s.SharesEqual | s.ContributionsEqual, AmountsByMember]
+    | _Lookup[s.PaymentCountEquals, int]
+    | _Lookup[s.PaymentDate, CalendarDate]
+    | _Lookup[s.PaymentRecorder, Member]
+    | _Lookup[s.PaymentRecording, Recording]
+    | tuple[s.BalancesEqual | s.EveryoneSettled, AmountsByMember, AmountsByMember]
+    | tuple[s.EditCountEquals, int, int]
+    | tuple[s.SuggestionsEqual, Suggestions, Suggestions]
+    | tuple[s.HistoryEquals, ExpectedHistory, History]
+    | tuple[s.UsesDefinition, DatedDefinition, DatedDefinition | None | Missing]
+)
+"""The declared check, expected value, and actual value in that order.
+
+The Circle always has balances, an edit history and suggestions, even when
+empty. Only expected history can include an edit the Circle could never record.
+"""
+
+
 @dataclass(frozen=True)
 class CheckResult:
-    """A comparison against the Circle's state at one point in the story."""
+    """A check against one snapshot. Reading the result reuses the recorded values
+    and leaves the Circle unchanged.
+    """
 
     location: Location
-    step: Check
-    observation: Comparison
+    checked: Checked
     before: Snapshot
 
     @property
+    def step(self) -> s.Check:
+        """The check as declared by the story."""
+        return self.checked[0]
+
+    @property
+    def expected(self) -> Fact:
+        """The value the story expects, with any history entries normalized."""
+        return self.checked[1]
+
+    @property
+    def actual(self) -> Fact | Missing:
+        """The observed value. A one-off expense has no named definition (None).
+        An unknown expense, member, or payment yields Missing.
+        """
+        return self.checked[2]
+
+    @property
     def passed(self) -> bool:
-        """True when the observed value matches the expected value."""
-        return self.observation.matches
+        """True when the values match. A missing subject always fails the check."""
+        return self.expected == self.actual
 
     @property
     def after(self) -> Snapshot:
@@ -286,7 +281,7 @@ class CheckResult:
         return self.before
 
 
-StepResult = AttemptResult | CheckResult
+type StepResult = AttemptResult | CheckResult
 """One executed attempt or check, in the order the runner reached it."""
 
 

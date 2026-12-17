@@ -1,8 +1,8 @@
 """Build a self-contained HTML walkthrough from recorded Casebook results.
 
-The viewer pairs the author's marked attempt with an interpretation
-for this review. Only repository assets become executable code. Story
-text, member names and ledger facts travel in an escaped JSON block.
+The viewer preserves the author's marked attempt with or without a
+reviewer's interpretation. Only repository assets become executable code.
+Story text, member names and ledger facts travel in an escaped JSON block.
 """
 
 import json
@@ -68,14 +68,14 @@ class Focus:
 
 @dataclass(frozen=True, kw_only=True)
 class Guide:
-    """Explain one attempt without changing the recorded story.
+    """Customize how a recorded story is presented.
 
     Omit focus to use the author's mark. Supply a temporary Focus only for
-    an unmarked story. A comparison links to the exact run in this walkthrough,
-    even when two runs have the same story ID.
+    an unmarked story. Interpretations and comparison links are independent.
+    A link targets the exact run, even when two runs share a story ID.
     """
 
-    interpretation: Interpretation
+    interpretation: Interpretation | None = None
     focus: Focus | None = None
     compare_to: RunResult | None = None
 
@@ -84,8 +84,8 @@ class Guide:
 class Case:
     """Present a recorded run with an optional label and review guidance.
 
-    A passing story with an authored focus requires a Guide. An unmarked
-    story opens at its ending unless a Guide supplies a temporary focus.
+    A passing story opens at the author's focus or, if unmarked, at the
+    ending. A Guide can supply a temporary focus for an unmarked story.
     A failed story always opens at the failure without guidance.
     """
 
@@ -101,17 +101,13 @@ class Case:
             raise ValueError("Each run needs a story ID and a starting Circle.")
         if self.label is not None and not self.label.strip():
             raise ValueError("Supply a nonempty label or omit it to use the story title.")
-        if not self.run.passed:
+        if not self.run.passed or self.guide is None:
             return
         name = self.run.story_id
-        marked = self.run.focus
-        if self.guide is None:
-            if marked is not None:
-                raise ValueError(f"Missing interpretation for {name}.")
-            return
-        match marked, self.guide.focus:
+        match self.run.focus, self.guide.focus:
             case None, None:
-                raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
+                if self.guide.interpretation is not None or self.guide.compare_to is not None:
+                    raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
             case None, point:
                 self._position(point)
             case _, Focus():
@@ -139,14 +135,15 @@ class Case:
                 return current, event, person
         raise ValueError(f"Choose an attempt from this execution of {self.run.story_id}.")
 
-    def _serialize_guide(self, keys: dict[int, str]) -> dict[str, object] | None:
-        """Only the review focus carries an interpretation and comparison link."""
-        if not self.run.passed or self.guide is None:
+    def _serialize_focus(self, keys: dict[int, str]) -> dict[str, object] | None:
+        """Keep the opening position even when the viewer has no notes to show."""
+        guide = self.guide or Guide()
+        if not self.run.passed or (self.run.focus is None and guide.focus is None):
             return None
         step, event, member = self._position()
         target = None
-        if self.guide.compare_to is not None:
-            target = keys.get(id(self.guide.compare_to))
+        if guide.compare_to is not None:
+            target = keys.get(id(guide.compare_to))
             if target is None:
                 raise ValueError(f"{self.run.story_id} must link to a run in this walkthrough.")
 
@@ -154,7 +151,7 @@ class Case:
             "group_key": step.location.group_key,
             "event": event,
             "member_id": member.id,
-            "interpretation": asdict(self.guide.interpretation),
+            "interpretation": asdict(guide.interpretation) if guide.interpretation else None,
             "compare_to": target,
         }
 
@@ -216,7 +213,7 @@ def render(
 ) -> str:
     """Return a self-contained HTML fragment in the supplied case order.
 
-    Pass unmarked runs directly. Use Case for a label and Guide for an
+    Pass runs directly to preserve their focus. Use Case for a label and Guide for an
     interpretation, temporary focus or comparison. Each run can appear once. Runs
     from different findings may share local story IDs. Optional chapters
     refer to those exact runs. Failed runs bypass the chapter reader.
@@ -252,7 +249,7 @@ def render(
             **capture(case.run),
             "case_id": keys[id(case.run)],
             "label": case.label or case.run.title,
-            "focus": case._serialize_guide(keys),
+            "focus": case._serialize_focus(keys),
         }
         for case in cases
     ]
@@ -268,8 +265,8 @@ def render_finding(
 ) -> str:
     """Present a verified finding without rerunning its stories.
 
-    Supply an interpretation for the example and one for the control
-    if present. The viewer labels and links the pair in both directions.
+    Interpretations for the example and control are optional. The viewer
+    labels and links the pair in both directions even without interpretations.
     A single example has no comparison link. The finding name identifies
     the walkthrough across revisions, including while work is in progress.
 
@@ -283,8 +280,6 @@ def render_finding(
     def guided(
         run: RunResult, label: str, note: Interpretation | None, other: RunResult | None
     ) -> Case:
-        if note is None:
-            raise ValueError(f"Missing interpretation for {run.story_id}.")
         return Case(run, label=label, guide=Guide(interpretation=note, compare_to=other))
 
     selected = checked.for_review()

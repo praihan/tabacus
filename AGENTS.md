@@ -1,0 +1,121 @@
+# Working on Tabacus
+
+## Product decisions
+
+The [rules of engagement](spec/tabacus-rules-of-engagement.md) and
+[accepted Casebook scenarios](spec/scenarios/README.md) are equally
+authoritative. The Python reference model should reflect both.
+
+Research findings describe observed behavior. They do not establish intended behavior.
+
+| Situation | Response |
+|---|---|
+| The model contradicts agreed behavior | Correct the implementation independently. |
+| Product intent is unclear or contradictory | Investigate consequences, explain alternatives and recommend an answer. Seek explicit approval before resolving it. |
+| Correct behavior may surprise members | Preserve it and propose an explanatory note or tip in the rules of engagement. |
+
+**New or revised product decisions require explicit approval.**
+
+Once approved, update the relevant written rules, reference model and accepted
+scenarios together. Record the rationale alongside the rule or scenario and
+verify that all three agree.
+
+## Architectural boundaries
+
+| Component | Responsibility |
+|---|---|
+| `tabacus_rules` | Product logic and financial calculations |
+| Casebook | Execute stories, check expectations and record outcomes |
+| Research tools | Manage findings and verify reproducibility |
+| Viewer | Present and explain recorded outcomes |
+| Skills | Investigation, judgment, interpretation and workflow orchestration |
+
+Other components may aggregate and compare recorded facts. Keep product
+calculations in `tabacus_rules`.
+
+Reuse Casebook's `RunResult` across reporting, research and visualization.
+Introduce additional representations only where necessary.
+
+Keep findings self-contained and independently removable. Distinguish
+recorded facts, authored Casebook commentary and AI interpretations.
+
+Implement deterministic operations and validation in code. Design Python
+tooling so agents can compose operations independently.
+
+## Engineering philosophy
+
+**Optimize for the simplicity of the resulting system.** Consider how much
+a new contributor needs to understand to make a change confidently.
+
+- Favor readable, straightforward implementations that address current requirements.
+- Introduce abstractions when they capture a meaningful concept or substantially
+  simplify code. Some duplication is acceptable.
+- Evolve internal APIs freely. Migrate callers and remove obsolete implementations
+  together. Preserve established external contracts.
+- Simplify closely related code proactively. Surface larger, unrelated cleanup
+  opportunities separately.
+- Validate at meaningful boundaries, trust internal invariants and fail clearly.
+  Avoid speculative fallbacks and redundant validation.
+
+## Verification
+
+Run focused checks during development and the full applicable suite before
+finishing. Use `just check` for comprehensive verification. See the
+[specification README](spec/README.md#development) for individual checks.
+
+Keep verification proportionate. Documentation changes may warrant checking
+links, examples and consistency alone.
+
+- Test meaningful behavior, invariants, boundaries and failure modes.
+  Strengthen existing coverage where possible.
+- Use accepted scenarios to protect product behavior and Python tests to
+  verify implementation and tooling.
+- Verify affected research findings. Preserve legitimate evidence, including
+  reproducible failed expectations.
+
+Never weaken expectations, suppress failures or change accepted scenarios
+solely to make checks pass. Investigate discrepancies and establish the
+intended behavior.
+
+Report what passed, what failed and what remains unchecked.
+
+## Documentation conventions
+
+| Information | Location |
+|---|---|
+| Purpose, architecture and design rationale | `README.md` |
+| API contracts, parameters and edge cases | Python docstrings |
+| Detailed instructions and worked examples | Dedicated guides |
+| Agent workflows and responsibilities | `SKILL.md` |
+| Agent-specific recipes and implementation guidance | Skill references |
+| Product behavior and rationale | Rules of engagement and Casebook scenarios |
+
+Document public types and functions where defined. Explain guarantees, when
+changes take effect and what operations preserve. Use terminology consistent
+with the rules of engagement.
+
+Keep docstring examples short and deterministic. Use Casebook for multi-step stories.
+
+Name dedicated guides after their subject or task using lowercase, hyphenated
+filenames such as `writing-findings.md`.
+
+### READMEs
+
+Help newcomers understand a directory's purpose, how it fits into Tabacus and
+where to start.
+
+- Explain fundamental concepts, relationships, component responsibilities and
+  important design decisions.
+- Use diagrams when helpful.
+- Where useful, include one self-contained, preferably hypothetical example.
+  Briefly comment each relevant API call.
+- Link to detailed explanations instead of duplicating them.
+
+Aim for roughly 80 lines. Operator handbooks and teaching guides may warrant more space.
+
+**A new feature does not automatically warrant a README update.** Add material
+when it changes the reader's understanding of the architecture, purpose or
+starting point.
+
+Review the README as a whole when editing. Consolidate overlapping explanations,
+remove obsolete material and preserve its level of abstraction.

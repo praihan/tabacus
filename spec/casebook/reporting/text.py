@@ -99,6 +99,16 @@ def _value(value: object) -> str:
             return str(value)
 
 
+def _payment_label(label: str, step: s.PaymentCountEquals | s.PaymentTotalEquals) -> str:
+    if step.sender is not None:
+        label += f" from {step.sender.name}"
+    if step.recipient is not None:
+        label += f" to {step.recipient.name}"
+    if step.after is not None:
+        label += f" after {step.after.id!r}"
+    return label
+
+
 def _label(step: s.Check) -> str:
     match step:
         case s.BalanceEquals(member, _):
@@ -117,22 +127,15 @@ def _label(step: s.Check) -> str:
             return f"{expense.id} contributions"
         case s.UsesDefinition(expense, _):
             return f"{expense.id} split definition"
-        case s.PaymentCountEquals() | s.PaymentTotalEquals():
-            label = (
-                "Payment count" if isinstance(step, s.PaymentCountEquals) else "Gross payment total"
-            )
-            if step.sender is not None:
-                label += f" from {step.sender.name}"
-            if step.recipient is not None:
-                label += f" to {step.recipient.name}"
-            if step.after is not None:
-                label += f" after {step.after.id!r}"
-            return label
+        case s.PaymentCountEquals():
+            return _payment_label("Payment count", step)
+        case s.PaymentTotalEquals():
+            return _payment_label("Gross payment total", step)
         case s.PaymentAmount(payment, _):
             return f"{payment.id} amount"
         case s.PaymentDate(payment, _):
             return f"{payment.id} payment date"
-        case s.PaymentRecorder(payment, _, _):
+        case s.PaymentRecorder(payment, _) | s.PaymentRecording(payment, _, _):
             return f"{payment.id} recorder"
         case _:
             assert_never(step)
@@ -143,7 +146,7 @@ def _describe(result: StepResult) -> str:
         case AttemptResult():
             return _describe_attempt(result)
         case CheckResult():
-            return _describe_comparison(result)
+            return _describe_check(result)
         case _:
             assert_never(result)
 
@@ -168,7 +171,7 @@ def _describe_attempt(result: AttemptResult) -> str:
             assert_never(outcome)
 
 
-def _describe_comparison(result: CheckResult) -> str:
+def _describe_check(result: CheckResult) -> str:
     match result.step:
         case s.BalanceEquals(member, amount):
             return _describe_balance(result, member, amount)
@@ -177,17 +180,17 @@ def _describe_comparison(result: CheckResult) -> str:
         case s.HistoryEquals(actions) if result.passed:
             return f"Edit history matches ({len(actions)} entries)."
         case check:
-            obs = result.observation
+            actual = _value(result.actual)
             if result.passed:
-                return f"{_label(check)}: {_value(obs.actual)}"
-            return f"{_label(check)}: expected {_value(obs.expected)}, found {_value(obs.actual)}."
+                return f"{_label(check)}: {actual}"
+            return f"{_label(check)}: expected {_value(result.expected)}, found {actual}."
 
 
 def _describe_balance(result: CheckResult, member: v.Member, amount: Money) -> str:
     expected = f"{member.name} {_position(amount)}"
     if result.passed:
         return expected
-    actual = result.observation.actual
+    actual = result.actual
     if not isinstance(actual, Money):
         return f"Expected '{expected}', observed '{_value(actual)}'."
     message = f"Expected '{expected}', observed '{member.name} {_position(actual)}'."

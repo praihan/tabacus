@@ -11,13 +11,13 @@ Reuse recorded results from the review when available. Otherwise request
 accepted story IDs in the order you want them to appear.
 
 ```python
+from casebook.reporting import render_failure
 from tabacus_tools import replay, viewer
 
 runs = replay.run_scenarios("payments.partial_rent")
 for result in runs:
     if not result.passed:
-        failed = result.steps[-1]
-        print(failed.location, failed.step, failed.observation)
+        print(render_failure(result))
 
 fragment = viewer.render(*runs)
 with output.open("x", encoding="utf-8", newline="\n") as stream:
@@ -166,7 +166,8 @@ Use `"plan-change"` at the attempt that changes the suggestions. It shows
 each sender’s recipients and amounts before and after that attempt.
 Keep outside commitments in the narration. A scheduled transfer enters
 the replay only when someone records it.
-Use [a receipt comparison](../../../../spec/tabacus_tools/README.md#opening-a-walkthrough-on-chapters)
+
+Use [a receipt comparison](../../../../spec/tabacus_tools/viewer/_chapters.py)
 only when the scenario independently establishes the real payer and total.
 Point `viewer.Receipt(expense=key, reference=run)` at a selected run whose
 focus shows that bill, or add its own `at`. The same expense must exist in

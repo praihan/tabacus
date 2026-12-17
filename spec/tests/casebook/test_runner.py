@@ -1,5 +1,7 @@
 """Regression tests for the Casebook runner."""
 
+from typing import assert_type
+
 import pytest
 
 from casebook import (
@@ -20,10 +22,19 @@ from casebook import (
     payment,
     scenario,
 )
+from casebook.declaration.expectations import PaymentRecorder, PaymentRecording
 from casebook.declaration.steps import Expectations
 from casebook.execution import run
 from casebook.reporting import render_failure
-from casebook.results import Accepted, Comparison, Missing, Recording, Rejected
+from casebook.results import (
+    Accepted,
+    AttemptResult,
+    Checked,
+    CheckResult,
+    Missing,
+    Recording,
+    Rejected,
+)
 
 from .home_and_studio import (
     home_utilities_due,
@@ -134,8 +145,10 @@ def test_generator_stops_at_the_first_failed_expectation() -> None:
     assert stop_here.description is None and result.description is None
     last = result.steps[-1]
     assert not result.passed and last.location.number == 1
-    assert last.before == last.after
-    assert last.observation == Comparison(cents(0), dollars(-40))
+    assert isinstance(last, CheckResult)
+    assert last.before is last.after
+    assert last.expected == cents(0)
+    assert last.actual == dollars(-40)
     assert "Jo owes $40.00" in render_failure(result)
 
 
@@ -151,8 +164,46 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
     result = run(invalid_payment)
     failure = result.steps[-1]
     assert not result.passed and failure.location.number == 2
+    assert isinstance(failure, AttemptResult)
     assert failure.observation == Rejected("A payment needs two distinct members.")
     assert failure.before == failure.after
+
+
+def test_empty_history_and_empty_suggestions_keep_their_declared_checks() -> None:
+    history = group.has_history()
+    suggestions = group.suggests()
+
+    @scenario(id="test.empty", start=circle("Home", members=(jo, maya)))
+    def story() -> Steps:
+        """A new Circle has no edits or suggested payments."""
+        yield expect(history, suggestions)
+
+    result = run(story)
+    expected: list[Checked] = [(history, (), ()), (suggestions, (), ())]
+    assert result.passed
+    assert [step.checked for step in result.steps if isinstance(step, CheckResult)] == expected
+
+
+def test_each_recorder_check_produces_one_comparison() -> None:
+    at = instant("2026-09-12 05:00-07:00")
+    recorder = utilities_payment.was_recorded_by(jo)
+    recording = utilities_payment.was_recorded_by(jo, at=at)
+    assert_type(recorder, PaymentRecorder)
+    assert_type(utilities_payment.was_recorded_by(jo, at=None), PaymentRecorder)
+    assert_type(recording, PaymentRecording)
+
+    @scenario(id="test.recording", start=home_utilities_settled)
+    def story() -> Steps:
+        """Check who recorded the payment, then check who and when together."""
+        yield expect(recorder, recording)
+
+    result = run(story)
+    assert result.passed
+    expected = Recording(jo, at)
+    assert [step.checked for step in result.steps if isinstance(step, CheckResult)] == [
+        (recorder, jo, jo),
+        (recording, expected, expected),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -191,6 +242,12 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
             expect(utilities_payment.was_paid_on(day("2026-09-13"))),
             day("2026-09-12"),
         ),
+        (home_utilities_due, expect(utilities_payment.was_recorded_by(jo)), Missing("utilities")),
+        (
+            home_utilities_due,
+            expect(utilities_payment.was_recorded_by(jo, at=instant("2026-09-12 12:00Z"))),
+            Missing("utilities"),
+        ),
         (home_utilities_settled, expect(utilities_payment.was_recorded_by(maya)), jo),
         (
             home_utilities_settled,
@@ -208,9 +265,9 @@ def test_payment_observations_report_actual_values(
         yield check
 
     result = run(story)
-    observed = result.steps[-1].observation
-    assert not result.passed and isinstance(observed, Comparison)
-    assert observed.actual == actual
+    failed = result.steps[-1]
+    assert not result.passed and isinstance(failed, CheckResult)
+    assert failed.actual == actual
 
 
 def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() -> None:
@@ -268,8 +325,10 @@ def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles
         yield studio(expect(group.has_payment_count(0, after=utilities_payment)))
 
     result = run(story)
-    assert not result.passed
-    assert result.steps[-1].observation == Comparison(0, Missing("utilities"))
+    failed = result.steps[-1]
+    assert not result.passed and isinstance(failed, CheckResult)
+    assert failed.expected == 0
+    assert failed.actual == Missing("utilities")
 
 
 def test_payment_failure_explains_filters_count_and_money() -> None:
@@ -315,6 +374,7 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
     result = run(story)
     failure = result.steps[-1]
     assert not result.passed
+    assert isinstance(failure, AttemptResult)
     assert not failure.passed
     assert failure.before == failure.after == result.final[None]
     assert "payment" not in result.final[None].payments

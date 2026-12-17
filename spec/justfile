@@ -6,6 +6,33 @@ bin := if os() == "windows" { ".venv/Scripts" } else { ".venv/bin" }
 default:
     @just --list
 
+# Run all checks without rewriting source files.
+check: lint format-check typecheck test doctest viewer findings
+
+# Lint the specification.
+lint:
+    ./{{bin}}/ruff check .
+
+# Check formatting without changing files.
+format-check:
+    ./{{bin}}/ruff format --check .
+
+# Run Python tests and accepted Casebook scenarios.
+test:
+    ./{{bin}}/python -m pytest -q
+
+# Run examples in Python docstrings.
+doctest:
+    ./{{bin}}/python -m pytest -q --doctest-modules tabacus_rules casebook tabacus_tools
+
+# Test the viewer's JavaScript.
+viewer:
+    node --test --test-reporter=dot tabacus_tools/viewer/tests/viewer.test.cjs
+
+# Replay completed findings and report any issues.
+findings:
+    ./{{bin}}/python -m tabacus_tools.research
+
 # Format the Python specification with Ruff.
 format:
     ./{{bin}}/ruff format .

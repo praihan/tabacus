@@ -8,7 +8,7 @@ from casebook.results import AttemptResult, RunResult
 if TYPE_CHECKING:
     from ._render import Case, Focus
 
-_ReplayView = Literal["account", "plan", "plan-change", "members", "payments"]
+type _ReplayView = Literal["account", "plan", "plan-change", "members", "payments"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -55,7 +55,8 @@ class Chapter:
             raise ValueError("Give each chapter a title and narration.")
         if self.label is not None and not self.label.strip():
             raise ValueError("Supply a nonempty chapter label or omit it to use the title.")
-        if not isinstance(self.visual, Receipt) and self.visual not in get_args(_ReplayView):
+        views = get_args(_ReplayView.__value__)
+        if not isinstance(self.visual, Receipt) and self.visual not in views:
             raise ValueError("Choose a supported chapter view or supply a Receipt.")
 
 

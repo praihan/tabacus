@@ -1,171 +1,96 @@
 # Tabacus research tools
 
-`tabacus_tools` helps us investigate what the Tabacus rules mean for members.
-
-A **finding** is a self-contained piece of research. Its folder holds a
-written observation and the Casebook stories that demonstrate it.
+`tabacus_tools` helps us investigate what the Tabacus rules mean for members
+and explain what we discover. For the Codex skills, see
+[Exploration and review](../exploration/README.md).
 
 ## How the pieces fit together
 
-Reading a finding loads its written record. Calling `finding.verify()`
-runs its stories twice through [Casebook](../casebook/README.md) and
-compares the results. The returned `Verification` keeps the finding,
-the first set of results and any issues together.
+[Casebook](../casebook/README.md) runs stories against the
+[reference model](../tabacus_rules/__init__.py). Each execution produces a
+**recorded run** containing the actions, balances, observations and checks
+along the way.
 
 ```mermaid
-flowchart TD
-    accTitle: From a finding to a walkthrough
-    accDescr: Verification keeps the finding and its recorded results together. You can inspect all runs. Blockers prevent review. Otherwise review shows failures or the example and optional control.
+flowchart LR
+    accTitle: How Tabacus research tools use recorded evidence
+    accDescr: Accepted scenarios and research stories produce recorded runs. Research compares runs to verify findings. The viewer presents runs directly or through a verified finding.
 
-    finding[Finding] -->|Run twice and compare| checked[Verification]
-    checked --> inspect[Inspect all runs and issues]
-    checked -->|No blockers| review[Select stories for review]
-    review -->|Any failures| failed[Failed stories only]
-    review -->|All pass| examples[Example and optional control]
-    failed --> viewer[Walkthrough]
-    examples --> viewer
+    accepted[Accepted scenarios] --> runs[Recorded runs]
+    stories[Research stories] --> runs
+    runs -->|Compare| verification[Verification]
+    runs -->|Replay| viewer[Walkthrough]
+    verification -->|Select for review| viewer
 ```
 
-| Where to look | Responsibility |
+| Component | Responsibility |
 | --- | --- |
-| [`research.py`](research.py) | Manage findings, verify evidence and select stories for review |
-| [`replay.py`](replay.py) | Run stories through Casebook and identify the first difference between runs |
-| [`viewer/`](viewer/) | Turn recorded results into interactive walkthroughs |
+| [`replay.py`](replay.py) | Run Casebook stories and locate the first difference between executions. |
+| [`research.py`](research.py) | Manage findings, verify their evidence and select stories for review. |
+| [`viewer/`](viewer/) | Turn recorded runs into interactive walkthroughs and narrated stories. |
 
-The viewer uses the evidence you inspected, even if the files have since
-changed. To pick up edits, read the finding again and verify it.
+We can investigate behavior without building a visualization, or visualize
+an accepted scenario without creating a finding. The reference model owns
+the financial calculations. The viewer presents the same recorded facts
+we inspected in Python.
 
-## Comparing two payments
+## What makes a finding trustworthy?
 
-Suppose Jo owes Maya $20 for groceries. In one story Jo pays $15 today
-and $5 tomorrow. In the other she pays all $20 today. Both stories end
-with Jo settled. To see the difference, the author marks today's payment
-as the **focus** in each story.
+A **finding** is a self-contained observation about the rules. Its folder
+contains a written explanation and the executable stories that demonstrate it.
+Verification runs those stories twice, compares the results and keeps the
+first execution alongside any issues it discovers.
 
-```python
-from pathlib import Path
+| Outcome | What goes to review |
+| --- | --- |
+| All checks pass | The example and an optional comparison story. |
+| A check fails consistently | Only the stories that reproduce the failure. |
+| The stories are invalid or inconsistent across runs | Review is blocked until the problem is resolved. |
 
-from tabacus_tools import research
+A reproducible failure can be valuable evidence. In review, we decide
+whether the observed behavior is desirable.
 
+## An example
 
-def compare_payments(folder: Path) -> None:
-    finding = research.read_finding(folder)  # Read one finding from disk.
-    checked = finding.verify()  # Run its stories twice and compare.
-    selection = checked.for_review()  # Raise ValueError if anything blocks review.
+Suppose Jo has paid her $400 share of September’s rent. Both members are
+settled. Maya then corrects their agreement from a 60/40 split to equal
+shares. What happens to Jo’s balance?
 
-    for run in selection.runs:  # Failures only, or the example and control.
-        if not run.passed:
-            print(run.story_id, run.steps[-1].observation)  # Show the failed check.
-            continue
-        payment = run.focus  # Find today's marked payment.
-        assert payment and payment.focus_member  # Passing selections have a focus.
-        jo = payment.focus_member  # Identify the marked member.
-        balance = payment.after.balances[jo]  # Read her balance after paying.
-        print(run.story_id, balance.cents)  # Show the signed amount in cents.
-```
-
-The first balance is `-500` cents because Jo still owes $5. The second is `0`.
-Looking only at the final balances would hide that difference.
-
-When all stories pass, `ReviewCases` gives you the marked `example` and
-optional `control` by name. If any story fails reproducibly, `FailedCases`
-contains only the failed runs, in declaration order. Both selections use
-the original runs from the verification.
-
-## Showing the comparison
-
-Pass the same verification to
-`viewer.render_finding(checked, example=partial, control=full)`. Each
-`Interpretation` explains one outcome. The viewer labels the example and
-control, opens each at its marked payment and links them in both directions.
-Omit `control` for a single example. For reproducible failures,
-`viewer.render_finding(checked)` shows the failed stories on their own.
-
-For a custom walkthrough, `viewer.render(*runs)` shows unmarked stories.
-Wrap a run in [`viewer.Case`](viewer/_render.py) to add a label. To explain
-a marked attempt, pass `guide=viewer.Guide(interpretation=partial)`.
-The guide can link to another run with `compare_to`. For an unmarked
-story, give the guide a temporary `Focus` from that run's `attempts`.
-The original story, its ID and its commentary stay intact.
-
-### Opening a walkthrough on chapters
-
-Pass an optional [`Narrative`](viewer/_chapters.py) to either render function.
-Each chapter uses a selected run and opens at its review focus by default.
-For a supporting event, set `at` to a `Focus` from that execution. This
-keeps the interpretation and comparison at the original review focus.
-
-For example, given the verified payment comparison above and its two
-interpretations, use the same objects throughout the walkthrough.
+An [accepted Casebook scenario](../scenarios/splits/test_corrections.py)
+demonstrates this behavior.
 
 ```python
-selection = checked.for_review()
-assert isinstance(selection, research.ReviewCases) and selection.control is not None
-example, control = selection.example, selection.control
-story = viewer.Narrative(
-    headline="When is Jo settled?",
-    chapters=(viewer.Chapter(run=example, title="Two payments", narration="Jo pays $15 today."),),
-    comparison=viewer.Chapter(run=control, title="One payment", narration="Jo pays $20 today."),
-)
-fragment = viewer.render_finding(checked, example=partial, control=full, narrative=story)
+from tabacus_tools import replay, viewer
+
+# Run the accepted scenario.
+(run,) = replay.run_scenarios("splits.correct_settled_rent")
+
+# Locate the correction marked by the scenario author.
+correction = run.focus
+assert correction and correction.focus_member
+
+# Inspect Jo's balance before and after the correction.
+jo = correction.focus_member
+print(correction.before.balances[jo].cents)  # 0
+print(correction.after.balances[jo].cents)  # -10000
+
+# Build an interactive walkthrough from the same recorded run.
+html = viewer.render(run)
 ```
 
-Use `visual="account"` for a member's before and after, `"members"` for the
-Circle's balances, `"payments"` for recorded payments and balances, or
-`"plan"` for current suggestions. Use `"plan-change"` to compare each
-sender's suggested recipients and amounts before and after an attempt.
-The [scheduled payment walkthrough](../../.agents/skills/tabacus-visualize/references/viewer.md#open-a-story-on-chapters)
-shows how to separate these suggestions from a bank instruction outside
-Tabacus and the later recorded payment.
-
-**Inspect replay** opens the chapter's
-event. **Return to story** keeps the reader's place even after exploring
-another case. Failed runs bypass the chapters.
-
-Use a receipt only when the story independently establishes who paid and
-how much. In [stale-payer-edit](../exploration/findings/stale-payer-edit/finding.md),
-the control's marked edit records that bill. Set the chapter's
-`visual=viewer.Receipt(expense="delivery", reference=control)` using the
-selected control run. To refer to another event, give the receipt its own
-`at=viewer.Focus(...)`. Both events must contain the expense in the same
-Circle. The reader highlights differences from the receipt and strikes
-through any values the chapter's event replaced.
-
-Use the optional `assessment` chapter to weigh the impact, when the situation
-could arise, who could notice it and what the evidence leaves uncertain.
-In chat, the storyteller can add a verified variation. Leave product options,
-tradeoffs and the decision question to the reviewer.
+Jo’s original payment still counts. Her corrected share is $500, leaving
+her owing $100. The walkthrough opens at the correction from Jo’s perspective.
 
 ## Starting and completing a finding
 
-A finding’s **name** comes from its folder, without the `WIP-` prefix.
-Its **title** comes from `finding.md`. Changing the title preserves the name.
-
-- `research.start(name)` creates or resumes `WIP-<name>/`.
-- `research.finding(name)` reads a completed finding from `<name>/`.
-- `research.reopen(name)` moves it back to `WIP-<name>/` for editing.
-  Its stories and notes stay with it. It leaves review until completion.
-
-To inspect work in place, use `checked = research.read_finding(folder).verify()`.
-
-- **Blockers** in `checked.blockers` identify authoring problems or
-  differences between runs. Start with the reported story and step.
-  If the second run breaks, `checked.runs` still holds the first results.
-- **Failures** in `checked.failures` are unmet expectations. When there
-  are no blockers, those failures are reproducible evidence for review.
-
-If a verification check itself raises an unexpected exception, verification
-is incomplete. The traceback points to the check that needs investigation.
-
-`research.complete(folder)` verifies the current files and removes the
-`WIP-` prefix. The returned verification has the same finding name and
-the updated path. Blockers leave the folder in progress. See the
-[finding guide](../exploration/writing-findings.md).
+`research.start(name)` creates or resumes a `WIP-` folder. Work in progress
+stays out of the review list. `research.complete(folder)` verifies the
+finding and removes the prefix when it is ready for review.
+`research.reopen(name)` returns it to work in progress with the same name.
 
 ## Further reading
 
-- [Exploration and review](../exploration/README.md)
+- [Writing a finding](../exploration/writing-findings.md)
 - [Inspecting a recorded moment](../casebook/README.md#inspecting-a-recorded-moment)
 - [Building a walkthrough](../../.agents/skills/tabacus-visualize/references/viewer.md)
-- [Development checks](../README.md#run-from-this-directory) and [viewer tests](viewer/tests/viewer.test.cjs)
-  (`node --test tabacus_tools/viewer/tests/viewer.test.cjs` from `spec/` with Node 20+)
+- [Development checks](../README.md#run-from-this-directory)

@@ -4,7 +4,7 @@ from collections.abc import Iterable, Mapping
 from typing import assert_never
 
 from ..declaration.expectations import Check, Rejects
-from ..declaration.steps import ActionStep, CircleStep, DeclaredStep, Expectations, ScopedStep, Step
+from ..declaration.steps import ActionStep, DeclaredStep, Expectations, ScopedStep
 from ..declaration.stories import CircleStart, Fixture, Scenario
 from ..declaration.vocabulary import CircleSpec, RecordedAction
 from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
@@ -12,40 +12,40 @@ from .observations import observe
 from .tabacus import Ledger
 
 
-def _expand(declaration: DeclaredStep) -> Iterable[RecordedAction | ActionStep | Check]:
-    """Keep the attempt and each comparison separately addressable in the trace."""
+def _expand(declaration: DeclaredStep) -> Iterable[ActionStep | Check]:
+    """Wrap bare actions and give each attempt and check its own place in the trace."""
     match declaration:
-        case Expectations(checks=checks):
-            yield from checks
-        case ActionStep(checks=checks):
-            yield declaration
-            yield from checks
         case RecordedAction():
+            yield ActionStep(declaration)
+        case ActionStep():
             yield declaration
+            yield from declaration.checks
+        case Expectations():
+            yield from declaration.checks
         case _:
             assert_never(declaration)
 
 
 def _advance(
-    ledger: Ledger, step: CircleStep | ActionStep, location: Location
+    ledger: Ledger, step: ActionStep | Check, location: Location
 ) -> tuple[Ledger, StepResult]:
     before = ledger.snapshot
-    member = None
-    commentary = None
-    if isinstance(step, ActionStep):
-        member, commentary = step.focus_member, step.commentary
-        if member is not None and member not in before.balances:
-            raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
-        step = step.attempt
     match step:
+        case ActionStep(attempt=attempt, focus_member=member, commentary=note):
+            if member is not None and member not in before.balances:
+                raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
+        case check:
+            return ledger, CheckResult(location, observe(ledger, check), before)
+
+    match attempt:
         case RecordedAction():
-            ledger, observation = ledger.attempt(step)
-        case Rejects():
-            _, observation = ledger.attempt(step.attempt)
+            ledger, observation = ledger.attempt(attempt)
+        case Rejects(action):
+            _, observation = ledger.attempt(action)
         case _:
-            return ledger, CheckResult(location, step, observe(ledger, step), before)
+            assert_never(attempt)
     return ledger, AttemptResult(
-        location, step, observation, before, ledger.snapshot, member, commentary
+        location, attempt, observation, before, ledger.snapshot, member, note
     )
 
 
@@ -72,19 +72,19 @@ class _Run:
         key = fixture_key
         focused = False
         try:
-            steps: Iterable[Step] = story.steps if isinstance(story, Fixture) else story.steps()
+            steps = story.steps if is_fixture else story.steps()
             for declared in steps:
-                match declared:
-                    case ScopedStep(key, item):
-                        if not scoped:
-                            raise TypeError(
-                                f"Group key {key!r} requires a mapping of starting fixtures."
-                            )
+                match scoped, declared:
+                    case True, ScopedStep(key, item):
                         if key not in self.groups:
                             raise ValueError(f"Unknown group key {key!r}.")
-                    case _ if scoped:
+                    case True, _:
                         raise TypeError("Choose a group with in_group(key)(step).")
-                    case item:
+                    case False, ScopedStep(key, _):
+                        raise TypeError(
+                            f"Group key {key!r} requires a mapping of starting fixtures."
+                        )
+                    case False, item:
                         key = fixture_key
                 for step in _expand(item):
                     if isinstance(step, ActionStep) and step.focus_member is not None:

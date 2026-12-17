@@ -9,9 +9,6 @@ from typing import overload
 from .expectations import Check, Rejects
 from .vocabulary import Member, RecordedAction
 
-type CircleStep = RecordedAction | Rejects | Check
-"""One attempt or comparison in the execution trace."""
-
 
 @dataclass(frozen=True)
 class Expectations:
@@ -101,6 +98,7 @@ def step[**P](declare: Callable[P, Steps]) -> Callable[P, ActionStep]:
 
 
 type DeclaredStep = RecordedAction | ActionStep | Expectations
+"""One declaration for a single Circle. Use in_group() to select its Circle in a grouped story."""
 
 
 @dataclass(frozen=True)
@@ -133,11 +131,6 @@ def in_group(key: str) -> Callable[[DeclaredStep], ScopedStep]:
 
     return scope
 
-
-type Step = DeclaredStep | ScopedStep
-"""One item a story can yield. A step with a group key acts on that group. An unkeyed step acts
-on the story's single unkeyed start.
-"""
 
 type Steps = Iterator[DeclaredStep]
 """Steps for a single Circle or a reusable @step. Yield actions and expectations directly."""

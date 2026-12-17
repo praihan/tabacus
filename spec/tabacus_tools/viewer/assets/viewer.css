@@ -306,7 +306,7 @@
   color: var(--sub);
 }
 
-#tabacus-replay .note .verify {
+#tabacus-replay #compare {
   color: var(--violet);
   font-size: 13px;
   font-weight: 640;

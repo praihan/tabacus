@@ -148,13 +148,19 @@ class PaymentDate:
 
 @dataclass(frozen=True)
 class PaymentRecorder:
-    """Check who recorded the referenced payment. A supplied instant also has to match.
-    With at=None, only the recorder is compared.
-    """
+    """Check who recorded the payment, regardless of the recording instant."""
 
     payment: Payment
     member: Member
-    at: Instant | None
+
+
+@dataclass(frozen=True)
+class PaymentRecording:
+    """Check the recorder and recording instant together in one verdict."""
+
+    payment: Payment
+    member: Member
+    at: Instant
 
 
 @dataclass(frozen=True)
@@ -168,7 +174,7 @@ class Rejects:
     because: str
 
 
-Check = (
+type Check = (
     BalanceEquals
     | BalancesEqual
     | EveryoneSettled
@@ -183,5 +189,6 @@ Check = (
     | PaymentAmount
     | PaymentDate
     | PaymentRecorder
+    | PaymentRecording
 )
 """An expectation that reads a value in the current group and compares it with an expected value."""

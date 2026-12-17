@@ -17,7 +17,7 @@ from traceback import format_exception_only
 from typing import Literal, cast, get_args
 
 from casebook.reporting import render_failure
-from casebook.results import Comparison, Rejected, RunResult
+from casebook.results import CheckResult, Rejected, RunResult
 
 from . import replay
 
@@ -77,7 +77,8 @@ class Finding:
             if not run.passed:
                 yield Issue(self.name, "failure", render_failure(run))
             elif not any(
-                isinstance(step.observation, (Comparison, Rejected)) for step in run.steps
+                isinstance(step, CheckResult) or isinstance(step.observation, Rejected)
+                for step in run.steps
             ):
                 yield Issue(
                     self.name, "authoring", f"{run.story_id} has no assertion or rejection."
@@ -152,6 +153,11 @@ class Issue:
 
     message: str
 
+    @property
+    def blocks_review(self) -> bool:
+        """An unmet expectation can be reviewed if the story replays consistently."""
+        return self.kind != "failure"
+
 
 @dataclass(frozen=True)
 class ReviewCases:
@@ -198,7 +204,7 @@ class Verification:
     @property
     def blockers(self) -> tuple[Issue, ...]:
         """Authoring problems and replay differences that prevent completion and review."""
-        return tuple(issue for issue in self.issues if issue.kind != "failure")
+        return tuple(issue for issue in self.issues if issue.blocks_review)
 
     @property
     def failures(self) -> tuple[Issue, ...]:
@@ -444,3 +450,18 @@ def complete(folder: Path) -> Verification:
     checked._require_reviewable()
     folder.rename(destination)
     return replace(checked, finding=replace(item, path=destination / "finding.md"))
+
+
+def _check_findings() -> int:
+    """Show all issues and fail verification only when review is blocked."""
+    issues = verify_all()
+    if not issues:
+        print("Completed findings verified.")
+    for issue in issues:
+        label = f"Blocked ({issue.kind})" if issue.blocks_review else "Unmet expectation"
+        print(f"{label} in {issue.name}\n{issue.message}")
+    return int(any(issue.blocks_review for issue in issues))
+
+
+if __name__ == "__main__":
+    raise SystemExit(_check_findings())

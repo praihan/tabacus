@@ -188,7 +188,7 @@ test("failed assertions distinguish absences, zeroes, signed amounts and payment
   assert.match(describe("PaymentAmount", { kind: "Missing", subject: "bill" }), /No record/);
   assert.match(describe("PaymentRecorder", ana), /Ana/);
   const recording = { kind: "Recording", member: bo, at: "2026-10-01T17:00:00+00:00" };
-  assert.match(describe("PaymentRecorder", recording), /Bo.*Oct 1, 2026.*17:00 UTC/);
+  assert.match(describe("PaymentRecording", recording), /Bo.*Oct 1, 2026.*17:00 UTC/);
 });
 
 test("payment counts and gross totals label the same filters on both sides of a check", () => {
@@ -275,6 +275,26 @@ test("changing case can move the review focus or failure to a different Circle",
   assert.equal(failed.group.key, "b");
   assert.equal(failed.failure, failure.steps.at(-1));
   assert.equal(failed.stops[failed.position].checks[0].passed, false);
+});
+
+test("comparison navigation stays visible with a missing or collapsed interpretation", () => {
+  const controls = {
+    compare: {}, interpret: { setAttribute() {} }, "focus-note": {}, reading: { replaceChildren() {} },
+  };
+  const labels = new Map([["other", "Control"]]);
+  const show = focus => model.renderFocus(id => controls[id], focus, null, null, false, labels);
+
+  for (const interpretation of [null, { question: "Why did the balance change?" }]) {
+    show({ compare_to: "other", interpretation });
+    assert.equal(controls.compare.hidden, false);
+    assert.equal(controls.compare.textContent, "Compare with “Control” →");
+    assert.equal(controls.interpret.hidden, !interpretation);
+    assert.equal(controls["focus-note"].hidden, true);
+  }
+
+  show(null);
+  assert.equal(controls.compare.hidden, true);
+  assert.equal(controls.interpret.hidden, true);
 });
 
 test("comparison links and bookmarks distinguish cases with the same local story ID", () => {

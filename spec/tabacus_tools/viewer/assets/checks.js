@@ -35,10 +35,10 @@ function comparisonText(check, value, names) {
       return `${readable(check.payment.id)} · ${money(value)}`;
     case "PaymentDate":
       return `${readable(check.payment.id)} paid on ${dayLabel(value)}`;
-    case "PaymentRecorder": {
-      const who = value.kind === "Recording" ? `${value.member.name} on ${recordedAt(value.at)} UTC` : value.name;
-      return `${readable(check.payment.id)} recorded by ${who}`;
-    }
+    case "PaymentRecorder":
+      return `${readable(check.payment.id)} recorded by ${value.name}`;
+    case "PaymentRecording":
+      return `${readable(check.payment.id)} recorded by ${value.member.name} on ${recordedAt(value.at)} UTC`;
     case "SuggestionsEqual":
       return value.map(t => `${t.sender.name} pays ${t.recipient.name} ${money(t.amount)}`)
         .join(" · ") || "No payments suggested";

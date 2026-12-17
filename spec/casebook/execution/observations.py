@@ -1,28 +1,21 @@
 """Read expected and actual values for a check at a single snapshot."""
 
-from typing import assert_never, overload
+from collections.abc import Iterator
+from typing import assert_never
 
 from ..declaration import expectations as s
 from ..declaration.amounts import Money, cents
-from ..results import Comparison, Missing, Recording, Snapshot
+from ..results import Checked, Missing, Recording, Snapshot
 from .tabacus import Ledger
 
 
-@overload
-def _payment_value(state: Snapshot, check: s.PaymentCountEquals) -> int | Missing: ...
-
-
-@overload
-def _payment_value(state: Snapshot, check: s.PaymentTotalEquals) -> Money | Missing: ...
-
-
-def _payment_value(
+def _matching_amounts(
     state: Snapshot, check: s.PaymentCountEquals | s.PaymentTotalEquals
-) -> int | Money | Missing:
-    """Count or total accepted payments after the boundary in recording order.
+) -> Iterator[Money] | Missing:
+    """Return matching payment amounts in acceptance order, excluding the boundary.
 
-    An unknown member or boundary payment yields Missing. A valid filter
-    with no matches gives zero in the requested unit.
+    An unknown member or boundary payment gives Missing. A valid filter
+    with no matches gives an empty iterator.
     """
     for member in (check.sender, check.recipient):
         if member is not None and member not in state.balances:
@@ -37,73 +30,73 @@ def _payment_value(
         else:
             return Missing(check.after.id)
 
-    matches = (
-        entry
+    return (
+        entry.amount
         for _, entry in payments
         if (check.sender is None or entry.sender == check.sender)
         and (check.recipient is None or entry.recipient == check.recipient)
     )
-    if isinstance(check, s.PaymentCountEquals):
-        return sum(1 for _ in matches)
-    return cents(sum(entry.amount.cents for entry in matches))
 
 
-def observe(ledger: Ledger, check: s.Check) -> Comparison:
-    """Read a value check against the ledger's current snapshot and return both sides of
-    the comparison.
+def observe(ledger: Ledger, check: s.Check) -> Checked:
+    """Return the check, its expected value and the value in the current snapshot.
 
-    A missing subject appears as Missing in the actual value. Expected edits are
-    normalized before comparison. Reading the check preserves
-    the ledger.
+    A missing subject gives an actual value of Missing. Expected edits are
+    normalized for comparison. The original check and ledger are unchanged.
+
+    >>> from casebook import circle, member, payment
+    >>> jo = member("Jo", id=1)
+    >>> ledger = Ledger.create(circle("Home", members=(jo,)))
+    >>> check = payment("rent").was_recorded_by(jo)
+    >>> observe(ledger, check) == (check, jo, Missing("rent"))
+    True
     """
     state = ledger.snapshot
     match check:
         case s.BalanceEquals(member, amount):
-            return Comparison(amount, state.balances.get(member, Missing(member.name)))
+            return check, amount, state.balances.get(member, Missing(member.name))
         case s.BalancesEqual(amounts):
-            return Comparison(amounts, state.balances)
+            return check, amounts, state.balances
         case s.EveryoneSettled():
-            return Comparison(frozendict.fromkeys(state.balances, cents(0)), state.balances)
+            return check, frozendict.fromkeys(state.balances, cents(0)), state.balances
         case s.HistoryEquals(actions):
-            return Comparison(tuple(ledger.canonical_edit(a) for a in actions), state.history)
+            expected = tuple(ledger.canonical_edit(a) for a in actions)
+            return check, expected, state.history
         case s.EditCountEquals(count):
-            return Comparison(count, len(state.history))
+            return check, count, len(state.history)
         case s.SuggestionsEqual(transfers):
-            return Comparison(transfers, state.suggestions)
+            return check, transfers, state.suggestions
         case s.SharesEqual(expense, amounts):
             facts = state.expenses.get(expense.id)
-            return Comparison(amounts, Missing(expense.id) if facts is None else facts.shares)
+            return check, amounts, Missing(expense.id) if facts is None else facts.shares
         case s.ContributionsEqual(expense, amounts):
             facts = state.expenses.get(expense.id)
-            return Comparison(amounts, Missing(expense.id) if facts is None else facts.paid_by)
+            return check, amounts, Missing(expense.id) if facts is None else facts.paid_by
         case s.UsesDefinition(expense, definition):
             facts = state.expenses.get(expense.id)
-            return Comparison(
-                definition, Missing(expense.id) if facts is None else facts.definition
-            )
+            return check, definition, Missing(expense.id) if facts is None else facts.definition
         case s.PaymentCountEquals(count):
-            return Comparison(count, _payment_value(state, check))
+            matches = _matching_amounts(state, check)
+            actual = matches if isinstance(matches, Missing) else sum(1 for _ in matches)
+            return check, count, actual
         case s.PaymentTotalEquals(amount):
-            return Comparison(amount, _payment_value(state, check))
+            matches = _matching_amounts(state, check)
+            actual = (
+                matches if isinstance(matches, Missing) else cents(sum(m.cents for m in matches))
+            )
+            return check, amount, actual
         case s.PaymentAmount(payment, amount):
             entry = state.payments.get(payment.id)
-            return Comparison(amount, Missing(payment.id) if entry is None else entry.amount)
+            return check, amount, Missing(payment.id) if entry is None else entry.amount
         case s.PaymentDate(payment, day):
             entry = state.payments.get(payment.id)
-            return Comparison(
-                day,
-                Missing(payment.id) if entry is None else entry.day,
-            )
-        case s.PaymentRecorder(payment, member, at) if at is not None:
-            entry = state.payments.get(payment.id)
-            return Comparison(
-                Recording(member, at),
-                Missing(payment.id) if entry is None else entry.recording,
-            )
+            return check, day, Missing(payment.id) if entry is None else entry.day
         case s.PaymentRecorder(payment, member):
             entry = state.payments.get(payment.id)
-            return Comparison(
-                member, Missing(payment.id) if entry is None else entry.recording.member
-            )
+            return check, member, Missing(payment.id) if entry is None else entry.recording.member
+        case s.PaymentRecording(payment, member, at):
+            entry = state.payments.get(payment.id)
+            actual = Missing(payment.id) if entry is None else entry.recording
+            return check, Recording(member, at), actual
         case _:
             assert_never(check)

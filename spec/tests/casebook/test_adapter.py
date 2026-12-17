@@ -6,7 +6,7 @@ import tabacus_rules as rules
 from casebook import Steps, day, dollars, expect, expense, group, instant, named_split, scenario
 from casebook.execution import run
 from casebook.execution.tabacus import Ledger
-from casebook.results import Comparison
+from casebook.results import CheckResult
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import (
     september_expense,
@@ -118,5 +118,6 @@ def test_utilities_cannot_correct_or_claim_rents_definition() -> None:
     result = run(story)
     *earlier, mismatch = result.steps
     assert all(step.passed for step in earlier)
-    assert not mismatch.passed
-    assert mismatch.observation == Comparison(wrong, september_rent_terms)
+    assert isinstance(mismatch, CheckResult) and not mismatch.passed
+    assert mismatch.expected == wrong
+    assert mismatch.actual == september_rent_terms

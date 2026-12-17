@@ -53,10 +53,10 @@ the affected walkthrough.
   `viewer.render_finding(checked, example=example, control=control)`.
   Omit `control` when absent. The viewer supplies labels and both links.
 - **Accepted stories** — Reuse recorded runs or call
-  `replay.run_scenarios(*ids)`. Use `viewer.render(*runs)` for unmarked
-  stories. For each marked story, pass a `viewer.Case` with
-  `guide=viewer.Guide(interpretation=note)`. For an unmarked story, add
-  `focus=viewer.Focus(step=attempt, member=member)` to the guide.
+  `replay.run_scenarios(*ids)`. Pass plain runs to `viewer.render(*runs)`
+  for a factual replay. For each passing review focus, pass a `viewer.Case`
+  with `guide=viewer.Guide(interpretation=note)`. To highlight an unmarked
+  story, also supply `focus=viewer.Focus(step=attempt, member=member)`.
 - **Custom comparisons** — Take the runs from each `checked.for_review().runs`
   or accepted scenario. Pass cases in menu order to `viewer.render`.
   Give each a distinct label and set the guide's `compare_to` to the
@@ -88,7 +88,9 @@ The author's **Casebook** commentary explains individual attempts. Check it
 against the observed changes. Keep it separate from the conversational
 interpretation and avoid repeating it.
 
-Every passing **Review focus** must have a collapsible **AI interpretation**.
+The viewer can replay any run without an interpretation. When presenting a
+walkthrough with this skill, include a collapsible **AI interpretation**
+for every passing **Review focus**.
 Write a short question, explain the observed result using the relevant
 rule and give a practical takeaway. Distinguish likely expectations from
 what the replay shows. For a control, briefly explain which change led

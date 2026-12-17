@@ -16,9 +16,11 @@ from runpy import run_path
 from casebook import Scenario
 from casebook.declaration.vocabulary import Member
 from casebook.execution import run
-from casebook.results import RunResult, Snapshot, StepResult
+from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot, StepResult
 
 _SCENARIOS = Path(__file__).resolve().parents[1] / "scenarios"
+# isinstance needs the concrete classes behind the StepResult type alias.
+_STEP_TYPES = (AttemptResult, CheckResult)
 
 
 def _scenarios_in(path: Path) -> list[Scenario]:
@@ -101,7 +103,7 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
 
     def compare(left: object, right: object, path: str) -> str | None:
         if type(left) is not type(right):
-            if isinstance(left, StepResult):
+            if isinstance(left, _STEP_TYPES):
                 return f"{_step_label(left)} — step changed."
             return f"{path} changed."
         if isinstance(left, Snapshot):
@@ -117,14 +119,21 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
             case tuple() as a, tuple() as b:
                 return compare_sequences(a, b, path)
             case _ if is_dataclass(left) and not isinstance(left, type):
-                if isinstance(left, StepResult):
+                if isinstance(left, _STEP_TYPES):
                     path = f"{_step_label(left)} — "
                 elif path:
                     path += "."
                 for field in fields(left):
                     a, b = getattr(left, field.name), getattr(right, field.name)
-                    if change := compare(a, b, path + field.name):
-                        return change
+                    if isinstance(left, CheckResult) and field.name == "checked":
+                        # Use the same paths as the viewer for the three recorded values.
+                        labels = ("step", "observation.expected", "observation.actual")
+                        parts = zip(labels, a, b, strict=True)
+                    else:
+                        parts = ((field.name, a, b),)
+                    for name, first_value, second_value in parts:
+                        if change := compare(first_value, second_value, path + name):
+                            return change
             case _ if left != right:
                 return f"{path} changed."
         return None
@@ -158,7 +167,7 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
             return None
         longer, which = (left, "first") if len(left) > len(right) else (right, "second")
         extra = longer[min(len(left), len(right))]
-        if isinstance(extra, StepResult):
+        if isinstance(extra, _STEP_TYPES):
             return f"{_step_label(extra)} appeared only on the {which} replay."
         return f"{path} count changed from {len(left)} to {len(right)}."
 

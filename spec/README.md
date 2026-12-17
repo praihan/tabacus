@@ -52,43 +52,24 @@ resolves can be retired.
 
 ## Development
 
-Use Python 3.15 or later and [uv](https://docs.astral.sh/uv/).
-Install the project and its development dependencies from `spec/`.
-
-```console
-uv sync --locked
-```
+Use Python 3.15+, [uv](https://docs.astral.sh/uv/),
+[just](https://just.systems/) and Node.js 20+. Run `uv sync --locked` in
+`spec/` to set up the Python environment. Run **`just check`** from the
+repository root or `spec/` for the full suite.
 
 ### Run from this directory
 
-Run the tests, lint, formatting and type checks from `spec/`.
+| Command | What it checks |
+| --- | --- |
+| `just test` | Python tests and accepted Casebook scenarios |
+| `just doctest` | Examples in the model, Casebook and research tools |
+| `just lint` and `just format-check` | Ruff lint and formatting, without rewriting files |
+| `just typecheck` | Python types |
+| `just viewer` | Viewer JavaScript |
+| `just findings` | Reproducibility of completed findings |
 
-```console
-uv run --locked python -m pytest
-uv run --locked ruff check .
-uv run --locked ruff format --check .
-uv run --locked ty check
-```
+From the repository root, add `spec` to individual commands, as in
+`just spec test`. Use `just format` from this directory to apply formatting.
 
-Check completed findings separately from pytest. Import `research` from
-[`tabacus_tools`](tabacus_tools/README.md#starting-and-completing-a-finding)
-and inspect the issues returned by `research.verify_all()`. It skips work in progress.
-
-## Documentation conventions
-
-### Python and Casebook
-
-Document public types and functions where they’re defined. Explain what
-callers can rely on, when changes take effect, and what an operation
-preserves. Use terminology consistent with the rules of engagement.
-
-Use short, deterministic examples in docstrings and multi-step stories in
-Casebook. Record the rationale for consequential or unintuitive design
-choices alongside the relevant rule or scenario.
-
-### READMEs and filenames
-
-Use `README.md` to explain what a directory is for, how it fits into the
-repo, and where to start. Name other guides for their subject or task,
-using lowercase words joined by hyphens, as in `writing-findings.md`.
-Put each agent workflow in its skill’s `SKILL.md`.
+The findings check skips `WIP-` folders. It reports reproducible unmet
+expectations for review. Broken stories or inconsistent replays fail the check.
