@@ -22,6 +22,15 @@ function comparisonText(check, value, names) {
       return `${readable(check.expense.id)} paid by · ${amounts(money)}`;
     case "UsesDefinition":
       return `${readable(check.expense.id)} uses ${value ? definitionLabel(value) : "a one-off split"}`;
+    case "PaymentCountEquals":
+    case "PaymentTotalEquals": {
+      const count = check.kind === "PaymentCountEquals";
+      let label = count ? "Payment count" : "Gross payment total";
+      if (check.sender) label += ` from ${check.sender.name}`;
+      if (check.recipient) label += ` to ${check.recipient.name}`;
+      if (check.after) label += ` after “${check.after.id}”`;
+      return `${label} · ${count ? value : money(value)}`;
+    }
     case "PaymentAmount":
       return `${readable(check.payment.id)} · ${money(value)}`;
     case "PaymentDate":

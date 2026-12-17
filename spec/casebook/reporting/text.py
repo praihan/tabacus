@@ -116,6 +116,17 @@ def _label(step: s.Check) -> str:
             return f"{expense.id} contributions"
         case s.UsesDefinition(expense, _):
             return f"{expense.id} split definition"
+        case s.PaymentCountEquals() | s.PaymentTotalEquals():
+            label = (
+                "Payment count" if isinstance(step, s.PaymentCountEquals) else "Gross payment total"
+            )
+            if step.sender is not None:
+                label += f" from {step.sender.name}"
+            if step.recipient is not None:
+                label += f" to {step.recipient.name}"
+            if step.after is not None:
+                label += f" after {step.after.id!r}"
+            return label
         case s.PaymentAmount(payment, _):
             return f"{payment.id} amount"
         case s.PaymentDate(payment, _):

@@ -97,6 +97,26 @@ class UsesDefinition:
 
 
 @dataclass(frozen=True)
+class PaymentCountEquals:
+    """Count accepted payments matching both member filters after an optional payment."""
+
+    count: int
+    sender: Member | None
+    recipient: Member | None
+    after: Payment | None
+
+
+@dataclass(frozen=True)
+class PaymentTotalEquals:
+    """Sum matching payments in whole cents, counting both directions positively."""
+
+    amount: Money
+    sender: Member | None
+    recipient: Member | None
+    after: Payment | None
+
+
+@dataclass(frozen=True)
 class PaymentAmount:
     """Check the amount that was recorded for the referenced payment."""
 
@@ -144,6 +164,8 @@ Check = (
     | SharesEqual
     | ContributionsEqual
     | UsesDefinition
+    | PaymentCountEquals
+    | PaymentTotalEquals
     | PaymentAmount
     | PaymentDate
     | PaymentRecorder

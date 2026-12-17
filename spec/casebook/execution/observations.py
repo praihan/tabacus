@@ -3,9 +3,38 @@
 from typing import assert_never
 
 from ..declaration import expectations as s
-from ..declaration.amounts import cents
-from ..results import Comparison, Missing, Recording
+from ..declaration.amounts import Money, cents
+from ..declaration.vocabulary import Pay
+from ..results import Comparison, Missing, Recording, Snapshot
 from .tabacus import Ledger
+
+
+def _payment_value(
+    state: Snapshot, check: s.PaymentCountEquals | s.PaymentTotalEquals
+) -> int | Money | Missing:
+    """Select accepted transfers in history order before filtering on the participants."""
+    for member in (check.sender, check.recipient):
+        if member is not None and member not in state.balances:
+            return Missing(member.name)
+
+    payments = (edit.action for edit in state.history if isinstance(edit.action, Pay))
+    if check.after is not None:
+        # Consume the boundary itself even if it would fail the member filters.
+        for entry in payments:
+            if entry.id == check.after.id:
+                break
+        else:
+            return Missing(check.after.id)
+
+    matches = (
+        entry
+        for entry in payments
+        if (check.sender is None or entry.sender == check.sender)
+        and (check.recipient is None or entry.recipient == check.recipient)
+    )
+    if isinstance(check, s.PaymentCountEquals):
+        return sum(1 for _ in matches)
+    return cents(sum(entry.amount.cents for entry in matches))
 
 
 def observe(ledger: Ledger, check: s.Check) -> Comparison:
@@ -41,6 +70,10 @@ def observe(ledger: Ledger, check: s.Check) -> Comparison:
             return Comparison(
                 definition, Missing(expense.id) if facts is None else facts.definition
             )
+        case s.PaymentCountEquals(count):
+            return Comparison(count, _payment_value(state, check))
+        case s.PaymentTotalEquals(amount):
+            return Comparison(amount, _payment_value(state, check))
         case s.PaymentAmount(payment, amount):
             entry = state.payments.get(payment.id)
             return Comparison(amount, Missing(payment.id) if entry is None else entry.amount)

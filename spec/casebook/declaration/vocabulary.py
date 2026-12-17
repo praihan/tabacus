@@ -131,6 +131,58 @@ class CurrentGroup:
         """
         return checks.EditCountEquals(count)
 
+    def has_payment_count(
+        self,
+        count: int,
+        *,
+        sender: Member | None = None,
+        recipient: Member | None = None,
+        after: Payment | None = None,
+    ) -> checks.PaymentCountEquals:
+        """Require exactly count accepted payments in the selected Circle so far.
+
+        Include fixture payments. Expenses, suggestions and rejected attempts
+        contribute nothing. Apply sender and recipient together when given.
+        With after, start just past that payment in acceptance order, regardless
+        of its date or who sent it. An unknown payment or member fails the check
+        even when expecting zero.
+
+        >>> from casebook import member, payment
+        >>> jo = member("Jo", id=2)
+        >>> check = group.has_payment_count(2, sender=jo, after=payment("deposit"))
+        >>> check.count
+        2
+        """
+        if type(count) is not int:
+            raise TypeError("Supply a whole number of payments.")
+        if count < 0:
+            raise ValueError("A payment count cannot be negative.")
+        return checks.PaymentCountEquals(count, sender, recipient, after)
+
+    def has_payment_total(
+        self,
+        amount: Money,
+        *,
+        sender: Member | None = None,
+        recipient: Member | None = None,
+        after: Payment | None = None,
+    ) -> checks.PaymentTotalEquals:
+        """Require the gross amount of accepted payments in the selected Circle.
+
+        Use the same filters and acceptance order as has_payment_count().
+        A $60 payment and its $60 return total $120. An empty selection
+        totals zero. An unknown payment or member fails the check.
+
+        >>> from casebook import dollars
+        >>> group.has_payment_total(dollars(120)).amount.cents
+        12000
+        """
+        if not isinstance(amount, Money):
+            raise TypeError("Supply a payment total in dollars or cents.")
+        if amount.cents < 0:
+            raise ValueError("A gross payment total cannot be negative.")
+        return checks.PaymentTotalEquals(amount, sender, recipient, after)
+
     def rejects(self, attempt: RecordedAction, *, because: str) -> checks.Rejects:
         """Require the group to reject this action with the exact rule message given by
         because.

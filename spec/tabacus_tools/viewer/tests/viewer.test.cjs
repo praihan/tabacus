@@ -165,6 +165,21 @@ test("failed assertions distinguish absences, zeroes, signed amounts and payment
   assert.match(describe("PaymentRecorder", recording), /Bo.*Oct 1, 2026.*17:00 UTC/);
 });
 
+test("payment counts and gross totals label the same filters on both sides of a check", () => {
+  const filters = { sender: ana, recipient: bo, after: { id: "first-half" } };
+  const count = { kind: "PaymentCountEquals", ...filters };
+  assert.equal(model.comparisonText(count, 0, members), "Payment count from Ana to Bo after “first-half” · 0");
+  assert.equal(model.comparisonText({ kind: "PaymentCountEquals" }, 3, members), "Payment count · 3");
+  const total = { kind: "PaymentTotalEquals", ...filters };
+  const lines = model.checkText({
+    step: total, passed: false, observation: { kind: "Comparison", expected: 12000, actual: 6101 },
+  }, members);
+  assert.equal(lines[0], "Expected · Gross payment total from Ana to Bo after “first-half” · $120");
+  assert.equal(lines[1], "Observed · Gross payment total from Ana to Bo after “first-half” · $61.01");
+  assert.equal(model.comparisonText(total, { kind: "Missing", subject: "first-half" }, members),
+    "No record for first-half");
+});
+
 test("restoring an incompatible bookmark cannot leak a perspective across Circles", () => {
   const home = { key: "home", state: 0 };
   const work = { key: "work", state: 1 };
