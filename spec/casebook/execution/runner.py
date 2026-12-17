@@ -3,13 +3,14 @@
 from collections.abc import Iterable, Mapping
 from typing import assert_never
 
+from ..declaration.actions import ActionStep, RecordedAction
 from ..declaration.expectations import Check, Rejects
-from ..declaration.steps import ActionStep, DeclaredStep, Expectations, ScopedStep
+from ..declaration.steps import DeclaredStep, Expectations, ScopedStep
 from ..declaration.stories import CircleStart, Fixture, Scenario
-from ..declaration.vocabulary import CircleSpec, RecordedAction
+from ..declaration.vocabulary import CircleSpec
 from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
+from .adapter import CircleAdapter
 from .observations import observe
-from .tabacus import Ledger
 
 
 def _expand(declaration: DeclaredStep) -> Iterable[ActionStep | Check]:
@@ -27,25 +28,25 @@ def _expand(declaration: DeclaredStep) -> Iterable[ActionStep | Check]:
 
 
 def _advance(
-    ledger: Ledger, step: ActionStep | Check, location: Location
-) -> tuple[Ledger, StepResult]:
-    before = ledger.snapshot
+    adapter: CircleAdapter, step: ActionStep | Check, location: Location
+) -> tuple[CircleAdapter, StepResult]:
+    before = adapter.snapshot
     match step:
         case ActionStep(attempt=attempt, focus_member=member, commentary=note):
             if member is not None and member not in before.balances:
                 raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
         case check:
-            return ledger, CheckResult(location, observe(ledger, check), before)
+            return adapter, CheckResult(location, observe(adapter, check), before)
 
     match attempt:
         case RecordedAction():
-            ledger, observation = ledger.attempt(attempt)
+            adapter, observation = adapter.attempt(attempt)
         case Rejects(action):
-            _, observation = ledger.attempt(action)
+            _, observation = adapter.attempt(action)
         case _:
             assert_never(attempt)
-    return ledger, AttemptResult(
-        location, attempt, observation, before, ledger.snapshot, member, note
+    return adapter, AttemptResult(
+        location, attempt, observation, before, adapter.snapshot, member, note
     )
 
 
@@ -59,11 +60,11 @@ def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
 
 class _Run:
     def __init__(self) -> None:
-        self.groups: dict[str | None, Ledger] = {}
+        self.groups: dict[str | None, CircleAdapter] = {}
         self.steps: list[StepResult] = []
 
     def snapshots(self) -> Groups:
-        return frozendict((key, ledger.snapshot) for key, ledger in self.groups.items())
+        return frozendict((key, adapter.snapshot) for key, adapter in self.groups.items())
 
     def play(self, story: Fixture | Scenario, *, fixture_key: str | None = None) -> bool:
         is_fixture = isinstance(story, Fixture)
@@ -141,7 +142,7 @@ def run(story: Fixture | Scenario) -> RunResult:
     setup: list[tuple[str | None, Fixture]] = []
     for key, starting_point in groups:
         circle, fixtures = _setup(starting_point)
-        state.groups[key] = Ledger.create(circle)
+        state.groups[key] = CircleAdapter.create(circle)
         setup.extend((key, f) for f in fixtures)
     initial = state.snapshots()
     for key, fixture in setup:

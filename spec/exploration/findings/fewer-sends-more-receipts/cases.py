@@ -1,7 +1,10 @@
 """Two sends per diner can require three incoming transfers for the same shopper."""
 
 from casebook import (
+    ActionStep,
+    RecordedAction,
     Steps,
+    Transfer,
     circle,
     day,
     dollars,
@@ -12,10 +15,8 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import RecordedAction, Transfer
 
 ana, bo, cy, dev, eli, fay, gia = (
     member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev", "Eli", "Fay", "Gia"), 1)
@@ -40,8 +41,7 @@ two_sends = (
 )
 
 
-@step
-def picnic(extra_at_first_stall: int = 0) -> Steps:
+def picnic(extra_at_first_stall: int = 0) -> ActionStep:
     bill = expense("picnic-boxes")
     contributions = {
         dev: dollars(20 + extra_at_first_stall),
@@ -49,10 +49,10 @@ def picnic(extra_at_first_stall: int = 0) -> Steps:
         fay: dollars(20),
         gia: dollars(90 - extra_at_first_stall),
     }
-    yield bill.charge(
+    action = bill.charge(
         dollars(150), on=saturday, paid_by=contributions, split=equal_shares(ana, bo, cy)
     ).recorded_by(dev, at=instant("2026-12-12 11:00Z"))
-    yield expect(
+    return action.expect(
         bill.has_contributions(contributions),
         bill.has_shares({diner: dollars(50) for diner in (ana, bo, cy)}),
     )
@@ -73,10 +73,8 @@ def all_but_last(plan: tuple[Transfer, ...], *, check_suggestions: bool) -> Step
         yield expect(group.suggests(plan[-1]))
 
 
-@step
-def last_payment(plan: tuple[Transfer, ...]) -> Steps:
-    yield send(len(plan) - 1, plan[-1])
-    yield expect(group.everyone_is_settled())
+def last_payment(plan: tuple[Transfer, ...]) -> ActionStep:
+    return send(len(plan) - 1, plan[-1]).expect(group.everyone_is_settled())
 
 
 def settle(plan: tuple[Transfer, ...], *, check_suggestions: bool) -> Steps:
@@ -139,16 +137,15 @@ def case_different_advances() -> Steps:
     )
 
 
-@step
-def smaller_boxes() -> Steps:
+def smaller_boxes() -> ActionStep:
     meal = expense("three-smaller-boxes")
-    yield meal.charge(
+    action = meal.charge(
         dollars(90),
         on=saturday,
         split=equal_shares(ana, bo, cy),
         paid_by={dev: dollars(10), eli: dollars(10), fay: dollars(10), gia: dollars(60)},
     ).recorded_by(dev, at=instant("2026-12-12 11:00Z"))
-    yield expect(meal.has_shares({diner: dollars(30) for diner in (ana, bo, cy)}))
+    return action.expect(meal.has_shares({diner: dollars(30) for diner in (ana, bo, cy)}))
 
 
 @scenario(id="picnic.smaller_boxes_five_payments", start=market)

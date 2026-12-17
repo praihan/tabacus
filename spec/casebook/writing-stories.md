@@ -55,6 +55,7 @@ Use a fixture when several stories share the same starting situation.
 
 ```python
 from casebook import (
+    ActionStep,
     Fixture,
     Money,
     Steps,
@@ -66,7 +67,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
 
@@ -107,16 +107,16 @@ who entered it and when.
 
 An expectation describes a fact that should hold at that moment.
 
-Use `@step` to give one reusable attempt and its associated checks a name.
+Use `.expect(...)` to attach checks to an action. An ordinary function
+can return the resulting `ActionStep` for several stories to reuse.
 
 ```python
-@step
-def pay_toward_lunch(amount: Money) -> Steps:
+def pay_toward_lunch(amount: Money) -> ActionStep:
     """Record Bo's payment and check the part of Ana's situation that stays the same."""
-    yield bo.pays(cy, amount, on=saturday, id="lunch-payment").recorded_by(
+    payment = bo.pays(cy, amount, on=saturday, id="lunch-payment").recorded_by(
         bo, at=instant("2026-10-10 13:00Z")
     )
-    yield expect(ana.owes(dollars(10)))
+    return payment.expect(ana.owes(dollars(10)))
 ```
 
 The payment amount varies. Ana's balance should remain unchanged in both stories.
@@ -214,7 +214,9 @@ yield expect(refusal)
 yield expect(jo.owes(dollars(400)))
 ```
 
-Declare the rejection separately from any checks on the preserved state.
+You can also attach checks to a rejection with
+`yield expect(refusal).expect(jo.owes(dollars(400)))`. The runner checks
+the balance only if the rejection matches the expected reason.
 
 The attempted action leaves the ledger unchanged, including when its
 unexpected acceptance causes the expectation to fail.
@@ -230,7 +232,8 @@ for complete examples.
 | One action | `yield action` |
 | Checks at the same point | `yield expect(...)` |
 | The same checks in several stories | Assign `expect(...)` to a name and yield it |
-| One reusable attempt with checks | `@step` |
+| One attempt with checks | `yield action.expect(...)` |
+| One reusable attempt with checks | A function returning an `ActionStep` |
 | Several actions in sequence | An ordinary generator and `yield from` |
 | A story with its own ID and starting point | `@scenario` |
 
@@ -239,10 +242,13 @@ Keep straightforward actions inline.
 Extract a step when its name helps readers understand the story or
 several scenarios share the same checks.
 
-A step may delegate to another step. The runner executes the attempt once,
-followed by the inner checks and then the outer checks.
+Calling `.expect(...)` again appends checks and preserves any focus or note.
+The runner executes the attempt once, then each check in order. The first
+failure stops the story. To share checks between standalone and attached
+uses, keep them in a tuple and use `expect(*checks)` or `action.expect(*checks)`.
 
-See the [step declarations](declaration/steps.py) for the precise contracts.
+See [actions](declaration/actions.py) and [standalone expectations and Circle
+selection](declaration/steps.py) for the precise contracts.
 
 ## Mark the moment that matters
 

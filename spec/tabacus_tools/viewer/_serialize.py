@@ -12,8 +12,7 @@ from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from typing import TypedDict
 
-from casebook import Money
-from casebook.declaration.vocabulary import Member
+from casebook import Member, Money
 from casebook.results import AttemptResult, Groups, RunResult, Snapshot, StepResult
 from tabacus_rules.dates import CalendarDate, Instant
 

@@ -1,11 +1,24 @@
 """Casebook's public vocabulary for declaring Tabacus scenarios."""
 
+from tabacus_rules.dates import CalendarDate, Instant
+
+from .declaration.actions import ActionStep, Draft, RecordedAction
 from .declaration.amounts import Money, cents, dollars
 from .declaration.dates import day, instant
-from .declaration.steps import GroupedSteps, Steps, expect, in_group, step
+from .declaration.steps import Expectations, GroupedSteps, Steps, expect, in_group
 from .declaration.stories import Fixture, Scenario, scenario
 from .declaration.vocabulary import (
+    AmountsByMember,
+    CircleSpec,
+    DatedDefinition,
+    ExpensePayers,
     ExpenseRef,
+    ExpenseSplit,
+    Member,
+    NamedSplit,
+    Payment,
+    ShareWeights,
+    Transfer,
     circle,
     equal_shares,
     expense,
@@ -17,12 +30,28 @@ from .declaration.vocabulary import (
 )
 
 __all__ = [
+    "ActionStep",
+    "AmountsByMember",
+    "CalendarDate",
+    "CircleSpec",
+    "DatedDefinition",
+    "Draft",
+    "Expectations",
+    "ExpensePayers",
     "ExpenseRef",
+    "ExpenseSplit",
     "Fixture",
     "GroupedSteps",
+    "Instant",
+    "Member",
     "Money",
+    "NamedSplit",
+    "Payment",
+    "RecordedAction",
     "Scenario",
+    "ShareWeights",
     "Steps",
+    "Transfer",
     "cents",
     "circle",
     "day",
@@ -37,6 +66,5 @@ __all__ = [
     "named_split",
     "payment",
     "scenario",
-    "step",
     "transfer",
 ]

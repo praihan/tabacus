@@ -5,6 +5,7 @@ The lower value at the first difference wins.
 """
 
 from casebook import (
+    ActionStep,
     Money,
     Steps,
     circle,
@@ -15,7 +16,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
 
@@ -61,10 +61,11 @@ def _coffee_and_lunch() -> Steps:
     yield expect(group.suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy, dollars(20))))
 
 
-@step
-def pay_toward_lunch(amount: Money, *, id: str) -> Steps:
-    yield bo.pays(cy, amount, on=lunch_day, id=id).recorded_by(bo, at=instant("2026-10-10 13:00Z"))
-    yield expect(ana.owes(dollars(10)))
+def pay_toward_lunch(amount: Money, *, id: str) -> ActionStep:
+    action = bo.pays(cy, amount, on=lunch_day, id=id).recorded_by(
+        bo, at=instant("2026-10-10 13:00Z")
+    )
+    return action.expect(ana.owes(dollars(10)))
 
 
 @scenario(id="settlement.below_half_keeps_recipients", start=club)

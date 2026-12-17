@@ -1,6 +1,7 @@
 """Correcting one dinner recorded at full price by both people who really paid."""
 
 from casebook import (
+    ActionStep,
     Steps,
     cents,
     circle,
@@ -14,7 +15,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    step,
     transfer,
 )
 
@@ -40,12 +40,11 @@ remove_duplicate = second.correct_charge(dollars(0)).recorded_by(
 )
 
 
-@step
-def combine() -> Steps:
-    yield first.correct_charge(dollars(90), paid_by=real_cards).recorded_by(
+def combine() -> ActionStep:
+    action = first.correct_charge(dollars(90), paid_by=real_cards).recorded_by(
         maya, at=instant("2026-12-12 11:05Z")
     )
-    yield expect(
+    return action.expect(
         first.has_contributions(real_cards),
         first.has_shares({m: dollars(30) for m in (maya, jo, leo)}),
     )

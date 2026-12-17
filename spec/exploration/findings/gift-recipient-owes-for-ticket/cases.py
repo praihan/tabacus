@@ -1,6 +1,8 @@
 """A real payment from a third member can represent either an advance or a gift."""
 
 from casebook import (
+    ActionStep,
+    Member,
     Steps,
     circle,
     day,
@@ -13,10 +15,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 family = circle("Family", members=(maya, jo, leo))
@@ -40,12 +40,11 @@ def ticket_purchase() -> Steps:
     )
 
 
-@step
-def bank_gift(amount: int = 60) -> Steps:
-    yield leo.pays(maya, dollars(amount), on=saturday, id="leo-to-maya").recorded_by(
+def bank_gift(amount: int = 60) -> ActionStep:
+    action = leo.pays(maya, dollars(amount), on=saturday, id="leo-to-maya").recorded_by(
         maya, at=instant("2026-12-12 09:00Z")
     )
-    yield expect(
+    return action.expect(
         payment("leo-to-maya").has_amount(dollars(amount)),
         payment("leo-to-maya").was_recorded_by(maya),
     )
@@ -178,12 +177,11 @@ def promised_order(sunday_pupil: Member) -> Steps:
     )
 
 
-@step
-def jo_pays() -> Steps:
-    yield jo.pays(maya, dollars(40), on=monday, id="jo-class").recorded_by(
+def jo_pays() -> ActionStep:
+    action = jo.pays(maya, dollars(40), on=monday, id="jo-class").recorded_by(
         jo, at=instant("2026-12-14 10:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    return action.expect(group.everyone_is_settled())
 
 
 @scenario(id="gift.apply_weekend_cap_before_reimbursement", start=family)
@@ -311,12 +309,11 @@ def three_classes(friday_price: int) -> Steps:
     )
 
 
-@step
-def restore_saturday_gift(remaining: int) -> Steps:
-    yield sat_gift.correct_to(weights={maya: remaining, leo: 60 - remaining}).recorded_by(
+def restore_saturday_gift(remaining: int) -> ActionStep:
+    action = sat_gift.correct_to(weights={maya: remaining, leo: 60 - remaining}).recorded_by(
         maya, at=instant("2026-12-15 10:00Z")
     )
-    yield expect(
+    return action.expect(
         sat_class.has_contributions({maya: dollars(60)}),
         sat_class.has_shares({maya: dollars(remaining), leo: dollars(60 - remaining)}),
         payment("jo-fees").has_amount(dollars(30)),

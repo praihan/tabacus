@@ -7,14 +7,12 @@ from typing import Literal
 from tabacus_rules.dates import CalendarDate, Instant
 
 from .declaration import expectations as s
+from .declaration.actions import DefineTerms, Pay, RecordedAction
 from .declaration.amounts import Money
 from .declaration.vocabulary import (
     AmountsByMember,
     DatedDefinition,
-    DefineTerms,
     Member,
-    Pay,
-    RecordedAction,
     ShareWeights,
     Transfer,
 )

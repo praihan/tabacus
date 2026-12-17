@@ -14,7 +14,7 @@ from pathlib import Path
 from textwrap import indent
 from typing import assert_never
 
-from casebook.declaration.vocabulary import Member
+from casebook import Member
 from casebook.results import AttemptResult, RunResult
 
 from ..research import FailedCases, ReviewCases, Verification

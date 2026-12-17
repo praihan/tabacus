@@ -1,6 +1,9 @@
 """Prepaid museum tickets lose their group rate when one visitor cancels before checkout."""
 
 from casebook import (
+    ActionStep,
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -14,10 +17,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction
 
 maya, jo, leo, nia = (member(name, id=i) for i, name in enumerate(("Maya", "Jo", "Leo", "Nia"), 1))
 museum = circle("Museum visit", members=(maya, jo, leo, nia))
@@ -52,17 +53,16 @@ def update_price(price: int) -> Steps:
     yield bill.correct_charge(dollars(2 * price)).recorded_by(maya, at=instant("2026-12-12 13:00Z"))
 
 
-@step
-def adjust_shares(price: int, *, protect: bool) -> Steps:
+def adjust_shares(price: int, *, protect: bool) -> ActionStep:
     # The two visitors keep their $30 fares only if Nia takes on their increases.
     shares = {jo: 30, leo: 30, nia: 2 * (price - 30)} if protect else {jo: price, leo: price}
-    yield terms.correct_to(weights=shares).recorded_by(maya, at=instant("2026-12-12 14:00Z"))
-    yield expect(
+    advances = ("jo-advance", "leo-advance", "nia-advance")
+    action = terms.correct_to(weights=shares).recorded_by(maya, at=instant("2026-12-12 14:00Z"))
+    return action.expect(
         bill.has_contributions({maya: dollars(2 * price)}),
         bill.has_shares({p: dollars(x) for p, x in shares.items()}),
+        *(payment(ref).has_amount(dollars(30)) for ref in advances),
     )
-    for ref in ("jo-advance", "leo-advance", "nia-advance"):
-        yield expect(payment(ref).has_amount(dollars(30)))
 
 
 @scenario(id="museum.free_cancellation_direct", start=museum)

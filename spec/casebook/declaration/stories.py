@@ -5,8 +5,9 @@ from dataclasses import dataclass
 from inspect import getdoc, isgeneratorfunction
 from typing import overload
 
+from .actions import RecordedAction
 from .steps import GroupedSteps, Steps
-from .vocabulary import CircleSpec, RecordedAction
+from .vocabulary import CircleSpec
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,8 @@
 """Observed payments for one electricity invoice spanning a household move."""
 
 from casebook import (
+    ActionStep,
+    ExpenseSplit,
     Steps,
     circle,
     day,
@@ -14,10 +16,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import ExpenseSplit
 
 maya, jo = member("Maya", id=1), member("Jo", id=2)
 home = circle("Apartment", members=(maya, jo))
@@ -41,12 +41,11 @@ def november_agreement() -> Steps:
     )
 
 
-@step
-def november_bill(split: ExpenseSplit) -> Steps:
-    yield maya.pays_for(bill.id, dollars(240), on=issued, split=split).recorded_by(
+def november_bill(split: ExpenseSplit) -> ActionStep:
+    action = maya.pays_for(bill.id, dollars(240), on=issued, split=split).recorded_by(
         maya, at=instant("2026-12-01 10:00Z")
     )
-    yield expect(
+    return action.expect(
         bill.has_contributions({maya: dollars(240)}),
         advance.has_amount(dollars(70)),
         advance.was_paid_on(last_shared),

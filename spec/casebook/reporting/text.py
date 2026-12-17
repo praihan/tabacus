@@ -5,6 +5,7 @@ from typing import assert_never
 
 from tabacus_rules.dates import CalendarDate, Instant
 
+from ..declaration import actions
 from ..declaration import expectations as s
 from ..declaration import vocabulary as v
 from ..declaration.amounts import Money
@@ -43,23 +44,23 @@ def _payer_text(payers: v.Payers) -> str:
     return payers.name if isinstance(payers, v.Member) else _amounts(payers)
 
 
-def _action(edit: v.RecordedAction) -> str:
+def _action(edit: actions.RecordedAction) -> str:
     action = edit.action
     match action:
-        case v.Pay():
+        case actions.Pay():
             detail = f"{action.id}: {action.sender.name} to {action.recipient.name}, {_money(action.amount)} on {_value(action.on)}"
-        case v.Charge():
+        case actions.Charge():
             detail = (
                 f"{action.expense.id}: charge {_money(action.amount)} on {_value(action.on)}, "
                 f"paid by {_payer_text(action.paid_by)}, split {_value(action.split)}"
             )
-        case v.CorrectCharge():
+        case actions.CorrectCharge():
             detail = f"{action.expense.id}: correct charge to {_money(action.amount)}"
             if action.paid_by is not None:
                 detail += f", paid by {_payer_text(action.paid_by)}"
-        case v.DefineTerms():
+        case actions.DefineTerms():
             detail = f"{action.definition.split_id}: define {action.definition.id} from {_value(action.on)}, weights {_value(action.weights)}"
-        case v.CorrectTerms():
+        case actions.CorrectTerms():
             detail = f"{_value(action.definition)}: correct weights to {_value(action.weights)}"
         case _:
             assert_never(action)
@@ -88,7 +89,7 @@ def _value(value: object) -> str:
             return f"{value.sender.name} to {value.recipient.name} {_money(value.amount)}"
         case UnrecordableEdit():
             return f"{_action(value.edit)} (invalid edit: {value.reason})"
-        case v.RecordedAction():
+        case actions.RecordedAction():
             return _action(value)
         case tuple():
             return ", ".join(_value(item) for item in value) or "(none)"
@@ -162,9 +163,9 @@ def _describe_attempt(result: AttemptResult) -> str:
                 f"{_action(attempt)} — expected rejection ({because}), "
                 f"observed rejection ({reason})"
             )
-        case v.RecordedAction(), Accepted(edit):
+        case actions.RecordedAction(), Accepted(edit):
             return _action(edit)
-        case v.RecordedAction() as step, Rejected(reason):
+        case actions.RecordedAction() as step, Rejected(reason):
             return f"{_action(step)} — rejected. {reason}"
         case _:
             assert_never(outcome)

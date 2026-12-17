@@ -1,7 +1,10 @@
 """Either original pastry reimbursement fits a shortest plan. Both together cost Ana a transfer."""
 
 from casebook import (
+    ActionStep,
+    Member,
     Steps,
+    Transfer,
     circle,
     day,
     dollars,
@@ -12,10 +15,8 @@ from casebook import (
     member,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, Transfer
 
 ana, bo, cy, dev, eli = tuple(
     member(n, id=i) for i, n in enumerate(("Ana", "Bo", "Cy", "Dev", "Eli"), 1)
@@ -35,38 +36,32 @@ live = (
 )
 
 
-@step
-def order() -> Steps:
+def order() -> ActionStep:
     cake = expense("bakery")
-    yield cake.charge(
+    action = cake.charge(
         dollars(60),
         on=saturday,
         paid_by={dev: dollars(30), eli: dollars(30)},
         split={ana: 4, bo: 1, cy: 1},
     ).recorded_by(dev, at=instant("2026-12-12 10:00Z"))
-    yield expect(
+    return action.expect(
         cake.has_shares({ana: dollars(40), bo: dollars(10), cy: dollars(10)}),
         group.suggests(*initial),
     )
 
 
-@step
-def bank() -> Steps:
-    yield ana.pays(eli, dollars(20), on=saturday, id="cake-installment").recorded_by(
+def bank() -> ActionStep:
+    action = ana.pays(eli, dollars(20), on=saturday, id="cake-installment").recorded_by(
         ana, at=instant("2026-12-12 11:00Z")
     )
-    yield expect(
-        ana.owes(dollars(20)),
-        group.suggests(*live),
-    )
+    return action.expect(ana.owes(dollars(20)), group.suggests(*live))
 
 
-@step
-def pastry(who: Member, ref: str, minute: int) -> Steps:
-    yield who.pays(dev, dollars(10), on=saturday, id=ref).recorded_by(
+def pastry(who: Member, ref: str, minute: int) -> ActionStep:
+    action = who.pays(dev, dollars(10), on=saturday, id=ref).recorded_by(
         who, at=instant(f"2026-12-12 12:{minute:02}Z")
     )
-    yield expect(payment(ref).has_amount(dollars(10)))
+    return action.expect(payment(ref).has_amount(dollars(10)))
 
 
 def settle(plan: tuple[Transfer, ...]) -> Steps:

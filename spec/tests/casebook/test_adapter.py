@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime
 import tabacus_rules as rules
 from casebook import Steps, day, dollars, expect, expense, group, instant, named_split, scenario
 from casebook.execution import run
-from casebook.execution.tabacus import Ledger
+from casebook.execution.adapter import CircleAdapter
 from casebook.results import CheckResult
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import (
@@ -67,8 +67,8 @@ def test_rent_correction_matches_the_direct_api_before_and_after_the_edit() -> N
     before = run(settled_september_rent)
     after = run(case_correct_settled_rent)
     assert before.passed and after.passed
-    assert before.final[None] == Ledger(settled).snapshot
-    assert after.final[None] == Ledger(corrected).snapshot
+    assert before.final[None] == CircleAdapter(settled).snapshot
+    assert after.final[None] == CircleAdapter(corrected).snapshot
 
 
 def test_snapshot_keeps_the_dated_rent_definition_and_one_off_lunch_weights() -> None:

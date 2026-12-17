@@ -1,6 +1,8 @@
 """The class fee that changed can be charged to the person who booked the other class."""
 
 from casebook import (
+    ActionStep,
+    Member,
     Steps,
     cents,
     circle,
@@ -14,10 +16,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 studio = circle("Weekend classes", members=(maya, jo, leo))
@@ -60,14 +60,13 @@ correct_pottery = (
 )
 
 
-@step
-def correct_printmaking() -> Steps:
-    yield (
+def correct_printmaking() -> ActionStep:
+    action = (
         ink.definition(ink.id)
         .correct_to(weights={leo: 1})
         .recorded_by(maya, at=instant("2026-12-14 12:00Z"))
     )
-    yield expect(
+    return action.expect(
         payment(jo.name).has_amount(dollars(60)),
         payment(leo.name).has_amount(dollars(60)),
         pottery.has_shares({jo: dollars(80)}),

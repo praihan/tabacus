@@ -2,8 +2,7 @@
 
 import pytest
 
-from casebook import Money, Steps, cents, dollars, expect, group, scenario
-from casebook.declaration.steps import Expectations
+from casebook import Expectations, Money, Steps, cents, dollars, expect, group, scenario
 from casebook.execution import run
 from casebook.reporting import render_failure
 

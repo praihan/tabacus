@@ -1,6 +1,9 @@
 """The same $20 opening is valid for group settlement and for the bus receipt."""
 
 from casebook import (
+    ActionStep,
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -12,10 +15,8 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction
 
 ana, bo, cy, dev = (member(n, id=i) for i, n in enumerate(("Ana", "Bo", "Cy", "Dev"), 1))
 outing = circle("Four receipts", members=(ana, bo, cy, dev))
@@ -53,10 +54,8 @@ def outing_receipts() -> Steps:
     yield expect(group.suggests(transfer(ana, bo, dollars(20)), transfer(ana, cy, dollars(10))))
 
 
-@step
-def bus_first() -> Steps:
-    yield send(ana, bo, 20, 0)
-    yield expect(group.suggests(transfer(ana, cy, dollars(10))))
+def bus_first() -> ActionStep:
+    return send(ana, bo, 20, 0).expect(group.suggests(transfer(ana, cy, dollars(10))))
 
 
 @scenario(id="outing.net_two_transfers", start=outing)

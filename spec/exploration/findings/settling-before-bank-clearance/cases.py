@@ -1,6 +1,8 @@
 """Compare confirmed cash with instructions conditional on an oversized scheduled transfer."""
 
 from casebook import (
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -14,7 +16,6 @@ from casebook import (
     scenario,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction
 
 ana, bo, cy, dev = (member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev"), 1))
 rail = circle("Rail tickets", members=(ana, bo, cy, dev))

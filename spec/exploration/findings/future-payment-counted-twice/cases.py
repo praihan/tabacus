@@ -1,6 +1,7 @@
 """Observed effect of submitting a completed-payment record with a future bank date."""
 
 from casebook import (
+    ActionStep,
     Steps,
     circle,
     day,
@@ -13,7 +14,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    step,
     transfer,
 )
 
@@ -27,21 +27,18 @@ confirmation_at = instant("2026-12-19 12:00Z")
 bank = jo.pays(maya, dollars(80), on=intended_day, id="bank")
 
 
-@step
-def buy_shelf() -> Steps:
-    yield maya.pays_for(
+def buy_shelf() -> ActionStep:
+    action = maya.pays_for(
         shelf.id, dollars(160), on=day("2026-12-11"), split=equal_shares(maya, jo)
     ).recorded_by(maya, at=instant("2026-12-11 17:00Z"))
-    yield expect(
-        shelf.has_shares({maya: dollars(80), jo: dollars(80)}),
-        group.suggests(due),
+    return action.expect(
+        shelf.has_shares({maya: dollars(80), jo: dollars(80)}), group.suggests(due)
     )
 
 
-@step
-def enter_before_transfer() -> Steps:
-    yield bank.recorded_by(jo, at=scheduled_at)
-    yield expect(
+def enter_before_transfer() -> ActionStep:
+    action = bank.recorded_by(jo, at=scheduled_at)
+    return action.expect(
         payment("bank").was_paid_on(intended_day),
         payment("bank").was_recorded_by(jo, at=scheduled_at),
         group.everyone_is_settled(),

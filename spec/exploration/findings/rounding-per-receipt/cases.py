@@ -3,6 +3,8 @@
 from collections.abc import Mapping
 
 from casebook import (
+    ActionStep,
+    Member,
     Money,
     Steps,
     cents,
@@ -15,10 +17,8 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member
 
 maya, jo = member("Maya", id=1), member("Jo", id=2)
 home = circle("Household shopping", members=(maya, jo))
@@ -47,15 +47,14 @@ def case_combined() -> Steps:
     )
 
 
-@step
 def enter_item(
     name: str, price: Money, *, payer: Member, recorder: Member, shares: Mapping[Member, Money]
-) -> Steps:
+) -> ActionStep:
     item = expense(name)
-    yield payer.pays_for(item.id, price, on=saturday, split=equal_shares(*shares)).recorded_by(
+    action = payer.pays_for(item.id, price, on=saturday, split=equal_shares(*shares)).recorded_by(
         recorder, at=recorded
     )
-    yield expect(item.has_shares(shares))
+    return action.expect(item.has_shares(shares))
 
 
 @scenario(id="receipt.itemized", start=home)

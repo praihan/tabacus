@@ -1,6 +1,11 @@
 """Observed balances when a recurring meal agreement changes between two meals."""
 
 from casebook import (
+    ActionStep,
+    CalendarDate,
+    ExpenseSplit,
+    NamedSplit,
+    RecordedAction,
     Steps,
     cents,
     circle,
@@ -15,11 +20,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import ExpenseSplit, NamedSplit, RecordedAction
-from tabacus_rules import CalendarDate
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 home = circle("House meals", members=(maya, jo, leo))
@@ -47,16 +49,14 @@ def settled_breakfast() -> Steps:
     yield expect(group.everyone_is_settled())
 
 
-@step
-def change(split: NamedSplit, start: CalendarDate) -> Steps:
-    yield (
+def change(split: NamedSplit, start: CalendarDate) -> ActionStep:
+    action = (
         split.definition("night-shifts")
         .starts_on(start, weights=two)
         .recorded_by(jo, at=instant("2026-12-12 17:00Z"))
     )
-    yield expect(
-        payment(jo.name).has_amount(dollars(20)),
-        payment(leo.name).has_amount(dollars(20)),
+    return action.expect(
+        payment(jo.name).has_amount(dollars(20)), payment(leo.name).has_amount(dollars(20))
     )
 
 

@@ -8,13 +8,13 @@ from tabacus_rules.dates import CalendarDate, Instant
 from .amounts import Money
 
 if TYPE_CHECKING:
+    from .actions import RecordedAction
     from .vocabulary import (
         AmountsByMember,
         DatedDefinition,
         ExpenseRef,
         Member,
         Payment,
-        RecordedAction,
         Transfer,
     )
 

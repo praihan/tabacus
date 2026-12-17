@@ -1,13 +1,11 @@
-"""Declarations for individual attempts, their checks and their Circle."""
+"""Group standalone checks and select the Circle for a declaration."""
 
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, replace
-from functools import wraps
-from inspect import isgeneratorfunction
+from dataclasses import dataclass
 from typing import overload
 
+from .actions import ActionStep, RecordedAction
 from .expectations import Check, Rejects
-from .vocabulary import Member, RecordedAction
 
 
 @dataclass(frozen=True)
@@ -15,31 +13,6 @@ class Expectations:
     """One or more ordered comparisons at the same point in one Circle's history."""
 
     checks: tuple[Check, *tuple[Check, ...]]
-
-
-@dataclass(frozen=True)
-class ActionStep:
-    """One attempted edit, optionally followed by checks on the resulting state."""
-
-    attempt: RecordedAction | Rejects
-    checks: tuple[Check, ...] = ()
-    focus_member: Member | None = None
-    commentary: str | None = None
-
-    def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
-        """Select the member and attempt a replay opens on, keeping any existing note."""
-        if self.focus_member is not None:
-            raise ValueError("A step may have only one focus.")
-        focused = replace(self, focus_member=member)
-        return focused if note is None else focused.with_note(note)
-
-    def with_note(self, text: str) -> ActionStep:
-        """Explain the attempt without changing its checks or focus."""
-        if not text.strip():
-            raise ValueError("Supply a nonempty note.")
-        if self.commentary is not None:
-            raise ValueError("A step already has a note.")
-        return replace(self, commentary=text)
 
 
 @overload
@@ -54,47 +27,14 @@ def expect(first: Check | Rejects, /, *others: Check) -> Expectations | ActionSt
     """Check one or more facts in order, or attempt a single expected rejection.
 
     Each comparison has its own verdict. A rejection tries an edit, so it
-    occupies its own step and can carry a focus or a note.
+    occupies its own step. Use .expect() on that step to check the
+    preserved state after a matching rejection.
     """
     if isinstance(first, Rejects):
         if others:
             raise TypeError("Declare an expected rejection on its own.")
         return ActionStep(first)
     return Expectations((first, *others))
-
-
-def step[**P](declare: Callable[P, Steps]) -> Callable[P, ActionStep]:
-    """Build an immutable declaration for one attempt and its shared checks.
-
-    A step may delegate to another step. Its checks follow the delegated
-    checks. Apply a Circle to the whole step at the call site.
-    """
-    name = getattr(declare, "__name__", "helper")
-    if not isgeneratorfunction(declare):
-        raise TypeError("@step needs a generator function that yields an action.")
-
-    @wraps(declare)
-    def build(*args: P.args, **kwargs: P.kwargs) -> ActionStep:
-        items = declare(*args, **kwargs)
-        match next(items, None):
-            case RecordedAction() as action:
-                first = ActionStep(action)
-            case ActionStep() as delegated:
-                first = delegated
-            case _:
-                raise TypeError(
-                    f"@step {name} must start with one unscoped action or expected rejection."
-                )
-        checks = list(first.checks)
-        for item in items:
-            if not isinstance(item, Expectations):
-                raise TypeError(
-                    f"@step {name} allows only checks after its action. Use yield from for multiple actions."
-                )
-            checks.extend(item.checks)
-        return replace(first, checks=tuple(checks))
-
-    return build
 
 
 type DeclaredStep = RecordedAction | ActionStep | Expectations
@@ -133,7 +73,7 @@ def in_group(key: str) -> Callable[[DeclaredStep], ScopedStep]:
 
 
 type Steps = Iterator[DeclaredStep]
-"""Steps for a single Circle or a reusable @step. Yield actions and expectations directly."""
+"""Steps for a single Circle. Yield actions and expectations directly."""
 
 type GroupedSteps = Iterator[ScopedStep]
 """Steps for a scenario whose start is a mapping, even with only one key.

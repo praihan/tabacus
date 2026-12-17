@@ -1,7 +1,9 @@
 """Ana can keep a shortest plan by paying Cy $10 or $30. Paying $20 adds a transfer."""
 
 from casebook import (
+    RecordedAction,
     Steps,
+    Transfer,
     circle,
     day,
     dollars,
@@ -15,7 +17,6 @@ from casebook import (
     scenario,
     transfer,
 )
-from casebook.declaration.vocabulary import RecordedAction, Transfer
 
 ana, bo, cy, dev = (member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev"), 1))
 market = circle("Produce boxes", members=(ana, bo, cy, dev))

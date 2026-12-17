@@ -6,7 +6,7 @@ from typing import assert_never
 from ..declaration import expectations as s
 from ..declaration.amounts import Money, cents
 from ..results import Checked, Missing, Recording, Snapshot
-from .tabacus import Ledger
+from .adapter import CircleAdapter
 
 
 def _matching_amounts(
@@ -38,20 +38,20 @@ def _matching_amounts(
     )
 
 
-def observe(ledger: Ledger, check: s.Check) -> Checked:
+def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
     """Return the check, its expected value and the value in the current snapshot.
 
     A missing subject gives an actual value of Missing. Expected edits are
-    normalized for comparison. The original check and ledger are unchanged.
+    normalized for comparison. The original check and Circle are unchanged.
 
     >>> from casebook import circle, member, payment
     >>> jo = member("Jo", id=1)
-    >>> ledger = Ledger.create(circle("Home", members=(jo,)))
+    >>> adapter = CircleAdapter.create(circle("Home", members=(jo,)))
     >>> check = payment("rent").was_recorded_by(jo)
-    >>> observe(ledger, check) == (check, jo, Missing("rent"))
+    >>> observe(adapter, check) == (check, jo, Missing("rent"))
     True
     """
-    state = ledger.snapshot
+    state = adapter.snapshot
     match check:
         case s.BalanceEquals(member, amount):
             return check, amount, state.balances.get(member, Missing(member.name))
@@ -60,7 +60,7 @@ def observe(ledger: Ledger, check: s.Check) -> Checked:
         case s.EveryoneSettled():
             return check, frozendict.fromkeys(state.balances, cents(0)), state.balances
         case s.HistoryEquals(actions):
-            expected = tuple(ledger.canonical_edit(a) for a in actions)
+            expected = tuple(adapter.canonical_edit(a) for a in actions)
             return check, expected, state.history
         case s.EditCountEquals(count):
             return check, count, len(state.history)

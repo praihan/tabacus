@@ -1,6 +1,7 @@
 """Observed effect of a late storage invoice in a gap between two checked receipts."""
 
 from casebook import (
+    ActionStep,
     Steps,
     circle,
     day,
@@ -14,7 +15,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
 
@@ -29,7 +29,7 @@ last_shared, first_solo, end_month = (day(f"2026-11-{d}") for d in (14, 15, 30))
 december = day("2026-12-02")
 
 
-checked_bills = expect(
+checked_bills = (
     rent.uses_definition(shared),
     rent.has_shares({maya: dollars(60), jo: dollars(60)}),
     payment("last-half").has_amount(dollars(60)),
@@ -56,23 +56,21 @@ def reviewed_storage() -> Steps:
     yield jo.pays_for(shelves.id, dollars(60), on=end_month, split=storage).recorded_by(
         jo, at=instant("2026-11-30 11:00Z")
     )
-    yield checked_bills
+    yield expect(*checked_bills)
     yield expect(group.everyone_is_settled())
 
 
-@step
-def cover_gap(time: str) -> Steps:
-    yield move.starts_on(first_solo, weights={jo: 1}).recorded_by(jo, at=instant(time))
-    yield checked_bills
+def cover_gap(time: str) -> ActionStep:
+    action = move.starts_on(first_solo, weights={jo: 1}).recorded_by(jo, at=instant(time))
+    return action.expect(*checked_bills)
 
 
-@step
-def late_invoice(*, before_move: bool = False) -> Steps:
+def late_invoice(*, before_move: bool = False) -> ActionStep:
     bill_date = last_shared if before_move else first_solo
-    yield jo.pays_for(unit.id, dollars(240), on=bill_date, split=storage).recorded_by(
+    action = jo.pays_for(unit.id, dollars(240), on=bill_date, split=storage).recorded_by(
         jo, at=instant("2026-12-02 10:00Z")
     )
-    yield expect(unit.has_contributions({jo: dollars(240)}))
+    return action.expect(unit.has_contributions({jo: dollars(240)}))
 
 
 @scenario(id="storage.check_start_before_invoice", start=home)

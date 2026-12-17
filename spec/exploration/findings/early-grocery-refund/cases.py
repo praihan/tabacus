@@ -1,6 +1,8 @@
 """Observed settlement costs when a household returns or carries a grocery advance."""
 
 from casebook import (
+    ActionStep,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -13,10 +15,8 @@ from casebook import (
     member,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import RecordedAction
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 home = circle("Household groceries", members=(maya, jo, leo))
@@ -46,15 +46,13 @@ def return_advance() -> RecordedAction:
     )
 
 
-@step
-def correct_bill(jo_paid: int) -> Steps:
+def correct_bill(jo_paid: int) -> ActionStep:
     contributions = {maya: dollars(60), jo: dollars(jo_paid)}
-    yield groceries.correct_charge(dollars(60 + jo_paid), paid_by=contributions).recorded_by(
+    action = groceries.correct_charge(dollars(60 + jo_paid), paid_by=contributions).recorded_by(
         jo, at=instant("2026-12-13 10:00Z")
     )
-    yield expect(
-        groceries.has_contributions(contributions),
-        advance.has_amount(dollars(40)),
+    return action.expect(
+        groceries.has_contributions(contributions), advance.has_amount(dollars(40))
     )
 
 

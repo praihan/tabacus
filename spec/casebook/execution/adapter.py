@@ -7,6 +7,7 @@ from typing import assert_never
 
 import tabacus_rules as model
 
+from ..declaration import actions
 from ..declaration import vocabulary as v
 from ..declaration.amounts import cents
 from ..results import (
@@ -18,22 +19,22 @@ from ..results import (
 )
 
 
-def _weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
+def _to_split_weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
     """Build Tabacus split weights from the counts supplied in a declaration."""
     return model.SplitWeights(
         {model.MemberId(m.id): model.ShareWeight(w) for m, w in weights.items()}
     )
 
 
-def _payers(payers: v.Payers) -> model.ExpensePayers:
+def _to_expense_payers(payers: v.Payers) -> model.ExpensePayers:
     if isinstance(payers, v.Member):
         return model.MemberId(payers.id)
     return {model.MemberId(m.id): model.NonNegativeCents(a.cents) for m, a in payers.items()}
 
 
-def _change(action: v.Action) -> model.Change:
+def _to_change(action: actions.Action) -> model.Change:
     match action:
-        case v.Pay():
+        case actions.Pay():
             return model.RecordPayment(
                 model.PaymentId(action.id),
                 action.on,
@@ -41,75 +42,72 @@ def _change(action: v.Action) -> model.Change:
                 model.MemberId(action.recipient.id),
                 model.PositiveCents(action.amount.cents),
             )
-        case v.DefineTerms():
+        case actions.DefineTerms():
             return model.DefineSplit(
                 action.definition.split_id,
                 action.definition.id,
                 action.on,
-                _weights(action.weights),
+                _to_split_weights(action.weights),
             )
-        case v.CorrectTerms():
+        case actions.CorrectTerms():
             return model.EditSplitDefinition(
                 split_id=action.definition.split_id,
                 definition_id=action.definition.id,
-                weights=_weights(action.weights),
+                weights=_to_split_weights(action.weights),
             )
-        case v.Charge():
+        case actions.Charge():
             split = action.split
             return model.AddExpense(
                 model.ExpenseId(action.expense.id),
                 action.on,
                 model.NonNegativeCents(action.amount.cents),
-                _payers(action.paid_by),
-                split=split.id if isinstance(split, v.NamedSplit) else _weights(split),
+                _to_expense_payers(action.paid_by),
+                split=split.id if isinstance(split, v.NamedSplit) else _to_split_weights(split),
             )
-        case v.CorrectCharge():
+        case actions.CorrectCharge():
             return model.EditExpenseCharge(
                 model.ExpenseId(action.expense.id),
                 model.NonNegativeCents(action.amount.cents),
-                None if action.paid_by is None else _payers(action.paid_by),
+                None if action.paid_by is None else _to_expense_payers(action.paid_by),
             )
         case _:
             assert_never(action)
 
 
 @dataclass(frozen=True)
-class Ledger:
-    """The execution adapter for one immutable Tabacus Circle.
+class CircleAdapter:
+    """Translate between Casebook declarations and one immutable Tabacus Circle.
 
-    An attempt uses the real financial rules and returns either a successor ledger or
-    a rejection. The snapshot exposes the resulting facts in Casebook's read-only
-    result types.
+    An accepted action supplies an adapter for the next Circle. A rejection
+    preserves this one. Each adapter exposes its Circle as a read-only snapshot.
     """
 
     _circle: model.Circle
 
     @classmethod
-    def create(cls, start: v.CircleSpec) -> Ledger:
-        """Create the initial ledger for the declared Circle. It contains the founding
-        members, all with zero balances, and an empty history.
-        """
+    def create(cls, start: v.CircleSpec) -> CircleAdapter:
+        """Start with the declared members, zero balances and an empty history."""
         return cls(
             model.Circle.create(start.name, {model.MemberId(m.id): m.name for m in start.members})
         )
 
-    def attempt(self, action: v.RecordedAction) -> tuple[Ledger, Accepted | Rejected]:
-        """Return the candidate ledger and the outcome of attempting this action.
+    def attempt(self, action: actions.RecordedAction) -> tuple[CircleAdapter, Accepted | Rejected]:
+        """Return the candidate adapter and the outcome of attempting this action.
 
         Acceptance supplies the successor and its recorded edit. A rule violation
-        supplies the current ledger and the reason. The runner decides whether
+        preserves this adapter and supplies the reason. The runner decides whether
         to commit the candidate.
         """
         try:
             successor = self._circle.with_change(
-                _change(action.action),
+                _to_change(action.action),
                 by=model.MemberId(action.recorder.id),
                 recorded_at=action.at,
             )
         except model.RuleViolation as error:
             return self, Rejected(str(error))
 
-        candidate = Ledger(successor)
+        candidate = CircleAdapter(successor)
         return candidate, Accepted(candidate._recorded_edit(successor.history[-1]))
 
     def _member(self, id: model.MemberId) -> v.Member:
@@ -134,17 +132,17 @@ class Ledger:
             return self._weights(split)
         return v.NamedSplit(split)
 
-    def _definition(self, terms: model.DefineSplit) -> v.DefineTerms:
-        return v.DefineTerms(
+    def _definition(self, terms: model.DefineSplit) -> actions.DefineTerms:
+        return actions.DefineTerms(
             definition=v.DatedDefinition(split_id=terms.split_id, id=terms.definition_id),
             on=terms.effective_on,
             weights=self._weights(terms.weights),
         )
 
-    def _action(self, change: model.Change) -> v.Action:
+    def _to_action(self, change: model.Change) -> actions.Action:
         match change:
             case model.RecordPayment():
-                return v.Pay(
+                return actions.Pay(
                     change.payment_id,
                     self._member(change.sender),
                     self._member(change.recipient),
@@ -154,12 +152,12 @@ class Ledger:
             case model.DefineSplit():
                 return self._definition(change)
             case model.EditSplitDefinition():
-                return v.CorrectTerms(
+                return actions.CorrectTerms(
                     definition=v.DatedDefinition(change.split_id, change.definition_id),
                     weights=self._weights(change.weights),
                 )
             case model.AddExpense():
-                return v.Charge(
+                return actions.Charge(
                     v.expense(change.expense_id),
                     cents(change.charge_cents),
                     change.date,
@@ -167,7 +165,7 @@ class Ledger:
                     self._split(change.split),
                 )
             case model.EditExpenseCharge():
-                return v.CorrectCharge(
+                return actions.CorrectCharge(
                     v.expense(change.expense_id),
                     cents(change.charge_cents),
                     None if change.paid_by is None else self._paid_by(change.paid_by),
@@ -175,10 +173,14 @@ class Ledger:
             case _:
                 assert_never(change)
 
-    def _recorded_edit(self, edit: model.Edit) -> v.RecordedAction:
-        return v.RecordedAction(self._action(edit.change), self._member(edit.by), edit.recorded_at)
+    def _recorded_edit(self, edit: model.Edit) -> actions.RecordedAction:
+        return actions.RecordedAction(
+            self._to_action(edit.change), self._member(edit.by), edit.recorded_at
+        )
 
-    def canonical_edit(self, edit: v.RecordedAction) -> v.RecordedAction | UnrecordableEdit:
+    def canonical_edit(
+        self, edit: actions.RecordedAction
+    ) -> actions.RecordedAction | UnrecordableEdit:
         """Prepare an expected edit for comparison with the recorded history.
 
         Valid actions use the same amounts and split terms as recorded edits. If the
@@ -186,15 +188,15 @@ class Ledger:
         for the failure trace.
         """
         try:
-            change = _change(edit.action)
+            change = _to_change(edit.action)
         except model.RuleViolation as error:
             return UnrecordableEdit(edit, str(error))
-        return v.RecordedAction(self._action(change), edit.recorder, edit.at)
+        return actions.RecordedAction(self._to_action(change), edit.recorder, edit.at)
 
     @cached_property
     def snapshot(self) -> Snapshot:
         """Read the current Circle's financial facts as an immutable Casebook snapshot.
-        The projection is computed once per ledger and reused by later checks on that
+        The projection is computed once per adapter and reused by later checks on that
         state.
         """
         circle = self._circle

@@ -8,8 +8,6 @@ Reading a finding does not run its stories. Verify only trusted files
 because verification executes cases.py twice.
 """
 
-import re
-import tomllib
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -19,11 +17,9 @@ from typing import Literal, cast, get_args
 from casebook.reporting import render_failure
 from casebook.results import CheckResult, Rejected, RunResult
 
-from . import replay
+from . import _storage, replay
 
 ROOT = Path(__file__).resolve().parents[1] / "exploration"
-_WIP = "WIP-"
-_FILES = ("finding.md", "cases.py", "notes.md")
 
 type FindingKind = Literal["surprise", "ambiguity", "contradiction", "coverage"]
 """Category of a research finding, as recorded in the TOML header."""
@@ -55,7 +51,7 @@ class Finding:
     @property
     def name(self) -> str:
         """Return the folder name without WIP-. Changing the title preserves the name."""
-        return self.path.parent.name.removeprefix(_WIP)
+        return self.path.parent.name.removeprefix(_storage.WIP)
 
     @property
     def cases(self) -> Path:
@@ -83,17 +79,6 @@ class Finding:
                 yield Issue(
                     self.name, "authoring", f"{run.story_id} has no assertion or rejection."
                 )
-
-    def _check_reproducibility(self, runs: tuple[RunResult, ...]) -> Iterator[Issue]:
-        """Report the first difference and failed expectations from an unstable replay."""
-        repeated = self._run_cases()
-        if isinstance(repeated, Issue):
-            yield repeated
-        elif change := replay.first_difference(runs, repeated):
-            yield Issue(self.name, "unstable", change)
-            for run in repeated:
-                if not run.passed:
-                    yield Issue(self.name, "failure", render_failure(run))
 
     @property
     def _review_ids(self) -> tuple[str, ...]:
@@ -130,10 +115,18 @@ class Finding:
             return Verification(self, (), (runs,))
 
         issues = list(self._check_evidence(runs))
-        # A failure may appear on both runs even when another story changed.
-        for issue in self._check_reproducibility(runs):
-            if issue not in issues:
-                issues.append(issue)
+        repeated = self._run_cases()
+        if isinstance(repeated, Issue):
+            issues.append(repeated)
+        elif change := replay.first_difference(runs, repeated):
+            issues.append(Issue(self.name, "unstable", change))
+            for run in repeated:
+                if run.passed:
+                    continue
+                failure = Issue(self.name, "failure", render_failure(run))
+                if failure not in issues:
+                    issues.append(failure)
+
         issues.extend(self._check_references(runs))
         return Verification(self, runs, tuple(issues))
 
@@ -233,32 +226,6 @@ class Verification:
         return ReviewCases(by_id[self.finding.example], by_id[control] if control else None)
 
 
-def _record(path: Path) -> tuple[dict[str, object], str, str]:
-    """Read the front matter, title and opening paragraph. Leave the body to the reader."""
-    text = path.read_text(encoding="utf-8-sig")
-    header, end, body = text.removeprefix("+++\n").partition("\n+++\n")
-    if not text.startswith("+++\n") or not end:
-        raise ValueError(f"{path}: expected TOML between +++ lines.")
-    try:
-        fields = tomllib.loads(header)
-    except tomllib.TOMLDecodeError as error:
-        raise ValueError(f"{path}: {error}") from error
-    if extra := fields.keys() - {"kind", "example", "control"}:
-        raise ValueError(f"{path}: unknown fields {sorted(extra)}.")
-
-    heading, _, contents = body.strip().partition("\n")
-    if not heading.startswith("# ") or not heading[2:].strip():
-        raise ValueError(f"{path}: expected a title starting with '# '.")
-    paragraph = []
-    for line in contents.strip().splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
-            break
-        paragraph.extend(line.split())
-    if not paragraph:
-        raise ValueError(f"{path}: expected an opening summary below the title.")
-    return fields, heading[2:].strip(), " ".join(paragraph)
-
-
 def _finding_kind(path: Path, value: object) -> FindingKind:
     kinds = get_args(FindingKind.__value__)
     if not isinstance(value, str) or value not in kinds:
@@ -272,18 +239,6 @@ def _story_id(path: Path, key: str, value: object) -> str:
     return value
 
 
-def _validate_name(name: str) -> None:
-    if not re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name):
-        raise ValueError(f"Invalid finding name {name!r}. Use lowercase words joined by hyphens.")
-    if name.startswith(_WIP.lower()):
-        raise ValueError(f"Invalid finding name {name!r}. The wip- prefix is reserved.")
-
-
-def _check_folder(folder: Path) -> None:
-    if folder.is_symlink() or folder.is_junction() or not folder.is_dir():
-        raise ValueError(f"{folder}: expected a local finding directory.")
-
-
 def read_finding(folder: Path) -> Finding:
     """Read a completed or unfinished finding directly from its folder.
 
@@ -291,12 +246,8 @@ def read_finding(folder: Path) -> Finding:
     cases.py must exist. Only the written record is read. The name
     comes from the folder, even when the finding is in progress.
     """
-    _check_folder(folder)
-    _validate_name(folder.name.removeprefix(_WIP))
     path = folder / "finding.md"
-    if not path.is_file() or not (folder / "cases.py").is_file():
-        raise ValueError(f"{folder}: expected finding.md and cases.py.")
-    fields, title, summary = _record(path)
+    fields, title, summary = _storage.read_record(path)
     kind = _finding_kind(path, fields.get("kind"))
     example = _story_id(path, "example", fields.get("example"))
     control = _story_id(path, "control", fields["control"]) if "control" in fields else None
@@ -305,42 +256,13 @@ def read_finding(folder: Path) -> Finding:
     return Finding(path, title, summary, kind, example, control)
 
 
-def _paths(name: str, *, expect_completed: bool) -> tuple[Path, Path]:
-    """Resolve the ready and WIP paths. Only reads and reopening require a completed finding."""
-    _validate_name(name)
-    ready = ROOT / "findings" / name
-    working = ready.with_name(_WIP + name)
-    match ready.exists(follow_symlinks=False), working.exists(follow_symlinks=False):
-        case True, True:
-            raise ValueError(f"Conflicting finding folders: {ready} and {working}.")
-        case True, False if not expect_completed:
-            raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
-        case False, True if expect_completed:
-            raise ValueError(f"Finding {name!r} is in progress at {working}.")
-        case False, False if expect_completed:
-            raise ValueError(f"Unknown finding {name!r}.")
-    return ready, working
-
-
-def _completed_names() -> list[str]:
-    return sorted(
-        path.name
-        for path in (ROOT / "findings").glob("*")
-        if path.name != "__pycache__" and not path.name.startswith(_WIP)
-    )
-
-
 def unfinished() -> list[Path]:
     """Return WIP folders in name order without reading their contents.
 
     Even an empty folder or a partially written record can be found
     and resumed after an interruption.
     """
-    return sorted(
-        folder
-        for folder in (ROOT / "findings").glob(f"{_WIP}*", case_sensitive=True)
-        if folder.is_dir()
-    )
+    return _storage.unfinished(ROOT)
 
 
 def finding(name: str) -> Finding:
@@ -349,8 +271,7 @@ def finding(name: str) -> Finding:
     Raise ValueError for an unknown or unfinished finding. Other
     findings do not need to be readable.
     """
-    ready, _ = _paths(name, expect_completed=True)
-    return read_finding(ready)
+    return read_finding(_storage.completed_folder(ROOT, name))
 
 
 def list_findings() -> list[Finding]:
@@ -359,7 +280,7 @@ def list_findings() -> list[Finding]:
     Skip work in progress. An invalid completed record raises an error
     so it cannot silently disappear from review.
     """
-    return [finding(name) for name in _completed_names()]
+    return [finding(name) for name in _storage.completed_names(ROOT)]
 
 
 def brief() -> str:
@@ -384,7 +305,7 @@ def verify_all() -> list[Issue]:
     verification checks propagate so callers know the scan did not finish.
     """
     issues = []
-    for name in _completed_names():
+    for name in _storage.completed_names(ROOT):
         try:
             item = finding(name)
         except (OSError, ValueError) as error:
@@ -407,12 +328,7 @@ def start(name: str) -> Path:
 
     A completed finding stays in review until explicitly reopened.
     """
-    _, working = _paths(name, expect_completed=False)
-    if working.exists(follow_symlinks=False):
-        _check_folder(working)
-    else:
-        working.mkdir(parents=True)
-    return working
+    return _storage.start(ROOT, name)
 
 
 def reopen(name: str) -> Path:
@@ -422,9 +338,7 @@ def reopen(name: str) -> Path:
     An unknown or unfinished name raises ValueError. Use start(name)
     to resume work already in progress.
     """
-    ready, working = _paths(name, expect_completed=True)
-    _check_folder(ready)
-    return ready.rename(working)
+    return _storage.reopen(ROOT, name)
 
 
 def complete(folder: Path) -> Verification:
@@ -438,14 +352,9 @@ def complete(folder: Path) -> Verification:
     leaves the work in place. A reproducible failed expectation goes to
     review with its evidence intact. Inspect the returned failures.
     """
-    if folder.parent.resolve() != ROOT / "findings" or not folder.name.startswith(_WIP):
-        raise ValueError("Complete a WIP folder returned by research.start() or research.reopen().")
-    destination, folder = _paths(folder.name.removeprefix(_WIP), expect_completed=False)
+    folder, destination = _storage.completion_paths(ROOT, folder)
     item = read_finding(folder)
-    for path in folder.iterdir():
-        if path.name not in _FILES or path.is_symlink() or not path.is_file():
-            raise ValueError(f"Unexpected file in finding: {path}")
-
+    _storage.check_contents(folder)
     checked = item.verify()
     checked._require_reviewable()
     folder.rename(destination)

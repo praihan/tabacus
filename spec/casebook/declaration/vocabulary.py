@@ -1,4 +1,4 @@
-"""Authoring words and immutable descriptions of changes to a Circle."""
+"""Members, Circles, expenses, splits and payments used to declare actions and checks."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -8,8 +8,8 @@ from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
 
 from . import expectations as checks
+from .actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction
 from .amounts import Money, cents
-lazy from .steps import ActionStep
 
 
 def _positive(amount: Money) -> int:
@@ -404,116 +404,3 @@ def payment(id: str) -> Payment:
     payment when a check uses the reference.
     """
     return Payment(id)
-
-
-@dataclass(frozen=True)
-class Pay:
-    """A declared transfer between two group members. sender and recipient describe the
-    money exchanged, and on is the payment date.
-    """
-
-    id: str
-    sender: Member
-    recipient: Member
-    amount: Money
-    on: CalendarDate
-
-
-@dataclass(frozen=True)
-class DefineTerms:
-    """A new dated definition of a named split. Its weights identify all participating
-    members from the start of its effective date.
-    """
-
-    definition: DatedDefinition
-    on: CalendarDate
-    weights: ShareWeights
-
-
-@dataclass(frozen=True)
-class CorrectTerms:
-    """A correction to the weights of one existing definition. The definition keeps its
-    ID and effective date.
-    """
-
-    definition: DatedDefinition
-    weights: ShareWeights
-
-
-@dataclass(frozen=True)
-class Charge:
-    """A new expense with its charge, date, payer contributions, and split
-    agreement. A named split is resolved using the expense date.
-    """
-
-    expense: ExpenseRef
-    amount: Money
-    on: CalendarDate
-    paid_by: Payers
-    split: SplitAgreement
-
-
-@dataclass(frozen=True)
-class CorrectCharge:
-    """A correction to the charge on an existing expense. paid_by supplies replacement
-    payer information when given. The expense keeps its ID, date, and split.
-    """
-
-    expense: ExpenseRef
-    amount: Money
-    paid_by: Payers | None = None
-
-
-type Action = Pay | DefineTerms | CorrectTerms | Charge | CorrectCharge
-"""A proposed change to an expense, payment, or named split. A RecordedAction pairs it with its
-recorder and recording instant.
-"""
-
-
-@dataclass(frozen=True)
-class RecordedAction:
-    """An action paired with the person who recorded it and the recording instant.
-
-    In a story, yielding this declaration asks the runner to attempt it. In a
-    snapshot's history, it describes an edit already accepted by the group. History
-    uses UTC for the recording instant.
-    """
-
-    action: Action
-    recorder: Member
-    at: Instant
-
-    def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
-        """Open the replay at this attempt from the member's perspective."""
-        return ActionStep(self).focus_on(member, note=note)
-
-    def with_note(self, text: str) -> ActionStep:
-        """Attach an explanation to this attempt without selecting a focus."""
-        return ActionStep(self).with_note(text)
-
-
-@dataclass(frozen=True)
-class Draft:
-    """An action awaiting a recorder and recording instant. Call recorded_by() to make
-    it a step that a story can yield.
-    """
-
-    action: Action
-
-    def recorded_by(self, editor: Member, *, at: Instant) -> RecordedAction:
-        """Name the member who entered this action and when they recorded it.
-
-        Jo pays Maya on Saturday. Maya records the payment on Sunday.
-
-        >>> from casebook import day, dollars, instant, member
-        >>> jo = member("Jo", id=1)
-        >>> maya = member("Maya", id=2)
-        >>> payment = jo.pays(maya, dollars(10), on=day("2026-09-12"), id="lunch")
-        >>> entry = payment.recorded_by(maya, at=instant("2026-09-13 09:00Z"))
-        >>> entry.recorder == maya
-        True
-
-        Supply the recording instant. The runner attempts the action when
-        the story yields it.
-        """
-        return RecordedAction(self.action, editor, at)

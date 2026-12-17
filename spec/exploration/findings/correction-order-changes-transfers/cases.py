@@ -1,6 +1,9 @@
 """Compare paying after each saved definition, with two dated rehearsals."""
 
 from casebook import (
+    ActionStep,
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -14,10 +17,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 band = circle("Rehearsals", members=(maya, jo, leo))
@@ -131,15 +132,15 @@ def jo_practices_saturday() -> RecordedAction:
     return saturday.starts_on(sat, weights={jo: 1}).recorded_by(jo, at=instant("2026-12-14 09:00Z"))
 
 
-@step
-def leo_practices_sunday() -> Steps:
-    yield sunday.starts_on(sun, weights={leo: 1}).recorded_by(leo, at=instant("2026-12-14 10:00Z"))
-    yield expect(
+def leo_practices_sunday() -> ActionStep:
+    action = sunday.starts_on(sun, weights={leo: 1}).recorded_by(
+        leo, at=instant("2026-12-14 10:00Z")
+    )
+    return action.expect(
         both_bills[0].has_shares({jo: dollars(60)}),
         both_bills[1].has_shares({leo: dollars(60)}),
+        *(bill.has_contributions({maya: dollars(60)}) for bill in both_bills),
     )
-    for bill in both_bills:
-        yield expect(bill.has_contributions({maya: dollars(60)}))
 
 
 @scenario(id="rehearsal.one_receipt_for_maya", start=band)

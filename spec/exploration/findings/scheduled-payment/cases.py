@@ -1,6 +1,8 @@
 """Observed payments when a bank instruction outlasts a partial-payment tie."""
 
 from casebook import (
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -13,7 +15,6 @@ from casebook import (
     scenario,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction
 
 ana, bo, cy, dev = (member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev"), 1))
 club = circle("Concert tickets", members=(ana, bo, cy, dev))

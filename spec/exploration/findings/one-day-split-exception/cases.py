@@ -1,6 +1,7 @@
 """Only Saturday should change when a house corrects a settled temporary meal agreement."""
 
 from casebook import (
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -16,7 +17,6 @@ from casebook import (
     scenario,
     transfer,
 )
-from casebook.declaration.vocabulary import RecordedAction
 
 maya, jo = member("Maya", id=1), member("Jo", id=2)
 home = circle("House meals", members=(maya, jo))

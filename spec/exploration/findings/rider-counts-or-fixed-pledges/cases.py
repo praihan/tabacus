@@ -3,6 +3,9 @@
 from collections.abc import Mapping
 
 from casebook import (
+    ActionStep,
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -16,10 +19,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 family = circle("Family shuttle", members=(maya, jo, leo))
@@ -42,13 +43,12 @@ def booking() -> Steps:
     )
 
 
-@step
-def submits_own_change(person: Member, h: int) -> Steps:
+def submits_own_change(person: Member, h: int) -> ActionStep:
     weights = {p: (2 if p == person else 1) for p in (maya, jo, leo)}
-    yield terms.correct_to(weights=weights).recorded_by(
+    action = terms.correct_to(weights=weights).recorded_by(
         person, at=instant(f"2026-12-12 {h:02}:00Z")
     )
-    yield expect(fare.has_shares({p: dollars(30 * w) for p, w in weights.items()}))
+    return action.expect(fare.has_shares({p: dollars(30 * w) for p, w in weights.items()}))
 
 
 def send(sender: Member, recipient: Member, amount: int, key: str, h: int) -> RecordedAction:
@@ -77,13 +77,9 @@ def both_reimburse() -> Steps:
     )
 
 
-@step
-def confirmed(weights: Mapping[Member, int]) -> Steps:
-    yield terms.correct_to(weights=weights).recorded_by(maya, at=instant("2026-12-12 14:00Z"))
-    yield expect(
-        fare.has_contributions({maya: dollars(120)}),
-        fare.uses_definition(terms),
-    )
+def confirmed(weights: Mapping[Member, int]) -> ActionStep:
+    action = terms.correct_to(weights=weights).recorded_by(maya, at=instant("2026-12-12 14:00Z"))
+    return action.expect(fare.has_contributions({maya: dollars(120)}), fare.uses_definition(terms))
 
 
 @scenario(id="shuttle.five_riders_after_transfers", start=family)

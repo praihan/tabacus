@@ -41,12 +41,15 @@ The author describes actions and expectations in order. A story may
 mark one attempt as its **focus**, identifying the member and moment
 that best illustrate its consequence.
 
-[Writing Casebook stories](writing-stories.md) explains how to construct them.
+Import story helpers and their types from [`casebook`](__init__.py).
+[Writing Casebook stories](writing-stories.md) shows how to combine them.
 
 ## Executing a story
 
-The runner asks the reference model to apply each action and checks
-expectations against the resulting state.
+The [runner](execution/runner.py) asks the reference model to apply each
+action through a [Circle adapter](execution/adapter.py). The adapter
+translates declarations into model changes and exposes the resulting
+state as a snapshot for Casebook to check.
 
 Two kinds of results make up the execution history.
 

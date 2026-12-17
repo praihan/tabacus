@@ -1,6 +1,9 @@
 """Observed charge corrections after an expense includes a zero-dollar contributor."""
 
 from casebook import (
+    ActionStep,
+    ExpensePayers,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -13,10 +16,8 @@ from casebook import (
     member,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import ExpensePayers, RecordedAction
 
 maya, jo = member("Maya", id=1), member("Jo", id=2)
 home = circle("Household", members=(maya, jo))
@@ -35,10 +36,8 @@ def buy_shelf(payers: ExpensePayers) -> Steps:
     yield expect(group.everyone_is_settled())
 
 
-@step
-def after_delivery(correction: RecordedAction) -> Steps:
-    yield correction
-    yield expect(
+def after_delivery(correction: RecordedAction) -> ActionStep:
+    return correction.expect(
         shelf.has_shares({maya: dollars(24), jo: dollars(24)}),
         payment("friday-payment").has_amount(dollars(20)),
         jo.owes(dollars(4)),

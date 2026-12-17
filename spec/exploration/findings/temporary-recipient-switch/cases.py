@@ -1,7 +1,11 @@
 """With two bank installments, a third member's recipient can change only in the middle."""
 
 from casebook import (
+    ActionStep,
+    Member,
+    RecordedAction,
     Steps,
+    Transfer,
     circle,
     day,
     dollars,
@@ -12,10 +16,8 @@ from casebook import (
     member,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member, RecordedAction, Transfer
 
 ana, bo, cy, dev, eli = (
     member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev", "Eli"), 1)
@@ -47,16 +49,15 @@ both = (
 )
 
 
-@step
-def order() -> Steps:
+def order() -> ActionStep:
     books = expense("books")
-    yield books.charge(
+    action = books.charge(
         dollars(80),
         on=friday,
         paid_by={dev: dollars(40), eli: dollars(40)},
         split={ana: 5, bo: 2, cy: 1},
     ).recorded_by(dev, at=instant("2026-12-11 09:00Z"))
-    yield expect(
+    return action.expect(
         books.has_shares({ana: dollars(50), bo: dollars(20), cy: dollars(10)}),
         group.suggests(*initial),
     )
@@ -141,16 +142,15 @@ just_eli_and_gia = (
 )
 
 
-@step
-def kits() -> Steps:
+def kits() -> ActionStep:
     kit = expense("team-order")
-    yield kit.charge(
+    action = kit.charge(
         dollars(230),
         on=friday,
         paid_by={cy: dollars(80), dev: dollars(70), fay: dollars(80)},
         split={ana: 5, bo: 6, eli: 6, gia: 6},
     ).recorded_by(cy, at=instant("2026-12-11 10:00Z"))
-    yield expect(
+    return action.expect(
         kit.has_shares({ana: dollars(50), bo: dollars(60), eli: dollars(60), gia: dollars(60)}),
         group.suggests(
             transfer(ana, cy, dollars(20)),

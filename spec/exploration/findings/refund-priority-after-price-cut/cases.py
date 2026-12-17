@@ -1,6 +1,8 @@
 """Observed settlement when only Jo can use her leftover room pledge for pizza."""
 
 from casebook import (
+    ActionStep,
+    Member,
     Steps,
     circle,
     day,
@@ -14,10 +16,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import Member
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 party = circle("Family party", members=(maya, jo, leo))
@@ -27,7 +27,7 @@ venue, food = named_split("room-pledges"), named_split("pizza-pledge")
 room_terms, food_terms = venue.definition("booking"), food.definition("party")
 
 
-advances = expect(
+advances = (
     payment("maya-advance").has_amount(dollars(60)),
     payment("maya-advance").was_paid_on(friday),
     payment("jo-advance").has_amount(dollars(60)),
@@ -56,18 +56,17 @@ def lower_room_price() -> Steps:
         room.has_contributions({leo: dollars(80)}),
         room.has_shares({maya: dollars(40), jo: dollars(40)}),
     )
-    yield advances
+    yield expect(*advances)
     yield expect(group.suggests(transfer(leo, maya, dollars(20)), transfer(leo, jo, dollars(20))))
 
 
-@step
-def room_first(time: str) -> Steps:
-    yield room_terms.correct_to(weights={maya: 3, jo: 1}).recorded_by(leo, at=instant(time))
-    yield expect(
+def room_first(time: str) -> ActionStep:
+    action = room_terms.correct_to(weights={maya: 3, jo: 1}).recorded_by(leo, at=instant(time))
+    return action.expect(
         room.has_shares({maya: dollars(60), jo: dollars(20)}),
         room.has_contributions({leo: dollars(80)}),
+        *advances,
     )
-    yield advances
 
 
 def pizza_bill(price: int, *people: Member) -> Steps:

@@ -1,6 +1,10 @@
 """Updating a settled one-off dinner using the operations exposed by Casebook."""
 
 from casebook import (
+    ActionStep,
+    ExpenseSplit,
+    Member,
+    RecordedAction,
     Steps,
     circle,
     day,
@@ -14,10 +18,8 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
-from casebook.declaration.vocabulary import ExpenseSplit, Member, RecordedAction
 
 maya, jo, leo = member("Maya", id=1), member("Jo", id=2), member("Leo", id=3)
 home = circle("House dinner", members=(maya, jo, leo))
@@ -40,18 +42,18 @@ def initial(split: ExpenseSplit) -> Steps:
     yield expect(group.everyone_is_settled())
 
 
-@step
-def zero(h: int) -> Steps:
-    yield original.correct_charge(dollars(0)).recorded_by(jo, at=instant(f"2026-12-13 {h:02}:00Z"))
-    yield expect(original.has_shares({m: dollars(0) for m in (maya, jo, leo)}))
-
-
-@step
-def recreate(h: int) -> Steps:
-    yield maya.pays_for(replacement.id, dollars(90), on=friday, split=two).recorded_by(
+def zero(h: int) -> ActionStep:
+    action = original.correct_charge(dollars(0)).recorded_by(
         jo, at=instant(f"2026-12-13 {h:02}:00Z")
     )
-    yield expect(replacement.has_shares({maya: dollars(45), leo: dollars(45)}))
+    return action.expect(original.has_shares({m: dollars(0) for m in (maya, jo, leo)}))
+
+
+def recreate(h: int) -> ActionStep:
+    action = maya.pays_for(replacement.id, dollars(90), on=friday, split=two).recorded_by(
+        jo, at=instant(f"2026-12-13 {h:02}:00Z")
+    )
+    return action.expect(replacement.has_shares({maya: dollars(45), leo: dollars(45)}))
 
 
 def send(sender: Member, recipient: Member, amount: int, ref: str, h: int) -> RecordedAction:

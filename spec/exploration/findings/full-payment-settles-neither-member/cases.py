@@ -1,6 +1,7 @@
 """Observed ticket reimbursements when one full suggestion settles neither party."""
 
 from casebook import (
+    ActionStep,
     Steps,
     circle,
     day,
@@ -11,7 +12,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
 
@@ -21,9 +21,8 @@ club = circle("Concert tickets", members=(ana, bo, cy, dev, eli))
 saturday = day("2026-12-12")
 
 
-@step
-def tickets() -> Steps:
-    yield (
+def tickets() -> ActionStep:
+    action = (
         expense("tickets")
         .charge(
             dollars(100),
@@ -33,7 +32,7 @@ def tickets() -> Steps:
         )
         .recorded_by(cy, at=instant("2026-12-12 12:00Z"))
     )
-    yield expect(
+    return action.expect(
         group.suggests(
             transfer(ana, cy, dollars(10)),
             transfer(ana, dev, dollars(50)),

@@ -1,7 +1,9 @@
 """Observed sender workloads on equally short plans for identical lunch orders."""
 
 from casebook import (
+    RecordedAction,
     Steps,
+    Transfer,
     circle,
     day,
     dollars,
@@ -14,7 +16,6 @@ from casebook import (
     scenario,
     transfer,
 )
-from casebook.declaration.vocabulary import RecordedAction, Transfer
 
 ana, bo, cy, dev, eli = (
     member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev", "Eli"), 1)

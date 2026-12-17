@@ -1,6 +1,7 @@
 """Observed settlement instructions after correcting only the rental's merchant contributions."""
 
 from casebook import (
+    ActionStep,
     Steps,
     cents,
     circle,
@@ -13,7 +14,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    step,
     transfer,
 )
 
@@ -42,13 +42,12 @@ def pass_and_rental(pass_cents: int) -> Steps:
     )
 
 
-@step
-def correct_rental(pass_cents: int) -> Steps:
+def correct_rental(pass_cents: int) -> ActionStep:
     corrected = {cy: cents(9998), dev: dollars(100)}
-    yield rental.correct_charge(cents(19998), paid_by=corrected).recorded_by(
+    action = rental.correct_charge(cents(19998), paid_by=corrected).recorded_by(
         dev, at=instant("2026-12-13 10:00Z")
     )
-    yield expect(
+    return action.expect(
         rental.has_contributions(corrected),
         rental.has_shares(rental_shares),
         lift_pass.has_shares({ana: cents(pass_cents)}),

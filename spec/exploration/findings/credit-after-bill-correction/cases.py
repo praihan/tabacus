@@ -1,6 +1,7 @@
 """Correcting September electricity after both housemates have reimbursed Maya."""
 
 from casebook import (
+    ActionStep,
     Steps,
     circle,
     day,
@@ -14,7 +15,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    step,
     transfer,
 )
 
@@ -54,12 +54,11 @@ def electricity_bills(october_charge: int) -> Steps:
     ).recorded_by(maya, at=instant("2026-10-28 10:00Z"))
 
 
-@step
-def correct_september() -> Steps:
-    yield september.correct_to(weights=equal_shares(maya, jo)).recorded_by(
+def correct_september() -> ActionStep:
+    action = september.correct_to(weights=equal_shares(maya, jo)).recorded_by(
         maya, at=instant("2026-11-03 09:00Z")
     )
-    yield expect(
+    return action.expect(
         sep_bill.has_shares({maya: dollars(60), jo: dollars(60)}),
         oct_bill.uses_definition(october),
         jo_paid.has_amount(dollars(40)),

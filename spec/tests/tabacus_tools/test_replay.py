@@ -1,0 +1,158 @@
+"""Selection of accepted scenarios and differences between recorded executions."""
+
+from dataclasses import replace
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+from casebook import Steps, day, dollars, instant, member
+from casebook.declaration.actions import CorrectTerms
+from casebook.declaration.expectations import Rejects
+from casebook.execution import run
+from casebook.results import CheckResult, Rejected
+from scenarios.fixtures.maya_and_jo import jo, maya
+from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
+from scenarios.splits.test_corrections import (
+    case_correct_settled_rent,
+    case_correction_stops_at_next_definition,
+    case_rejected_edit_preserves_settlement,
+)
+from tabacus_tools import replay
+
+from .helpers import unpaid_rent
+
+
+def test_accepted_ids_remain_unique_across_files(inbox: Path) -> None:
+    for name in ("test_first.py", "test_second.py"):
+        (inbox.parent / name).write_text(
+            "from scenarios.splits.test_corrections import case_correct_settled_rent\n",
+            encoding="utf8",
+        )
+    with (
+        patch.object(replay, "_SCENARIOS", inbox.parent),
+        pytest.raises(ValueError, match="duplicate scenario"),
+    ):
+        replay.accepted()
+
+
+def test_accepted_comparison_follows_requested_order() -> None:
+    first, second = case_correction_stops_at_next_definition, case_correct_settled_rent
+    assert replay.run_scenarios(first.id, second.id) == [run(first), run(second)]
+
+
+def test_invalid_selection_fails_before_any_scenario_runs() -> None:
+    known = case_correct_settled_rent.id
+    with patch.object(replay, "run") as execute:
+        with pytest.raises(ValueError, match="Unknown"):
+            replay.run_scenarios(known, "unknown.id")
+        with pytest.raises(ValueError, match="distinct"):
+            replay.run_scenarios(known, known)
+        execute.assert_not_called()
+
+
+def test_replay_checks_names_even_on_rejected_nonmember_splits() -> None:
+    result = run(case_rejected_edit_preserves_settlement)
+    point = result.focus
+    assert point is not None and isinstance(point.observation, Rejected)
+    trial = point.step
+    assert isinstance(trial, Rejects)
+    edit = trial.attempt.action
+    assert isinstance(edit, CorrectTerms)
+    weights = frozendict(
+        (member("Visitor", id=person.id) if person.id == 99 else person, weight)
+        for person, weight in edit.weights.items()
+    )
+    attempt = replace(trial.attempt, action=replace(edit, weights=weights))
+    changed = replace(point, step=replace(trial, attempt=attempt))
+    second = replace(result, steps=tuple(changed if s is point else s for s in result.steps))
+    assert result == second  # Member identity uses the ID.
+    difference = replay.first_difference([result], [second])
+    assert difference is not None
+    assert "member 99" in difference and "Guest" in difference and "Visitor" in difference
+
+
+def test_replay_checks_circle_order_and_names_the_changed_circle() -> None:
+    result = run(case_two_receipts_named_paint)
+    reversed_groups = frozendict(reversed(tuple(result.initial.items())))
+    changed = replace(result, initial=reversed_groups)
+    assert changed == result
+    assert replay.first_difference([result], [changed]) == (
+        f"{result.story_id} · initial Circle order changed."
+    )
+    point = next(s for s in result.attempts if s.location.phase == "scenario")
+    location = point.location
+    changed = replace(
+        result,
+        steps=tuple(replace(s, commentary="Changed") if s is point else s for s in result.steps),
+    )
+    difference = replay.first_difference([result], [changed])
+    assert difference == (
+        f"{result.story_id} · scenario step {location.number} in {location.group_key}"
+        " — commentary changed."
+    )
+
+
+def test_replay_compares_order_and_location_before_later_differences() -> None:
+    first = run(case_correct_settled_rent)
+    other = run(case_two_receipts_named_paint)
+    assert replay.first_difference([first], [run(case_correct_settled_rent)]) is None
+    assert replay.first_difference([first, other], [other, first]) == (
+        f"Story 1 changed from {first.story_id} to {other.story_id}."
+    )
+    assert replay.first_difference([first], [first, other]) == (
+        f"{other.story_id} appeared only on the second replay."
+    )
+    assert replay.first_difference([first, other], [first]) == (
+        f"{other.story_id} was missing on the second replay."
+    )
+    assert replay.first_difference([first], [replace(first, description="New description")]) == (
+        f"{first.story_id} · description changed."
+    )
+    shortened = replace(first, steps=first.steps[:-1])
+    assert replay.first_difference([first], [shortened]) == (
+        f"{first.story_id} · scenario step {first.steps[-1].location.number} "
+        "appeared only on the first replay."
+    )
+    setup, *rest = first.steps
+    changed = replace(first, steps=(replace(setup, commentary="New note"), *rest))
+    assert replay.first_difference([first], [changed]) == (
+        f"{first.story_id} · fixture {setup.location.story_id} step 1 — commentary changed."
+    )
+
+
+def test_replay_names_the_changed_value_in_a_check() -> None:
+    first = run(unpaid_rent)
+    *setup, check = first.steps
+    assert isinstance(check, CheckResult)
+    revised = replace(check, checked=(jo.is_settled(), dollars(0), dollars(-300)))
+    second = replace(first, steps=(*setup, revised))
+    assert replay.first_difference([first], [second]) == (
+        f"{first.story_id} · scenario step 1 — observation.actual.cents changed."
+    )
+
+
+def test_replay_locates_a_check_replaced_by_an_attempt_after_setup() -> None:
+    def pay_rent() -> Steps:
+        yield jo.pays(maya, dollars(400), on=day("2026-09-29"), id="rent").recorded_by(
+            jo, at=instant("2026-10-01 17:00Z")
+        )
+
+    first = run(unpaid_rent)
+    second = run(replace(unpaid_rent, steps=pay_rent))
+    assert replay.first_difference([first], [second]) == (
+        f"{first.story_id} · scenario step 1 — step changed."
+    )
+
+
+def test_replay_distinguishes_an_unchanged_snapshot_from_a_copy() -> None:
+    result = run(case_correct_settled_rent)
+    *earlier, check = result.steps
+    assert check.before is check.after
+    copied = replace(check, before=replace(check.before))
+    second = replace(result, steps=(*earlier, copied))
+    assert result == second
+    assert replay.first_difference([result], [second]) == (
+        f"{result.story_id} · scenario step {check.location.number} "
+        "— before references a different snapshot."
+    )

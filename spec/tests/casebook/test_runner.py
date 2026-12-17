@@ -5,6 +5,7 @@ from typing import assert_type
 import pytest
 
 from casebook import (
+    Expectations,
     Fixture,
     GroupedSteps,
     Steps,
@@ -23,7 +24,6 @@ from casebook import (
     scenario,
 )
 from casebook.declaration.expectations import PaymentRecorder, PaymentRecording
-from casebook.declaration.steps import Expectations
 from casebook.execution import run
 from casebook.reporting import render_failure
 from casebook.results import (
