@@ -2,10 +2,10 @@
 
 from dataclasses import dataclass, replace
 
-from tabacus_rules.dates import CalendarDate, Instant
+lazy from tabacus_rules.dates import CalendarDate, Instant
 
-from .amounts import Money
 from .expectations import Check, Rejects
+lazy from .amounts import Money
 lazy from .vocabulary import (
     DatedDefinition,
     ExpenseRef,

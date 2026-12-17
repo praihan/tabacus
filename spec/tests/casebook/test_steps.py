@@ -1,12 +1,14 @@
 """One attempt can carry shared checks and a scenario-specific perspective."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, get_type_hints
 
 import pytest
 
 from casebook import (
     ActionStep,
     GroupedSteps,
+    Member,
+    RecordedAction,
     Steps,
     day,
     dollars,
@@ -16,6 +18,7 @@ from casebook import (
     instant,
     scenario,
 )
+from casebook.declaration.expectations import BalanceEquals, Rejects
 from casebook.execution import run
 from casebook.results import CheckResult, Rejected
 
@@ -28,6 +31,11 @@ def pay_bill() -> ActionStep:
 
 def settle_bill() -> ActionStep:
     return pay_bill().expect(group.everyone_is_settled())
+
+
+def test_expectation_types_resolve_at_runtime() -> None:
+    assert get_type_hints(BalanceEquals)["member"] is Member
+    assert get_type_hints(Rejects)["attempt"] is RecordedAction
 
 
 def test_appending_checks_preserves_order_scope_and_independent_annotations() -> None:

@@ -6,10 +6,10 @@ of several expenses.
 
 from dataclasses import dataclass
 
-from ._amounts import PositiveCents
 from ._errors import RuleViolation
-from .dates import CalendarDate
-from .ids import MemberId, PaymentId
+lazy from ._amounts import PositiveCents
+lazy from .dates import CalendarDate
+lazy from .ids import MemberId, PaymentId
 
 
 @dataclass(frozen=True)

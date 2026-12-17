@@ -1,22 +1,19 @@
 """Immutable comparisons and expected rejections declared by Casebook subjects."""
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
-from tabacus_rules.dates import CalendarDate, Instant
+lazy from tabacus_rules.dates import CalendarDate, Instant
 
-from .amounts import Money
-
-if TYPE_CHECKING:
-    from .actions import RecordedAction
-    from .vocabulary import (
-        AmountsByMember,
-        DatedDefinition,
-        ExpenseRef,
-        Member,
-        Payment,
-        Transfer,
-    )
+lazy from .actions import RecordedAction
+lazy from .amounts import Money
+lazy from .vocabulary import (
+    AmountsByMember,
+    DatedDefinition,
+    ExpenseRef,
+    Member,
+    Payment,
+    Transfer,
+)
 
 
 @dataclass(frozen=True)

@@ -13,7 +13,7 @@ from runpy import run_path
 
 from casebook import Scenario
 from casebook.execution import run
-from casebook.results import RunResult
+lazy from casebook.results import RunResult
 
 from ._comparison import first_difference
 

@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 from .actions import ActionStep, RecordedAction
-from .expectations import Check
+lazy from .expectations import Check
 
 
 @dataclass(frozen=True)

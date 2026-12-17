@@ -7,10 +7,10 @@ from ..declaration.actions import ActionStep, RecordedAction
 from ..declaration.expectations import Rejects
 from ..declaration.steps import Expectations, ScopedStep
 from ..declaration.stories import CircleStart, Fixture, Scenario
-from ..declaration.vocabulary import CircleSpec
 from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
 from .adapter import CircleAdapter
 from .observations import observe
+lazy from ..declaration.vocabulary import CircleSpec
 
 
 def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
@@ -70,6 +70,8 @@ class _Run:
                     phase, steps = "fixture", story.steps
                 case Scenario():
                     phase, steps = "scenario", story.steps()
+                case _:
+                    assert_never(story)
             for declared in steps:
                 match declared:
                     case ScopedStep(key, item):
@@ -149,6 +151,8 @@ def run(story: Fixture | Scenario) -> RunResult:
             start, description = story, None
         case Scenario():
             start, description = story.start, story.description
+        case _:
+            assert_never(story)
     match start:
         case Mapping():
             groups = start.items()

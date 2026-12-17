@@ -10,11 +10,11 @@ from dataclasses import dataclass, field, replace
 from typing import assert_never
 
 from ._errors import RuleViolation
-from .dates import Instant
 from .expenses import AddExpense, EditExpenseCharge
-from .ids import MemberId
 from .payments import RecordPayment
 from .splits import DefineSplit, EditSplitDefinition, SplitWeights
+lazy from .dates import Instant
+lazy from .ids import MemberId
 
 type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpenseCharge
 """A request to add an expense, record a payment, define a named split, or correct an existing

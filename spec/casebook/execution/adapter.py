@@ -27,9 +27,25 @@ def _to_split_weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
 
 
 def _to_expense_payers(payers: v.Payers) -> model.ExpensePayers:
-    if isinstance(payers, v.Member):
-        return model.MemberId(payers.id)
-    return {model.MemberId(m.id): model.NonNegativeCents(a.cents) for m, a in payers.items()}
+    match payers:
+        case v.Member(id=member_id):
+            return model.MemberId(member_id)
+        case Mapping():
+            return {
+                model.MemberId(m.id): model.NonNegativeCents(a.cents) for m, a in payers.items()
+            }
+        case _:
+            assert_never(payers)
+
+
+def _to_expense_split(split: v.SplitAgreement) -> model.SplitId | model.SplitWeights:
+    match split:
+        case v.NamedSplit(id=split_id):
+            return split_id
+        case Mapping():
+            return _to_split_weights(split)
+        case _:
+            assert_never(split)
 
 
 def _to_change(action: actions.Action) -> model.Change:
@@ -56,13 +72,12 @@ def _to_change(action: actions.Action) -> model.Change:
                 weights=_to_split_weights(action.weights),
             )
         case actions.Charge():
-            split = action.split
             return model.AddExpense(
                 model.ExpenseId(action.expense.id),
                 action.on,
                 model.NonNegativeCents(action.amount.cents),
                 _to_expense_payers(action.paid_by),
-                split=split.id if isinstance(split, v.NamedSplit) else _to_split_weights(split),
+                split=_to_expense_split(action.split),
             )
         case actions.CorrectCharge():
             return model.EditExpenseCharge(
@@ -123,14 +138,22 @@ class CircleAdapter:
         return frozendict((self._member(m), cents(a)) for m, a in amounts.items())
 
     def _paid_by(self, value: model.ExpensePayers) -> v.Payers:
-        if isinstance(value, Mapping):
-            return self._amounts(value)
-        return self._member(value)
+        match value:
+            case Mapping():
+                return self._amounts(value)
+            case int():
+                return self._member(value)
+            case _:
+                assert_never(value)
 
     def _split(self, split: model.SplitId | model.SplitWeights) -> v.SplitAgreement:
-        if isinstance(split, model.SplitWeights):
-            return self._weights(split)
-        return v.NamedSplit(split)
+        match split:
+            case model.SplitWeights():
+                return self._weights(split)
+            case str():
+                return v.NamedSplit(split)
+            case _:
+                assert_never(split)
 
     def _definition(self, terms: model.DefineSplit) -> actions.DefineTerms:
         return actions.DefineTerms(
@@ -205,11 +228,13 @@ class CircleAdapter:
         expenses: dict[str, ExpenseFacts] = {}
         for expense in circle.expenses:
             breakdown = view.expenses[expense.expense_id]
-            agreement = breakdown.split
-            if isinstance(agreement, model.DefineSplit):
-                split = v.DatedDefinition(agreement.split_id, agreement.definition_id)
-            else:
-                split = self._weights(agreement)
+            match breakdown.split:
+                case model.DefineSplit(split_id, definition_id):
+                    split = v.DatedDefinition(split_id, definition_id)
+                case model.SplitWeights() as weights:
+                    split = self._weights(weights)
+                case _:
+                    assert_never(breakdown.split)
 
             expenses[expense.expense_id] = ExpenseFacts(
                 charge=cents(expense.charge_cents),

@@ -4,14 +4,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
 
 from casebook import Member
-from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot, StepResult
-
-# isinstance needs the concrete classes behind the StepResult type alias.
-_STEP_TYPES = (AttemptResult, CheckResult)
+from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot
 
 
-def _step_label(step: StepResult) -> str:
-    location = step.location
+def _step_label(value: object) -> str | None:
+    match value:
+        case AttemptResult() | CheckResult():
+            location = value.location
+        case _:
+            return None
     origin = f"fixture {location.story_id}" if location.phase == "fixture" else "scenario"
     circle = f" in {location.group_key}" if location.group_key is not None else ""
     return f"{origin} step {location.number}{circle}"
@@ -28,8 +29,8 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
 
     def compare(left: object, right: object, path: str) -> str | None:
         if type(left) is not type(right):
-            if isinstance(left, _STEP_TYPES):
-                return f"{_step_label(left)} — step changed."
+            if label := _step_label(left):
+                return f"{label} — step changed."
             return f"{path} changed."
         if isinstance(left, Snapshot):
             if id(left) in left_states or id(right) in right_states:
@@ -44,18 +45,19 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
             case tuple() as a, tuple() as b:
                 return compare_sequences(a, b, path)
             case _ if is_dataclass(left) and not isinstance(left, type):
-                if isinstance(left, _STEP_TYPES):
-                    path = f"{_step_label(left)} — "
+                if label := _step_label(left):
+                    path = f"{label} — "
                 elif path:
                     path += "."
                 for field in fields(left):
                     a, b = getattr(left, field.name), getattr(right, field.name)
-                    if isinstance(left, CheckResult) and field.name == "checked":
-                        # Use the same paths as the viewer for the three recorded values.
-                        labels = ("step", "observation.expected", "observation.actual")
-                        parts = zip(labels, a, b, strict=True)
-                    else:
-                        parts = ((field.name, a, b),)
+                    match left, field.name:
+                        case CheckResult(), "checked":
+                            # Use the same paths as the viewer for the three recorded values.
+                            labels = ("step", "observation.expected", "observation.actual")
+                            parts = zip(labels, a, b, strict=True)
+                        case _:
+                            parts = ((field.name, a, b),)
                     for name, first_value, second_value in parts:
                         if change := compare(first_value, second_value, path + name):
                             return change
@@ -73,11 +75,15 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
         # Member keys can include guests in rejected edits, outside the Circle.
         names = {key: key.name for key in right if isinstance(key, Member)}
         for key, value in left.items():
-            entry = path if key is None else f"{path}[{key!r}]"
-            if isinstance(key, Member):
-                entry = f"{path}[member {key.id}]"
-                if key.name != names[key]:
-                    return f"{entry} name changed from {key.name!r} to {names[key]!r}."
+            match key:
+                case Member(id=member_id, name=name):
+                    entry = f"{path}[member {member_id}]"
+                    if name != names[key]:
+                        return f"{entry} name changed from {name!r} to {names[key]!r}."
+                case None:
+                    entry = path
+                case _:
+                    entry = f"{path}[{key!r}]"
             if change := compare(value, right[key], entry):
                 return change
         return None
@@ -92,8 +98,8 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
             return None
         longer, which = (left, "first") if len(left) > len(right) else (right, "second")
         extra = longer[min(len(left), len(right))]
-        if isinstance(extra, _STEP_TYPES):
-            return f"{_step_label(extra)} appeared only on the {which} replay."
+        if label := _step_label(extra):
+            return f"{label} appeared only on the {which} replay."
         return f"{path} count changed from {len(left)} to {len(right)}."
 
     return compare(first, second, "")

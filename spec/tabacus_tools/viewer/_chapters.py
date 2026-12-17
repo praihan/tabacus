@@ -1,9 +1,9 @@
 """Link a temporary reading order to the same recorded runs as the detailed replay."""
 
 from dataclasses import KW_ONLY, dataclass
-from typing import Literal, get_args
+from typing import Literal, assert_never, get_args
 
-from casebook.results import AttemptResult, RunResult
+lazy from casebook.results import AttemptResult, RunResult
 
 lazy from ._render import Case, Focus
 
@@ -107,17 +107,19 @@ class Narrative:
                 "caption": chapter.caption,
                 "at": at,
             }
-            visual = chapter.visual
-            if isinstance(visual, Receipt):
-                reference_step, reference = resolve(visual.reference, visual.at)
-                if at["group"] != reference["group"] or at["circle"] != reference["circle"]:
-                    raise ValueError("Choose a receipt from the same Circle as the chapter.")
-                for snapshot in (step.after, reference_step.after):
-                    if visual.expense not in snapshot.expenses:
-                        raise ValueError(f"Both events must include expense {visual.expense!r}.")
-                result.update(visual="receipt", expense=visual.expense, reference=reference)
-            else:
-                result["visual"] = visual
+            match chapter.visual:
+                case str() as view:
+                    result["visual"] = view
+                case Receipt(run, expense=expense, at=focus):
+                    reference_step, reference = resolve(run, focus)
+                    if at["group"] != reference["group"] or at["circle"] != reference["circle"]:
+                        raise ValueError("Choose a receipt from the same Circle as the chapter.")
+                    for snapshot in (step.after, reference_step.after):
+                        if expense not in snapshot.expenses:
+                            raise ValueError(f"Both events must include expense {expense!r}.")
+                    result.update(visual="receipt", expense=expense, reference=reference)
+                case _:
+                    assert_never(chapter.visual)
             return result
 
         pages = [page(chapter, "chapter") for chapter in self.chapters]

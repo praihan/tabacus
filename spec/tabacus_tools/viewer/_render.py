@@ -14,12 +14,12 @@ from pathlib import Path
 from textwrap import indent
 from typing import assert_never
 
-from casebook import Member
-from casebook.results import AttemptResult, RunResult
+lazy from casebook import Member
+lazy from casebook.results import AttemptResult, RunResult
 
-from ..research import FailedCases, ReviewCases, Verification
-from ._chapters import Narrative
 from ._serialize import capture
+lazy from ..research import FailedCases, ReviewCases, Verification
+lazy from ._chapters import Narrative
 
 ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.

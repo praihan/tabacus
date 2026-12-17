@@ -10,10 +10,10 @@ retain their distinct ISO representations.
 
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
-from typing import TypedDict
+from typing import TypedDict, assert_never
 
 from casebook import Member, Money
-from casebook.results import AttemptResult, Groups, RunResult, Snapshot, StepResult
+from casebook.results import AttemptResult, CheckResult, Groups, RunResult, Snapshot, StepResult
 from tabacus_rules.dates import CalendarDate, Instant
 
 type _Record = dict[str, object]
@@ -121,10 +121,11 @@ def _serialize_mapping(
 ) -> dict[object, object]:
     result = {}
     for key, item in value.items():
-        if isinstance(key, Member):
-            if names is not None:
-                names[str(key.id)] = key.name
-            key = str(key.id)
+        match key:
+            case Member(id=member_id, name=name):
+                key = str(member_id)
+                if names is not None:
+                    names[key] = name
         result[key] = _fact(item, names)
     return result
 
@@ -165,17 +166,18 @@ def capture(result: RunResult) -> Story:
     def step_result(item: StepResult) -> Step:
         names: dict[str, str] = {}
         declaration = _record(item.step, names)
-        member = None
-        commentary = None
-        if isinstance(item, AttemptResult):
-            member, commentary = item.focus_member, item.commentary
-            observation = _record(item.observation)
-        else:
-            observation = {
-                "kind": "Comparison",
-                "expected": _fact(item.expected),
-                "actual": _fact(item.actual),
-            }
+        match item:
+            case AttemptResult(focus_member=member, commentary=commentary):
+                observation = _record(item.observation)
+            case CheckResult():
+                member, commentary = None, None
+                observation = {
+                    "kind": "Comparison",
+                    "expected": _fact(item.expected),
+                    "actual": _fact(item.actual),
+                }
+            case _:
+                assert_never(item)
         return {
             "location": _record(item.location),
             "step": declaration,

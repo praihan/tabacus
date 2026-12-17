@@ -6,12 +6,13 @@ A Circle member can pay for an expense without taking a share of it.
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import assert_never
 
 from ._amounts import NonNegativeCents
 from ._errors import RuleViolation
-from .dates import CalendarDate
 from .ids import ExpenseId, MemberId, SplitId
 from .splits import DefineSplit, SplitWeights, _definition_for
+lazy from .dates import CalendarDate
 
 type ExpensePayers = MemberId | Mapping[MemberId, NonNegativeCents]
 """One member who covers the full charge, or a mapping from payers to the exact cents each
@@ -20,9 +21,15 @@ contributed.
 
 
 def _checked_payers(payers: ExpensePayers, charge: NonNegativeCents) -> ExpensePayers:
-    if isinstance(payers, int):
-        return payers
-    amounts = frozendict((person, NonNegativeCents(cents)) for person, cents in payers.items())
+    match payers:
+        case int():
+            return payers
+        case Mapping():
+            amounts = frozendict(
+                (person, NonNegativeCents(cents)) for person, cents in payers.items()
+            )
+        case _:
+            assert_never(payers)
     if not amounts:
         raise RuleViolation("An expense needs at least one payer.")
     total = sum(amounts.values())
@@ -61,9 +68,13 @@ class AddExpense:
         """The amount each payer paid the merchant, in cents. For a sole payer this is the
         full current charge. The amounts add up to the expense total.
         """
-        if isinstance(self.paid_by, Mapping):
-            return self.paid_by
-        return frozendict({self.paid_by: self.charge_cents})
+        match self.paid_by:
+            case Mapping() as amounts:
+                return amounts
+            case int() as payer:
+                return frozendict({payer: self.charge_cents})
+            case _:
+                assert_never(self.paid_by)
 
     def resolve_split(self, definitions: Sequence[DefineSplit]) -> DefineSplit | SplitWeights:
         """Return the dated definition or one-off weights used by this expense.
@@ -87,9 +98,13 @@ class AddExpense:
         >>> expense.resolve_split((next_terms, first)) == next_terms
         True
         """
-        if isinstance(self.split, SplitWeights):
-            return self.split
-        return _definition_for(definitions, self.split, self.date, expense_id=self.expense_id)
+        match self.split:
+            case SplitWeights() as weights:
+                return weights
+            case str() as split_id:
+                return _definition_for(definitions, split_id, self.date, expense_id=self.expense_id)
+            case _:
+                assert_never(self.split)
 
 
 @dataclass(frozen=True)

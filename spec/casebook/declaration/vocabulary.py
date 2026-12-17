@@ -2,10 +2,10 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import overload
+from typing import assert_never, overload
 
-from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
+lazy from tabacus_rules.dates import CalendarDate, Instant
 
 from . import expectations as checks
 from .actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction
@@ -283,7 +283,13 @@ amounts.
 
 
 def _payers(paid_by: ExpensePayers) -> Payers:
-    return paid_by if isinstance(paid_by, Member) else frozendict(paid_by)
+    match paid_by:
+        case Member():
+            return paid_by
+        case Mapping():
+            return frozendict(paid_by)
+        case _:
+            assert_never(paid_by)
 
 
 @dataclass(frozen=True)
@@ -304,7 +310,13 @@ class ExpenseRef:
         action is declared. Execution checks whether the selected group can accept
         the expense.
         """
-        agreement = split if isinstance(split, NamedSplit) else frozendict(split)
+        match split:
+            case NamedSplit():
+                agreement = split
+            case Mapping():
+                agreement = frozendict(split)
+            case _:
+                assert_never(split)
         return Draft(Charge(self, amount, on, _payers(paid_by), agreement))
 
     def correct_charge(self, amount: Money, *, paid_by: ExpensePayers | None = None) -> Draft:

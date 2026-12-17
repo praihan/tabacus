@@ -14,15 +14,24 @@ from pathlib import Path
 from traceback import format_exception_only
 from typing import Literal, cast, get_args
 
-from casebook.reporting import render_failure
-from casebook.results import CheckResult, Rejected, RunResult
+lazy from casebook.reporting import render_failure
+lazy from casebook.results import AttemptResult, CheckResult, Rejected, RunResult
 
-from . import _storage, replay
+from . import _storage
+lazy from . import replay
 
 ROOT = Path(__file__).resolve().parents[1] / "exploration"
 
 type FindingKind = Literal["surprise", "ambiguity", "contradiction", "coverage"]
 """Category of a research finding, as recorded in the TOML header."""
+
+
+def _has_evidence(run: RunResult) -> bool:
+    for step in run.steps:
+        match step:
+            case CheckResult() | AttemptResult(observation=Rejected()):
+                return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -72,10 +81,7 @@ class Finding:
         for run in runs:
             if not run.passed:
                 yield Issue(self.name, "failure", render_failure(run))
-            elif not any(
-                isinstance(step, CheckResult) or isinstance(step.observation, Rejected)
-                for step in run.steps
-            ):
+            elif not _has_evidence(run):
                 yield Issue(
                     self.name, "authoring", f"{run.story_id} has no assertion or rejection."
                 )
@@ -110,22 +116,23 @@ class Finding:
         A reproducible failed expectation is evidence for review.
         Verification leaves the finding in its current folder.
         """
-        runs = self._run_cases()
-        if isinstance(runs, Issue):
-            return Verification(self, (), (runs,))
+        match self._run_cases():
+            case Issue() as issue:
+                return Verification(self, (), (issue,))
+            case runs:
+                issues = list(self._check_evidence(runs))
 
-        issues = list(self._check_evidence(runs))
-        repeated = self._run_cases()
-        if isinstance(repeated, Issue):
-            issues.append(repeated)
-        elif change := replay.first_difference(runs, repeated):
-            issues.append(Issue(self.name, "unstable", change))
-            for run in repeated:
-                if run.passed:
-                    continue
-                failure = Issue(self.name, "failure", render_failure(run))
-                if failure not in issues:
-                    issues.append(failure)
+        match self._run_cases():
+            case Issue() as issue:
+                issues.append(issue)
+            case repeated if change := replay.first_difference(runs, repeated):
+                issues.append(Issue(self.name, "unstable", change))
+                for run in repeated:
+                    if run.passed:
+                        continue
+                    failure = Issue(self.name, "failure", render_failure(run))
+                    if failure not in issues:
+                        issues.append(failure)
 
         issues.extend(self._check_references(runs))
         return Verification(self, runs, tuple(issues))

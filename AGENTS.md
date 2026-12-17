@@ -57,6 +57,23 @@ a new contributor needs to understand to make a change confidently.
 - Validate at meaningful boundaries, trust internal invariants and fail clearly.
   Avoid speculative fallbacks and redundant validation.
 
+### Python conventions
+
+Target the Python version declared in [spec/pyproject.toml](spec/pyproject.toml).
+Use modern language features and standard library APIs. Avoid compatibility
+patterns for older Python versions.
+
+- Prefer `match`/`case` when branching on types, values or object structure,
+  including two-way type dispatch. Keep `isinstance` for simple predicates.
+- Match closed sets of variants exhaustively. Use `assert_never()` to catch
+  unhandled variants.
+- Prefer `type` statements, inline generic parameters, built-in collection
+  types and `X | Y` unions.
+- Keep ordinary imports eager and at module scope. Prefer explicit `lazy import`
+  or `lazy from` for deferred dependencies, circular references and imports
+  used only in annotations that need to resolve at runtime.
+- Follow surrounding idioms where they remain appropriate.
+
 ## Verification
 
 Run focused checks during development and the full applicable suite before

@@ -331,17 +331,20 @@ class RunResult:
         if group is not None and group not in self.initial:
             raise ValueError(f"Unknown group key {group!r} in {self.story_id}.")
 
+        def records(step: RecordedAction | s.Rejects) -> bool:
+            match step, reference:
+                case RecordedAction(Pay(id=payment_id)), Payment():
+                    return payment_id == reference.id
+                case RecordedAction(Charge(expense=expense)), ExpenseRef():
+                    return expense == reference
+                case _:
+                    return False
+
         found = None
         for attempt in self.attempts:
             if group is not None and attempt.location.group_key != group:
                 continue
-            if not attempt.passed or not isinstance(attempt.step, RecordedAction):
-                continue
-            action = attempt.step.action
-            if isinstance(reference, Payment):
-                if not isinstance(action, Pay) or action.id != reference.id:
-                    continue
-            elif not isinstance(action, Charge) or action.expense != reference:
+            if not attempt.passed or not records(attempt.step):
                 continue
             if found is not None:
                 raise ValueError(
