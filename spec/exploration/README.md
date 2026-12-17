@@ -1,8 +1,8 @@
 # Exploration and review
 
-Exploration investigates what the current Tabacus rules mean for members.
-Review is where we examine the evidence together and decide whether
-anything should change.
+Explore investigates what the current Tabacus rules mean for members.
+Explain shows what happened and how much it matters. Review brings that
+evidence into a discussion about whether anything should change.
 
 We look for three things.
 
@@ -19,11 +19,12 @@ Open the Tabacus repository in Codex and choose a prompt.
 | Let Codex choose what to investigate | `$tabacus-explore` |
 | Investigate a specific question | `$tabacus-explore What happens when someone pays $2 more than they owe?` |
 | Explore within a time budget | `$tabacus-explore for 8 hours on settlement suggestions` |
+| See a finding's story and assessment | `$tabacus-explain <finding-name>` |
+| Inspect a finding's ledger directly | `$tabacus-explain Replay <finding-name>` |
+| Replay an accepted scenario | `$tabacus-explain Replay payments.partial_rent` |
 | Catch up on open product questions | `$tabacus-review` |
 | Review a topic | `$tabacus-review What have we learned about changing payment suggestions?` |
 | Discuss a particular finding | `$tabacus-review <finding-name>` |
-| See a finding's story and assessment | `$tabacus-story <finding-name>` |
-| Inspect an accepted scenario | `$tabacus-visualize payments.partial_rent` |
 
 Replace `<finding-name>` with a name from an exploration digest or the review list.
 
@@ -50,16 +51,13 @@ $tabacus-explore Continue exploring settlement suggestions
 
 ## Review the evidence
 
-Start with `$tabacus-review` for a curated list of outstanding product
-questions, grouped by theme.
+Use `$tabacus-explain` on its own or as part of a review. For a passing
+finding, follow one member's story through the events that caused the
+outcome. The assessment examines how realistic the situation is, who
+could notice it and what recovery would take.
 
-Choose a question or bring your own. The reviewer compares the observed
-behavior with the written rules, accepted scenarios and reasonable member
-expectations.
-
-For a passing finding, you'll see a member story, its consequences and
-the limits of the evidence. Use **Inspect replay** to examine the
-underlying events and **Return to story** to continue.
+Use **Inspect replay** to examine an event and **Return to story** to
+resume the same chapter. Ask for a replay to open the ledger directly.
 
 A reproducible failed check opens directly at the discrepancy. If evidence
 cannot be verified, the reviewer explains what remains unchecked.
@@ -68,8 +66,13 @@ Casebook commentary and AI interpretations are presented separately.
 
 ## Decide what to change
 
-Discuss the implications and alternatives together. The reviewer summarizes
-the proposed changes, their impact on members and the findings they would resolve.
+Start with `$tabacus-review` for a short list of outstanding questions
+grouped by theme, or bring your own. The reviewer compares the evidence
+with written rules, accepted scenarios and reasonable member expectations.
+
+After the walkthrough, discuss alternatives and tradeoffs in the same
+conversation. The reviewer summarizes the proposed changes, their impact
+on members and the findings they would resolve.
 
 **Applying a proposal requires your explicit approval.**
 

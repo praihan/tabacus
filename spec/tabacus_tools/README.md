@@ -91,5 +91,5 @@ See the [finding lifecycle functions](research.py) for the Python API.
 
 - [Writing a finding](../exploration/writing-findings.md)
 - [Inspecting a recorded moment](../casebook/README.md#inspecting-a-recorded-moment)
-- [Building a walkthrough](../../.agents/skills/tabacus-visualize/references/viewer.md)
+- [Building a walkthrough](../../.agents/skills/tabacus-explain/references/viewer.md)
 - [Development checks](../README.md#development)

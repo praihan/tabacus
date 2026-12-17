@@ -1,143 +1,105 @@
 ---
 name: tabacus-review
-description: Review Tabacus product questions with the owner. Use to prioritize open questions, review a finding through a member story, compare product responses or apply an explicitly approved answer to the rules and Casebook. Use tabacus-explore for independent research and tabacus-story for a standalone walkthrough.
+description: Review Tabacus product questions with the owner. Use to prioritize findings, weigh product responses or apply an explicitly approved answer. Use tabacus-explain for a standalone story or replay and tabacus-explore for independent research.
 ---
 
 # Review Tabacus with the owner
 
-The owner decides. Help them see what a choice means for members before
-asking for permission to change anything. Work from `spec/` with its project
-Python and the [research helpers](../../../spec/tabacus_tools/README.md).
+Help the owner decide what the evidence means for the product. Keep open
+questions and tentative answers in chat. Never write a question list,
+review state or decision log.
 
 ## Choose a question
 
-Use `research.brief()` for the same overview the explorer sees and
-`item = research.finding(name)` for one completed finding. Neither runs
-stories.
+Use the project Python from `spec/` and the [research tools](../../../spec/tabacus_tools/README.md).
+For research, use `research.brief()` for the overview or
+`item = research.finding(name)` for a completed finding. Leave `WIP-` folders
+to exploration until verified. For a request limited to accepted scenarios,
+go straight to those stories.
 
-Leave `WIP-` folders to exploration. If a requested finding is
-in progress, explain that it will return to review after verification.
+- **Bare review** — Consider all completed findings, including ambiguities
+  and coverage gaps. Group consequences into everyday themes. Offer a short
+  list of questions ranked by member impact and risk. Give the consequence
+  and link the supporting findings by name. Recommend a starting point and
+  let the owner choose. Say when the inbox is empty.
+- **Topic, finding or follow-up** — Go straight to it. From an exploration
+  digest, start with failed checks or the recommended question. Rank related
+  examples by relevance. Names can be reused, so match older references by
+  story and look for retired evidence in accepted scenarios and Git history.
 
-- **Bare review** — Consider all completed findings, including ambiguities and
-  Casebook gaps. Group related consequences under a few everyday themes.
-  Offer a short list of product questions ranked by member impact and
-  risk. Give the consequence and link supporting findings by name.
-  Recommend one starting point and let the owner choose. Say when the
-  inbox is empty.
-- **Topic, finding name or follow-up** — Go straight to it. When following up on
-  an exploration digest, start with any failed checks or the recommended
-  question. Check the brief for related examples and rank them by relevance
-  to the owner's goal. A retired name can be reused. For older references,
-  check that the story matches. Look for retired evidence in the accepted
-  Casebook and Git history.
+Compare the [written rules](../../../spec/tabacus-rules-of-engagement.md),
+[accepted scenarios](../../../spec/scenarios/) and [model](../../../spec/tabacus_rules/).
+Use the [product decision guidance](../../../AGENTS.md#product-decisions)
+to distinguish unclear intent, an implementation defect and surprising
+but correct behavior. Identify missing coverage separately. Group examples
+only when one answer would address them together.
 
-Check likely matches against the [rules of engagement](../../../spec/tabacus-rules-of-engagement.md),
-[model](../../../spec/tabacus_rules/) and [accepted scenarios](../../../spec/scenarios/).
+## Examine the evidence
 
-Distinguish a product choice from an already specified behavior that lacks
-a check. Only combine examples when one answer would address them together.
+Read relevant findings, notes and declarations. Call `checked = item.verify()`
+once per finding or `replay.run_scenarios(*ids)` for accepted scenarios.
+Keep the results through rendering in one Python execution. Read and verify
+again if the evidence changes.
 
-Keep product questions and tentative answers in the conversation. Never
-write a question list, review state or decision log.
+Report verification crashes and blockers with the story, step or first
+difference if known. Omit affected findings from the walkthrough and keep
+them open. Lead with reproducible failures, including what was expected
+and observed.
 
-## Verify the evidence
+Inspect all reviewable `checked.runs` for variations and limits. Check each
+marked attempt, member and snapshots. Use `result.at_focus()` for other Circles
+at that moment. Find the assertion behind each central claim. Distinguish
+[recorded payments](../../../spec/casebook/writing-stories.md#counting-recorded-payments)
+from suggestions. Flag claims that could change while checks pass. One
+route cannot establish the cost of every route. Verify another variation
+in `exploration/scratch/` when it could change the answer.
 
-Read the relevant findings, notes and declarations. Use
-`checked = item.verify()` once per finding and `replay.run_scenarios(*ids)`
-for accepted stories. Keep these objects through rendering in one Python
-execution. If the evidence changes, read and verify it again.
+## Explain once, then discuss
 
-If `checked.blockers` is nonempty, leave the finding out of the walkthrough.
-Use retained runs only for diagnosis in that case. Explain the problem
-using the reported story, step or first difference when available.
+For a selected question with verified evidence, use
+[$tabacus-explain](../tabacus-explain/SKILL.md)
+with the question, smallest useful contrast and existing verifications or
+accepted runs. Lead with one walkthrough. Let Explain choose the member,
+show the consequence and challenge its significance and realism. Use direct
+replay for failures or an explicit request to inspect the ledger. Save
+product recommendations and tradeoffs for the discussion that follows.
 
-If a verification check itself crashes, say what remains unverified and
-keep the affected findings open.
+Resume as reviewer in the same response after the walkthrough and any
+fresh observation. Start from the key uncertainty or consequence without
+retelling the story. On follow-up, answer the owner's point directly.
+Reopen the walkthrough only for a useful new view or changed evidence.
 
-Inspect all `checked.runs` for useful variations and limits. Use
-`selection = checked.for_review()` to select reproducible failures or the
-example and optional control. Read `selection.runs` in review order.
+Separate observations, written rules and predicted reactions. Compare
+plausible choices, including keeping today's behavior. Explain affected
+examples, costs, counterexamples and limits. Recommend an answer when
+intent is unclear. Ask one consequential question at a time and let the
+owner respond. Leave unresolved evidence in place.
 
-Lead with failed checks, including the expected and observed outcomes.
-For reproducible failures, use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
-to open the failure directly without chapters or interpretations.
+## Agree on scope before editing
 
-For a passing finding, check the marked attempt in `result.focus`, its
-member and before/after snapshots. Use `result.at_focus()` for other
-Circles at that moment when the story reached its focus.
+Respect discussion-only requests. Summarize the proposed rule or note,
+model impact, accepted examples, findings to retire and what stays open.
+Get **explicit permission to apply that scope**. Agreement with an idea,
+a viewer selection or permission to investigate alone never authorizes
+edits. Leave tracked files and findings alone until authorized. Reuse
+existing approval unless the scope changes materially.
 
-Use Casebook commentary for context. Find the check supporting each
-central claim in each story. Distinguish [recorded payments](../../../spec/casebook/writing-stories.md#counting-recorded-payments)
-from suggestions.
+## Apply the approved answer
 
-Flag any claim that could change while its checks pass.
-A single replay cannot establish that every route costs as much.
-
-Verify a further variation in `exploration/scratch/` when it could change
-the answer.
-
-## Tell the story and pick up the discussion
-
-For a selected question with passing evidence, use
-[$tabacus-story](../tabacus-story/SKILL.md).
-
-Give the storyteller the question, the smallest useful contrast and the
-existing verification for each finding or the recorded scenario runs.
-The storyteller chooses the member and chapters, checks the integrated
-replay and challenges the significance and realism of the outcome.
-
-For an explicit request to inspect the ledger directly, use
-[$tabacus-visualize](../tabacus-visualize/SKILL.md).
-
-Present one walkthrough. After the storyteller's assessment and any fresh
-observation, resume as reviewer in the same response. Pick up the key
-uncertainty or consequence without retelling the story.
-
-Keep the product discussion in chat. On follow-up, address the owner's point directly.
-Reopen the story only when a different view or new evidence would help.
-
-Separate the observed outcome, the written rule and any predicted member
-reaction. Explain what changes under each plausible choice, including
-keeping today's behavior. Surface affected examples, costs, counterexamples
-and limits.
-
-Ask one consequential question at a time. Let the owner respond,
-then work through implications together. Leave unresolved evidence in place.
-
-## Agree on the change before editing
-
-Once the direction is clear, summarize the proposed rule or note, model
-impact, accepted examples, findings to retire and what stays open.
-
-Ask for **explicit permission to apply that scope**.
-
-Agreement with an idea, a viewer selection or permission to investigate
-alone never authorizes edits.
-
-Until authorized, leave tracked files and findings alone. Stop here if the
-owner wants only a discussion. If permission already covers the reviewed
-proposal, proceed without asking again. Return for approval on a material
-change of scope.
-
-## Apply only the approved answer
-
-1. Preserve unrelated edits. Explain the reason in the rules of engagement
-   or scenario description. For a behavior change, align the written rule,
-   `tabacus_rules` and an authoritative [Casebook scenario](../../../spec/scenarios/README.md).
-   Follow the [story authoring guide](../../../spec/casebook/writing-stories.md).
-   For an existing rule, reuse or strengthen the nearest check. Verify the
-   actual assertions before claiming coverage.
-2. When correct behavior can surprise members, record the failure mode as
-   a **note or tip** for future UX work. Avoid prescribing a new rule or
-   interface. A note alone needs no model change. Add coverage only if agreed.
+1. Preserve unrelated edits. Align the rule, model and [accepted story](../../../spec/casebook/writing-stories.md)
+   for a behavior change. Record the rationale with the rule or scenario.
+   For existing behavior, reuse or strengthen the nearest check and inspect
+   its assertions before claiming coverage.
+2. For surprising but correct behavior, an approved note or tip can explain
+   the risk without prescribing an interface or changing the model. Add
+   coverage only if agreed.
 3. Run the relevant scenarios and [spec checks](../../../spec/README.md#development).
-   Compare the accepted outcomes with the approved answer. Check related
-   findings for regressions. On a discrepancy, show the evidence and keep
-   the affected research.
-4. Retire only fully addressed, approved folders. Keep any remaining
-   consequence and its evidence under the same name. Repair references and
-   inspect the issues returned by `research.verify_all()` for the remaining inbox.
-   Leave Git staging and commits to the owner.
+   Compare actual outcomes with the approval and inspect related findings
+   for regressions. On a discrepancy, show the evidence and keep the research.
+4. Retire only fully addressed, approved folders. Keep remaining consequences
+   and evidence under the same name. Repair references and inspect
+   `research.verify_all()` for the remaining inbox. Leave staging and commits
+   to the owner.
 
-Close briefly with what changed, where the answer now lives, what passed
-and which implications remain open.
+Close with what changed, where the answer lives, what passed and what
+remains open or unchecked.

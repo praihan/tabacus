@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tabacus Explain"
+  short_description: "Explain a member story or inspect an interactive replay"
+  default_prompt: "Use $tabacus-explain to walk me through a verified finding, show the replay and assess how much it matters in practice."

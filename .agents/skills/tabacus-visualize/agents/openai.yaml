@@ -1,4 +1,0 @@
-interface:
-  display_name: "Tabacus Visualize"
-  short_description: "Explore a Casebook story with interactive replays"
-  default_prompt: "Use $tabacus-visualize to compare a current finding with its control, or show an accepted Casebook story if no pair is available."

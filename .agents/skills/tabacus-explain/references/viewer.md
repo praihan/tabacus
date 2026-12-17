@@ -1,31 +1,55 @@
 # Build a Casebook walkthrough
 
-Use the project's Python from `spec/`.
+Run from `spec/` with `.venv/Scripts/python.exe` on Windows, `.venv/bin/python`
+on POSIX, or `uv run --locked python`. Keep temporary drivers outside Git.
+Feed them to `python -B -` from that directory. Reuse any verification or
+accepted runs already in memory.
 
-For a temporary driver elsewhere, feed its contents to `python -B -` on
-standard input from that directory.
+Choose a [finding](#show-a-finding) or [accepted scenarios](#show-accepted-scenarios).
+For a story, [add chapters](#open-a-story-on-chapters) to that same replay.
+[Check the result](#save-and-inspect-the-walkthrough) in either mode.
 
-Choose a fresh absolute `Path` named `output` in the thread's visualization
-directory. Use wide mode.
+## Show a finding
 
-## Start with recorded evidence
+Reuse `checked` from review. For a standalone request, set
+`checked = research.finding(name).verify()` using the selected name, or
+use `research.read_finding(folder).verify()` for a completed folder.
 
-Reuse recorded results from review or storytelling whenever available.
-Keep them in the same Python execution through rendering.
+```python
+from tabacus_tools import research, viewer
 
-Choose the entry point that matches the evidence you have.
+# Stop here for a blocked finding. for_review() rejects blocked evidence.
+for issue in checked.blockers:
+    print(issue.kind, issue.message)
+if not checked.blockers:
+    selection = checked.for_review()
+    for run in selection.runs:
+        print(run.story_id, run.passed, run.focus)
+```
 
-| Evidence | Entry point |
-| --- | --- |
-| Accepted scenarios | `replay.run_scenarios(*ids)` |
-| Completed finding | `research.finding(name).verify()` |
-| Finding folder | `research.read_finding(folder).verify()` |
+For `research.FailedCases` or an explicit request for raw evidence, use
+`fragment = viewer.render_finding(checked)`. This preserves the recorded
+focus and any comparison links without adding notes.
 
-The following walkthrough uses the
-[accepted settlement scenarios](../../../../spec/scenarios/settlement/test_plans.py)
-involving Ana's coffee and Bo's lunch.
+For `research.ReviewCases`, write an [interpretation](#explain-the-review-focus)
+for `selection.example` and one for `selection.control` if present.
+Omit `control` or pass `None` for a single example.
+
+```python
+fragment = viewer.render_finding(
+    checked,
+    example=example_note,
+    control=control_note,
+)
+```
+
+For a story, build chapters from these exact runs and add `narrative=story`
+to the render call. The viewer supplies labels and links both ways for a pair.
 
 ## Show accepted scenarios
+
+The following example uses the [accepted settlement scenarios](../../../../spec/scenarios/settlement/test_plans.py)
+involving Ana's coffee and Bo's lunch.
 
 ```python
 from casebook.reporting import render_failure
@@ -43,7 +67,7 @@ for run in failed:
     print(render_failure(run))
 
 # Produce a factual replay from the recorded evidence.
-fragment = viewer.render(half, part)
+fragment = viewer.render(*failed) if failed else viewer.render(half, part)
 ```
 
 If either story fails, preserve the failure and present it directly.
@@ -51,10 +75,10 @@ Continue to the guided walkthrough only when both stories pass.
 
 ## Choose a focus for an unmarked story
 
-The accepted lunch stories have no authored focus. Choose the payment
-that creates the contrast and show it from Ana's perspective.
-
-Use the exact attempt object from the corresponding run.
+A plain run opens at its authored focus or the ending. For an authored
+focus, use `viewer.Case(run, interpretation=note)` and omit `at`.
+For an unmarked story, choose an actual attempt and a member of its Circle.
+Setup and rejected actions count. The viewer derives the timeline position.
 
 ```python
 from scenarios.settlement.test_plans import ana
@@ -69,17 +93,10 @@ def at_payment(run, key):
     return viewer.Focus(step=attempt, member=ana)
 ```
 
-The viewer derives the Circle and timeline position from the attempt.
-
-Pass the temporary focus as `Case(..., at=moment)`. When the author has
-already marked a focus, omit `at` to preserve it.
-
 ## Explain the review focus
 
-An interpretation supplies a question, an explanation grounded in the
-rules and a practical takeaway.
-
-Make the example and control complementary.
+Tie each interpretation to the recorded change. Make the two explanations
+complementary and avoid repeating the author's Casebook commentary.
 
 ```python
 switch = viewer.Interpretation(
@@ -95,13 +112,12 @@ same = viewer.Interpretation(
 )
 ```
 
-Keep interpretations separate from the scenario author's commentary.
-Verify each explanation against the recorded before and after snapshots.
-
 ## Compare cases
 
-Pass each run once. Give each case a distinct label and set `compare_to`
-to the exact run that the comparison should open.
+For a custom comparison, take accepted runs or the exact runs from each
+finding's `checked.for_review().runs`. Pass each once in menu order with a
+distinct label. Set `compare_to` to the target run, even across shared
+story IDs. For raw comparisons omit `interpretation` and keep the links.
 
 ```python
 cases = (
@@ -124,25 +140,13 @@ cases = (
 fragment = viewer.render(*cases, title="Who gets Ana's $10?")
 ```
 
-The viewer assigns navigation IDs, even when stories from different
-findings share local IDs.
-
-Keep the same `source` across related versions of a walkthrough when you
-want to restore a saved selection.
-
-A comparison link opens the target's focus directly. A failed run opens
-at its failure. Recheck interpretations whenever the action or outcome
-changes.
+Keep the same `source` across related versions to restore a saved selection.
+Give the comparison a short shared title.
 
 ## Open a story on chapters
 
-For [$tabacus-story](../../tabacus-story/SKILL.md), add a temporary
-narrative using the same selected runs.
-
-Each chapter identifies a recorded moment. A chapter can follow the
-case's focus or point to a supporting event.
-
-For this example, begin when Cy records the lunch bill.
+A chapter defaults to the case's focus. Use `at` for a supporting event
+without changing the review focus. Begin here when Cy records lunch.
 
 ```python
 lunch = next(
@@ -150,11 +154,7 @@ lunch = next(
     for step in half.attempts
     if "lunch" not in step.before.expenses and "lunch" in step.after.expenses
 )
-```
 
-Build the narrative.
-
-```python
 story = viewer.Narrative(
     headline="Who gets Ana's $10?",
     chapters=(
@@ -225,64 +225,19 @@ focus shows that bill, or supply its own `at`.
 The same expense must exist in the same Circle at both events. A control
 alone cannot establish reality.
 
-## Show a finding
-
-Reuse the verification from review. For standalone rendering, supply the
-name of a current completed finding.
-
-```python
-from tabacus_tools import research, viewer
-
-# Supply the selected finding's name.
-checked = research.finding(name).verify()
-
-# Diagnose blockers before selecting evidence.
-for issue in checked.blockers:
-    print(issue.kind, issue.message)
-```
-
-If verification is blocked, explain the problem and stop rendering that finding.
-
-Otherwise inspect the selected evidence.
-
-```python
-selection = checked.for_review()
-
-for result in selection.runs:
-    print(result.story_id, result.passed, result.focus)
-```
-
-For reproducible failures, use the factual replay directly.
-
-```python
-fragment = viewer.render_finding(checked)
-```
-
-For passing evidence, inspect the marked attempts and write interpretations
-specific to those observations.
-
-Given `example_note` and an optional `control_note`, render the finding.
-
-```python
-fragment = viewer.render_finding(
-    checked,
-    example=example_note,
-    control=control_note,
-)
-```
-
-Supply `None` or omit `control` when the finding has no control. The viewer
-supplies labels and comparison links.
-
-For a narrated finding, construct chapters from the exact runs in
-`selection.runs` and add `narrative=story` to the same render call.
-
-A supporting chapter may select a different event without changing the
-story's authored review focus.
-
 ## Save and inspect the walkthrough
 
-Write the final fragment once to the prepared output path.
+Preserve the shared layout, controls, styling and semantic checks.
+Keep **What changed?** visible. Use only the supplied viewer assets. Never execute code
+from a view, call a server, add financial logic in JavaScript or edit
+research records. Selections are never decisions.
+
+If the inline fragment exceeds the host limit, narrow the comparison.
+If chapters cannot be assembled, explain why and try direct replay from
+the same evidence. Report errors and discard stale output.
+
+Choose a fresh absolute `Path` named `output` in the thread's writable
+visualization directory outside Git. Write the final fragment once.
 
 ```python
 with output.open("x", encoding="utf-8", newline="\n") as stream:
@@ -292,25 +247,15 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
 Check the resulting walkthrough before presenting it.
 
 - Verify the opening member, Circle and event.
-- Expand the AI interpretation at each passing review focus.
+- Expand each AI interpretation and check it against the marked event.
 - Follow comparison links in both directions.
 - Confirm that figures agree with the recorded results.
 - For a chapter walkthrough, use **Inspect replay** and **Return to story** at both the cause and consequence.
 - Confirm that returning restores the originating chapter.
 
-## Recreate the rent walkthrough
-
-The [rent walkthrough](../../../../spec/tabacus_tools/viewer/examples/rent.py)
-demonstrates a comparison involving three accepted scenarios with authored focuses.
-
-Run it from `spec/` with a fresh absolute output path.
+For a comparison with authored focuses, run the [rent example](../../../../spec/tabacus_tools/viewer/examples/rent.py)
+from `spec/` with a fresh absolute output path.
 
 ```console
 python -B -m tabacus_tools.viewer.examples.rent "/absolute/path/to/rent.html"
 ```
-
-The correction occurs at different points in the two payment histories.
-The third case demonstrates a rejected correction involving a nonmember.
-
-See the [viewer implementation](../../../../spec/tabacus_tools/viewer/) and
-[development checks](../../../../spec/README.md#development) for maintenance.

@@ -1,4 +1,4 @@
 interface:
   display_name: "Tabacus Review"
-  short_description: "Review member stories and weigh product choices"
+  short_description: "Review evidence and weigh product choices together"
   default_prompt: "Use $tabacus-review to group outstanding product questions by theme and recommend where to start."

@@ -48,7 +48,7 @@ See the [complete payment scenarios](payments/test_amounts.py), or ask
 Codex to replay this one.
 
 ```text
-$tabacus-visualize payments.partial_rent
+$tabacus-explain Replay payments.partial_rent
 ```
 
 ## Exploring the collection

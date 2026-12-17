@@ -1,4 +1,0 @@
-interface:
-  display_name: "Tabacus Story"
-  short_description: "Tell a member story with chapters and replay"
-  default_prompt: "Use $tabacus-story to walk me through a verified finding and assess how likely a member is to notice the outcome."
