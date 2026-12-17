@@ -174,8 +174,8 @@ test("restoring an incompatible bookmark cannot leak a perspective across Circle
     { ...empty, name: "Home", members: { 1: "Ana", 2: "Bo" } },
     { ...empty, name: "Work", members: { 1: "Cy", 2: "Dev" } },
   ];
-  const story = { story_id: "two", states, initial, final: initial, passed: true, steps: [] };
-  const evidence = { stories: [story], focus: {} };
+  const story = { case_id: "two", states, initial, final: initial, passed: true, steps: [] };
+  const evidence = { stories: [story] };
   const choice = {
     story: "two", group: "work", circle: "Work", member: { id: "2", name: "Bo" },
     section: "__proto__", position: 7, disclosed: [0, 1, -1, 7], expanded: true,
@@ -198,13 +198,11 @@ test("a moved focus wins over an older in-range bookmark", () => {
     observation: { kind: "Rejected" }, before: 0, after: 0, passed: true,
   };
   const story = {
-    story_id: "replay", initial, final: initial, steps: [attempt, attempt], passed: true,
+    case_id: "replay", initial, final: initial, steps: [attempt, attempt], passed: true,
+    focus: { group_key: null, event: 2, member_id: 3 },
     states: [{ name: "Home", members }],
   };
-  const evidence = {
-    source: "item", stories: [story],
-    focus: { replay: { group_key: null, event: 2, member_id: 3 } },
-  };
+  const evidence = { source: "item", stories: [story] };
   const saved = { source: "item", story: "replay", position: 1, focusEvent: 1, focusGroup: null };
   assert.equal(model.restoreReplay(evidence, saved).position, 2);
   assert.equal(model.restoreReplay(evidence, { ...saved, focusEvent: 2 }).position, 1);
@@ -218,13 +216,13 @@ test("changing case can move the review focus or failure to a different Circle",
     location: { group_key: "b" }, step: { kind: "Rejects" },
     observation: { kind: "Rejected" }, before: 1, after: 1, passed: true,
   };
-  const original = { story_id: "one", states, initial, final: initial, passed: true, steps: [] };
-  const alternative = { ...original, story_id: "two", steps: [attempt] };
-  const failure = { ...alternative, story_id: "failed", passed: false, steps: [{ ...attempt, passed: false }] };
-  const evidence = {
-    stories: [alternative, failure],
-    focus: { two: { group_key: "b", event: 1, member_id: 2 } },
+  const original = { states, initial, final: initial, passed: true, steps: [] };
+  const alternative = {
+    ...original, case_id: "two", steps: [attempt],
+    focus: { group_key: "b", event: 1, member_id: 2 },
   };
+  const failure = { ...original, case_id: "failed", passed: false, steps: [{ ...attempt, passed: false }] };
+  const evidence = { stories: [alternative, failure] };
   const current = { group: initial[0], guide: { event: 1 }, position: 1 };
   const selection = { circle: "Shared", member: { id: "1", name: "Ana" }, section: "payments" };
   const guided = model.switchReplay(evidence, current, selection, "two");
@@ -236,4 +234,33 @@ test("changing case can move the review focus or failure to a different Circle",
   assert.equal(failed.group.key, "b");
   assert.equal(failed.failure, failure.steps.at(-1));
   assert.equal(failed.stops[failed.position].checks[0].passed, false);
+});
+
+test("comparison links and bookmarks distinguish cases with the same local story ID", () => {
+  const initial = [{ key: null, state: 0 }];
+  const attempt = {
+    location: { group_key: null }, step: { kind: "Rejects" },
+    observation: { kind: "Rejected" }, before: 0, after: 0, passed: true,
+  };
+  const shared = {
+    story_id: "rent", initial, final: initial, steps: [attempt], passed: true,
+    states: [{ name: "Home", members }],
+  };
+  const first = {
+    ...shared, case_id: "left", label: "Today",
+    focus: { group_key: null, event: 1, member_id: 1, compare_to: "right" },
+  };
+  const second = {
+    ...shared, case_id: "right", label: "Tomorrow",
+    focus: { group_key: null, event: 1, member_id: 2, compare_to: "left" },
+  };
+  const evidence = { source: "comparison", stories: [first, second] };
+  const left = model.openReplay(evidence);
+  const right = model.openReplay(evidence, { story: left.guide.compare_to });
+  assert.equal(right.story.label, "Tomorrow");
+  assert.equal(right.id, "2");
+  assert.equal(model.openReplay(evidence, { story: right.guide.compare_to }).story, first);
+  const saved = { source: "comparison", story: "right", focusEvent: 1, focusGroup: null };
+  assert.equal(model.restoreReplay(evidence, saved).story, second);
+  assert.equal(model.switchReplay(evidence, left, {}, "right").story, second);
 });

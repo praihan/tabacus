@@ -1,23 +1,25 @@
-"""Assemble a self-contained replay for the Visualize host.
+"""Build a self-contained HTML walkthrough from recorded Casebook results.
 
-Only repository assets become executable code. Story text, variation labels
-and the captured ledger all travel through one inert, HTML-escaped JSON block.
+The viewer pairs the author's marked attempt with an interpretation
+for this review. Only repository assets become executable code. Story
+text, member names and ledger facts travel in an escaped JSON block.
 """
 
 import json
-from collections.abc import Mapping, Sequence
-from dataclasses import asdict, dataclass
+from collections import Counter
+from dataclasses import KW_ONLY, asdict, dataclass
 from html import escape
 from pathlib import Path
 from textwrap import indent
 from typing import TYPE_CHECKING
 
+from casebook.declaration.vocabulary import Member
 from casebook.results import Comparison, RunResult, StepResult
 
 from ._serialize import capture
 
 if TYPE_CHECKING:
-    from ..research import Finding
+    from ..research import Verification
 
 ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
@@ -25,108 +27,152 @@ MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
 
 @dataclass(frozen=True, kw_only=True)
 class Interpretation:
-    """Explain one review focus using its recorded outcome.
+    """Explain the significance of one recorded moment for a member.
 
-    Supply the question, explanation and takeaway as plain text. The viewer
-    adds a comparison from the recorded snapshots. Set compare_to to another
-    story ID in the same walkthrough to link directly to its focus.
+    Supply nonempty plain text for the question, explanation and takeaway.
+    The viewer compares the recorded snapshots. A new interpretation
+    preserves the Casebook commentary and amounts.
     """
 
     question: str
+    """The question this moment helps answer."""
+
     explanation: str
+    """How the recorded outcome follows from the applicable rules."""
+
     takeaway: str
-    compare_to: str | None = None
+    """The practical implication for the member."""
 
     def __post_init__(self) -> None:
         if not all(text.strip() for text in (self.question, self.explanation, self.takeaway)):
             raise ValueError("An interpretation needs a question, explanation and takeaway.")
 
 
-def _events(result: RunResult, group_key: str | None) -> list[StepResult]:
-    """List attempted actions in one Circle, including setup and rejection trials."""
-    if group_key not in result.initial:
-        raise ValueError(f"{result.story_id} has no Circle with key {group_key!r}.")
-    return [
-        s
-        for s in result.steps
-        if s.location.group_key == group_key and not isinstance(s.observation, Comparison)
-    ]
-
-
-def _event_number(result: RunResult, step: StepResult) -> int:
-    """Translate an executed attempt into this replay's local timeline position."""
-    for number, event in enumerate(_events(result, step.location.group_key), 1):
-        if event is step:
-            return number
-    raise ValueError(f"Expected an attempted action from {result.story_id}.")
-
-
 @dataclass(frozen=True, kw_only=True)
 class Focus:
-    """Mark one event for review and explain its effect on the selected member.
+    """Open an unmarked story at a recorded attempt from a member's perspective.
 
-    Count attempted actions from one within the selected Circle, including
-    fixture actions and rejected attempts. Checks on existing balances or
-    receipts stay with the preceding action. After two setup actions and
-    three balance checks, the next payment is event three.
-
-    Use group_key for a named Circle. Its member IDs are local to that Circle.
-    A failed run opens at the failure even when a focus was supplied.
+    Use the StepResult from the run being shown. The viewer derives the
+    Circle and timeline position, including setup and rejected attempts.
+    A comparison attaches to an attempt and cannot itself be selected.
     """
 
-    event: int
-    member_id: int
-    interpretation: Interpretation
-    group_key: str | None = None
+    step: StepResult
+    member: Member
+    """A member of the Circle where the attempt took place."""
 
-    def _validate_position(self, result: RunResult) -> None:
-        """Check coordinates supplied by the caller. Casebook checks authored focus."""
-        actions = _events(result, self.group_key)
-        members = result.initial[self.group_key].balances
-        if type(self.member_id) is not int or not any(m.id == self.member_id for m in members):
-            raise ValueError(f"{result.story_id} has no member {self.member_id} in this Circle.")
-        if type(self.event) is not int or not 1 <= self.event <= len(actions):
-            raise ValueError(f"{result.story_id} has no event {self.event} in this Circle.")
+    def __post_init__(self) -> None:
+        if not isinstance(self.step, StepResult) or not isinstance(self.member, Member):
+            raise TypeError("A focus needs a recorded step and a member.")
+        if isinstance(self.step.observation, Comparison):
+            raise TypeError("A focus must select an attempted action.")
+        if self.member not in self.step.before.balances:
+            raise ValueError(f"{self.member.name} does not belong to {self.step.before.name}.")
 
 
-def _validate(
-    runs: Sequence[RunResult],
-    source: str | None,
-    labels: tuple[str, ...],
-    title: str | None,
-    focus: Mapping[str, Focus],
-) -> None:
-    """Check the selection and all editorial links before capturing any snapshots."""
-    if not runs:
-        raise ValueError("The viewer needs at least one replay.")
-    if source is not None and not source.strip():
-        raise ValueError("Supply a nonempty source or omit it to use the story IDs.")
-    if any(not result.initial for result in runs):
-        raise ValueError("Each replay needs a starting Circle.")
-    if title is not None and not title.strip():
-        raise ValueError("Supply a nonempty title or omit it to use the story title.")
-    if labels and (len(labels) != len(runs) or any(not label.strip() for label in labels)):
-        raise ValueError("Supply one nonempty label per replay, or omit all labels.")
+@dataclass(frozen=True)
+class Case:
+    """Present one recorded run in a custom walkthrough.
 
-    ids = {result.story_id for result in runs}
-    if len(ids) != len(runs) or any(not key.strip() for key in ids):
-        raise ValueError("Give each variation a distinct Casebook story ID.")
+    A passing story with a Casebook focus needs an interpretation.
+    To guide an unmarked story, supply both focus and interpretation.
+    Otherwise it opens at the ending. A failed story always opens at
+    the failure without guidance.
+    """
 
-    if unknown := focus.keys() - ids:
-        raise ValueError(f"Unknown focus case(s): {sorted(unknown)}.")
-    for name, point in focus.items():
-        if not isinstance(point.interpretation, Interpretation):
-            raise TypeError(f"{name} needs an interpretation for its review focus.")
-        target = point.interpretation.compare_to
-        if target is not None and (target == name or target not in ids):
-            raise ValueError(f"{name} must link to a different case in this viewer.")
+    run: RunResult
+    _: KW_ONLY
+    label: str | None = None
+    """Menu text for this case. Defaults to the story title."""
+
+    interpretation: Interpretation | None = None
+    """Explain the marked attempt without changing Casebook commentary."""
+
+    focus: Focus | None = None
+    """Temporary focus for an unmarked story in this walkthrough."""
+
+    compare_to: RunResult | None = None
+    """Link to another run in this walkthrough from the expanded interpretation.
+
+    Use the actual target run. Two findings may use the same story ID
+    and even produce equal results.
+    """
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.run, RunResult):
+            raise TypeError("Supply a recorded run or a Case for each story.")
+        if not self.run.story_id.strip() or not self.run.initial:
+            raise ValueError("Each run needs a story ID and a starting Circle.")
+        if self.label is not None and not self.label.strip():
+            raise ValueError("Supply a nonempty label or omit it to use the story title.")
+        if not self.run.passed:
+            return
+        name = self.run.story_id
+        marked = self.run.focus
+        if self.focus is not None:
+            if not isinstance(self.focus, Focus):
+                raise TypeError(f"{name} needs a Focus with a recorded step and member.")
+            if marked is not None:
+                raise ValueError(f"{name} already has a Casebook focus.")
+            if not any(step is self.focus.step for step in self.run.steps):
+                raise ValueError(f"Choose an attempt from this execution of {name}.")
+        if marked is None and self.focus is None:
+            if self.interpretation is not None or self.compare_to is not None:
+                raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
+        elif not isinstance(self.interpretation, Interpretation):
+            raise ValueError(f"Missing interpretation for {name}.")
+        if self.compare_to is self.run:
+            raise ValueError(f"{name} cannot link to itself.")
+
+    def _guide(self, keys: dict[int, str]) -> dict[str, object] | None:
+        """Translate a recorded attempt to its position on the selected Circle's timeline."""
+        if not self.run.passed or self.interpretation is None:
+            return None
+        step = self.focus.step if self.focus else self.run.focus
+        assert step is not None
+        member = self.focus.member if self.focus else step.focus_member
+        assert member is not None
+        target = None
+        if self.compare_to is not None:
+            target = keys.get(id(self.compare_to))
+            if target is None:
+                raise ValueError(f"{self.run.story_id} must link to a run in this walkthrough.")
+
+        group = step.location.group_key
+        event = 0
+        for current in self.run.steps:
+            if current.location.group_key == group and not isinstance(
+                current.observation, Comparison
+            ):
+                event += 1
+            if current is step:
+                break
+        return {
+            "group_key": group,
+            "event": event,
+            "member_id": member.id,
+            "interpretation": asdict(self.interpretation),
+            "compare_to": target,
+        }
 
 
-def _source_id(runs: Sequence[RunResult]) -> str:
-    """Keep a single story's ID intact and preserve order for a comparison."""
-    if len(runs) == 1:
-        return runs[0].story_id
-    return json.dumps([result.story_id for result in runs])
+def _case_keys(cases: tuple[Case, ...]) -> dict[int, str]:
+    """Resolve links by object identity. Only deterministic keys reach the browser."""
+    shared_ids = len({case.run.story_id for case in cases}) < len(cases)
+    occurrences: Counter[tuple[str, str]] = Counter()
+    by_run = {}
+    for case in cases:
+        key = case.run.story_id
+        if shared_ids:
+            # Distinct labels keep bookmarks stable across menu changes.
+            # Only identical ID/label pairs depend on their relative order.
+            pair = (key, case.label or case.run.title)
+            occurrences[pair] += 1
+            key = json.dumps((*pair, occurrences[pair]))
+        by_run[id(case.run)] = key
+    if len(by_run) != len(cases):
+        raise ValueError("Include each recorded run only once in a walkthrough.")
+    return by_run
 
 
 def _asset(name: str) -> str:
@@ -151,74 +197,81 @@ def _assemble_html(payload: dict[str, object]) -> str:
 
 
 def render(
-    runs: Sequence[RunResult],
-    *,
+    *stories: RunResult | Case,
     source: str | None = None,
-    labels: tuple[str, ...] = (),
     title: str | None = None,
-    focus: Mapping[str, Focus] | None = None,
-    interpretations: Mapping[str, Interpretation] | None = None,
 ) -> str:
-    """Build a self-contained HTML fragment from already executed Casebook runs.
+    """Return a self-contained HTML fragment in the supplied case order.
 
-    Supply one or more runs with distinct story IDs. Labels follow the order
-    of the runs. Supply one interpretation per successful story with a
-    Casebook focus. Use focus only for a custom walkthrough of an unmarked
-    story. Both mappings use story IDs so reordering keeps notes with cases.
+    Pass unmarked runs directly. Use Case for a label, interpretation,
+    temporary focus or comparison link. Each run can appear once. Runs
+    from different findings may share local story IDs.
 
-    The source identifies the walkthrough for saved selections. A number
-    such as "002" also appears in the header. By default, the ordered story
-    IDs identify the walkthrough.
+    >>> from tabacus_tools import replay
+    >>> runs = replay.run_scenarios("payments.partial_rent")
+    >>> html = render(*runs)
+
+    The source identifies the walkthrough when restoring a saved selection.
+    It defaults to the ordered case IDs. Give runs with the same local ID
+    distinct labels to keep their bookmarks stable under a shared source.
+    A numeric source also appears as the finding number in the header.
+    A fragment over the host's 1,000,000-byte UTF-8 limit raises ValueError.
     """
-    guidance = dict(focus or {})
-    notes = dict(interpretations or {})
-    for result in runs:
-        name = result.story_id
-        step = result.focus
-        if step is None or not result.passed:
-            if name in guidance:
-                guidance[name]._validate_position(result)
-            continue
-        if name in guidance:
-            raise ValueError(f"{name} already has a Casebook focus. Supply an interpretation.")
-        event = _event_number(result, step)
-        if name not in notes:
-            raise ValueError(f"Missing interpretation for {name} at event {event}.")
-        assert step.focus_member is not None
-        guidance[name] = Focus(
-            group_key=step.location.group_key,
-            event=event,
-            member_id=step.focus_member.id,
-            interpretation=notes.pop(name),
-        )
-    if notes:
-        raise ValueError(f"Interpretations without a review focus: {sorted(notes)}.")
-    _validate(runs, source, labels, title, guidance)
-    payload: dict[str, object] = {
-        "source": source or _source_id(runs),
-        "title": title,
-        "labels": labels,
-        "stories": [capture(result) for result in runs],
-        "focus": {key: asdict(point) for key, point in guidance.items()},
-    }
-    return _assemble_html(payload)
+    if not stories:
+        raise ValueError("The viewer needs at least one replay.")
+    if source is not None and not source.strip():
+        raise ValueError("Supply a nonempty source or omit it to use the story IDs.")
+    if title is not None and not title.strip():
+        raise ValueError("Supply a nonempty title or omit it to use the story title.")
+
+    cases = tuple(story if isinstance(story, Case) else Case(story) for story in stories)
+    keys = _case_keys(cases)
+    if source is None:
+        ids = list(keys.values())
+        source = ids[0] if len(ids) == 1 else json.dumps(ids)
+
+    return _assemble_html(
+        {
+            "source": source,
+            "title": title,
+            "stories": [
+                {
+                    **capture(case.run),
+                    "case_id": keys[id(case.run)],
+                    "label": case.label or case.run.title,
+                    "focus": case._guide(keys),
+                }
+                for case in cases
+            ],
+        }
+    )
 
 
 def render_finding(
-    item: Finding,
-    runs: Sequence[RunResult],
+    checked: Verification,
     *,
-    interpretations: Mapping[str, Interpretation] | None = None,
+    example: Interpretation | None = None,
+    control: Interpretation | None = None,
 ) -> str:
-    """Show the example and control at their Casebook focus, or show failures first."""
-    source = item.reference
-    selected = item.for_review(runs)
-    if not selected[0].passed:
-        return render(selected, source=source, title=item.title)
-    return render(
-        selected,
-        source=source,
-        title=item.title,
-        labels=("Example", "Control")[: len(selected)],
-        interpretations=interpretations,
-    )
+    """Present a verified finding without rerunning its stories.
+
+    Supply an interpretation for the example and one for the control
+    if present. The viewer labels and links the pair in both directions.
+    A single example has no comparison link.
+
+    Blockers raise ValueError. Reproducible failures appear on their own
+    without interpretations, even when notes were supplied.
+    """
+    selected = checked.for_review()
+    item = checked.finding
+    if checked.failures:
+        return render(*selected, source=item.reference, title=item.title)
+
+    first = selected[0]
+    second = selected[1] if len(selected) == 2 else None
+    if second is None and control is not None:
+        raise ValueError(f"Finding {item.reference} has no control.")
+    cases = [Case(first, label="Example", interpretation=example, compare_to=second)]
+    if second is not None:
+        cases.append(Case(second, label="Control", interpretation=control, compare_to=first))
+    return render(*cases, source=item.reference, title=item.title)

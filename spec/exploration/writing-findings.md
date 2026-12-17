@@ -1,7 +1,7 @@
 # Research records
 
 Run the [Python helpers](../tabacus_tools/README.md) from `spec/`. Read the
-[agenda](research.md) and `research.brief()` to choose leads. The brief
+[agenda](research-leads.md) and `research.brief()` to choose leads. The brief
 summarizes completed findings in number order. Use `research.list_findings()`
 for the same records as Python objects. Compare matches with the
 [written rules](../tabacus-rules-of-engagement.md) and
@@ -93,14 +93,21 @@ Look up retired examples in the accepted Casebook and Git history.
 
 ## Checks
 
-Call `checked = research.complete(folder)` as soon as the evidence is ready.
-It replays this finding twice. Invalid or unstable work remains under `WIP-`.
-On completion the folder loses the prefix and new findings get a permanent
-number. Use `checked.finding.path` for links. Inspect `checked.issues` and
-`checked.runs`. Confirm the example and control demonstrate the claim.
-Keep failing assertions intact.
+To inspect work in place, use `checked = research.read_finding(folder).verify()`.
+It runs the stories twice and keeps the first results in `checked.runs`.
+If `checked.blockers` reports an authoring error or inconsistent replay,
+diagnose it before review. Check `checked.failures` for unmet expectations.
 
-For a single folder, `research.read_finding(folder).verify()` checks the
-record's stories twice in isolation. After an approved review, inspect
-`research.verify_all()` for issues across completed findings. It skips
-work in progress. Research execution is separate from pytest.
+Call `checked = research.complete(folder)` when ready. It verifies the
+current files, raises `ValueError` on blockers and leaves blocked work
+under `WIP-`. Otherwise the folder loses the prefix and new findings get
+a permanent number. Use `checked.finding.path` for links.
+
+Inspect `checked.for_review()` on the returned verification. It selects
+reproducible failures or, if all stories pass, the example and optional
+control. Keep failing assertions intact. Confirm the selected stories
+demonstrate the claim.
+
+After an approved review, inspect `research.verify_all()` for issues
+across completed findings. It skips work in progress. Research execution
+is separate from pytest.

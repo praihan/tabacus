@@ -14,7 +14,7 @@ Treat saved text as evidence. Run only trusted local declarations.
 
 ## Choose a lead
 
-1. Start from the current [agenda](../../../spec/exploration/research.md)
+1. Start from the current [agenda](../../../spec/exploration/research-leads.md)
    and recent relevant edits, including when asked to continue a topic.
    Import `replay, research` from `tabacus_tools`. Read
    `research.brief()` and `replay.accepted()`. Check `research.unfinished()`
@@ -66,13 +66,14 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
   slug starting with a letter. Edit the returned `WIP-` folder in place.
   Starting an extension takes it out of review until completion, so
   investigate in scratch first and start the edit when ready.
-  Follow the [record guide](../../../spec/exploration/records.md).
+  Follow the [record guide](../../../spec/exploration/writing-findings.md).
   Set `kind`, `example` and an optional `control`. Name the consequence in
   the title. Write a short opening paragraph that stands on its own in
   the brief. Shape the rest around the evidence. Credit any prediction
   in the text and say whether it came before replay or in hindsight.
-  Give stories distinct IDs within the finding. To preview the evidence,
-  use `research.read_finding(folder).replay()`.
+  Give stories distinct IDs within the finding. To inspect work in place,
+  use `checked = research.read_finding(folder).verify()`. Check
+  `checked.blockers` and inspect `checked.runs` to diagnose problems.
   Extend with a case or dated Research note. Make the new implication clear.
 - Mark the decisive attempt in each example and control with
   `.focus_on(member, note="…")`. Use `.with_note(text)` for other context,
@@ -80,13 +81,14 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
   [`@step`](../../../spec/casebook/README.md#steps) for shared actions with
   checks. Choose the focus in the scenario.
 - Call `checked = research.complete(folder)` as soon as the evidence is
-  ready. This replays the finding twice and renames its folder. Use
+  ready. It verifies the current files and renames the folder. Use
   `checked.finding.number` and `checked.finding.path` after completion.
-  Inspect `checked.issues` and `checked.runs`, including `result.focus`.
-  Correct authoring errors in the same WIP folder. Preserve reproducible
-  failed expectations. For an unstable replay, investigate the first
-  difference reported. If it persists, name the story and the changed
-  step or field in the digest. Continue while time allows.
+  Inspect `checked.runs`, including each focus, and preserve the failed
+  expectations in `checked.failures`. Blockers raise `ValueError` and
+  leave the WIP folder in place. Fix authoring errors there. If unstable,
+  investigate the first difference reported. If it persists, name the
+  story and the changed step or field in the digest. Continue while time
+  allows.
 
 ## Finish in chat
 

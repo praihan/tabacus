@@ -34,28 +34,29 @@ Run from `spec/` with its Python (`.venv/Scripts/python.exe` on Windows,
 
 Read [the walkthrough recipe](references/viewer.md). Import `replay`,
 `research` and `viewer` from [tabacus_tools](../../../spec/tabacus_tools/README.md).
-Load `item = research.finding(number)` or `research.read_finding(folder)`.
-Reuse any `RunResult` values from the review. Otherwise use `item.replay()`
-or `replay.run_scenarios(*ids)` for accepted stories in menu order.
+Reuse the reviewer's verification for each finding. Otherwise call
+`checked = research.finding(number).verify()` or
+`checked = research.read_finding(folder).verify()`. If `checked.blockers`
+is nonempty, report the problem and omit that finding. Keep
+`checked.runs` available for diagnosis.
 
-Inspect `item.for_review(runs)` for the failed stories or the example and
-optional control. Check each marked `result.focus` and member. Supply
-`viewer.render_finding(item, runs, interpretations=notes)` with one
-`viewer.Interpretation` per selected ID. If any run fails,
-`viewer.render_finding(item, runs)` shows the failures first.
+- **One finding** — Inspect `checked.for_review()`. For reproducible
+  failures use `viewer.render_finding(checked)`. Otherwise write one
+  `viewer.Interpretation` per marked moment. Call
+  `viewer.render_finding(checked, example=example, control=control)`.
+  Omit `control` when absent. The viewer supplies labels and both links.
+- **Accepted stories** — Reuse recorded runs or call
+  `replay.run_scenarios(*ids)`. Use `viewer.render(*runs)` for unmarked
+  stories. For each marked story, pass a `viewer.Case` with its
+  interpretation. To guide an unmarked story, add
+  `focus=viewer.Focus(step=attempt, member=member)` from that run.
+- **Custom comparisons** — Take the runs from each `checked.for_review()`
+  or accepted scenario. Pass cases in menu order to `viewer.render`.
+  Give each a distinct label and use the actual target run for
+  `compare_to`. The viewer handles shared story IDs. See the
+  [rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
 
-For a comparison across findings, select each with
-`item.for_review(runs, qualify=True)` before combining them. Use the returned
-IDs for interpretations and comparison links.
-
-For accepted stories or custom selections use `viewer.render(runs,
-interpretations=notes)`. Include each passing story with a Casebook focus.
-Stories without a focus open at the ending and need no interpretation.
-Reserve `viewer.Focus` for a one-off walkthrough of an unmarked story.
-Keep temporary drivers outside the repo. See the
-[rent example](../../../spec/tabacus_tools/viewer/examples/rent.py).
-Supply a short shared title and distinct **Case** labels in replay order.
-
+Keep temporary drivers outside the repo. Use a short shared title.
 Check each result's `passed` flag. Preserve failed runs and point out the
 failed step, expected result and observation. A rejected edit or failed
 trial never changes the ledger. If assembly fails, report the error and
@@ -81,7 +82,7 @@ to the different outcome. Leave ordinary steps factual. The viewer adds
 the supporting figures from Casebook.
 
 Open each marked event and verify that its interpretation expands.
-Check any `compare_to` links in both cases against the intended events.
+Follow comparison links and check that they open the intended events.
 Verify the opening view and comparison against the executed steps. Distinguish
 when money changed hands from when someone recorded it. Never infer which
 suggestion a person saw. Point the reader to one useful event or contrast

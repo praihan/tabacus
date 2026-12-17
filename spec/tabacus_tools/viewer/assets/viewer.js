@@ -4,9 +4,10 @@
  * an inherited property choose a case or a renderer.
  */
 function openReplay(evidence, choice = {}) {
-  const { stories, focus } = evidence;
-  const story = stories.find(item => item.story_id === choice.story) ?? stories[0];
-  const point = Object.hasOwn(focus, story.story_id) ? focus[story.story_id] : null;
+  // A story ID is local to its finding. Navigation uses the viewer's case ID.
+  const { stories } = evidence;
+  const story = stories.find(item => item.case_id === choice.story) ?? stories[0];
+  const point = story.focus;
   // Casebook stops on the first failed check or action, including during setup.
   const failure = story.passed ? null : story.steps.at(-1);
   const preferred = failure ? failure.location.group_key : point?.group_key;
@@ -45,16 +46,16 @@ function restorePerspective(choice, group, initial, defaultId) {
  * review points may require switching Circles. In either case let the new
  * story select the target before considering the old bookmark.
  */
-function switchReplay(evidence, current, selection, storyId) {
-  const target = evidence.stories.find(story => story.story_id === storyId);
-  const point = Object.hasOwn(evidence.focus, storyId) ? evidence.focus[storyId] : null;
-  const followFocus = current.guide?.event === current.position && point !== null;
+function switchReplay(evidence, current, selection, caseId) {
+  const target = evidence.stories.find(story => story.case_id === caseId);
+  const point = target.focus;
+  const followFocus = current.guide?.event === current.position && Boolean(point);
   if (!target.passed || (followFocus && point.group_key !== current.group.key)) {
-    return openReplay(evidence, { story: storyId, section: selection.section });
+    return openReplay(evidence, { story: caseId, section: selection.section });
   }
 
   const next = openReplay(evidence, {
-    story: storyId,
+    story: caseId,
     group: current.group.key,
     circle: selection.circle,
     member: selection.member,
@@ -71,10 +72,10 @@ function switchReplay(evidence, current, selection, storyId) {
 /** An earlier edit can move the focus while leaving a bookmarked index in range. */
 function restoreReplay(evidence, choice) {
   if (!choice || choice.source !== evidence.source) return openReplay(evidence);
-  const story = evidence.stories.find(item => item.story_id === choice.story);
+  const story = evidence.stories.find(item => item.case_id === choice.story);
   if (!story) return openReplay(evidence);
   if (!story.passed) return openReplay(evidence, { story: choice.story });
-  const point = Object.hasOwn(evidence.focus, choice.story) ? evidence.focus[choice.story] : null;
+  const point = story.focus;
   if (point && (point.event !== choice.focusEvent || point.group_key !== choice.focusGroup)) {
     return openReplay(evidence, { story: choice.story });
   }
@@ -95,7 +96,7 @@ function mountViewer(root) {
   const find = id => root.querySelector(`#${id}`);
   const evidence = JSON.parse(find("evidence").content.textContent);
   const { source, stories } = evidence;
-  const labels = new Map(stories.map((story, i) => [story.story_id, evidence.labels[i] ?? story.title]));
+  const labels = new Map(stories.map(story => [story.case_id, story.label]));
   const cases = find("variation");
   const circles = find("circle");
   const history = find("history");
@@ -109,7 +110,7 @@ function mountViewer(root) {
   function buildNavigation() {
     const { story, group, stops, guide, failure } = view;
     const { name, members } = stops[0].state;
-    cases.value = story.story_id;
+    cases.value = story.case_id;
     populate(circles, story.initial.map(({ state, key }, i) => [
       i, `${story.states[state].name} · ${key}`,
     ]));
@@ -181,7 +182,7 @@ function mountViewer(root) {
     const { story, group, id, stops, position, section } = view;
     const { state } = stops[position];
     return {
-      source, story: story.story_id, group: group.key, circle: state.name, position, section,
+      source, story: story.case_id, group: group.key, circle: state.name, position, section,
       member: id ? { id, name: state.members[id] } : null,
     };
   }
@@ -189,7 +190,7 @@ function mountViewer(root) {
   function save() {
     if (!window.openai?.setWidgetState) return;
     const selection = bookmark();
-    const point = Object.hasOwn(evidence.focus, selection.story) ? evidence.focus[selection.story] : null;
+    const point = view.story.focus;
     window.openai.setWidgetState({
       modelContent: { ...selection, event: eventTitle(view.stops[view.position]) },
       privateContent: {
@@ -215,7 +216,7 @@ function mountViewer(root) {
   cases.addEventListener("change", () => changeCase(cases.value));
   circles.addEventListener("change", () => {
     const group = view.story.initial[circles.selectedIndex];
-    view = openReplay(evidence, { story: view.story.story_id, group: group.key, section: view.section });
+    view = openReplay(evidence, { story: view.story.case_id, group: group.key, section: view.section });
     buildNavigation();
     render();
     save();
@@ -256,7 +257,7 @@ function mountViewer(root) {
     save();
   });
   find("compare").addEventListener("click", () => {
-    const comparison = view.guide?.interpretation?.compare_to;
+    const comparison = view.guide?.compare_to;
     if (!view.expanded || !comparison) return;
     changeCase(comparison, true);
     const target = find("interpret").hidden ? cases : find("interpret");

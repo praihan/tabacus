@@ -119,12 +119,17 @@ You can choose a question or introduce your own.
 $tabacus-review Why do suggested recipients keep changing?
 ```
 
-The reviewer walks you through the relevant stories, compares alternatives
-and helps you understand the implications of each choice.
+The reviewer verifies each relevant finding, walks you through the
+results and compares the implications of each choice. If the two runs
+disagree or a story is incomplete, the reviewer explains what blocked
+that finding. A reproducible failed check opens at the failure so you
+can compare the expected and actual outcomes.
 
-Replays open at the action the author marked for review. **Casebook** notes
+Passing stories open at the action the author marked. **Casebook** notes
 explain individual actions. Expand **AI interpretation** at the review focus
-to see how the result relates to your question.
+to see how the result relates to your question. When a finding has a
+control, use **Compare with** to jump to the corresponding moment in the
+other story and back.
 
 ## Understanding the evidence
 
@@ -203,7 +208,7 @@ can be retired.
 
 ## Further reading
 
-- [Research leads](research.md)
-- [How findings are organized](records.md)
+- [Research leads](research-leads.md)
+- [How findings are organized](writing-findings.md)
 - [Reusable experiments](experiments/README.md)
 - [Python research tools](../tabacus_tools/README.md)

@@ -3,36 +3,37 @@
 `tabacus_tools` helps us investigate what the Tabacus rules mean for members.
 
 A **finding** is a self-contained piece of research. Its folder holds a
-written observation and the Casebook stories that demonstrate it. You can
-replay and verify that finding independently of the rest of the collection.
+written observation and the Casebook stories that demonstrate it.
 
 ## How the pieces fit together
 
-[Casebook](../casebook/README.md) runs each story against the reference
-model and records what happened in a `RunResult`.
+Reading a finding loads its written record. Calling `finding.verify()`
+runs its stories twice through [Casebook](../casebook/README.md) and
+compares the results. The returned `Verification` keeps the finding,
+the first set of results and any issues together.
 
 ```mermaid
 flowchart TD
-    accTitle: How Tabacus uses a recorded story
-    accDescr: Casebook runs stories from findings or accepted scenarios. Inspection, verification and visualization all use the recorded results.
+    accTitle: From a finding to a walkthrough
+    accDescr: Verification keeps the finding and its recorded results together. You can inspect all runs. Blockers prevent review. Otherwise review shows failures or the example and optional control.
 
-    finding[Finding] --> replay[Replay]
-    scenarios[Accepted scenarios] --> replay
-    replay --> book[Casebook]
-    book --> result[RunResult]
-    result --> inspect[Inspect a moment]
-    result --> verify[Compare two runs]
-    result --> viewer[Show a walkthrough]
+    finding[Finding] -->|Run twice and compare| checked[Verification]
+    checked --> inspect[Inspect all runs and issues]
+    checked -->|No blockers| review[Select stories for review]
+    review -->|Any failures| failed[Failed stories only]
+    review -->|All pass| examples[Example and optional control]
+    failed --> viewer[Walkthrough]
+    examples --> viewer
 ```
 
 | Where to look | Responsibility |
 | --- | --- |
-| [`research.py`](research.py) | Manage findings and select stories for review |
+| [`research.py`](research.py) | Manage findings, verify evidence and select stories for review |
 | [`replay.py`](replay.py) | Run stories through Casebook and identify the first difference between runs |
 | [`viewer/`](viewer/) | Turn recorded results into interactive walkthroughs |
 
-Verification works without the viewer. The viewer can present the same
-results again without rerunning the story or recalculating balances.
+The viewer uses the evidence you inspected, even if the files have since
+changed. To pick up edits, read the finding again and verify it.
 
 ## Comparing two payments
 
@@ -49,27 +50,51 @@ from tabacus_tools import research
 
 def compare_payments(folder: Path) -> None:
     finding = research.read_finding(folder)  # Read one finding from disk.
-    checked = finding.verify()               # Run its stories twice and compare.
-    if checked.issues:                       # Report any problems first.
-        raise ValueError(checked.issues)
+    checked = finding.verify()  # Run its stories twice and compare.
+    stories = checked.for_review()  # Raise ValueError if anything blocks review.
 
-    for run in finding.for_review(checked.runs):  # Select the example and control.
-        payment = run.focus                       # Find today's marked payment.
-        if payment and payment.focus_member:      # Skip unmarked stories.
-            jo = payment.focus_member             # Identify the marked member.
-            balance = payment.after.balances[jo]  # Read her balance after paying.
-            print(run.story_id, balance.cents)    # Show the signed amount in cents.
+    for run in stories:  # Failures only, or the example and control.
+        if not run.passed:
+            print(run.story_id, run.steps[-1].observation)  # Show the failed check.
+            continue
+        payment = run.focus  # Find today's marked payment.
+        assert payment and payment.focus_member  # Passing selections have a focus.
+        jo = payment.focus_member  # Identify the marked member.
+        balance = payment.after.balances[jo]  # Read her balance after paying.
+        print(run.story_id, balance.cents)  # Show the signed amount in cents.
 ```
 
 The first balance is `-500` cents because Jo still owes $5. The second is `0`.
 Looking only at the final balances would hide that difference.
 
+## Showing the comparison
+
+Pass the same verification to
+`viewer.render_finding(checked, example=partial, control=full)`. Each
+`Interpretation` explains one outcome. The viewer labels the example and
+control, opens each at its marked payment and links them in both directions.
+Omit `control` for a single example. For reproducible failures,
+`viewer.render_finding(checked)` shows the failed stories on their own.
+
+For a custom walkthrough, `viewer.render(*runs)` shows unmarked stories.
+Wrap a run in [`viewer.Case`](viewer/_render.py) to add a label, explain
+a focus or link to another run. A temporary `Focus` uses the actual step
+and member. The original story, its ID and its commentary stay intact.
+
 ## Starting and completing a finding
 
-`research.start` opens a new or existing finding for editing in a `WIP-`
-folder. `research.complete` verifies its stories before it enters review.
-A reproducible failed expectation is useful evidence. Inconsistent results
-keep the finding in progress. See the [finding guide](../exploration/records.md).
+`research.start` opens a new or existing finding in a `WIP-` folder.
+To inspect work in place, use `checked = research.read_finding(folder).verify()`.
+
+- **Blockers** in `checked.blockers` mean the stories need fixing or the
+  two runs disagree. Inspect `checked.runs` to diagnose the problem.
+- **Failures** in `checked.failures` are unmet expectations. When there
+  are no blockers, those failures are reproducible evidence for review.
+
+`research.complete(folder)` verifies the current files before renaming
+the folder. It returns a verification with the updated finding path and
+number. Blockers leave the folder in progress. See the
+[finding guide](../exploration/writing-findings.md).
 
 ## Further reading
 

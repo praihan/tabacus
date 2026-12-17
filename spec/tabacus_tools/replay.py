@@ -1,4 +1,11 @@
-"""Discover and replay trusted Casebook stories. Each file can be checked independently."""
+"""Execute trusted Casebook stories and compare recorded outcomes.
+
+Accepted scenarios have unique IDs across the specification. A research
+file needs unique IDs only within that file.
+
+Comparisons use the recorded Casebook facts directly, so verification
+can run independently of research storage and the viewer.
+"""
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import fields, is_dataclass
@@ -33,14 +40,27 @@ def _unique(cases: Iterable[Scenario]) -> dict[str, Scenario]:
 
 
 def accepted() -> dict[str, Scenario]:
-    """Build the trusted Casebook index once per caller. Rebuild it after edits."""
+    """Load accepted scenario declarations and index them by story ID.
+
+    Each call executes the declaration files afresh. The scenarios
+    themselves run only when requested. Empty or duplicate IDs raise
+    ValueError.
+    """
     return _unique(
         case for path in sorted(_SCENARIOS.rglob("test_*.py")) for case in _scenarios_in(path)
     )
 
 
 def run_scenarios(*story_ids: str) -> list[RunResult]:
-    """Validate the full selection first, then replay accepted stories in request order."""
+    """Execute accepted scenarios in the requested order.
+
+    Validate the whole selection before running any story. An empty
+    selection, an unknown ID or a repeated ID raises ValueError.
+
+    >>> runs = run_scenarios("payments.rent_overpayment", "payments.partial_rent")
+    >>> [run.story_id for run in runs]
+    ['payments.rent_overpayment', 'payments.partial_rent']
+    """
     keys = set(story_ids)
     if not keys or len(keys) != len(story_ids):
         raise ValueError("Supply one or more distinct scenario IDs.")
@@ -51,7 +71,12 @@ def run_scenarios(*story_ids: str) -> list[RunResult]:
 
 
 def run_file(path: Path) -> list[RunResult]:
-    """Load one declaration file afresh and replay its unique cases in source order."""
+    """Run the case_* scenarios in one trusted Python file in declaration order.
+
+    Each call executes the file afresh, including any top-level Python.
+    Check that the file exposes at least one scenario and that its IDs
+    are distinct and nonempty before running the stories.
+    """
     cases = _unique(_scenarios_in(path))
     if not cases:
         raise ValueError(f"{path} has no case_* scenarios.")
@@ -126,7 +151,21 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
 
 
 def first_difference(first: Sequence[RunResult], second: Sequence[RunResult]) -> str | None:
-    """Explain the first change in replay order, or return None for a stable replay."""
+    """Explain the first difference between two ordered replays.
+
+    Compare the supplied results without executing the stories again.
+    A changed step is identified by its fixture or scenario location.
+    Return None when the recorded facts agree.
+
+    Casebook identifies members by ID. Reproducibility also checks names
+    because a changed name can alter the story a reviewer sees.
+
+    >>> from dataclasses import replace
+    >>> runs = run_scenarios("payments.partial_rent")
+    >>> revised = replace(runs[0], title="A different title")
+    >>> first_difference(runs, [revised])
+    'payments.partial_rent · title changed.'
+    """
     for position, (a, b) in enumerate(zip_longest(first, second), 1):
         if a is None:
             assert b is not None

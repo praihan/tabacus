@@ -5,11 +5,10 @@ feed its contents to `python -B -` on standard input from that directory.
 Choose a fresh absolute `Path` named `output` in the thread's visualization
 directory and use wide mode.
 
-## Show executed results
+## Show accepted scenarios
 
-Reuse results from the review whenever available. Otherwise, select a
-numbered item with `research.finding(8).replay()` or request accepted story IDs
-in the order you want them to appear. Inspect the returned steps directly.
+Reuse recorded results from the review when available. Otherwise request
+accepted story IDs in the order you want them to appear.
 
 ```python
 from tabacus_tools import replay, viewer
@@ -20,67 +19,93 @@ for result in runs:
         failed = result.steps[-1]
         print(failed.location, failed.step, failed.observation)
 
-fragment = viewer.render(runs)
+fragment = viewer.render(*runs)
 with output.open("x", encoding="utf-8", newline="\n") as stream:
     stream.write(fragment)
 ```
 
 ## Guide a review
 
-For finding 008, inspect `result.focus` and `result.focus.focus_member`.
-The example and control each need a note. Use their story IDs so the
-notes stay with the correct cases even if the runs arrive in another order.
+Reuse the verification from review. For a standalone walkthrough, the
+example below verifies finding 008. Inspect `checked.for_review()` before
+writing interpretations. Blockers prevent rendering. For reproducible
+failures, use `viewer.render_finding(checked)` without notes.
+
+Inspect each `result.focus`, the selected member and the snapshots before
+and after the attempt. Keep Casebook commentary separate from the AI
+interpretation. Give each interpretation its role in the finding. Omit
+`control` for a single example. The viewer links a pair automatically.
 
 ```python
 from tabacus_tools import research, viewer
 
-item = research.finding(8)
-runs = item.replay()
-assert item.control is not None
-refreshed, direct = item.example, item.control
-notes = {
-    refreshed: viewer.Interpretation(
+checked = research.finding(8).verify()
+fragment = viewer.render_finding(
+    checked,
+    example=viewer.Interpretation(
         question="Why does Cy now owe Dev $100?",
         explanation=(
             "Ana paid Cy while Bo's bank payment was pending. The plan used "
             "recorded balances. When Bo also pays Cy, Cy has $100 too much."
         ),
         takeaway="Check for transfers already scheduled before following a new plan.",
-        compare_to=direct,
     ),
-    direct: viewer.Interpretation(
+    control=viewer.Interpretation(
         question="Why is Cy settled here?",
         explanation=(
-            "Ana paid Dev instead. Cy was still owed $100 when Bo's bank "
-            "sent the remaining $100."
+            "Ana paid Dev instead. Cy was still owed $100 when Bo's bank sent the remaining $100."
         ),
         takeaway="The same scheduled payment now settles everyone.",
-        compare_to=refreshed,
     ),
-}
-fragment = viewer.render_finding(item, runs, interpretations=notes)
+)
 with output.open("x", encoding="utf-8", newline="\n") as stream:
     stream.write(fragment)
 ```
 
-A failed run takes priority over notes. A successful research example or
-control must have a Casebook focus. If it is missing, report the problem.
-Inspect the marked step's `commentary`, `before`, `after` and `observation`.
-Check related notes on the other steps. The viewer shows this commentary
-separately from the AI interpretation.
+## Guide an unmarked story
 
-For a walkthrough spanning multiple findings, call
-`item.for_review(runs, qualify=True)` separately on each set of results.
-Concatenate the selections for `viewer.render`. Use the returned `story_id`
-values in the notes and in `compare_to`. The number prefix keeps identical
-local story IDs distinct.
+A temporary focus takes an attempted action from this execution and a
+member of its Circle. The viewer finds the timeline position. A balance
+check is attached to an attempt and cannot be selected separately.
 
-For accepted stories with a focus, pass `interpretations=notes` to
-`viewer.render`, as in the rent walkthrough. Only unmarked stories can
-take a custom `viewer.Focus` through the `focus` argument. For that temporary
-selection count attempted actions from one within the selected Circle,
-including setup and rejection trials. Supply `group_key` for named Circles.
-Keep the same source identifier across related variations.
+```python
+from tabacus_tools import replay, viewer
+
+(run,) = replay.run_scenarios("payments.partial_rent")
+payment = next(step for step in run.steps if "part-rent" in step.after.payments)
+jo = payment.after.payments["part-rent"].sender
+fragment = viewer.render(
+    viewer.Case(
+        run,
+        focus=viewer.Focus(step=payment, member=jo),
+        interpretation=viewer.Interpretation(
+            question="Why does Jo still owe $150?",
+            explanation="Her $250 payment covered part of her $400 share.",
+            takeaway="The outstanding balance is what remains to be paid.",
+        ),
+    )
+)
+```
+
+## Compare cases
+
+For an authored focus, pass the interpretation alone. Across findings,
+select the runs with `checked.for_review()` on each verification. Keep
+those exact objects. Pass each once, with a label that explains the
+difference. For example, given two marked runs and their interpretations
+you can link them in both directions.
+
+```python
+fragment = viewer.render(
+    viewer.Case(left, label="Pay today", interpretation=today, compare_to=right),
+    viewer.Case(right, label="Pay tomorrow", interpretation=tomorrow, compare_to=left),
+    title="When should Jo pay?",
+)
+```
+
+The viewer assigns navigation IDs, even when the stories have identical
+local IDs. Keep the same `source` across related versions of a walkthrough
+when you want to restore a saved selection.
 
 A selected focus maps to the next case’s focus. Other selections follow the
 ending or the same action number, capped at the last available event. A

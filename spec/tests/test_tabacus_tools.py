@@ -85,14 +85,34 @@ def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path
     (inbox.parent / "last-number").write_text("invalid", encoding="ascii")
     with patch.object(research, "_folders", side_effect=AssertionError("read other findings")):
         item = research.read_finding(moved)
-        assert item.replay() == [run(case_correct_settled_rent)]
         checked = item.verify()
-        assert not checked.issues
-        assert item.for_review(checked.runs) == checked.runs
-        fragment = viewer.render_finding(
-            item, checked.runs, interpretations={item.example: _PAINT_NOTE}
-        )
+        assert checked.finding is item
+        assert checked.runs == (run(case_correct_settled_rent),)
+        assert checked.issues == checked.blockers == checked.failures == ()
+        assert checked.for_review() == checked.runs
+        fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
         assert _payload(fragment)["source"] == "008"
+
+
+def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
+    folder = _rent(inbox / "001-rent")
+    checked = research.finding(1).verify()
+    (original,) = checked.runs
+    checked.finding.cases.write_text("invalid python", encoding="utf8")
+    (folder / "finding.md").write_text(_record().replace("# Rent", "# New"), encoding="utf8")
+
+    assert checked.for_review()[0] is original
+    fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
+    assert _payload(fragment)["title"] == "Rent"
+
+    broken = research.finding(1).verify()
+    assert broken.finding.title == "New"
+    assert broken.runs == () and not broken.failures
+    assert broken.blockers == broken.issues
+    with pytest.raises(ValueError, match="SyntaxError"):
+        broken.for_review()
+    with pytest.raises(ValueError, match="SyntaxError"):
+        viewer.render_finding(broken)
 
 
 def test_one_finding_is_independent_of_bad_metadata_and_declarations(inbox: Path) -> None:
@@ -173,12 +193,12 @@ def test_render_preserves_a_failed_check_and_keeps_the_title_inert() -> None:
 
     result = run(unpaid)
     title = "Rent </template> & <!-- evidence -->"
-    fragment = viewer.render([result], title=title)
+    fragment = viewer.render(result, title=title)
     assert title not in fragment
     payload = _payload(fragment)
     assert payload["title"] == title
-    assert payload["focus"] == {}
     (story,) = payload["stories"]
+    assert story["focus"] is None
     assert not story["passed"]
     failed = story["steps"][-1]
     assert failed["before"] == failed["after"]
@@ -194,30 +214,68 @@ _PAINT_NOTE = viewer.Interpretation(
 )
 
 
-def test_custom_focus_rejects_an_explicit_null_interpretation() -> None:
+def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     result = run(case_two_receipts_named_paint)
-    fields: dict[str, Any] = {
-        "event": 2,
-        "member_id": jo.id,
-        "group_key": "home",
-        "interpretation": None,
-    }
-    with pytest.raises(TypeError, match="needs an interpretation"):
-        viewer.render([result], focus={result.story_id: viewer.Focus(**fields)})
+    correction = result.steps[2]  # The Studio action between the Home edits is in another Circle.
+    focus = viewer.Focus(step=correction, member=jo)
+    case = viewer.Case(result, label="Home", focus=focus, interpretation=_PAINT_NOTE)
+    (story,) = _payload(viewer.render(case))["stories"]
+    guide = story["focus"]
+    assert guide["group_key"] == "home" and guide["event"] == 2
+    assert guide["member_id"] == jo.id
+    assert guide["interpretation"]["question"] == _PAINT_NOTE.question
+    assert guide["compare_to"] is None
+    assert result.focus is None and story["steps"][2]["focus_member_id"] is None
+
+    with pytest.raises(ValueError, match="Missing interpretation"):
+        viewer.Case(result, focus=focus)
+    with pytest.raises(ValueError, match="does not belong"):
+        viewer.Focus(step=correction, member=member("Guest", id=99))
+    with pytest.raises(TypeError, match="attempted action"):
+        viewer.Focus(step=result.steps[3], member=jo)
 
 
-def test_focus_counts_only_actions_in_the_selected_circle() -> None:
-    result = run(case_two_receipts_named_paint)
-    home = viewer.Focus(group_key="home", member_id=jo.id, event=2, interpretation=_PAINT_NOTE)
-    studio = replace(home, group_key="studio")
+def test_temporary_focus_rejects_an_equal_step_from_another_execution() -> None:
+    first = run(case_two_receipts_named_paint)
+    second = run(case_two_receipts_named_paint)
+    assert first == second
+    focus = viewer.Focus(step=first.steps[2], member=jo)
+    with pytest.raises(ValueError, match="this execution"):
+        viewer.Case(second, focus=focus, interpretation=_PAINT_NOTE)
 
-    viewer.render([result], focus={result.story_id: home})
-    with pytest.raises(ValueError, match="no event 2"):
-        viewer.render([result], focus={result.story_id: studio})
-    with pytest.raises(ValueError, match="no member 99"):
-        viewer.render([result], focus={result.story_id: replace(home, member_id=99)})
-    with pytest.raises(ValueError, match="no Circle"):
-        viewer.render([result], focus={result.story_id: replace(home, group_key="unknown")})
+
+def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
+    result = run(case_correct_settled_rent)
+    focus = viewer.Focus(step=result.steps[0], member=maya)
+    with pytest.raises(ValueError, match="already has a Casebook focus"):
+        viewer.Case(result, focus=focus, interpretation=_PAINT_NOTE)
+    with pytest.raises(ValueError, match="Missing interpretation"):
+        viewer.render(result)
+
+
+def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
+    result = run(case_correct_settled_rent)
+    other = run(case_correction_stops_at_next_definition)
+    case = viewer.Case(result, interpretation=_PAINT_NOTE, compare_to=other)
+    with pytest.raises(ValueError, match="cannot link to itself"):
+        replace(case, compare_to=result)
+    with pytest.raises(ValueError, match="run in this walkthrough"):
+        viewer.render(case, viewer.Case(replace(other), interpretation=_PAINT_NOTE))
+    with pytest.raises(ValueError, match="only once"):
+        viewer.render(case, case)
+
+
+def test_case_settings_follow_the_run_in_menu_order() -> None:
+    marked = run(case_correct_settled_rent)
+    plain = run(case_two_receipts_named_paint)
+    case = viewer.Case(marked, label="Rent", interpretation=_PAINT_NOTE, compare_to=plain)
+    left, right = _payload(viewer.render(case, plain))["stories"]
+    assert left["label"] == "Rent" and right["label"] == plain.title
+    assert left["focus"]["compare_to"] == right["case_id"]
+    assert right["focus"] is None
+    assert _payload(viewer.render(plain, case))["stories"] == [right, left]
+    with pytest.raises(ValueError, match="nonempty label"):
+        replace(case, label=" ")
 
 
 def test_live_metadata_is_valid_without_executing_research() -> None:
@@ -355,20 +413,16 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
     checked = _verify_story(inbox, paint)
     assert not checked.issues
     with patch.object(replay, "run", side_effect=AssertionError):
-        (result,) = checked.finding.for_review(checked.runs)
+        (result,) = checked.for_review()
         circles = result.at_focus()
-        fragment = viewer.render_finding(
-            checked.finding,
-            checked.runs,
-            interpretations={checked.finding.example: _PAINT_NOTE},
-        )
+        fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
     assert circles["studio"].balances[jo].cents == 5000
     assert result.final["studio"].balances[jo].cents == 0
     assert circles["home"] is result.final["home"]
-    guidance = _payload(fragment)["focus"][result.story_id]
+    (story,) = _payload(fragment)["stories"]
+    guidance = story["focus"]
     assert guidance["group_key"] == "home" and guidance["event"] == 2
     assert guidance["interpretation"]["question"] == _PAINT_NOTE.question
-    (story,) = _payload(fragment)["stories"]
     assert story["story_id"] == result.story_id
 
 
@@ -404,12 +458,10 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
     (result,) = verified.runs
     point = result.focus
     assert point and point.focus_member
-    fragment = viewer.render_finding(
-        verified.finding, verified.runs, interpretations={corrections.id: _PAINT_NOTE}
-    )
+    fragment = viewer.render_finding(verified, example=_PAINT_NOTE)
     assert note not in fragment
     data = _payload(fragment)
-    guide = data["focus"][corrections.id]
+    guide = data["stories"][0]["focus"]
     assert guide["event"] == (4 if insert_trial else 3)
     assert guide["member_id"] == point.focus_member.id == jo.id
     assert point.after.balances[jo].cents == -1200
@@ -422,56 +474,65 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
 
 def test_review_focus_requires_a_note_for_both_example_and_control(inbox: Path) -> None:
     first, second = case_correct_settled_rent, case_correction_stops_at_next_definition
-    item = replace(
-        research.read_finding(_rent(inbox / "001-rent")),
-        example=first.id,
-        control=second.id,
-    )
-    runs = [run(second), run(first)]
+    _rent(inbox / "001-rent", f'control = "{second.id}"')
+    with patch.object(replay, "_scenarios_in", return_value=[second, first]):
+        checked = research.finding(1).verify()
+    assert [run.story_id for run in checked.runs] == [second.id, first.id]
+    assert checked.for_review() == (checked.runs[1], checked.runs[0])
     example = viewer.Interpretation(
         question="Why does Jo owe another $100?",
         explanation="Her share rose to $500 and her $400 payment still counts.",
         takeaway="The correction reopened September.",
-        compare_to=second.id,
     )
     control = viewer.Interpretation(
         question="Why does Jo owe $850?",
         explanation="The $100 for September adds to the $750 due for October.",
         takeaway="October keeps its own agreement.",
-        compare_to=first.id,
     )
-    with pytest.raises(ValueError, match="Missing interpretation for .* at event 4"):
-        viewer.render_finding(item, runs)
-    with pytest.raises(ValueError, match="Missing interpretation for .* at event 6"):
-        viewer.render_finding(item, runs, interpretations={first.id: example})
+    with pytest.raises(ValueError, match=f"Missing interpretation for {first.id}"):
+        viewer.render_finding(checked)
+    with pytest.raises(ValueError, match=f"Missing interpretation for {second.id}"):
+        viewer.render_finding(checked, example=example)
 
-    notes = {second.id: control, first.id: example}
-    with patch.object(viewer.Focus, "_validate_position", side_effect=AssertionError("recounted")):
-        fragment = viewer.render_finding(item, runs, interpretations=notes)
-    with pytest.raises(ValueError, match="different case"):
-        viewer.render_finding(
-            item, runs, interpretations={**notes, first.id: replace(example, compare_to="missing")}
-        )
-    guidance = _payload(fragment)["focus"]
-    for key, note in notes.items():
-        assert guidance[key]["interpretation"]["question"] == note.question
-        assert guidance[key]["interpretation"]["compare_to"] == note.compare_to
+    fragment = viewer.render_finding(checked, example=example, control=control)
+    left, right = _payload(fragment)["stories"]
+    assert (left["label"], right["label"]) == ("Example", "Control")
+    assert (left["story_id"], right["story_id"]) == (first.id, second.id)
+    for story, target, note in ((left, right, example), (right, left, control)):
+        assert story["focus"]["interpretation"]["question"] == note.question
+        assert story["focus"]["compare_to"] == target["case_id"]
+        assert "compare_to" not in story["focus"]["interpretation"]
+
+
+def test_single_example_has_no_control_or_link(inbox: Path) -> None:
+    checked = _verify_story(inbox, case_correct_settled_rent)
+    fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
+    (story,) = _payload(fragment)["stories"]
+    assert story["label"] == "Example" and story["focus"]["compare_to"] is None
+    with pytest.raises(ValueError, match="has no control"):
+        viewer.render_finding(checked, example=_PAINT_NOTE, control=_PAINT_NOTE)
 
 
 def test_unmarked_ending_has_no_interpretation() -> None:
     result = run(case_two_receipts_named_paint)
-    assert _payload(viewer.render([result]))["focus"] == {}
-    with pytest.raises(ValueError, match="without a review focus"):
-        viewer.render([result], interpretations={result.story_id: _PAINT_NOTE})
+    assert _payload(viewer.render(result))["stories"][0]["focus"] is None
+    with pytest.raises(ValueError, match="needs a focus"):
+        viewer.Case(result, interpretation=_PAINT_NOTE)
+    with pytest.raises(ValueError, match="needs a focus"):
+        viewer.Case(result, compare_to=run(case_correct_settled_rent))
 
 
 def test_lost_research_focus_is_reported_instead_of_showing_the_ending(inbox: Path) -> None:
     checked = _verify_story(inbox, case_two_receipts_named_paint)
-    assert len(checked.issues) == 1 and "needs a focus" in checked.issues[0].message
+    (blocker,) = checked.blockers
+    assert blocker.kind == "authoring" and "needs a focus" in blocker.message
+    assert not checked.failures
     with pytest.raises(ValueError, match="did not reach a focus"):
         checked.runs[0].at_focus()
     with pytest.raises(ValueError, match="needs a focus"):
-        viewer.render_finding(checked.finding, checked.runs)
+        checked.for_review()
+    with pytest.raises(ValueError, match="needs a focus"):
+        viewer.render_finding(checked)
 
 
 def test_completion_keeps_a_reproducible_failed_expectation_for_review(inbox: Path) -> None:
@@ -480,6 +541,7 @@ def test_completion_keeps_a_reproducible_failed_expectation_for_review(inbox: Pa
         f'''from casebook import Steps, expect, scenario
 from scenarios.fixtures.maya_and_jo import jo
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
+from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 
 @scenario(id="{case_correct_settled_rent.id}", start=september_rent_due)
 def case_unpaid() -> Steps:
@@ -489,21 +551,21 @@ def case_unpaid() -> Steps:
         encoding="utf8",
     )
     checked = research.complete(folder)
-    assert checked.runs == research.finding(1).replay()
-    assert (
-        checked.finding.for_review([run(case_two_receipts_named_paint), *checked.runs])
-        == checked.runs
-    )
-    assert not checked.runs[0].passed
-    assert checked.issues[0].number == checked.finding.number == 1
-    assert research.verify_all() == checked.issues
-    assert checked.issues[0].kind == "failure"
-    assert "400" in checked.issues[0].message
-    item = checked.finding
-    fragment = viewer.render_finding(item, checked.runs)
-    payload = _payload(fragment)
-    assert not payload["stories"][0]["passed"]
-    assert payload["focus"] == {}
+    passing, failed = checked.runs
+    assert passing.passed and not failed.passed
+    assert checked.for_review() == (failed,)
+    assert checked.blockers == ()
+    (failure,) = checked.failures
+    assert failure.number == checked.finding.number == 1
+    assert failure.kind == "failure" and "400" in failure.message
+    assert checked.issues == (failure,)
+    assert research.verify_all() == [failure]
+    payload = _payload(viewer.render_finding(checked))
+    assert payload == _payload(viewer.render_finding(checked, example=_PAINT_NOTE))
+    (story,) = payload["stories"]
+    assert payload["source"] == "001"
+    assert not story["passed"] and story["story_id"] == failed.story_id
+    assert story["focus"] is None
 
 
 def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
@@ -518,8 +580,32 @@ def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
         checked = item.verify()
 
     assert checked.runs[0].passed
-    assert [issue.kind for issue in checked.issues] == ["unstable", "failure"]
-    assert "400" in checked.issues[1].message
+    (blocker,) = checked.blockers
+    (failure,) = checked.failures
+    assert checked.issues == (blocker, failure)
+    assert blocker.kind == "unstable" and "400" in failure.message
+    with pytest.raises(ValueError, match="unstable"):
+        checked.for_review()
+    with pytest.raises(ValueError, match="unstable"):
+        viewer.render_finding(checked, example=_PAINT_NOTE)
+
+
+def test_failed_variation_does_not_hide_an_invalid_example(inbox: Path) -> None:
+    _rent(inbox / "001-rent")
+
+    @scenario(id="rent.unpaid", start=september_rent_due)
+    def unpaid() -> Steps:
+        """Jo still owes rent."""
+        yield expect(jo.is_settled())
+
+    with patch.object(replay, "_scenarios_in", return_value=[unpaid]):
+        checked = research.finding(1).verify()
+    assert not checked.runs[0].passed
+    assert checked.failures and checked.blockers
+    with pytest.raises(ValueError, match="Unknown case"):
+        checked.for_review()
+    with pytest.raises(ValueError, match="Unknown case"):
+        viewer.render_finding(checked)
 
 
 def test_verification_explains_the_first_changed_step_without_rendering(inbox: Path) -> None:
@@ -687,18 +773,16 @@ def test_new_work_resumes_in_place_and_is_invisible_to_review(inbox: Path) -> No
         assert research.verify_all() == []
 
 
-def test_new_work_can_replay_and_render_without_a_number(inbox: Path) -> None:
+def test_new_work_can_be_verified_and_rendered_without_a_number(inbox: Path) -> None:
     folder = _rent(research.start("rent"))
     item = research.read_finding(folder)
     assert item.number is None
     checked = item.verify()
     assert not checked.issues
     assert not (inbox.parent / "last-number").exists()
-    (selected,) = item.for_review(checked.runs, qualify=True)
-    assert selected.story_id == f"WIP-rent/{item.example}"
-    fragment = viewer.render_finding(
-        item, checked.runs, interpretations={item.example: _PAINT_NOTE}
-    )
+    (selected,) = checked.for_review()
+    assert selected is checked.runs[0] and selected.story_id == item.example
+    fragment = viewer.render_finding(checked, example=_PAINT_NOTE)
     assert _payload(fragment)["source"] == "WIP-rent"
 
 
@@ -768,22 +852,39 @@ def test_shared_story_ids_work_across_findings_and_compare_without_collisions(in
         checked = research.complete(_rent(research.start("other")))
         assert execute.call_count == 2
     assert not research.verify_all()
-    first, other = research.finding(1), checked.finding
-    assert first.example == other.example == case_correct_settled_rent.id
-    with pytest.raises(ValueError, match="separately"):
-        first.for_review(first.replay() + checked.runs)
-    (left,) = first.for_review(first.replay(), qualify=True)
-    (right,) = other.for_review(checked.runs, qualify=True)
-    assert left.story_id == f"001/{first.example}"
-    assert right.story_id == f"002/{other.example}"
-    assert checked.runs[0].story_id == other.example
-    notes = {
-        left.story_id: replace(_PAINT_NOTE, compare_to=right.story_id),
-        right.story_id: replace(_PAINT_NOTE, compare_to=left.story_id),
-    }
-    data = _payload(viewer.render([left, right], interpretations=notes))
-    for source, note in notes.items():
-        assert data["focus"][source]["interpretation"]["compare_to"] == note.compare_to
+    first = research.finding(1).verify()
+    shared_id = first.finding.example
+    assert shared_id == checked.finding.example
+    (left,) = first.for_review()
+    (right,) = checked.for_review()
+    assert left is first.runs[0] and right is checked.runs[0]
+    assert left == right and left is not right
+    left_case = viewer.Case(left, label="First", interpretation=_PAINT_NOTE, compare_to=right)
+    right_case = viewer.Case(right, label="Second", interpretation=_PAINT_NOTE, compare_to=left)
+    fragment = viewer.render(left_case, right_case)
+    a, b = _payload(fragment)["stories"]
+    assert a["story_id"] == b["story_id"] == left.story_id == right.story_id == shared_id
+    assert a["case_id"] != b["case_id"]
+    assert a["focus"]["compare_to"] == b["case_id"]
+    assert b["focus"]["compare_to"] == a["case_id"]
+    assert a["steps"][-1]["location"]["story_id"] == shared_id
+    assert _payload(viewer.render(right_case, left_case))["stories"] == [b, a]
+
+    # Even identical labels and story IDs must leave a reachable comparison target.
+    same_label = replace(right_case, label=left_case.label)
+    one, two = _payload(viewer.render(left_case, same_label))["stories"]
+    assert one["case_id"] != two["case_id"]
+    assert one["focus"]["compare_to"] == two["case_id"]
+
+    # A fresh pair of equal results produces the same presentation identifiers.
+    again_left, again_right = run(case_correct_settled_rent), run(case_correct_settled_rent)
+    assert (
+        viewer.render(
+            replace(left_case, run=again_left, compare_to=again_right),
+            replace(right_case, run=again_right, compare_to=again_left),
+        )
+        == fragment
+    )
 
 
 def test_extension_withdraws_then_restores_the_same_number_and_notes(inbox: Path) -> None:

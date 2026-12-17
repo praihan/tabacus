@@ -1,5 +1,11 @@
-"""Render existing Casebook results as a read-only, self-contained walkthrough."""
+"""Present Casebook results as read-only, interactive walkthroughs.
 
-from ._render import Focus, Interpretation, render, render_finding
+Use render_finding for a verification. For a custom walkthrough, pass
+recorded runs to render and wrap any that need guidance in Case.
+Interpretations belong to the walkthrough. The original Casebook
+commentary and recorded results remain intact.
+"""
 
-__all__ = ["Focus", "Interpretation", "render", "render_finding"]
+from ._render import Case, Focus, Interpretation, render, render_finding
+
+__all__ = ["Case", "Focus", "Interpretation", "render", "render_finding"]

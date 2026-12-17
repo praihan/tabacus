@@ -36,24 +36,29 @@ write a question list, review state or decision log.
 
 ## Show the evidence and discuss the implications
 
-Read the relevant findings, notes and declarations. Use `item.replay()`
-for the finding and `replay.run_scenarios(*ids)` for accepted stories.
-Inspect all results. Use `item.for_review(runs)` to select failures or the
-example and control. Check the marked attempt in `result.focus`, its member
-and before/after snapshots. Use `result.at_focus()` for other Circles
-at the same moment when the story reached its focus.
+Read the relevant findings, notes and declarations. Use
+`checked = item.verify()` for each finding and `replay.run_scenarios(*ids)`
+for accepted stories. Inspect `checked.runs`. If `checked.blockers` is
+nonempty, explain the problem and leave that finding out of the walkthrough.
+
+Use `checked.for_review()` to select reproducible failures or the example
+and optional control. Check the marked attempt in `result.focus`, its
+member and before/after snapshots. Use `result.at_focus()` for other
+Circles at that moment when the story reached its focus.
 Use Casebook commentary for context and verify claims against the replay.
 Lead with failed checks, including the expected and observed outcomes.
 Verify a useful variation in `exploration/scratch/` when it could change
 the answer.
 
 For the selected question, proactively use [$tabacus-visualize](../tabacus-visualize/SKILL.md)
-with the same results. Tell one short member story. Show the smallest useful
-contrast, drawing on multiple findings when helpful. Give **every Review
-focus**, including each control, a collapsible **AI interpretation** with a
-short question, the rule explaining what happened and a practical takeaway.
-Verify expansion and any comparison links in both directions. If the viewer
-is unavailable, explain the same contrast in text and say why.
+with the same verification for each finding. Tell one short member story.
+Show the smallest useful contrast, drawing on multiple findings when
+helpful. Give **every Review focus**, including each control, a collapsible
+**AI interpretation** with a short question, the rule explaining what
+happened and a practical takeaway. The viewer links the example and
+control automatically. Open each interpretation and check both directions.
+For a comparison across findings, keep each explanation with its recorded
+run. If the viewer is unavailable, explain the contrast in text and say why.
 
 Separate the observed outcome, the written rule and any predicted member
 reaction. Explain what changes under each plausible choice, including
@@ -88,7 +93,7 @@ change of scope.
    the affected research.
 4. Retire only fully addressed, approved folders. Keep any remaining
    consequence and its evidence under the same number. Repair references,
-   preserve `last-number`, run the [record checks](../../../spec/exploration/records.md#checks)
+   preserve `last-number`, run the [record checks](../../../spec/exploration/writing-findings.md#checks)
    and inspect `research.verify_all()` for the remaining inbox.
    Leave Git staging and commits to the owner.
 

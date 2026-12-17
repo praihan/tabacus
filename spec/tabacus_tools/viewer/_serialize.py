@@ -1,4 +1,12 @@
-"""Translate recorded Casebook facts into the viewer's JSON payload."""
+"""Translate Casebook results into the viewer's JSON representation.
+
+Each story stores its snapshots once. Steps refer to them by index,
+so the viewer can tell when a check or rejected attempt left a Circle
+unchanged, even if another Circle has identical balances.
+
+Amounts remain integer cents. Calendar days and recording instants
+retain their distinct ISO representations.
+"""
 
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
@@ -14,16 +22,21 @@ type _Record = dict[str, object]
 
 
 class Group(TypedDict):
-    """Identify a Circle and its starting or ending snapshot within one story."""
+    """Locate one Circle's opening or final snapshot within a story."""
 
     key: str | None
+    """The Circle's local key, or None for an unkeyed story."""
+
     state: int
+    """Zero-based index into this story's states."""
 
 
 class State(TypedDict):
-    """The facts visible at one point in a Circle's history.
+    """The recorded facts for one Circle at a particular moment.
 
-    Member IDs become string keys in JSON. Balances are signed integer cents.
+    Member IDs become string keys in JSON. A positive balance is the
+    amount a member can collect. A negative balance is the amount owed.
+    Amounts are in cents.
     """
 
     name: str
@@ -36,22 +49,33 @@ class State(TypedDict):
 
 
 class Step(TypedDict):
-    """Link a declaration and its observation to the snapshots before and after it."""
+    """One attempted action or comparison and its observed outcome.
+
+    The passed flag records whether the outcome matched the expectation.
+    An expected rejection can pass while leaving the ledger unchanged.
+    """
 
     location: _Record
     step: _Record
     observation: _Record
     focus_member_id: int | None
+    """Member selected by the author on this attempt, if any."""
+
     commentary: str | None
+    """The author's note, preserved separately from the reviewer's interpretation."""
+
     participants: dict[str, str]
     """Names from the declaration, including people outside the Circle in a rejected edit."""
     passed: bool
     before: int
+    """Index of the Circle's snapshot immediately before the step."""
+
     after: int
+    """Index after the step. Checks and rejected attempts reuse the before index."""
 
 
 class Story(TypedDict):
-    """Carry a complete replay, including failed checks, in execution order."""
+    """The recorded execution of one story through its last step or first failure."""
 
     story_id: str
     title: str
@@ -60,6 +84,7 @@ class Story(TypedDict):
     steps: list[Step]
     final: list[Group]
     states: list[State]
+    """Snapshots referenced by this story's initial groups, steps and final groups."""
 
 
 def _record(value: object, names: dict[str, str] | None = None) -> _Record:
@@ -111,11 +136,11 @@ def _capture_state(snapshot: Snapshot) -> State:
 
 
 def capture(result: RunResult) -> Story:
-    """Store each snapshot once and refer to it by index throughout the replay.
+    """Return a JSON-compatible record of an executed story.
 
-    Casebook reuses the same snapshot when a check or rejected attempt leaves
-    a Circle unchanged. Indexing by identity preserves that relationship and
-    keeps independent Circles separate even when all their facts are equal.
+    Preserve step order, observations, commentary and failed checks.
+    Index snapshots by identity so separate Circles stay distinct even
+    when all their recorded facts are equal.
     """
     states: list[State] = []
     indices: dict[int, int] = {}
