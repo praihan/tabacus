@@ -10,20 +10,23 @@ because verification executes cases.py twice.
 
 import re
 import tomllib
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Literal
+from traceback import format_exception_only
+from typing import Literal, cast, get_args
 
-from casebook.declaration.expectations import Rejects
 from casebook.reporting import render_failure
-from casebook.results import Comparison, RunResult
+from casebook.results import Comparison, Rejected, RunResult
 
 from . import replay
 
 ROOT = Path(__file__).resolve().parents[1] / "exploration"
-_KINDS = ("surprise", "ambiguity", "contradiction", "coverage")
 _WIP = "WIP-"
 _FILES = ("finding.md", "cases.py", "notes.md")
+
+type FindingKind = Literal["surprise", "ambiguity", "contradiction", "coverage"]
+"""Category of a research finding, as recorded in the TOML header."""
 
 
 @dataclass(frozen=True)
@@ -34,9 +37,6 @@ class Finding:
     after editing the text. Verification loads the current cases.py.
     """
 
-    name: str
-    """The folder name without WIP-. Editing the title leaves the name unchanged."""
-
     path: Path
     """Path to finding.md when read. After a folder rename, use the updated record."""
 
@@ -44,34 +44,71 @@ class Finding:
     summary: str
     """Opening paragraph used in the review brief, with wrapped lines joined."""
 
-    kind: str
-    """Category from the record, one of surprise, ambiguity, contradiction or coverage."""
+    kind: FindingKind
 
     example: str
     """Local ID of the story that demonstrates the consequence."""
 
-    control: str | None
+    control: str | None = None
     """Local ID of a second story that clarifies the comparison, if present."""
+
+    @property
+    def name(self) -> str:
+        """Return the folder name without WIP-. Changing the title preserves the name."""
+        return self.path.parent.name.removeprefix(_WIP)
 
     @property
     def cases(self) -> Path:
         """Return the path to the adjacent cases.py without executing it."""
         return self.path.with_name("cases.py")
 
-    def _example_and_control(self, runs: tuple[RunResult, ...]) -> tuple[RunResult, ...]:
-        """Resolve both references even when a different story failed."""
+    def _run_cases(self) -> tuple[RunResult, ...] | Issue:
+        """Keep the exception handler around the authored code and preserve Casebook notes."""
+        try:
+            runs = replay.run_file(self.cases)
+        except Exception as error:  # noqa: BLE001 - isolate errors in authored stories
+            detail = "".join(format_exception_only(error)).rstrip()
+            return Issue(self.name, "authoring", f"{self.path.parent.name}/cases.py: {detail}")
+        return tuple(runs)
+
+    def _check_evidence(self, runs: tuple[RunResult, ...]) -> Iterator[Issue]:
+        """A passing story must check a fact or demonstrate an expected rejection."""
+        for run in runs:
+            if not run.passed:
+                yield Issue(self.name, "failure", render_failure(run))
+            elif not any(
+                isinstance(step.observation, (Comparison, Rejected)) for step in run.steps
+            ):
+                yield Issue(
+                    self.name, "authoring", f"{run.story_id} has no assertion or rejection."
+                )
+
+    def _check_reproducibility(self, runs: tuple[RunResult, ...]) -> Iterator[Issue]:
+        """Report the first difference and failed expectations from an unstable replay."""
+        repeated = self._run_cases()
+        if isinstance(repeated, Issue):
+            yield repeated
+        elif change := replay.first_difference(runs, repeated):
+            yield Issue(self.name, "unstable", change)
+            for run in repeated:
+                if not run.passed:
+                    yield Issue(self.name, "failure", render_failure(run))
+
+    @property
+    def _review_ids(self) -> tuple[str, ...]:
+        return (self.example,) if self.control is None else (self.example, self.control)
+
+    def _check_references(self, runs: tuple[RunResult, ...]) -> Iterator[Issue]:
+        """Check both references even when another story failed."""
         by_id = {run.story_id: run for run in runs}
-        selected = []
-        for story_id in (self.example, self.control):
-            if story_id is None:
-                continue
-            if story_id not in by_id:
-                raise ValueError(f"Unknown case {story_id!r} for {self.name}.")
-            result = by_id[story_id]
-            if result.passed and result.focus is None:
-                raise ValueError(f"{story_id} needs a focus for finding {self.name}.")
-            selected.append(result)
-        return tuple(selected)
+        for story_id in self._review_ids:
+            run = by_id.get(story_id)
+            if run is None:
+                yield Issue(self.name, "authoring", f"Unknown case {story_id!r} for {self.name}.")
+            elif run.passed and run.focus is None:
+                yield Issue(
+                    self.name, "authoring", f"{story_id} needs a focus for finding {self.name}."
+                )
 
     def verify(self) -> Verification:
         """Check whether this finding can be reproduced and reviewed.
@@ -80,35 +117,23 @@ class Finding:
         difference. Each passing story needs an assertion or an expected
         rejection. A passing example or control also needs a focus.
 
-        Keep the first execution for inspection, even if the second
-        fails. A reproducible failed expectation is evidence for review.
+        Keep the first execution even if the second fails. Errors while
+        loading or running a story become authoring issues with any
+        Casebook step details. Errors in the checks themselves propagate.
+
+        A reproducible failed expectation is evidence for review.
         Verification leaves the finding in its current folder.
         """
-        runs: tuple[RunResult, ...] = ()
-        issues: list[Issue] = []
-        try:
-            runs = tuple(replay.run_file(self.cases))
-            for result in runs:
-                if not result.passed:
-                    issues.append(Issue(self.name, "failure", render_failure(result)))
-                elif not any(
-                    isinstance(s.observation, Comparison) or isinstance(s.step, Rejects)
-                    for s in result.steps
-                ):
-                    message = f"{result.story_id} has no assertion or rejection."
-                    issues.append(Issue(self.name, "authoring", message))
-            repeated = replay.run_file(self.cases)
-            if change := replay.first_difference(runs, repeated):
-                issues.append(Issue(self.name, "unstable", change))
-                for result in repeated:
-                    if not result.passed:
-                        failure = Issue(self.name, "failure", render_failure(result))
-                        if failure not in issues:
-                            issues.append(failure)
-            self._example_and_control(runs)
-        except Exception as error:  # noqa: BLE001 - isolate broken declarations across findings
-            message = f"{self.cases.parent.name}: {type(error).__name__}: {error}"
-            issues.append(Issue(self.name, "authoring", message))
+        runs = self._run_cases()
+        if isinstance(runs, Issue):
+            return Verification(self, (), (runs,))
+
+        issues = list(self._check_evidence(runs))
+        # A failure may appear on both runs even when another story changed.
+        for issue in self._check_reproducibility(runs):
+            if issue not in issues:
+                issues.append(issue)
+        issues.extend(self._check_references(runs))
         return Verification(self, runs, tuple(issues))
 
 
@@ -170,7 +195,10 @@ class Verification:
         """
         self._require_reviewable()
         failed = tuple(run for run in self.runs if not run.passed)
-        return failed or self.finding._example_and_control(self.runs)
+        if failed:
+            return failed
+        by_id = {run.story_id: run for run in self.runs}
+        return tuple(by_id[key] for key in self.finding._review_ids)
 
 
 def _record(path: Path) -> tuple[dict[str, object], str, str]:
@@ -199,6 +227,13 @@ def _record(path: Path) -> tuple[dict[str, object], str, str]:
     return fields, heading[2:].strip(), " ".join(paragraph)
 
 
+def _finding_kind(path: Path, value: object) -> FindingKind:
+    kinds = get_args(FindingKind.__value__)
+    if not isinstance(value, str) or value not in kinds:
+        raise ValueError(f"{path}: kind must be one of {', '.join(kinds)}.")
+    return cast(FindingKind, value)
+
+
 def _story_id(path: Path, key: str, value: object) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{path}: {key} needs a nonempty story ID.")
@@ -225,29 +260,33 @@ def read_finding(folder: Path) -> Finding:
     comes from the folder, even when the finding is in progress.
     """
     _check_folder(folder)
-    name = folder.name.removeprefix(_WIP)
-    _validate_name(name)
+    _validate_name(folder.name.removeprefix(_WIP))
     path = folder / "finding.md"
     if not path.is_file() or not (folder / "cases.py").is_file():
         raise ValueError(f"{folder}: expected finding.md and cases.py.")
     fields, title, summary = _record(path)
-    kind = fields.get("kind")
-    if not isinstance(kind, str) or kind not in _KINDS:
-        raise ValueError(f"{path}: kind must be one of {', '.join(_KINDS)}.")
+    kind = _finding_kind(path, fields.get("kind"))
     example = _story_id(path, "example", fields.get("example"))
     control = _story_id(path, "control", fields["control"]) if "control" in fields else None
     if control == example:
         raise ValueError(f"{path}: control must name a different case.")
-    return Finding(name, path, title, summary, kind, example, control)
+    return Finding(path, title, summary, kind, example, control)
 
 
-def _paths(name: str) -> tuple[Path, Path]:
-    """Check just this name. A finding can occupy only one of its two paths."""
+def _paths(name: str, *, expect_completed: bool) -> tuple[Path, Path]:
+    """Resolve the ready and WIP paths. Only reads and reopening require a completed finding."""
     _validate_name(name)
     ready = ROOT / "findings" / name
     working = ready.with_name(_WIP + name)
-    if ready.exists(follow_symlinks=False) and working.exists(follow_symlinks=False):
-        raise ValueError(f"Conflicting finding folders: {ready} and {working}.")
+    if ready.exists(follow_symlinks=False):
+        if working.exists(follow_symlinks=False):
+            raise ValueError(f"Conflicting finding folders: {ready} and {working}.")
+        if not expect_completed:
+            raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
+    elif expect_completed:
+        if working.exists(follow_symlinks=False):
+            raise ValueError(f"Finding {name!r} is in progress at {working}.")
+        raise ValueError(f"Unknown finding {name!r}.")
     return ready, working
 
 
@@ -272,22 +311,14 @@ def unfinished() -> list[Path]:
     )
 
 
-def _completed_folder(name: str) -> Path:
-    ready, working = _paths(name)
-    if working.exists(follow_symlinks=False):
-        raise ValueError(f"Finding {name!r} is in progress at {working}.")
-    if not ready.exists(follow_symlinks=False):
-        raise ValueError(f"Unknown finding {name!r}.")
-    return ready
-
-
 def finding(name: str) -> Finding:
     """Read one completed finding by name without running any stories.
 
     Raise ValueError for an unknown or unfinished finding. Other
     findings do not need to be readable.
     """
-    return read_finding(_completed_folder(name))
+    ready, _ = _paths(name, expect_completed=True)
+    return read_finding(ready)
 
 
 def list_findings() -> list[Finding]:
@@ -317,7 +348,8 @@ def verify_all() -> list[Issue]:
 
     Verify each finding independently. A broken record or story is
     reported alongside issues from the other findings. Skip WIP folders,
-    whose contents may still be incomplete.
+    whose contents may still be incomplete. Unexpected errors in the
+    verification checks propagate so callers know the scan did not finish.
     """
     issues = []
     for name in _completed_names():
@@ -343,9 +375,7 @@ def start(name: str) -> Path:
 
     A completed finding stays in review until explicitly reopened.
     """
-    ready, working = _paths(name)
-    if ready.exists(follow_symlinks=False):
-        raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
+    _, working = _paths(name, expect_completed=False)
     if working.exists(follow_symlinks=False):
         _check_folder(working)
     else:
@@ -360,9 +390,9 @@ def reopen(name: str) -> Path:
     An unknown or unfinished name raises ValueError. Use start(name)
     to resume work already in progress.
     """
-    ready = _completed_folder(name)
+    ready, working = _paths(name, expect_completed=True)
     _check_folder(ready)
-    return ready.rename(ready.with_name(_WIP + name))
+    return ready.rename(working)
 
 
 def complete(folder: Path) -> Verification:
@@ -378,8 +408,7 @@ def complete(folder: Path) -> Verification:
     """
     if folder.parent.resolve() != ROOT / "findings" or not folder.name.startswith(_WIP):
         raise ValueError("Complete a WIP folder returned by research.start() or research.reopen().")
-    folder = ROOT / "findings" / folder.name
-    destination, _ = _paths(folder.name.removeprefix(_WIP))
+    destination, folder = _paths(folder.name.removeprefix(_WIP), expect_completed=False)
     item = read_finding(folder)
     for path in folder.iterdir():
         if path.name not in _FILES or path.is_symlink() or not path.is_file():

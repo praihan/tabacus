@@ -86,10 +86,13 @@ evidence. Zero eligible trials are inconclusive. Never infer household frequency
   `checked.finding.name` and `checked.finding.path` after completion.
   Inspect `checked.runs`, including each focus, and preserve the failed
   expectations in `checked.failures`. Blockers raise `ValueError` and
-  leave the WIP folder in place. Fix authoring errors there. If unstable,
-  investigate the first difference reported. If it persists, name the
-  story and the changed step or field in the digest. Continue while time
-  allows.
+  leave the WIP folder in place. Trace authoring errors to the reported
+  Casebook story and step when available. For unstable runs, investigate
+  the first difference. If it persists, include the story and changed
+  step or field in the digest.
+- If a verification check itself crashes, preserve the evidence. Report
+  the affected check and what remains unverified. Continue independent
+  work while time allows.
 
 ## Finish in chat
 

@@ -83,8 +83,8 @@ and member. The original story, its ID and its commentary stay intact.
 
 ## Starting and completing a finding
 
-A finding’s **name** identifies its folder. Its **title** explains what
-happened. You can change the title without changing how you look it up.
+A finding’s **name** comes from its folder, without the `WIP-` prefix.
+Its **title** comes from `finding.md`. Changing the title preserves the name.
 
 - `research.start(name)` creates or resumes `WIP-<name>/`.
 - `research.finding(name)` reads a completed finding from `<name>/`.
@@ -93,10 +93,14 @@ happened. You can change the title without changing how you look it up.
 
 To inspect work in place, use `checked = research.read_finding(folder).verify()`.
 
-- **Blockers** in `checked.blockers` mean the stories need fixing or the
-  two runs disagree. Inspect `checked.runs` to diagnose the problem.
+- **Blockers** in `checked.blockers` identify authoring problems or
+  differences between runs. Start with the reported story and step.
+  If the second run breaks, `checked.runs` still holds the first results.
 - **Failures** in `checked.failures` are unmet expectations. When there
   are no blockers, those failures are reproducible evidence for review.
+
+If a verification check itself raises an unexpected exception, verification
+is incomplete. The traceback points to the check that needs investigation.
 
 `research.complete(folder)` verifies the current files and removes the
 `WIP-` prefix. The returned verification has the same finding name and

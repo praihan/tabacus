@@ -93,6 +93,14 @@ def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path
         assert _payload(fragment)["source"] == "finding/rent"
 
 
+def test_finding_name_and_cases_follow_the_record_path(inbox: Path) -> None:
+    original = research.read_finding(_rent(inbox / "rent"))
+    moved = replace(original, path=inbox / "WIP-rent-correction" / "finding.md")
+    assert moved.name == "rent-correction"
+    assert moved.cases == moved.path.parent / "cases.py"
+    assert moved.title == original.title and original.name == "rent"
+
+
 def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
     folder = _rent(inbox / "rent")
     checked = research.finding("rent").verify()
@@ -291,22 +299,24 @@ def inbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 @pytest.mark.parametrize(
     ("invalid", "error"),
     [
-        ('priority = "routine"', "unknown fields"),
-        ('areas = ["splits"]', "unknown fields"),
-        ('related_decisions = ["D999"]', "unknown fields"),
         ('status = "open"', "unknown fields"),
-        ('folded_into = "settlement.rent"', "unknown fields"),
-        ('expectation_source = "author"', "unknown fields"),
         ('control = { story_id = "other", event = 1, member_id = 1 }', "story ID"),
         ('control = "   "', "story ID"),
         (f'control = "{case_correct_settled_rent.id}"', "different case"),
-        ('resume = "Who should pay?"', "unknown fields"),
     ],
 )
 def test_inbox_rejects_malformed_records(inbox: Path, invalid: str, error: str) -> None:
     _rent(inbox / "rent", invalid)
     with pytest.raises(ValueError, match=f"finding.md: .*{error}"):
         research.list_findings()
+
+
+def test_invalid_category_lists_the_allowed_finding_kinds(inbox: Path) -> None:
+    _rent(inbox / "rent", kind="other")
+    with pytest.raises(
+        ValueError, match="kind must be one of surprise, ambiguity, contradiction, coverage"
+    ):
+        research.finding("rent")
 
 
 def test_invalid_folder_is_reported_without_blocking_other_findings(inbox: Path) -> None:
@@ -587,15 +597,78 @@ def test_a_failure_only_on_the_second_replay_is_explained(inbox: Path) -> None:
         viewer.render_finding(checked, example=_PAINT_NOTE)
 
 
+@scenario(id="rent.unpaid", start=september_rent_due)
+def _unpaid_rent() -> Steps:
+    """Jo still owes rent."""
+    yield expect(jo.is_settled())
+
+
+def test_unchanged_failure_is_reported_once_when_another_story_changes(inbox: Path) -> None:
+    item = research.read_finding(_rent(inbox / "rent"))
+
+    failed = run(_unpaid_rent)
+    passing = run(case_correct_settled_rent)
+    changed = replace(passing, title="A different title")
+    with patch.object(replay, "run_file", side_effect=[[failed, passing], [failed, changed]]):
+        checked = item.verify()
+    assert [issue.kind for issue in checked.issues] == ["failure", "unstable"]
+    assert checked.runs == (failed, passing)
+
+
+def test_story_error_keeps_the_casebook_location_and_any_first_run(inbox: Path) -> None:
+    item = research.read_finding(_rent(inbox / "rent"))
+
+    @scenario(id=item.example, start=september_rent_due)
+    def broken() -> Steps:
+        """Jo checks her rent."""
+        yield expect(jo.owes(dollars(400)))
+        raise ValueError("missing payment date")
+
+    with patch.object(replay, "_scenarios_in", side_effect=[[case_correct_settled_rent], [broken]]):
+        checked = item.verify()
+    assert checked.runs == (run(case_correct_settled_rent),)
+    (issue,) = checked.blockers
+    assert issue.kind == "authoring" and not checked.failures
+    assert "ValueError: missing payment date" in issue.message
+    location = f"Casebook {item.example}, step 2: Jo checks her rent."
+    assert location in issue.message
+    with pytest.raises(ValueError, match="step 2"):
+        checked.for_review()
+
+    with patch.object(replay, "_scenarios_in", return_value=[broken]):
+        assert research.verify_all() == [issue]
+        folder = research.reopen("rent")
+        with pytest.raises(ValueError, match="step 2"):
+            research.complete(folder)
+    assert research.unfinished() == [inbox / "WIP-rent"]
+
+
+def test_comparison_bug_propagates_and_leaves_work_in_place(inbox: Path) -> None:
+    _rent(inbox / "rent")
+    folder = _rent(research.start("bills"))
+    bug = ValueError("comparison bug")
+    with patch.object(replay, "first_difference", side_effect=bug):
+        with pytest.raises(ValueError, match="comparison bug") as error:
+            research.verify_all()
+        assert error.value is bug
+        with pytest.raises(ValueError, match="comparison bug") as error:
+            research.complete(folder)
+        assert error.value is bug
+    assert research.unfinished() == [folder]
+
+
+def test_reporting_bug_propagates_instead_of_becoming_an_authoring_issue(inbox: Path) -> None:
+    with (
+        patch.object(research, "render_failure", side_effect=RuntimeError("reporting bug")),
+        pytest.raises(RuntimeError, match="reporting bug"),
+    ):
+        _verify_story(inbox, _unpaid_rent)
+
+
 def test_failed_variation_does_not_hide_an_invalid_example(inbox: Path) -> None:
     _rent(inbox / "rent")
 
-    @scenario(id="rent.unpaid", start=september_rent_due)
-    def unpaid() -> Steps:
-        """Jo still owes rent."""
-        yield expect(jo.is_settled())
-
-    with patch.object(replay, "_scenarios_in", return_value=[unpaid]):
+    with patch.object(replay, "_scenarios_in", return_value=[_unpaid_rent]):
         checked = research.finding("rent").verify()
     assert not checked.runs[0].passed
     assert checked.failures and checked.blockers
@@ -752,6 +825,22 @@ def test_empty_generator_and_unknown_focus_fail_verification(inbox: Path) -> Non
     assert len(checked.issues) == 2
     assert "no assertion" in checked.issues[0].message
     assert "Unknown case" in checked.issues[1].message
+
+
+def test_successful_payment_alone_does_not_check_an_outcome(inbox: Path) -> None:
+    @scenario(id="rent.payment", start=september_rent_due)
+    def payment() -> Steps:
+        """Jo pays her share."""
+        yield (
+            jo.pays(maya, dollars(400), on=day("2026-09-29"), id="rent")
+            .recorded_by(jo, at=instant("2026-09-29 17:00Z"))
+            .focus_on(jo)
+        )
+
+    checked = _verify_story(inbox, payment)
+    assert checked.runs[0].passed and checked.runs[0].focus is not None
+    (issue,) = checked.blockers
+    assert issue.kind == "authoring" and "no assertion or rejection" in issue.message
 
 
 def test_new_work_resumes_in_place_and_is_invisible_to_review(inbox: Path) -> None:

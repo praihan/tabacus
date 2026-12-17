@@ -42,8 +42,9 @@ the model did with the written rule and discusses what a member might
 reasonably expect.
 
 A reproducible failed check opens at the failure so you can compare the
-expected and observed outcomes. If a story is incomplete or its results
-change between runs, the reviewer explains what needs investigating.
+expected and observed outcomes. If a story breaks or changes between
+runs, the reviewer points to the affected step when available. If the
+verification tool itself fails, the reviewer tells you what went unchecked.
 
 Passing stories open at the marked action. Read the **Casebook** notes
 for context and expand **AI interpretation** to see how the result relates

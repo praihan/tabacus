@@ -106,9 +106,14 @@ accepted Casebook and Git history.
 ## Checks
 
 To inspect work in place, use `checked = research.read_finding(folder).verify()`.
-It runs the stories twice and keeps the first results in `checked.runs`.
-If `checked.blockers` reports an authoring error or inconsistent replay,
-diagnose it before review. Check `checked.failures` for unmet expectations.
+Verification runs the stories twice and keeps the first results in
+`checked.runs`. Resolve `checked.blockers` before review.
+
+- For a story error, look for the Casebook story ID and step in the
+  message. If the second run broke, inspect the first run at that step.
+- For inconsistent results, start with the first reported difference.
+- If the verification code itself raises an unexpected exception, keep
+  the evidence intact and report which check could not finish.
 
 Call `checked = research.complete(folder)` when ready. It verifies the
 current files, raises `ValueError` on blockers and leaves blocked work
@@ -121,5 +126,6 @@ control. Keep failing assertions intact. Confirm the selected stories
 demonstrate the claim.
 
 After an approved review, inspect `research.verify_all()` for issues
-across completed findings. It skips work in progress. Research execution
-is separate from pytest.
+across completed findings. It skips work in progress and continues past
+broken stories. An unexpected error in a verification check interrupts
+the scan. Research execution is separate from pytest.

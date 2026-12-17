@@ -41,7 +41,10 @@ write a question list, review state or decision log.
 Read the relevant findings, notes and declarations. Use
 `checked = item.verify()` for each finding and `replay.run_scenarios(*ids)`
 for accepted stories. Inspect `checked.runs`. If `checked.blockers` is
-nonempty, explain the problem and leave that finding out of the walkthrough.
+nonempty, leave the finding out of the walkthrough. Explain the problem
+using the reported story, step or first difference when available.
+If a verification check itself crashes, say what remains unverified and
+keep the affected findings open.
 
 Use `checked.for_review()` to select reproducible failures or the example
 and optional control. Check the marked attempt in `result.focus`, its

@@ -37,8 +37,10 @@ Read [the walkthrough recipe](references/viewer.md). Import `replay`,
 Reuse the reviewer's verification for each finding. Otherwise call
 `checked = research.finding(name).verify()` or
 `checked = research.read_finding(folder).verify()`. If `checked.blockers`
-is nonempty, report the problem and omit that finding. Keep
-`checked.runs` available for diagnosis.
+is nonempty, omit that finding and include any reported story and step
+in the explanation. Use retained runs only for diagnosis in that case.
+If verification itself crashes, report the incomplete check and skip
+the affected walkthrough.
 
 - **One finding** — Inspect `checked.for_review()`. For reproducible
   failures use `viewer.render_finding(checked)`. Otherwise write one
