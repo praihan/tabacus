@@ -1,5 +1,5 @@
 ---
-scope: Transfers, applied amounts and overpayments
+scope: Transfers, recording payments, applied amounts and overpayments
 ---
 # Payments
 
@@ -8,6 +8,26 @@ A **payment** is a [ledger entry](ledger.md) recording how much of a transfer co
 
 A merchant charge belongs on an [expense](expenses.md).
 Members can record a reimbursement covering several expenses in the group as a single payment.
+
+## Recording transfers
+
+> [!abstract] Expected usage
+> Members typically consult their [suggested payments](settlement.md), transfer money through an external payment service and promptly record each transfer in Tabacus.
+> Most transfers are effectively instantaneous.
+>
+> Members generally intend to settle their entire [debt](balances.md#calculation) and transfer the suggested amount to each recipient.
+> Deliberately leaving part of a debt for later, rounding the suggested amount, sending a test transfer or choosing a different recipient is uncommon.
+>
+> Members routinely coordinate transfers outside Tabacus.
+> Two [NPCs](groups.md#membership) may transfer money directly between themselves and notify a member with a linked account, who records the payment on their behalf.
+> An instantaneous transfer may therefore remain unrecorded for some time.
+
+### Design priorities
+
+Recording a payment should be straightforward, including when the member recording it is neither the sender nor the recipient.
+
+Members remain responsible for coordinating external transfers.
+Enforcing when members transfer money or record payments falls outside the intended scope of Tabacus.
 
 ## Rules for payments
 

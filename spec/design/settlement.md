@@ -1,5 +1,5 @@
 ---
-scope: Suggested payments and tie-breaking
+scope: Settlement behavior, suggested payments and tie-breaking
 ---
 
 # Settlement
@@ -8,6 +8,48 @@ A **suggested payment** specifies a sender, a recipient and an amount that would
 A **settlement plan** is a set of suggested payments that would bring every [member balance](balances.md) in a group to zero.
 
 The plan settles the group’s net debts, so a suggested recipient may have paid for a different [expense](expenses.md) from the one that gave rise to the sender’s debt.
+
+## Settlement behavior
+
+> [!abstract] Expected usage · Circles
+> Members typically accumulate [expenses](expenses.md) and settle considerably less frequently than they record expenses.
+> Outstanding [balances](balances.md) are normal and may persist indefinitely.
+>
+> - Couples may maintain a running balance and settle only substantial discrepancies.
+> - Roommates may settle monthly, following recurring household expenses.
+> - Friends may settle sporadically, allowing subsequent expenses to offset existing debts.
+> - Groups formed around a single event may settle shortly afterward.
+>
+> Accurate payment records are particularly important in ongoing Circles because outstanding balances carry forward into future activity.
+
+> [!abstract] Expected usage · Trips
+> Members generally defer settlement until most expenses have been recorded.
+> An organizer typically announces that the expenses are complete, after which members settle independently, sometimes several days apart.
+>
+> Members generally trust Tabacus’s suggested payments, including suggestions to reimburse someone who paid for an unrelated expense.
+> Most consult their current suggestions in the app.
+> Others, particularly [NPCs](groups.md#membership), may follow a screenshot of the settlement plan or instructions shared by an organizer.
+>
+> Once the transfers are complete, members may attach less importance to recording every payment if they expect no further activity in the Trip.
+
+### Late expenses and corrections
+
+> [!abstract] Expected usage
+> Members sometimes discover forgotten expenses or [correct earlier entries](ledger.md#edits) after settlement has begun.
+>
+> Members typically record substantial late expenses when discovered, complete the transfers suggested by the original settlement plan and then settle any remaining balances.
+> They may resolve minor expenses informally outside Tabacus.
+>
+> Members may also agree to forgive insignificant outstanding amounts and find it frustrating when Tabacus continues to show them as unsettled.
+
+### Design priorities
+
+Settlement should accommodate members acting independently over time, including those following a previously shared settlement plan.
+
+Forgotten expenses, [delays in recording transfers](payments.md) and corrections after settlement deserve particular consideration.
+These situations can arise during ordinary use, even when members follow the suggested payments faithfully.
+
+Complicated interactions between simultaneous edits, deliberately partial payments and delayed external transfers warrant less weight in design tradeoffs given their expected infrequency.
 
 ## Rules for settlement
 

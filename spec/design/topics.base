@@ -15,7 +15,7 @@ views:
     name: Topics
     order:
       - formula.topic
-      - note.scope
+      - scope
     sort:
       - property: file.name
         direction: ASC
