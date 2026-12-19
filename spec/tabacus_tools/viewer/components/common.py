@@ -6,10 +6,11 @@ from itertools import groupby
 import htpy as h
 
 from casebook import Member, Transfer
+from casebook.reporting import Names
 from casebook.results import Snapshot
 
 from .._changes import MemberAccount
-from .._formatting import Names, money
+from .._formatting import money
 from .._timeline import Stop
 
 

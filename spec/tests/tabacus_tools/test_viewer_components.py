@@ -21,16 +21,14 @@ from casebook import (
     transfer,
 )
 from casebook.execution import run
+from casebook.reporting import Names, failure_details
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
 from tabacus_tools.viewer._changes import changed_transfers, member_account, share_changes
-from tabacus_tools.viewer._formatting import Names
 from tabacus_tools.viewer._timeline import Timeline
-from tabacus_tools.viewer.components.checks import check_text
 from tabacus_tools.viewer.components.common import instructions
 from tabacus_tools.viewer.components.members import account_versions
-from tabacus_tools.viewer.components.receipts import _same_payers
 from tabacus_tools.viewer.components.summary import _evidence
 from tabacus_tools.viewer.examples.expenses import expense_story
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
@@ -42,6 +40,8 @@ from .viewer_samples import NOON, SATURDAY, bills, fees, fragments, payments
 def test_representative_walkthroughs_fit_the_host_limit() -> None:
     for name, fragment in fragments().items():
         assert len(fragment.encode()) <= 1_000_000, name
+        assert fragment.count('class="app-facts"') == fragment.count("data-end="), name
+        assert 'class="failure"' not in fragment, name
 
 
 def test_reuses_recorded_evidence_and_emits_no_snapshot_payload() -> None:
@@ -210,18 +210,6 @@ def test_evidence_marks_balance_and_suggestion_changes_independently() -> None:
         assert 'data-senders="m1 m2"' in proof
 
 
-def test_receipt_compares_payer_identity_and_shared_contributions_without_order() -> None:
-    bill = expense_story().final[None].expenses["electricity"]
-    # A different run can reuse an ID with another name or a name with another ID.
-    for other in (member("Maya", id=99), member("Other", id=maya.id)):
-        assert not _same_payers(bill, replace(bill, paid_by=frozendict({other: bill.charge})))
-    shared = replace(bill, paid_by=frozendict({maya: cents(1000), jo: cents(8000)}))
-    reordered = replace(bill, paid_by=frozendict({jo: cents(8000), maya: cents(1000)}))
-    changed = replace(bill, paid_by=frozendict({maya: cents(1001), jo: cents(7999)}))
-    assert _same_payers(shared, reordered)
-    assert not _same_payers(shared, changed)
-
-
 def test_summary_distinguishes_redistributed_amounts_from_a_smaller_debt() -> None:
     ana, dev, flo = member("Ana", id=1), member("Dev", id=2), member("Flo", id=3)
     tickets = expense("tickets")
@@ -267,7 +255,7 @@ def test_direct_note_belongs_only_to_the_exact_focus_in_its_circle() -> None:
     )
 
 
-def test_inspector_preserves_payment_filters_recorders_and_failed_total() -> None:
+def test_only_the_failed_expectation_is_rendered_with_its_payment_filters() -> None:
     deposit, part = payment("deposit"), payment("part")
 
     @scenario(id="test.filters", start=circle("Home", members=(maya, jo)))
@@ -284,73 +272,17 @@ def test_inspector_preserves_payment_filters_recorders_and_failed_total() -> Non
         )
 
     result = run(story)
-    stop = Timeline(viewer.Case(result)).circles[None][-1]
-    name = Names(stop.state)
-    assert [check_text(check, name) for check in stop.checks] == [
-        ["Payment count · 2"],
-        ["Payment count from Jo to Maya after “deposit” · 1"],
-        ["Part recorded by · Maya"],
-        ["Part recorded by · Maya on Nov 7, 2026 · 12:00 UTC"],
-        [
-            "Gross payment total from Jo to Maya after “deposit”",
-            "Expected · $120",
-            "Observed · $61.01",
-        ],
-    ]
-
-
-def test_inspector_distinguishes_missing_payments_from_a_zero_amount() -> None:
-    @scenario(id="test.missing", start=circle("Home", members=(jo, maya)))
-    def story() -> Steps:
-        """No payment was recorded."""
-        yield expect(payment("deposit").has_amount(cents(0)))
-
-    result = run(story)
-    assert check_text(result.steps[-1], Names(result.final[None])) == [
-        "Deposit amount",
-        "Expected · $0",
-        "Observed · No record for deposit",
-    ]
-
-
-def test_inspector_keeps_history_order_and_identifies_invalid_expected_edits() -> None:
-    @scenario(id="test.history", start=circle("Home", members=(jo, maya)))
-    def story() -> Steps:
-        """Two payments at noon followed by an incorrect history expectation."""
-        first = jo.pays(maya, cents(1), id="1", on=SATURDAY).recorded_by(jo, at=NOON)
-        second = jo.pays(maya, cents(2), id="2", on=SATURDAY).recorded_by(maya, at=NOON)
-        invalid = jo.pays(jo, cents(3), id="3", on=SATURDAY).recorded_by(jo, at=NOON)
-        yield first
-        yield second
-        yield expect(group.has_history(second, first, invalid))
-
-    result = run(story)
-    assert not result.passed
-    label, expected, observed = check_text(result.steps[-1], Names(result.final[None]))
-    assert label == "Accepted history"
-    assert expected.startswith("Expected · 1. Payment 2") and "2. Payment 1" in expected
-    assert "Invalid edit · A payment needs two distinct members." in expected
-    assert observed.startswith("Observed · 1. Payment 1") and "2. Payment 2" in observed
-    assert "Recorded by Maya on Nov 7, 2026 · 12:00 UTC" in observed
-    assert "Payment 3" not in observed
-
-
-def test_inspector_distinguishes_an_existing_one_off_split_from_a_missing_bill() -> None:
-    @scenario(id="test.split", start=circle("Home", members=(jo, maya)))
-    def story() -> Steps:
-        """An existing bill lacks the expected named split."""
-        yield maya.pays_for("paint", cents(200), on=SATURDAY, split={jo: 1}).recorded_by(
-            maya, at=NOON
-        )
-        yield expect(expense("paint").uses_definition(named_split("repairs").definition("winter")))
-
-    result = run(story)
-    assert not result.passed
-    assert check_text(result.steps[-1], Names(result.final[None])) == [
-        "Paint split",
-        "Expected · Repairs · winter",
-        "Observed · One-off split",
-    ]
+    assert failure_details(result.steps[-1]) == (
+        "Gross payment total from Jo to Maya after 'deposit'",
+        "$120.00",
+        "$61.01",
+    )
+    with pytest.raises(ValueError, match="failed step"):
+        failure_details(result.steps[-2])
+    fragment = unescape(viewer.render(result))
+    assert "Gross payment total from Jo to Maya after 'deposit'" in fragment
+    assert "Payment count" not in fragment and "Debug toolbox" not in fragment
+    assert fragment.count('role="alert"') == 1
 
 
 def test_accepts_all_circles_and_suppresses_guidance_on_failure() -> None:
@@ -362,6 +294,6 @@ def test_accepts_all_circles_and_suppresses_guidance_on_failure() -> None:
     assert "Home · home" in fragment and "Studio · studio" in fragment
     assert "chapter-sheet" in fragment
     failed = viewer.render(run(unpaid_rent), paint, narrative=story)
-    assert "Replay stopped" in failed and "chapter-sheet" not in failed
+    assert "Failed expectation" in failed and "chapter-sheet" not in failed
     with pytest.raises(ValueError, match="in this walkthrough"):
         viewer.render(run(case_two_receipts_named_paint), narrative=story)

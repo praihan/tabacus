@@ -1,6 +1,5 @@
 """Format recorded values without converting identifiers or cents to floating point."""
 
-from collections import Counter
 from datetime import date
 from typing import assert_never
 
@@ -15,7 +14,8 @@ from casebook import (
     ShareWeights,
 )
 from casebook.declaration.actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Pay
-from casebook.results import Accepted, AttemptResult, Rejected, Snapshot
+from casebook.reporting import Names
+from casebook.results import Accepted, AttemptResult, Rejected
 
 from ._timeline import Stop
 
@@ -62,19 +62,6 @@ def recorded_at(instant: Instant) -> str:
     time = stamp.time()
     precision = "auto" if time.second or time.microsecond else "minutes"
     return f"{_date(stamp)} · {time.isoformat(timespec=precision)} UTC"
-
-
-class Names:
-    """Use Circle-local names, identifying duplicates and retaining declared outsiders."""
-
-    def __init__(self, state: Snapshot) -> None:
-        counts = Counter(m.name for m in state.balances)
-        self._labels = {
-            m: f"{m.name} (ID {m.id})" if counts[m.name] > 1 else m.name for m in state.balances
-        }
-
-    def __call__(self, member: Member) -> str:
-        return str(self._labels.get(member, member.name))
 
 
 def recorded_action(attempt: AttemptResult) -> RecordedAction:

@@ -5,10 +5,11 @@ from collections.abc import Iterable
 import htpy as h
 
 from casebook import Member
+from casebook.reporting import Names
 from casebook.results import Rejected
 
 from .._changes import changed_transfers, share_changes
-from .._formatting import Names, event_title, money, record_label, unchanged_reason
+from .._formatting import event_title, money, record_label, unchanged_reason
 from .._timeline import Stop, Timeline
 from .common import plain, token
 
@@ -63,9 +64,10 @@ def _summary(
         ".change", data_at=stop.position, data_subject=subject, aria_label=f"Event {stop.position}"
     )[
         h.div(".authored")[
-            h.div(".caps.story-credit")[h.span(".byline")["Recorded event"], h.span(".credit")],
-            h.h2(".story-heading")[event_title(stop, name)],
-            h.p(".reason", hidden=True),
+            h.div(".recorded")[
+                h.div(".caps.story-credit")[h.span(".byline")["Recorded event"]],
+                h.h2(".story-heading")[event_title(stop, name)],
+            ],
             status,
             h.p(".casebook")[h.strong["Casebook · "], plain(stop.commentary)]
             if stop.commentary

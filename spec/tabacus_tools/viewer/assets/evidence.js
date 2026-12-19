@@ -1,7 +1,15 @@
 // Reuse the ledger's rendered account versions. Python marks which facts changed.
+function showHeader(details, lines) {
+  const header = find(".app-facts");
+  header.querySelector("dt").textContent = details.dataset.label;
+  header.querySelector(".app-amount").textContent = details.dataset.amount;
+  header.querySelector(".app-plan dt").textContent =
+    lines.length === 1 ? "Suggested payment" : "Suggested payments";
+  header.querySelector(".app-plan dd").textContent = lines.join("\n") || "None";
+}
+
 function showEvidence(at) {
   const card = find("#replay .change:not([hidden]) .member-change");
-  if (card.dataset.evidence === at.member) return;
   const heading = card.querySelector(".proof-heading");
   const fields = card.querySelector(".proof-fields");
   const label = member => find(`.app-user[data-for="${member}"]`).textContent;
@@ -27,15 +35,18 @@ function showEvidence(at) {
     const row = find(`[data-account="${member}"]`);
     const version = selector => Array.from(row.querySelectorAll(selector))
       .find(item => isVisible(item.dataset, { position }));
-    const plan = version("dl").querySelectorAll(group ? ".pay" : ".pay, .collect");
+    const details = version("dl");
+    const lines = Array.from(details.querySelectorAll(group ? ".pay" : ".pay, .collect"),
+      line => line.textContent);
     return {
-      plan: Array.from(plan, line => line.textContent).join("\n"),
+      details, lines, plan: lines.join("\n"),
       balance: version("summary strong").textContent,
     };
   }
 
-  card.dataset.evidence = at.member;
   if (group) {
+    const facts = find("#group-facts").content.children[at.position];
+    showHeader(facts, Array.from(facts.children, line => line.textContent));
     heading.textContent = at.position ? "Group suggestions" : "Starting balances";
     if (!card.dataset.senders) {
       fields.textContent = "No payments suggested";
@@ -48,14 +59,15 @@ function showEvidence(at) {
       at.position ? `What changed for ${who}?` : `${who}’s balance`);
   }
   for (const member of group ? card.dataset.senders.split(" ") : [at.member]) {
-    const before = account(member, Math.max(0, at.position - 1));
     const now = account(member, at.position);
+    const before = at.position ? account(member, at.position - 1) : now;
     if (before.plan || now.plan) {
       const changes = group ? card.dataset.changedSenders : card.dataset.changedPlans;
       field(group ? label(member) : "Suggested payment", before.plan || "None",
         now.plan || "None", changes.split(" ").includes(member));
     }
     if (group) continue;
+    showHeader(now.details, now.lines);
     for (const share of card.querySelector("template").content.children) {
       if (share.dataset.members.split(" ").includes(member)) {
         field(share.textContent, share.dataset.before, share.dataset.now, true);

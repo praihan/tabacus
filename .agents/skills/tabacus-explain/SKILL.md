@@ -54,7 +54,7 @@ example. A small difference can matter if it redirects a large payment.
 2. Anchor each chapter to a member and recorded attempt. Give it a title
    and brief narration. Shorten the navigation label when useful. Use a
    caption for what the illustration leaves unsaid. Leave detailed accounting
-   and checks in replay.
+   in replay. Consult the Casebook results for passing checks.
 3. Show the smallest useful contrast. Say what changed and what stayed
    the same. A single example can stand alone. Never invent a control,
    a receipt, intent or a screen someone saw. Distinguish approved design

@@ -4,9 +4,10 @@ import htpy as h
 
 from casebook import DatedDefinition, Member, ShareWeights
 from casebook.declaration.actions import DefineTerms
+from casebook.reporting import Names
 from casebook.results import Snapshot
 
-from .._formatting import Names, day_label, percentage, record_label
+from .._formatting import day_label, percentage, record_label
 from .._timeline import Stop
 from .common import field, plain, proportions, token, versions
 

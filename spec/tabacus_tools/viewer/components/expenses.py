@@ -5,9 +5,10 @@ from collections.abc import Iterator
 import htpy as h
 
 from casebook import AmountsByMember, DatedDefinition, ShareWeights
+from casebook.reporting import Names
 from casebook.results import ExpenseFacts, Snapshot
 
-from .._formatting import Names, amount_for, day_label, money, record_label, split_label
+from .._formatting import amount_for, day_label, money, record_label, split_label
 from .._timeline import Stop
 from .common import proportions, token, versions
 

@@ -5,10 +5,10 @@ from typing import assert_never
 import htpy as h
 
 from casebook.declaration.actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Pay
+from casebook.reporting import Names
 from casebook.results import AttemptResult, Rejected
 
 from .._formatting import (
-    Names,
     day_label,
     event_title,
     money,
@@ -115,12 +115,11 @@ def _kind(attempt: AttemptResult) -> h.Element:
             assert_never(action)
 
 
-def _moment(stop: Stop, focus: Stop | None, name: Names) -> h.Element:
+def _moment(stop: Stop, focus: Stop | None, name: Names, failed: bool) -> h.Element:
     attempt = stop.attempt
     title = event_title(stop, name)
     position = stop.position
     identifier = f"receipt-{position}"
-    failed = any(not check.passed for check in stop.checks)
     return h.div(".moment")[
         h.button(
             type="button",
@@ -136,7 +135,7 @@ def _moment(stop: Stop, focus: Stop | None, name: Names) -> h.Element:
                     h.span["Setup"] if attempt and attempt.location.phase == "fixture" else None,
                     h.span(".focus-tag")["Review focus"] if stop is focus else None,
                     h.span["Casebook note"] if stop.commentary and stop is not focus else None,
-                    h.span(".reject")["Failed check"] if failed else None,
+                    h.span(".reject")["Failed expectation"] if failed else None,
                     h.span(".later")["Later"] if attempt else None,
                 ]
                 if attempt or failed
@@ -157,11 +156,13 @@ def _moment(stop: Stop, focus: Stop | None, name: Names) -> h.Element:
     ]
 
 
-def history(stops: list[Stop], focus: Stop | None, name: Names) -> h.Element:
+def history(stops: list[Stop], focus: Stop | None, name: Names, *, failed: bool) -> h.Element:
     """Give each attempt a local position and a separate disclosure control."""
     return h.section(aria_label="Story in recording order")[
         h.div(".across.heading")[
             h.h2[plain(stops[0].state.name)], h.span(".muted")["Recording order"]
         ],
-        h.div(".story")[[_moment(stop, focus, name) for stop in stops]],
+        h.div(".story")[
+            [_moment(stop, focus, name, failed and stop is stops[-1]) for stop in stops]
+        ],
     ]

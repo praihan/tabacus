@@ -22,6 +22,7 @@ from casebook import (
     scenario,
 )
 from casebook.execution import run
+from casebook.reporting import failure_details
 from casebook.results import Rejected
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
@@ -31,15 +32,13 @@ from scenarios.splits.test_corrections import (
     case_correction_stops_at_next_definition,
 )
 from tabacus_tools import replay, viewer
-from tabacus_tools.viewer._formatting import Names
 from tabacus_tools.viewer._timeline import Timeline, timelines
-from tabacus_tools.viewer.components.checks import check_text
 
 from .helpers import PAINT_NOTE, verify_story
 
 
 def test_only_the_recorded_evidence_is_positional() -> None:
-    for constructor in (viewer.Case, viewer.Focus, viewer.Chapter, viewer.Receipt):
+    for constructor in (viewer.Case, viewer.Focus, viewer.Chapter):
         evidence, *options = signature(constructor).parameters.values()
         assert evidence.kind is Parameter.POSITIONAL_OR_KEYWORD
         assert all(option.kind is Parameter.KEYWORD_ONLY for option in options)
@@ -63,12 +62,8 @@ def test_render_preserves_a_failed_check_and_keeps_the_title_inert() -> None:
     assert failed.state.balances[jo].cents == -40_000
     assert failed.commentary is None
     check = result.steps[-1]
-    assert check.before is check.after and failed.checks[-1] is check
-    assert check_text(check, Names(failed.state)) == [
-        "Jo",
-        "Expected · Settled",
-        "Observed · Owes $400",
-    ]
+    assert check.before is check.after and timeline.failure is check
+    assert failure_details(check) == ("Jo's balance", "Settled", "Owes $400.00")
 
 
 def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
@@ -100,7 +95,7 @@ def test_temporary_focus_rejects_an_equal_step_from_another_execution() -> None:
     assert first == second
     focus = viewer.Focus(first.attempts[2], member=jo)
     with pytest.raises(ValueError, match="this execution"):
-        viewer.Case(second, at=focus, note=PAINT_NOTE)
+        viewer.render(viewer.Case(second, at=focus, note=PAINT_NOTE))
 
 
 def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:

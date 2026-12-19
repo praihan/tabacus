@@ -58,11 +58,10 @@ test("Compare follows the target focus but keeps the inspected perspective", () 
 test("a chapter destination must match its exact run, Circle, event and member", () => {
   const circle = { circle: 0, end: 3, people: [{ token: "m1" }] };
   const runs = [{ index: 0, initial: 0, circles: [circle] }];
-  const page = { case: "0", circle: "0", position: "2", member: "m1" };
-  const anchor = "0/0/2/m1";
-  assert.equal(navigation.chapterSelection(runs, page, anchor).position, 2);
-  for (const bad of [{ case: "1" }, { circle: "1" }, { position: "3" }, { member: "m2" }]) {
-    assert.equal(navigation.chapterSelection(runs, { ...page, ...bad }, anchor), null);
+  assert.equal(navigation.chapterSelection(runs, "0/0/2/m1").position, 2);
+  for (const bad of [
+    "1/0/2/m1", "0/1/2/m1", "0/0/0/m1", "0/0/4/m1", "0/0/2/m2", "0/0/2/m1/3", "",
+  ]) {
+    assert.equal(navigation.chapterSelection(runs, bad), null);
   }
-  assert.equal(navigation.chapterSelection(runs, { ...page, position: "4" }, "0/0/4/m1"), null);
 });

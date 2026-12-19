@@ -6,14 +6,13 @@ from typing import assert_never
 import htpy as h
 from markupsafe import Markup
 
-from casebook.results import RunResult
+from casebook.reporting import Names, failure_details
+from casebook.results import RunResult, StepResult
 
 from ._chapters import pages
-from ._formatting import Names
 from ._presentation import Case, Narrative
 from ._timeline import Stop, Timeline, timelines
 from .components.chapters import reader
-from .components.checks import inspector
 from .components.common import plain, token
 from .components.history import history
 from .components.ledger import ledger
@@ -24,8 +23,25 @@ ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
 
 
+def _failure(step: StepResult, stop: Stop) -> h.Element:
+    subject, expected, observed = failure_details(step)
+    loc = step.location
+    source = "Setup" if loc.phase == "fixture" else "Scenario"
+    return h.section(".failure", role="alert", data_at=stop.position)[
+        h.div(".caps.reject")["Failed expectation"],
+        h.h2[plain(subject)],
+        h.p[h.strong["Expected · "], plain(expected)],
+        h.p[h.strong["Observed · "], plain(observed)],
+        h.p(".muted")[
+            f"{stop.state.name} · Event {stop.position} · {source} · {loc.story_id} · step {loc.number}"
+        ],
+    ]
+
+
 def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None) -> h.Element:
-    run = timeline.case.run
+    failure = timeline.failure
+    if failure and failure.location.group_key != stops[0].group:
+        failure = None
     name = Names(stops[0].state)
     focus = timeline.focus
     if focus and focus.stop.group == stops[0].group:
@@ -42,12 +58,12 @@ def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None)
         data_member=token(member),
         data_section="expenses" if stops[-1].state.expenses else "payments",
     )[
+        _failure(failure, stops[-1]) if failure else None,
         summaries(timeline, stops, name, comparison),
         h.div(".body")[
-            history(stops, focus.stop if focus else None, name),
+            history(stops, focus.stop if focus else None, name, failed=failure is not None),
             ledger(stops, name),
         ],
-        inspector(run, stops, name),
     ]
 
 
@@ -67,22 +83,15 @@ def _replay(
             f"Compare with “{other.label or other.run.title}” →"
         ]
 
-    notice = None
     initial = 0
     groups = list(timeline.circles)
-    if not run.passed:
-        failure = run.steps[-1].location
-        initial = groups.index(failure.group_key)
-        circle = run.final[failure.group_key].name
-        notice = h.div("#notice.reject", role="alert")[
-            f"Replay stopped in {circle} at {failure.phase} step {failure.number}. "
-            "See the failed check in the debug toolbox."
-        ]
+    if timeline.failure:
+        initial = groups.index(timeline.failure.location.group_key)
     elif timeline.focus:
         initial = groups.index(timeline.focus.stop.group)
 
     return h.template(
-        data_replay=indices[id(run)],
+        data_replay=True,
         data_circle=initial,
         data_failed=not run.passed,
         data_title=plain(title or run.title),
@@ -100,7 +109,6 @@ def _replay(
                 ]
             ],
         ],
-        notice,
         [_circle(timeline, stops, comparison) for stops in timeline.circles.values()],
     ]
 

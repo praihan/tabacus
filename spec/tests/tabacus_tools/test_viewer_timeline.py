@@ -19,11 +19,12 @@ from casebook import (
     scenario,
 )
 from casebook.execution import run
+from casebook.reporting import Names
 from casebook.results import Accepted, RunResult
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
 from tabacus_tools.viewer._changes import changed_transfers, member_account, share_changes
-from tabacus_tools.viewer._formatting import Names, day_label, event_title, money, recorded_at
+from tabacus_tools.viewer._formatting import day_label, event_title, money, recorded_at
 from tabacus_tools.viewer._timeline import Timeline
 from tabacus_tools.viewer.components.splits import splits
 
@@ -34,12 +35,12 @@ def test_interleaved_steps_attach_to_their_own_circle() -> None:
     result = run(case_two_receipts_named_paint)
     timeline = Timeline(viewer.Case(result))
     home, studio = timeline.circles["home"], timeline.circles["studio"]
-    assert [s.step_index for s in home] == [None, 0, 2]
-    assert [s.step_index for s in studio] == [None, 1]
+    assert [s.position for s in home] == [0, 1, 2]
+    assert [s.position for s in studio] == [0, 1]
+    assert home[1].attempt is result.steps[0] and home[2].attempt is result.steps[2]
+    assert studio[1].attempt is result.steps[1]
     assert home[2].state is result.final["home"]
-    assert home[2].checks == list(result.steps[3:5])
-    assert studio[1].checks == list(result.steps[5:])
-    assert studio[1].attempt is result.attempts[1]
+    assert timeline.failure is None
     person = next(iter(home[2].state.balances))
     copied = member("Wrong Circle", id=person.id)
     dest = timeline.resolve(viewer.Focus(result.attempts[2], member=copied))
@@ -69,9 +70,9 @@ def test_starting_check_and_repeated_trials_preserve_the_ledger() -> None:
     timeline = Timeline(viewer.Case(result))
     stops = timeline.circles[None]
     assert len(stops) == 4
-    for i, stop in enumerate(stops):
+    assert timeline.failure is result.attempts[-1]
+    for stop in stops:
         assert stop.state is result.initial[None]
-        assert len(stop.checks) == 1 and stop.checks[0] is result.steps[i]
         assert member_account(stop.before, a) == member_account(stop.state, a)
         assert not changed_transfers(stop.before.suggestions, stop.state.suggestions)
         assert not list(share_changes(stop)) and not stop.state.payments
@@ -100,7 +101,7 @@ def test_failed_setup_and_failed_initial_check_have_different_stops() -> None:
         assert not result.passed
         timeline = Timeline(viewer.Case(result))
         stop = timeline.circles[None][-1]
-        assert stop.position == position and stop.checks == list(result.steps)
+        assert stop.position == position and timeline.failure is result.steps[-1]
         assert stop.state is result.initial[None] and timeline.focus is None
 
 

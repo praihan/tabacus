@@ -17,11 +17,12 @@ from casebook import (
     instant,
     member,
     named_split,
+    payment,
     scenario,
 )
 from casebook.declaration.expectations import BalanceEquals
 from casebook.execution import run
-from casebook.reporting import render_failure
+from casebook.reporting import failure_details, render_failure
 from casebook.results import (
     AttemptResult,
     CheckResult,
@@ -143,3 +144,80 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
     assert "rejected as expected" in text and "correct charge to $90.00" in text
     assert "Expected 'Maya owes $45.00', observed 'Maya owes $25.00'." in text
     assert "parking: Maya's share $45.00, paid $20.00." in text
+
+
+def test_failure_distinguishes_missing_payments_from_a_zero_amount() -> None:
+    jo, maya = member("Jo", id=1), member("Maya", id=2)
+
+    @scenario(id="test.missing", start=circle("Home", members=(jo, maya)))
+    def story() -> Steps:
+        """No payment was recorded."""
+        yield expect(payment("deposit").has_amount(cents(0)))
+
+    result = run(story)
+    assert failure_details(result.steps[-1]) == ("deposit amount", "$0.00", "missing 'deposit'")
+
+
+def test_failure_keeps_history_order_and_identifies_invalid_expected_edits() -> None:
+    jo, maya = member("Jo", id=1), member("Maya", id=2)
+
+    on, at = day("2026-11-07"), instant("2026-11-07 12:00Z")
+
+    @scenario(id="test.history", start=circle("Home", members=(jo, maya)))
+    def story() -> Steps:
+        """Two payments at noon followed by an incorrect history expectation."""
+        first = jo.pays(maya, cents(1), id="1", on=on).recorded_by(jo, at=at)
+        second = jo.pays(maya, cents(2), id="2", on=on).recorded_by(maya, at=at)
+        invalid = jo.pays(jo, cents(3), id="3", on=on).recorded_by(jo, at=at)
+        yield first
+        yield second
+        yield expect(group.has_history(second, first, invalid))
+
+    result = run(story)
+    assert not result.passed
+    label, expected, observed = failure_details(result.steps[-1])
+    assert label == "Edit history"
+    assert expected.startswith("2: Jo to Maya") and "1: Jo to Maya" in expected
+    assert "invalid edit: A payment needs two distinct members." in expected
+    assert observed.startswith("1: Jo to Maya") and "2: Jo to Maya" in observed
+    assert "recorder Maya, 2026-11-07T12:00:00Z" in observed
+    assert "3: Jo to Jo" not in observed
+
+
+def test_failure_distinguishes_an_existing_one_off_split_from_a_missing_bill() -> None:
+    jo, maya = member("Jo", id=1), member("Maya", id=2)
+
+    on, at = day("2026-11-07"), instant("2026-11-07 12:00Z")
+
+    @scenario(id="test.split", start=circle("Home", members=(jo, maya)))
+    def story() -> Steps:
+        """An existing bill lacks the expected named split."""
+        yield maya.pays_for("paint", cents(200), on=on, split={jo: 1}).recorded_by(maya, at=at)
+        yield expect(expense("paint").uses_definition(named_split("repairs").definition("winter")))
+
+    result = run(story)
+    assert not result.passed
+    assert failure_details(result.steps[-1]) == (
+        "paint split definition",
+        "repairs/winter",
+        "One-off split",
+    )
+
+
+def test_failed_settlement_identifies_members_with_the_same_name() -> None:
+    first, second = member("Alex", id=1), member("Alex", id=2)
+
+    @scenario(id="test.names", start=circle("Home", members=(first, second)))
+    def story() -> Steps:
+        """Only the first Alex paid."""
+        yield first.pays_for(
+            "paint", cents(500), on=day("2026-11-07"), split={second: 1}
+        ).recorded_by(first, at=instant("2026-11-07 12:00Z"))
+        yield expect(group.everyone_is_settled())
+
+    result = run(story)
+    subject, expected, actual = failure_details(result.steps[-1])
+    assert subject == "Group balances"
+    assert expected == "Alex (ID 1) is settled, Alex (ID 2) is settled"
+    assert actual == "Alex (ID 1) can collect $5.00, Alex (ID 2) owes $5.00"
+    assert actual in render_failure(result)

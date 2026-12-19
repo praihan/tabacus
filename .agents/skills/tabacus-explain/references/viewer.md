@@ -83,8 +83,12 @@ half, part = replay.run_scenarios(
 ```
 
 If a run fails, pass the failed runs directly to `viewer.render(*failed)`
-and stop there. On success, `viewer.render(half, part)` gives a factual
-replay. Each run opens at its marked focus or at the ending in group view.
+and stop there. Replay opens at the failed expectation and shows Casebook's
+expected and observed values. This includes setup and event zero. Passing
+checks remain available in `run.steps`.
+
+On success, `viewer.render(half, part)` gives a factual replay. Each run
+opens at its marked focus or at the ending in group view.
 
 ## Compare cases
 
@@ -172,23 +176,14 @@ Choose a visual that makes the relevant consequence easy to inspect.
 | `"payments"` | Recorded transfers |
 | `"plan"` | Current settlement suggestions |
 | `"plan-change"` | Changes to suggested recipients and amounts |
-| `viewer.Receipt(...)` | Comparing a recorded expense with a known bill |
 
 Use `"plan-change"` at the attempt that changes the suggestions.
 
 Keep outside commitments in the narration. A scheduled transfer enters
 the replay only when someone records it.
 
-### Comparing a receipt
-
-Use a [receipt comparison](../../../../spec/tabacus_tools/viewer/_presentation.py)
-only when the scenario independently establishes the real payer and total.
-
-Point `viewer.Receipt(run, expense=key)` at a selected run whose
-focus shows that bill, or supply its own `at`.
-
-The same expense must exist in the same Circle at both events. A control
-alone cannot establish reality.
+For corrections, use **Details** on the original event to inspect the bill
+as recorded. A control alone cannot establish the real payer or total.
 
 ## Save and inspect the walkthrough
 

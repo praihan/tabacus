@@ -5,7 +5,7 @@ render or use Case to customize a walkthrough. Notes and chapters
 leave the original Casebook commentary and recorded results intact.
 """
 
-from ._presentation import Case, Chapter, Focus, Narrative, Receipt
+from ._presentation import Case, Chapter, Focus, Narrative
 from ._render import render, render_finding
 
 __all__ = [
@@ -13,7 +13,6 @@ __all__ = [
     "Chapter",
     "Focus",
     "Narrative",
-    "Receipt",
     "render",
     "render_finding",
 ]

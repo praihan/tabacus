@@ -7,6 +7,10 @@ const tabs = all("[data-page]");
 const menu = find("#variation");
 const replay = find("#replay");
 const cases = all("template[data-replay]").map(readCase);
+const links = chapters.map(page => {
+  const anchor = page.dataset.anchor;
+  return { anchor, at: chapterSelection(cases, anchor) };
+});
 
 // Read the template metadata and available controls once. IDs stay strings.
 function readCase(template, index) {
@@ -36,7 +40,8 @@ let chapter = null;
 let selection = null;
 
 function origin(index) {
-  return chapterSelection(cases, chapters[index]?.dataset, tabs[index]?.dataset.anchor);
+  const link = links[index];
+  return link && link.anchor === chapters[index].dataset.anchor ? link.at : null;
 }
 
 function brokenChapter() {
@@ -49,7 +54,10 @@ function turn(index) {
   if (!origin(index)) return brokenChapter();
   const page = chapters[index];
   // Returning from Inspect reveals the same chapter, including open rows.
-  if (chapter !== index) find("#stage").replaceChildren(page.content.cloneNode(true));
+  if (chapter !== index) {
+    find("#stage").replaceChildren(page.content.cloneNode(true));
+    find("#stage .chapter-caption")?.setAttribute("open", "");
+  }
   chapter = index;
   selection = null;
   tabs.forEach((tab, i) => {
@@ -82,10 +90,10 @@ function select(next) {
   if (selection.position !== next.position) {
     for (const note of replay.querySelectorAll(".change details[open]")) note.open = false;
   }
-  showSelection(next);
+  showSelection(next, selection.position !== next.position || selection.member !== next.member);
 }
 
-function showSelection(next) {
+function showSelection(next, updateEvidence = true) {
   selection = next;
   const { position, member, section } = selection;
   for (const button of replay.querySelectorAll("[data-position]")) {
@@ -105,7 +113,7 @@ function showSelection(next) {
   for (const panel of replay.querySelectorAll(filters)) {
     panel.hidden = !isVisible(panel.dataset, selection);
   }
-  showEvidence(selection);
+  if (updateEvidence) showEvidence(selection);
   const entries = replay.querySelector(".entries:not([hidden])");
   const empty = entries.querySelector(".empty");
   if (empty) empty.hidden = !!entries.querySelector("details:not([hidden])");
@@ -124,29 +132,12 @@ function bindStory(at) {
     const { content, dataset } = chapters[i];
     panel.dataset.narration = tabs[i].dataset.label;
     panel.dataset.subject = dataset.subject;
-    const copy = panel.querySelector(".authored");
-    const heading = copy.querySelector(".story-heading");
-    // Keep the recorded action visible next to the evidence when replacing its headline.
-    panel.querySelector(".event-reference").append(" · ", heading.textContent);
-    heading.textContent = content.querySelector("#chapter-title").textContent;
-    copy.querySelector(".byline").textContent = dataset.subject + "’s story";
-    copy.querySelector(".credit").textContent =
-      dataset.kind === "assessment" ? "AI assessment" : "AI narration";
-    const reason = copy.querySelector(".reason");
-    reason.textContent = content.querySelector("#narration").textContent;
-    reason.hidden = false;
-    copy.querySelector(".direct-note")?.remove();
-    const caption = content.querySelector("#chapter-caption");
-    if (caption) {
-      const details = document.createElement("details");
-      details.className = "chapter-caption";
-      const summary = document.createElement("summary");
-      summary.textContent = dataset.captionLabel || "Story note";
-      const text = document.createElement("p");
-      text.textContent = caption.textContent;
-      details.append(summary, text);
-      copy.querySelector(".story-links").prepend(details);
-    }
+    const recorded = panel.querySelector(".recorded");
+    panel.querySelector(".event-reference").append(" · ", recorded.querySelector("h2").textContent);
+    recorded.replaceWith(content.querySelector(".chapter-copy").cloneNode(true));
+    panel.querySelector(".direct-note")?.remove();
+    const caption = content.querySelector(".chapter-caption");
+    if (caption) panel.querySelector(".story-links").prepend(caption.cloneNode(true));
   }
 }
 
@@ -159,12 +150,12 @@ function open(at) {
   find("#circle-field").replaceWith(body.querySelector("#circle-field").cloneNode(true));
   find("#circle").selectedIndex = circle;
   replay.replaceChildren(story.circles[circle].node.content.cloneNode(true));
-  if (story.failed) replay.prepend(body.querySelector("#notice").cloneNode(true));
   if (reader) {
     find("#chapter-page").hidden = true;
     find("#inspecting").hidden = chapter === null;
     if (chapter !== null) {
-      find("#origin").textContent = chapters[chapter].dataset.origin;
+      find("#origin").textContent =
+        `From “${tabs[chapter].dataset.label}” · ${chapters[chapter].dataset.subject}’s story`;
       bindStory(at);
     }
   }

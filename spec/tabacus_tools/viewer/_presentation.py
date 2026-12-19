@@ -45,7 +45,7 @@ class Case:
     """Menu text for this case. Defaults to the story title."""
 
     at: Focus | None = None
-    """Choose an opening moment for an unmarked story without changing the run."""
+    """Choose the opening moment of an unmarked story. Rendering verifies the exact attempt."""
 
     note: str | None = None
     """Optional AI explanation at the review focus in a direct replay."""
@@ -61,12 +61,9 @@ class Case:
         if not self.run.passed:
             return
         name = self.run.story_id
-        if self.at is not None:
-            if self.run.focus is not None:
-                raise ValueError(f"{name} already has a Casebook focus.")
-            if not any(attempt is self.at.step for attempt in self.run.attempts):
-                raise ValueError(f"Choose an attempt from this execution of {name}.")
-        elif self.run.focus is None and (self.note is not None or self.compare_to is not None):
+        if self.at and self.run.focus:
+            raise ValueError(f"{name} already has a Casebook focus.")
+        if not (self.at or self.run.focus) and (self.note or self.compare_to):
             raise ValueError(f"{name} needs a focus for a note or comparison.")
         if self.compare_to is self.run:
             raise ValueError(f"{name} cannot link to itself.")
@@ -74,25 +71,6 @@ class Case:
 
 type _ReplayView = Literal["account", "plan", "plan-change", "members", "payments"]
 type _ChapterKind = Literal["chapter", "comparison", "assessment"]
-
-
-@dataclass(frozen=True)
-class Receipt:
-    """Compare a recorded expense with a known bill for the same Circle.
-
-    Use only when the story independently establishes the actual charge and
-    who paid. Point to a matching snapshot in a selected run. The reference
-    defaults to its review focus and never changes where Inspect opens.
-    """
-
-    reference: RunResult
-    _: KW_ONLY
-    expense: str
-    at: Focus | None = None
-
-    def __post_init__(self) -> None:
-        if not self.expense.strip():
-            raise ValueError("Supply the expense ID for the receipt.")
 
 
 @dataclass(frozen=True)
@@ -120,8 +98,8 @@ class Chapter:
     caption_label: str | None = None
     """Label for expanding the caption in replay. Defaults to Story note."""
 
-    visual: _ReplayView | Receipt = "account"
-    """Show a replay view or compare one expense with its receipt."""
+    visual: _ReplayView = "account"
+    """Illustrate the chapter with facts from its recorded event."""
 
     def __post_init__(self) -> None:
         if not self.title.strip() or not self.narration.strip():
@@ -134,8 +112,8 @@ class Chapter:
         if self.caption_label is not None and self.caption is None:
             raise ValueError("A caption label requires a caption.")
         views = get_args(_ReplayView.__value__)
-        if not isinstance(self.visual, Receipt) and self.visual not in views:
-            raise ValueError("Choose a supported chapter view or supply a Receipt.")
+        if self.visual not in views:
+            raise ValueError("Choose a supported chapter view.")
 
 
 @dataclass(frozen=True, kw_only=True)

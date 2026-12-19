@@ -1,534 +1,193 @@
-/* Reading and inspection share the replay's palette and type scale. */
+/* Narration is shared. Only replay shows the author credit and collapsible note. */
+#tabacus-replay .authored .chapter-label { display: none; }
 #tabacus-replay #reader {
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: var(--border);
   border-radius: 20px;
   padding-inline: clamp(15px, 3.5cqw, 34px);
-}
 
-#reader .imprint {
-  padding-block: 20px;
-  font-size: 17px;
-  letter-spacing: -.4px;
-  color: var(--green);
-}
-
-#reader .imprint > strong {
-  flex-shrink: 0;
-}
-
-#chapter-source,
-#reader #origin {
-  color: var(--sub);
-  font-size: 13px;
-}
-
-#chapter-source {
-  padding-left: 12px;
-  border-left: 1px solid var(--line);
-  letter-spacing: 0;
-}
-
-#tabacus-replay #headline {
-  font: 500 clamp(25px, 4.2cqw, 39px)/1.14 Georgia, serif;
-  letter-spacing: -.035em;
-  text-wrap: balance;
-  margin: 5px 0 24px;
-}
-
-#reader #chapters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
-  gap: 9px;
-  margin-bottom: 22px;
-}
-
-#tabacus-replay #chapters button {
-  padding: 9px 0 6px;
-  border-top: 3px solid var(--line);
-  color: var(--sub);
-  font-weight: 500;
-  font-size: 13px;
-  min-height: 40px;
-}
-
-#chapters button span {
-  margin-right: 7px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-#tabacus-replay #chapters .extra {
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  padding: 7px;
-  color: var(--green);
-  text-align: center;
-}
-
-#tabacus-replay #chapters :is(.past, button:hover) {
-  border-color: var(--ring);
-}
-
-#tabacus-replay #chapters button[aria-current="step"] {
-  border-color: var(--green);
-  color: var(--green);
-  font-weight: 700;
-}
-
-#tabacus-replay #chapters .extra:is([aria-current="step"], :hover) {
-  background: var(--tint);
-}
-
-#reader #chapter-content {
-  display: grid;
-  grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
-  gap: 18px 4%;
-  align-items: center;
-}
-
-#reader #chapter-label {
-  color: var(--green);
-}
-
-#tabacus-replay #chapter-title {
-  margin: 10px 0 12px;
-  font-size: clamp(21px, 2.8cqw, 27px);
-  font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -.025em;
-  text-wrap: balance;
-}
-
-#reader #narration {
-  font-size: clamp(15px, 1.9cqw, 17px);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-#reader .chapter-evidence {
-  padding: clamp(11px, 2.4cqw, 24px);
-  background: radial-gradient(color-mix(in srgb, var(--sub) 16%, transparent) .7px, transparent .9px)
-    0 0 / 11px 11px var(--page);
-  border-radius: 16px;
-  min-height: 240px;
-  display: grid;
-  align-content: center;
-  grid-template-columns: minmax(0, 1fr);
-}
-
-#reader .chapter-sheet {
-  background: var(--paper);
-  border-radius: 12px;
-  box-shadow: 0 4px 14px var(--shade);
-}
-
-#reader #chapter-event {
-  background: var(--pine);
-  color: var(--snow);
-  padding: 12px 16px;
-  gap: 12px;
-  border-radius: 12px 12px 0 0;
-}
-
-#chapter-event span {
-  white-space: nowrap;
-  font-size: 12px;
-  color: var(--pale);
-}
-
-#chapter-event strong {
-  font-weight: 600;
-}
-
-#reader .plan-change {
-  color: var(--ink);
-  width: 100%;
-  table-layout: fixed;
-  border-spacing: 0;
-  padding: 0 12px 12px;
-}
-
-#reader .plan-change caption {
-  text-align: left;
-  color: var(--green);
-  padding: 14px 16px 8px;
-}
-
-#reader .plan-change :is(th, td) {
-  padding: 10px 6px;
-  vertical-align: middle;
-  text-align: left;
-  font-weight: 500;
-}
-
-#reader .plan-change thead th {
-  padding-block: 6px;
-  color: var(--sub);
-  font-size: 12px;
-}
-
-#reader .plan-change tbody :is(th, td) {
-  border-top: 1px solid var(--line);
-}
-
-#reader .plan-change tr > :last-child {
-  background: var(--tint);
-  color: var(--green);
-  padding-left: 14px;
-}
-
-#reader .plan-change td.muted {
-  color: var(--sub);
-}
-
-#reader .plan-change thead th:last-child {
-  border-radius: 9px 9px 0 0;
-  font-weight: 650;
-}
-
-#reader .plan-change tr:last-child td:last-child {
-  border-radius: 0 0 9px 9px;
-}
-
-#reader .plan-change .together {
-  gap: 6px;
-}
-
-#reader .plan-change .avatar {
-  width: 24px;
-  height: 24px;
-  font-size: 11px;
-}
-
-#reader .destination strong {
-  display: block;
-  padding-left: 30px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-#reader .destination + .destination {
-  margin-top: 9px;
-}
-
-@container (max-width: 420px) {
-  #reader .plan-change {
-    padding-inline: 6px;
+  .imprint { padding-block: 20px; font-size: 17px; letter-spacing: -.4px; color: var(--green); }
+  .imprint > strong { flex-shrink: 0; }
+  #chapter-source,
+  #origin { color: var(--sub); font-size: 13px; }
+  #chapter-source { padding-left: 12px; border-left: var(--border); letter-spacing: 0; }
+  #headline {
+    font: 500 clamp(25px, 4.2cqw, 39px)/1.14 Georgia, serif;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+    margin: 5px 0 24px;
   }
-
-  #reader .plan-change .avatar {
-    display: none;
-  }
-
-  #reader .destination strong {
-    padding-left: 0;
-  }
-}
-
-#reader .chapter-balances {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 70px), 1fr));
-  gap: 10px;
-  padding: 12px;
-  background: var(--tint);
-  border-radius: 0 0 12px 12px;
-  font-size: 13px;
-  text-align: center;
-}
-
-#reader .chapter-balances strong {
-  display: block;
-  color: var(--green);
-  font-weight: 600;
-}
-
-/* Set the paper bill beside the entry. The event belongs to the entry. */
-#reader .chapter-sheet:has(.bill-scene) {
-  background: none;
-  box-shadow: none;
-}
-
-#reader .chapter-sheet:has(.bill-scene) #chapter-event {
-  background: none;
-  color: var(--ink);
-  justify-content: center;
-  font-size: 13px;
-  padding: 0 0 17px;
-}
-
-#reader .chapter-sheet:has(.bill-scene) #chapter-event span {
-  color: var(--sub);
-}
-
-#reader .bill-scene {
-  container-type: inline-size;
-}
-
-#reader .bill-pair {
-  --inset: clamp(9px, 3cqw, 16px);
-  display: grid;
-  grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr);
-  gap: 4%;
-  align-items: center;
-}
-
-#reader .bill-pair > div {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  box-shadow: 0 4px 12px var(--shade);
-  padding: 0 var(--inset) 10px;
-}
-
-#reader .bill-pair .bill-paper {
-  transform: rotate(-2deg);
-  position: relative;
-  padding-bottom: 13px;
-  border-bottom: 0;
-}
-
-#reader .bill-paper::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -5px;
-  height: 6px;
-  background: conic-gradient(from -45deg at bottom, var(--paper) 90deg, transparent 0) 0 0 / 10px 100%;
-}
-
-#reader .bill-pair h3 {
-  padding-block: 11px;
-  display: flex;
-  justify-content: space-between;
-  color: var(--sub);
-}
-
-#reader .bill-paper h3::after {
-  content: "";
-  width: 29px;
-  background: repeating-linear-gradient(90deg, currentColor 0 2px, transparent 2px 3px,
-    currentColor 3px 4px, transparent 4px 7px);
-  opacity: .7;
-}
-
-#reader .bill-entry {
-  border-radius: 12px;
-}
-
-#reader .bill-entry h3 {
-  margin-inline: calc(-1 * var(--inset));
-  padding-inline: var(--inset);
-  background: var(--pine);
-  color: var(--snow);
-  border-radius: 11px 11px 0 0;
-}
-
-#reader .bill-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 3px;
-  padding-block: 12px;
-  color: var(--sub);
-  font-size: 13px;
-}
-
-#reader .bill-field:last-child {
-  border-top: 1px dashed var(--line);
-  padding-bottom: 2px;
-}
-
-#reader .bill-value {
-  display: flex;
-  gap: 5px;
-  align-items: baseline;
-  flex-wrap: wrap;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--green);
-}
-
-#reader .bill-field:last-child strong {
-  font-size: clamp(20px, 6cqw, 26px);
-  letter-spacing: -.03em;
-}
-
-#reader .bill-value del {
-  font-size: 13px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--sub);
-}
-
-#reader .mismatch {
-  color: light-dark(#a43d28, #ffb191);
-  background: light-dark(#fbe9df, #512e28);
-  border-radius: 5px;
-  padding-inline: 5px;
-}
-
-#reader .bill-hint {
-  position: absolute;
-  clip-path: inset(50%);
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-
-#reader .bill-plan {
-  text-align: center;
-  margin-top: 18px;
-  font-weight: 500;
-  font-size: 13px;
-  color: var(--sub);
-  white-space: pre-wrap;
-}
-
-@container (max-width: 365px) {
-  #reader .bill-field {
+  #chapters {
     display: grid;
-    padding-block: 7px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 106px), 1fr));
+    gap: 9px;
+    margin-bottom: 22px;
   }
-
-  #reader .bill-paper h3::after {
-    display: none;
+  #chapters button {
+    padding: 9px 0 6px;
+    border-top: 3px solid var(--line);
+    color: var(--sub);
+    font-weight: 500;
+    font-size: 13px;
+    min-height: 40px;
   }
-}
-
-#reader #chapter-caption {
-  grid-column: 1 / -1;
-  padding: 12px 16px;
-  background: var(--ghost);
-  border-radius: 10px;
-  color: var(--green);
-  font-size: 15px;
-  font-weight: 500;
-  text-wrap: pretty;
-}
-
-#reader .chapter-actions {
-  margin-top: 18px;
-  padding-block: 16px;
-  border-top: 1px solid var(--line);
-  flex-wrap: wrap;
-}
-
-#reader .chapter-actions button {
-  text-align: center;
-  color: var(--green);
-  font-weight: 600;
-  border: 1px solid var(--line);
-  padding: 9px 15px;
-  border-radius: 10px;
-  min-height: 42px;
-}
-
-#reader .chapter-actions button:enabled:hover {
-  background: var(--ghost);
-}
-
-#reader .chapter-actions #back {
-  font-size: 18px;
-  padding: 6px 11px;
-}
-
-#reader #back:disabled {
-  opacity: .4;
-  cursor: default;
-}
-
-#reader .chapter-actions #next {
-  background: var(--pine);
-  border-color: var(--pine);
-  color: var(--snow);
-}
-
-#reader .chapter-actions #next:hover {
-  filter: brightness(1.15);
-}
-
-#reader #inspecting {
-  margin: 0;
-  border: 0;
-}
-
-#reader:has(#chapter-page[hidden]) {
-  margin-bottom: 10px;
-}
-
-#reader #chapter-error {
-  color: var(--gold);
-  padding-block: 14px;
-}
-
-@container (max-width: 750px) {
-  #reader #chapter-content {
+  #chapters button span { margin-right: 7px; font-size: 11px; font-weight: 600; }
+  #chapters .extra {
+    border: var(--border);
+    border-radius: 9px;
+    padding: 7px;
+    color: var(--green);
+    text-align: center;
+  }
+  #chapters :is(.past, button:hover) { border-color: var(--ring); }
+  #chapters button[aria-current="step"] {
+    border-color: var(--green);
+    color: var(--green);
+    font-weight: 700;
+  }
+  #chapters .extra:is([aria-current="step"], :hover) { background: var(--tint); }
+  #chapter-content {
+    display: grid;
+    grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr);
+    gap: 18px 4%;
+    align-items: center;
+  }
+  .story-credit, .chapter-caption summary { display: none; }
+  .chapter-label { color: var(--green); }
+  .story-heading {
+    margin: 10px 0 12px;
+    font-size: clamp(21px, 2.8cqw, 27px);
+    font-weight: 650;
+    line-height: 1.15;
+    letter-spacing: -.025em;
+    text-wrap: balance;
+  }
+  .reason { font-size: clamp(15px, 1.9cqw, 17px); line-height: 1.5; text-wrap: pretty; }
+  .chapter-evidence {
+    padding: clamp(11px, 2.4cqw, 24px);
+    background: radial-gradient(color-mix(in srgb, var(--sub) 16%, transparent) .7px, transparent .9px)
+      0 0 / 11px 11px var(--page);
+    border-radius: 16px;
+    min-height: 240px;
+    display: grid;
+    align-content: center;
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
   }
-
-  #reader #chapters {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr));
-    margin-bottom: 16px;
+  .chapter-sheet {
+    background: var(--paper);
+    border-radius: 12px;
+    box-shadow: 0 4px 14px var(--shade);
   }
-
-  #reader .chapter-evidence {
-    min-height: 0;
+  #chapter-event {
+    background: var(--pine);
+    color: var(--snow);
+    padding: 12px 16px;
+    gap: 12px;
+    border-radius: 12px 12px 0 0;
   }
-}
-
-@container (max-width: 650px) {
-  #reader #chapters:has(> :nth-child(4):last-child) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  #chapter-event span { white-space: nowrap; font-size: 12px; color: var(--pale); }
+  #chapter-event strong { font-weight: 600; }
+  .plan-change {
+    color: var(--ink);
+    width: 100%;
+    table-layout: fixed;
+    border-spacing: 0;
+    padding: 0 12px 12px;
   }
-  #reader #chapters {
-    grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
-    gap: 6px;
+  .plan-change caption { text-align: left; color: var(--green); padding: 14px 16px 8px; }
+  .plan-change :is(th, td) {
+    padding: 10px 6px;
+    vertical-align: middle;
+    text-align: left;
+    font-weight: 500;
   }
-
-  #tabacus-replay #chapters button {
-    font-size: 12px;
-    min-height: 44px;
+  .plan-change thead th { padding-block: 6px; color: var(--sub); font-size: 12px; }
+  .plan-change tbody :is(th, td) { border-top: var(--border); }
+  .plan-change tr > :last-child {
+    background: var(--tint);
+    color: var(--green);
+    padding-left: 14px;
   }
-
-  #reader .chapter-actions button {
-    padding-inline: 9px;
-    min-height: 44px;
+  .plan-change td.muted { color: var(--sub); }
+  .plan-change thead th:last-child { border-radius: 9px 9px 0 0; font-weight: 650; }
+  .plan-change tr:last-child td:last-child { border-radius: 0 0 9px 9px; }
+  .plan-change .together { gap: 6px; }
+  .plan-change .avatar { width: 24px; height: 24px; font-size: 11px; }
+  .destination strong { display: block; padding-left: 30px; font-size: 15px; font-weight: 600; }
+  .destination + .destination { margin-top: 9px; }
+  @container (max-width: 420px) {
+    .plan-change { padding-inline: 6px; }
+    .plan-change .avatar { display: none; }
+    .destination strong { padding-left: 0; }
+  }
+  .chapter-balances {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 70px), 1fr));
+    gap: 10px;
+    padding: 12px;
+    background: var(--tint);
+    border-radius: 0 0 12px 12px;
     font-size: 13px;
+    text-align: center;
   }
-
-  #reader .chapter-actions,
-  #reader .chapter-actions .together {
-    gap: 6px;
+  .chapter-balances strong { display: block; color: var(--green); font-weight: 600; }
+  .chapter-caption {
+    grid-column: 1 / -1;
+    padding: 12px 16px;
+    background: var(--ghost);
+    border-radius: 10px;
+    color: var(--green);
+    font-size: 15px;
+    font-weight: 500;
+    text-wrap: pretty;
   }
-
-  #reader .imprint {
-    padding-block: 15px;
+  .chapter-actions {
+    margin-top: 18px;
+    padding-block: 16px;
+    border-top: var(--border);
+    flex-wrap: wrap;
   }
-
-  #tabacus-replay #headline {
-    margin: 0 0 16px;
+  .chapter-actions button {
+    text-align: center;
+    color: var(--green);
+    font-weight: 600;
+    border: var(--border);
+    padding: 9px 15px;
+    border-radius: 10px;
+    min-height: 42px;
   }
-}
-
-@container (max-width: 460px) {
-  #reader #chapters:has(> :nth-child(4):last-child) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .chapter-actions button:enabled:hover { background: var(--ghost); }
+  #back { font-size: 18px; padding: 6px 11px; }
+  #back:disabled { opacity: .4; cursor: default; }
+  #next { background: var(--pine); border-color: var(--pine); color: var(--snow); }
+  #next:hover { filter: brightness(1.15); }
+  #inspecting { margin: 0; border: 0; }
+  &:has(#chapter-page[hidden]) { margin-bottom: 10px; }
+  #chapter-error { color: var(--gold); padding-block: 14px; }
+  @container (max-width: 750px) {
+    #chapter-content { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    #chapters {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr));
+      margin-bottom: 16px;
+    }
+    .chapter-evidence { min-height: 0; }
   }
-}
-
-@container (max-width: 420px) {
-  #reader #chapter-event {
-    padding: 10px;
-    font-size: 13px;
+  @container (max-width: 650px) {
+    #chapters:has(> :nth-child(4):last-child) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #chapters { grid-template-columns: repeat(auto-fit, minmax(28%, 1fr)); gap: 6px; }
+    #chapters button { font-size: 12px; min-height: 44px; }
+    .chapter-actions button { padding-inline: 9px; min-height: 44px; font-size: 13px; }
+    .chapter-actions,
+    .chapter-actions .together { gap: 6px; }
+    .imprint { padding-block: 15px; }
+    #headline { margin: 0 0 16px; }
   }
-
-  #reader #chapters button span {
-    display: none;
+  @container (max-width: 460px) {
+    #chapters:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
-
-  #reader #chapter-caption {
-    padding: 10px 12px;
-    font-size: 14px;
+  @container (max-width: 420px) {
+    #chapter-event { padding: 10px; font-size: 13px; }
+    #chapters button span { display: none; }
+    .chapter-caption { padding: 10px 12px; font-size: 14px; }
   }
 }

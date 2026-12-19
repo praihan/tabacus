@@ -5,10 +5,11 @@ from collections.abc import Iterator
 import htpy as h
 
 from casebook import Member
+from casebook.reporting import Names
 from casebook.results import Snapshot
 
 from .._changes import MemberAccount, member_account
-from .._formatting import Names, amount_for, balance_label, money, record_label
+from .._formatting import amount_for, balance_label, money, record_label
 from .._timeline import Stop
 from .common import instructions, person, token, versions
 
@@ -39,7 +40,14 @@ def _details(version: AccountVersion, name: Names) -> h.Element:
     account, visibility = version
     totals = _totals(account, include_share=True)
     plan = zip(account.suggestions, instructions(account, name), strict=True)
-    return h.dl(".item-detail", visibility)[
+    cents = account.balance.cents
+    label = "Your balance" if not cents else "You owe" if cents < 0 else "You can collect"
+    return h.dl(
+        ".item-detail",
+        visibility,
+        data_label=label if visibility else None,
+        data_amount=money(abs(cents), fixed=True) if visibility else None,
+    )[
         [(h.dt[label], h.dd[money(value)]) for label, value in totals.items()],
         [
             (h.dt["Suggestion"], h.dd(".pay" if t.sender == account.member else ".collect")[text])

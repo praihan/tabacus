@@ -31,12 +31,11 @@ function switchCase(cases, current, index, compare = false) {
   return next;
 }
 
-// An authored link has no nearest match. Check it against its own tab and
-// the recorded destination before showing the chapter or entering Inspect.
-function chapterSelection(cases, page, anchor) {
-  if (!page) return null;
-  const { case: id, circle, position, member } = page;
-  if ([id, circle, position, member].join("/") !== anchor) return null;
+// An authored link has no nearest match. Keep the member token opaque.
+function chapterSelection(cases, anchor) {
+  const match = /^(\d+)\/(\d+)\/(\d+)\/([^/]+)$/.exec(anchor);
+  if (!match) return null;
+  const [, id, circle, position, member] = match;
   const story = cases[Number(id)];
   const group = story?.circles[Number(circle)];
   const event = Number(position);

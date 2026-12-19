@@ -2,54 +2,27 @@
 
 import htpy as h
 
-from casebook import Member
 from casebook.declaration.actions import Pay
+from casebook.reporting import Names
 from casebook.results import PaymentFacts
 
-from .._formatting import Names, day_label, money, recorded_action, recorded_at
+from .._formatting import day_label, money, recorded_action, recorded_at
 from .._timeline import Stop
-from .common import instructions, payment_route, person, plain, token
+from .common import payment_route, person, plain, token
 from .expenses import expenses
 from .members import account_versions, member_row
 from .splits import splits
 
 
-def _header(
-    member: Member | None, amount: int, plan: list[str], visibility: dict[str, int | None]
-) -> h.Element:
-    if member is None:
-        label = "Group expenses"
-    else:
-        label = "Your balance" if not amount else "You owe" if amount < 0 else "You can collect"
-    return h.div(".app-facts", visibility, data_for=token(member))[
-        h.dl[h.dt[label], h.dd(".app-amount")[money(abs(amount), fixed=True)]],
-        h.dl[
-            h.dt["Suggested payment" if len(plan) == 1 else "Suggested payments"],
-            [h.dd[text] for text in plan or ["None"]],
-        ],
-    ]
-
-
-def _group_header(stop: Stop, name: Names) -> h.Element:
+def _group_facts(stop: Stop, name: Names) -> h.Element:
     state = stop.state
     total = sum(b.charge.cents for b in state.expenses.values())
-    plan = [
-        f"{name(t.sender)} → {name(t.recipient)} {money(t.amount.cents)}" for t in state.suggestions
+    return h.dl(data_label="Group expenses", data_amount=money(total, fixed=True))[
+        [
+            h.dd[f"{name(t.sender)} → {name(t.recipient)} {money(t.amount.cents)}"]
+            for t in state.suggestions
+        ]
     ]
-    return _header(None, total, plan, {"data-at": stop.position})
-
-
-def _accounts(stops: list[Stop], name: Names) -> tuple[list[h.Element], list[h.Element]]:
-    """Share each member's account versions between the headers and one expandable row."""
-    headers, rows = [], []
-    for member in stops[0].state.balances:
-        accounts = list(account_versions(stops, member))
-        rows.append(member_row(accounts, name))
-        for account, visibility in accounts:
-            headers.append(
-                _header(member, account.balance.cents, instructions(account, name), visibility)
-            )
-    return headers, rows
 
 
 def payment_row(
@@ -97,7 +70,6 @@ def ledger(stops: list[Stop], name: Names) -> h.Element:
     """Build one list per section with event ranges and eligible members on each row."""
     initial = stops[0].state
     members = [*initial.balances, None]
-    headers, rows = _accounts(stops, name)
     return h.section(aria_label="Member experience")[
         h.div(".across.heading.identity")[
             h.span(".caption")["View as"],
@@ -122,8 +94,11 @@ def ledger(stops: list[Stop], name: Names) -> h.Element:
                         for m in members
                     ],
                 ],
-                headers,
-                [_group_header(s, name) for s in stops],
+                h.div(".app-facts")[
+                    h.dl[h.dt, h.dd(".app-amount")],
+                    h.dl(".app-plan")[h.dt, h.dd],
+                ],
+                h.template("#group-facts")[[_group_facts(s, name) for s in stops]],
             ],
             h.nav(".tabs", aria_label="Group records")[
                 h.button(type="button", data_view="expenses")["Expenses"],
@@ -143,6 +118,8 @@ def ledger(stops: list[Stop], name: Names) -> h.Element:
                 splits(stops, name),
                 h.div(".empty")["No splits to show at this point."],
             ],
-            h.div(".entries", data_section="members")[rows],
+            h.div(".entries", data_section="members")[
+                [member_row(list(account_versions(stops, m)), name) for m in initial.balances]
+            ],
         ],
     ]

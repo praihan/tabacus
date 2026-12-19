@@ -336,18 +336,18 @@ def test_member_balance_details_and_header_share_event_ranges(page: Page) -> Non
     header = page.locator(".app-facts:visible")
     # B settles at event 8 and stays settled through five other people's payments.
     shared = '[data-from="8"][data-until="14"]'
-    expect(page.locator(f'.app-top [data-for="m2"]{shared}')).to_have_count(1)
+    expect(page.locator(".app-facts")).to_have_count(1)
     expect(member.locator(f"summary strong{shared}")).to_have_count(1)
     expect(member.locator(f".item-detail{shared}")).to_have_count(1)
-    for position, balance, suggestion in [
-        (7, "Owes $6", "Pay A $6"),
-        (8, "Settled", "None"),
-        (13, "Settled", "None"),
-        (14, "Owes $4.50", "Pay A $0.72"),
-        (10, "Settled", "None"),
+    for position, balance, amount, suggestion in [
+        (7, "Owes $6", "$6.00", "Pay A $6"),
+        (8, "Settled", "$0.00", "None"),
+        (13, "Settled", "$0.00", "None"),
+        (14, "Owes $4.50", "$4.50", "Pay A $0.72"),
+        (10, "Settled", "$0.00", "None"),
     ]:
         events.nth(position).click()
-        expect(header).to_have_count(1)
+        expect(header.locator(".app-amount")).to_have_text(amount)
         expect(header).to_contain_text(suggestion)
         expect(rows.filter(visible=True)).to_have_count(7)
         expect(member.locator("summary > strong:visible")).to_have_text(balance)
@@ -519,27 +519,19 @@ def test_rejected_correction_preserves_the_original_contributions(page: Page) ->
         )
 
 
-def test_receipt_shows_prior_and_current_contributions_against_another_run(page: Page) -> None:
+def test_chapter_opens_the_exact_run_and_attempt_for_a_shared_expense(page: Page) -> None:
     story = "expenses.charge_corrections.multiple_payers_must_cover_increase"
     (current,) = replay.run_scenarios(story)
     (reference,) = replay.run_scenarios(story)
-    receipt = viewer.Receipt(
-        reference, expense="parking", at=viewer.Focus(reference.attempts[0], member=jo)
-    )
     chapter = viewer.Chapter(
         current,
         title="Parking",
         narration="Jo increased the total and her contribution.",
         at=viewer.Focus(current.attempts[-1], member=maya),
-        visual=receipt,
+        visual="account",
     )
     story_view = viewer.Narrative(chapters=(chapter,))
     page.set_content(viewer.render(reference, current, narrative=story_view))
-    expect(page.locator(".bill-paper")).to_contain_text("$80")
-    expect(page.locator(".bill-entry del")).to_have_text([re.compile(r"Jo.*\$60"), "$80"])
-    expect(page.locator(".bill-entry .mismatch")).to_have_text(
-        [re.compile(r"Jo.*\$70.*Maya.*\$20"), re.compile(r"\$90")]
-    )
     page.locator("#inspect").click()
     expect(page.locator("#variation")).to_have_value("1")
     expect(page.locator(".event[aria-pressed=true] .number")).to_have_text("3")
@@ -678,7 +670,7 @@ def test_assessment_keeps_its_own_text_at_a_shared_event(page: Page) -> None:
     compare.click()
     expect(change.locator(".story-heading")).to_have_text(story.chapters[-1].title)
     page.get_by_role("button", name=re.compile("Return to story")).click()
-    expect(page.locator("#chapter-title")).to_have_text(story.chapters[-1].title)
+    expect(page.locator("#stage .story-heading")).to_have_text(story.chapters[-1].title)
     page.get_by_role("button", name=re.compile("Start over")).click()
     expect(page.get_by_role("heading", name="Ana owes $10 for coffee")).to_be_visible()
 
@@ -736,7 +728,7 @@ def test_verified_chapter_preserves_both_review_focuses_and_comparison_links(
     expect(position).to_have_text("4")
     expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
     page.locator("#return").click()
-    expect(page.locator("#chapter-title")).to_have_text("Payment")
+    expect(page.locator("#stage .story-heading")).to_have_text("Payment")
 
 
 def test_finding_failure_opens_at_failed_check(
@@ -746,10 +738,16 @@ def test_finding_failure_opens_at_failed_check(
     checked = verify_story(tmp_path / "findings", unpaid_rent)
     _capture_context(page)
     page.set_content(viewer.render_finding(checked, example_note="Should not appear"))
-    expect(page.get_by_role("alert")).to_contain_text("Replay stopped")
-    page.get_by_text("Debug toolbox", exact=True).click()
-    expect(page.locator("#checks")).to_be_visible()
-    expect(page.locator("#checks .check:visible").filter(has_text="Failed")).to_contain_text("$400")
+    alert = page.get_by_role("alert")
+    expect(alert).to_contain_text("Failed expectation")
+    expect(alert).to_contain_text("Jo's balance")
+    expect(alert).to_contain_text("Home · Event 2 · Scenario · rent.unpaid · step 1")
+    expect(alert).to_contain_text("Expected · Settled")
+    expect(alert).to_contain_text("Observed · Owes $400.00")
+    page.locator(".event").first.click()
+    expect(alert).to_have_count(0)
+    page.locator(".event").last.click()
+    expect(alert).to_be_visible()
     expect(page.locator(".direct-note, #reader")).to_have_count(0)
     page.get_by_role("button", name="Jo", exact=True).click()
     assert page.evaluate("window.saved.modelContent.source") == "finding/example"
@@ -795,15 +793,16 @@ def test_opens_the_failing_circle_even_before_its_first_edit(page: Page) -> None
         yield in_group("studio")(check(expense("paint").has_shares({jo: cents(0)})))
 
     page.set_content(viewer.render(run(story)))
-    expect(page.get_by_role("alert")).to_contain_text("Studio")
+    expect(page.get_by_role("alert")).to_contain_text("Studio · Event 0")
     expect(page.locator(".event[aria-pressed=true]")).to_contain_text("Starting balances")
-    expect(page.locator(".event .reject")).to_have_text("Failed check")
-    page.locator("#inspector summary").click()
-    observed = page.locator("#checks .check:visible")
-    expect(observed).to_contain_text("Expected · Jo · $0")
-    expect(observed).to_contain_text("Observed · No record for")
+    expect(page.locator(".event .reject")).to_have_text("Failed expectation")
+    observed = page.get_by_role("alert")
+    expect(observed).to_contain_text("Expected · Jo $0.00")
+    expect(observed).to_contain_text("Observed · missing")
     page.locator("#circle").select_option(index=0)
-    expect(page.locator("#inspector summary")).to_contain_text("No checks")
+    expect(observed).to_have_count(0)
+    page.locator("#circle").select_option(index=1)
+    expect(observed).to_contain_text("Studio")
 
 
 def test_reports_the_fixture_that_failed_before_the_scenario(page: Page) -> None:
@@ -822,10 +821,9 @@ def test_reports_the_fixture_that_failed_before_the_scenario(page: Page) -> None
 
     page.set_content(viewer.render(run(story)))
     selected = page.locator(".event[aria-pressed=true]")
-    for text in ("Rejected", "Setup", "Failed check"):
+    for text in ("Rejected", "Setup", "Failed expectation"):
         expect(selected).to_contain_text(text)
-    page.locator("#inspector summary").click()
-    result = page.locator("#checks .check:visible")
+    result = page.get_by_role("alert")
     expect(result).to_contain_text("Setup · fixture.trial · step 1")
     expect(result).to_contain_text("Expected · Acceptance")
     expect(result).to_contain_text("Observed · Rejection · A payment needs two distinct members.")
@@ -844,8 +842,7 @@ def test_shows_an_accepted_trial_without_booking_it(page: Page) -> None:
     expect(page.locator(".entries:visible")).to_contain_text("No payments")
     page.locator(".show-detail").click()
     expect(page.locator(".receipt:visible")).to_contain_text("never committed")
-    page.locator("#inspector summary").click()
-    result = page.locator("#checks .check:visible")
+    result = page.get_by_role("alert")
     expect(result).to_contain_text("Expected · Rejection · Expected a refusal.")
     expect(result).to_contain_text("Observed · Accepted during the trial")
 
@@ -873,20 +870,18 @@ def test_receipts_stay_at_entry_and_rejected_terms_stay_out_of_the_ledger(page: 
     expect(page.locator(".receipt:visible")).to_contain_text("Guest")
     expect(page.locator(".receipt:visible")).to_contain_text("Attempted change")
     expect(page.locator(".receipt:visible")).to_contain_text("Every split participant")
-    page.locator("#inspector summary").click()
-    expect(page.locator("#checks .check:visible").first).to_contain_text("Rejected as expected")
+    expect(page.get_by_role("alert")).to_have_count(0)
 
 
-def test_receipt_chapter_and_two_subjects_at_one_unmarked_event(page: Page) -> None:
+def test_two_chapter_subjects_at_one_unmarked_event(page: Page) -> None:
     (paint,) = replay.run_scenarios("groups.same_expense_id_in_two_circles")
-    first, studio, corrected = paint.attempts
-    reference = viewer.Receipt(paint, expense="paint", at=viewer.Focus(corrected, member=jo))
+    first, studio, _ = paint.attempts
     chapter = viewer.Chapter(
         paint,
         at=viewer.Focus(first, member=maya),
         title="Original",
         narration="Maya paid.",
-        visual=reference,
+        visual="account",
     )
     other = replace(
         chapter, title="Jo's account", at=viewer.Focus(first, member=jo), visual="account"
@@ -897,9 +892,6 @@ def test_receipt_chapter_and_two_subjects_at_one_unmarked_event(page: Page) -> N
     page.set_content(viewer.render(paint, narrative=story))
     page.add_style_tag(content=":root {color-scheme: light dark}")
     page.emulate_media(color_scheme="dark")
-    expect(page.locator(".bill-paper")).to_contain_text("$12")
-    expect(page.locator(".bill-entry .mismatch")).to_contain_text("$20")
-    expect(page.locator(".bill-entry del")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     change = page.locator(".change:visible")
     for origin, subject, other_member in [(chapter, "Maya", "Jo"), (other, "Jo", "Maya")]:
@@ -922,7 +914,7 @@ def test_receipt_chapter_and_two_subjects_at_one_unmarked_event(page: Page) -> N
             expect(page.locator("#chapter-view .proof")).to_contain_text("—")
             expect(page.locator("#chapter-view .proof")).to_have_css(
                 "color",
-                page.locator("#chapter-title").evaluate("el => getComputedStyle(el).color"),
+                page.locator("#stage .story-heading").evaluate("el => getComputedStyle(el).color"),
             )
     expect(page.locator("#chapter-view details")).to_have_count(2)
     expect(page.locator("#chapter-view details").first).to_contain_text("You")
@@ -954,10 +946,8 @@ def test_chapter_overrides_a_direct_note_but_preserves_casebook_commentary(page:
     expect(change.locator(".direct-note")).to_have_count(0)
     expect(change.locator(".casebook")).to_contain_text("Jo’s $65 payment still counts.")
     expect(page.locator(".app-facts:visible")).to_contain_text("Collect $25 from Jo")
-    page.locator("#inspector summary").click()
-    expect(page.locator("#checks .check:visible")).to_have_count(6)
+    expect(page.get_by_role("alert")).to_have_count(0)
     page.locator(".event").nth(5).click()
-    expect(page.locator("#checks .check:visible")).to_have_count(4)
-    expect(page.locator("#checks .check:visible").first).to_contain_text("Everyone is settled.")
+    expect(page.locator(".app-facts:visible")).to_contain_text("$0.00")
     page.locator("#return").click()
     expect(page.locator("#chapter-view .item-detail")).to_be_visible()

@@ -1,20 +1,19 @@
-"""Six chapter illustrations over exact, pre-resolved Casebook destinations."""
+"""Chapter illustrations and the narration shared with replay."""
 
 from typing import assert_never
 
 import htpy as h
 
 from casebook import Member
+from casebook.reporting import Names
 from casebook.results import Snapshot
 
 from .._chapters import Page
-from .._formatting import Names, balance_label, event_title, money
-from .._presentation import Receipt
+from .._formatting import balance_label, event_title, money
 from .._timeline import Stop
 from .common import person, plain, suggested_routes, token
 from .ledger import payment_row
 from .members import account_comparison, members
-from .receipts import receipt_scene
 
 
 def _payments(state: Snapshot, name: Names) -> h.Element:
@@ -71,9 +70,6 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
             visual = h.div(".entries")[members(stop.state, name, selected=member)]
         case "payments":
             visual = _payments(stop.state, name)
-        case Receipt(expense=key):
-            assert page.reference is not None
-            visual = receipt_scene(key, page.at, page.reference)
         case _:
             assert_never(chapter.visual)
     match chapter.kind:
@@ -88,9 +84,15 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
 
     return h.div("#chapter-content")[
         h.div(".chapter-copy")[
-            h.div("#chapter-label.caps")[label, " · ", name(member)],
-            h.h2("#chapter-title")[plain(chapter.title)],
-            h.p("#narration")[plain(chapter.narration)],
+            h.div(".chapter-label.caps")[label, " · ", name(member)],
+            h.div(".caps.story-credit")[
+                h.span(".byline")[name(member), "’s story"],
+                h.span(".credit")[
+                    "AI assessment" if chapter.kind == "assessment" else "AI narration"
+                ],
+            ],
+            h.h2(".story-heading")[plain(chapter.title)],
+            h.p(".reason")[plain(chapter.narration)],
         ],
         h.div(".chapter-evidence")[
             h.div(".chapter-sheet")[
@@ -100,7 +102,12 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
                 h.div("#chapter-view")[visual],
             ]
         ],
-        h.p("#chapter-caption")[plain(chapter.caption)] if chapter.caption else None,
+        h.details(".chapter-caption")[
+            h.summary[plain(chapter.caption_label or "Story note")],
+            h.p[plain(chapter.caption)],
+        ]
+        if chapter.caption
+        else None,
     ]
 
 
@@ -125,7 +132,6 @@ def reader(title: str, source: str, pages: list[Page], indices: dict[int, int]) 
                 type="button",
                 data_page=i,
                 data_label=label,
-                data_anchor=f"{case}/{circle}/{at.stop.position}/{member}",
                 class_=None if numbered else "extra",
             )[h.span[f"{number:02}"] if numbered else None, label]
         )
@@ -134,18 +140,11 @@ def reader(title: str, source: str, pages: list[Page], indices: dict[int, int]) 
         else:
             following = pages[i + 1]
             next_label = "Next →" if following.chapter.kind == "chapter" else f"{following.label} →"
-        caption_label = page.chapter.caption_label
         content.append(
             h.template(
-                data_case=case,
-                data_circle=circle,
-                data_position=at.stop.position,
-                data_member=member,
+                data_anchor=f"{case}/{circle}/{at.stop.position}/{member}",
                 data_subject=subject,
                 data_next=next_label,
-                data_origin=f"From “{label}” · {subject}’s story",
-                data_kind=page.chapter.kind,
-                data_caption_label=plain(caption_label) if caption_label else None,
             )[_chapter(page, number, count, name)]
         )
 

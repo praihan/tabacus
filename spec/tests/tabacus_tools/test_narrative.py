@@ -1,4 +1,4 @@
-"""Chapter and receipt destinations within recorded walkthroughs."""
+"""Chapter destinations within recorded walkthroughs."""
 
 from dataclasses import replace
 from html import escape, unescape
@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from casebook import expense, member, payment
+from casebook import member, payment
 from casebook.execution import run
 from casebook.results import Rejected
 from scenarios.fixtures.maya_and_jo import jo, maya
@@ -38,12 +38,11 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
         at=viewer.Focus(installment, member=maya),
         visual="payments",
     )
-    receipt = viewer.Receipt(control, expense="september-rent")
     story = viewer.Narrative(
         headline="Rent </template> & <!-- chapters -->",
         chapters=(
             chapter,
-            replace(chapter, at=None, title="Correction", visual=receipt),
+            replace(chapter, at=None, title="Correction", visual="account"),
             replace(chapter, at=None, run=control, title="October", kind="comparison"),
         ),
     )
@@ -62,9 +61,9 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     assert paid.at.run is corrected.at.run is example
     assert paid.at.stop.attempt is installment and paid.at.stop.position == 3
     assert paid.at.member == maya
-    assert paid.chapter.visual == "payments" and paid.reference is None
-    assert corrected.chapter.visual is receipt
-    assert corrected.reference == contrast.at and contrast.at.run is control
+    assert paid.chapter.visual == "payments"
+    assert corrected.chapter.visual == "account"
+    assert contrast.at.run is control
     assert left.focus and corrected.at.stop is left.focus.stop
     assert corrected.at.stop.position == 4 and corrected.at.member == jo
     assert right.focus and contrast.at.stop is right.focus.stop
@@ -144,56 +143,6 @@ def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:
     assert (b.at.stop.group, b.at.stop.state.name, b.at.stop.position) == ("studio", "Studio", 1)
 
 
-def test_receipt_tracks_a_specific_run_and_circle_across_menu_orders() -> None:
-    first = run(case_two_receipts_named_paint)
-    second = run(case_two_receipts_named_paint)
-    original = viewer.Case(first, label="Original")
-    corrected = viewer.Case(second, label="Corrected")
-    receipt = viewer.Receipt(
-        second, expense="paint", at=viewer.Focus(second.attempts[2], member=jo)
-    )
-    chapter = viewer.Chapter(
-        first,
-        at=viewer.Focus(first.recorded_step(expense("paint"), group="home"), member=maya),
-        title="Home",
-        narration="Maya entered the higher price.",
-        visual=receipt,
-    )
-    story = viewer.Narrative(chapters=(chapter,))
-    for cases in ((original, corrected), (corrected, original)):
-        (page,) = pages(story, timelines(cases))
-        assert page.at.run is first and page.at.stop.position == 1
-        reference = page.reference
-        assert reference is not None and reference.run is second
-        assert reference.stop.group == "home" and reference.stop.state.name == "Home"
-        assert reference.stop.position == 2 and reference.member == jo
-        assert reference.stop.attempt is second.attempts[2]
-
-    with pytest.raises(ValueError, match="run in this walkthrough"):
-        viewer.render(first, narrative=story)
-    for step, error in (
-        (first.attempts[2], "this execution"),
-        (second.attempts[1], "same Circle"),
-    ):
-        other = replace(receipt, at=viewer.Focus(step, member=jo))
-        invalid = replace(story, chapters=(replace(chapter, visual=other),))
-        with pytest.raises(ValueError, match=error):
-            viewer.render(first, second, narrative=invalid)
-
-
-def test_receipt_needs_the_bill_at_both_events() -> None:
-    result = run(case_correct_settled_rent)
-    before = viewer.Focus(result.attempts[0], member=jo)
-    case = viewer.Case(result, note=PAINT_NOTE)
-    for at, reference_at in ((before, None), (None, before)):
-        receipt = viewer.Receipt(result, expense="september-rent", at=reference_at)
-        chapter = viewer.Chapter(
-            result, at=at, title="Rent", narration="September rent.", visual=receipt
-        )
-        with pytest.raises(ValueError, match="september-rent"):
-            viewer.render(case, narrative=viewer.Narrative(chapters=(chapter,)))
-
-
 def test_chapter_can_inspect_a_rejection_without_creating_a_review_focus() -> None:
     result = run(case_rejected_edit_preserves_settlement)
     rejected = result.focus
@@ -207,16 +156,10 @@ def test_chapter_can_inspect_a_rejection_without_creating_a_review_focus() -> No
         at=viewer.Focus(rejected, member=maya),
         title="Rejected",
         narration="The agreement stays in place.",
-        visual=viewer.Receipt(
-            result,
-            expense="september-rent",
-            at=viewer.Focus(result.attempts[1], member=maya),
-        ),
     )
     selected = timelines((case,))
     (page,) = pages(viewer.Narrative(chapters=(chapter,)), selected)
     assert page.at.stop.attempt is rejected and page.at.stop.position == 4
-    assert page.reference and page.reference.stop.position == 2
     assert page.at.member == maya
     focus = selected[id(result)].focus
     assert focus and focus.stop is page.at.stop and focus.member == jo

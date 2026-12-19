@@ -8,11 +8,11 @@ Start with the [public API](__init__.py). Pass original runs or labeled
 [`Case` objects](_presentation.py) to `render()`. For a verified finding,
 `render_finding()` selects the runs through [`for_review()`](../research.py)
 and calls the same renderer. Blocked findings cannot be presented.
-Reproducible failures open on the failed checks without guidance.
+Reproducible failures open at the failed expectation without guidance.
 
 See [Rent](examples/rent.py) for comparing cases, [Settlement](examples/settlement.py)
 for a guided story and the [authoring guide](../../../.agents/skills/tabacus-explain/references/viewer.md)
-for choosing focuses, captions and receipt comparisons.
+for choosing focuses, captions and illustrations.
 
 ## Architecture
 
@@ -37,9 +37,11 @@ flowchart TD
 ```
 
 Keep the original `RunResult` objects. Each Circle starts at event zero.
-Every attempt adds an event, including a rejected edit. Checks attach to
-the current event in their Circle. Python resolves each chapter to an exact
-run, Circle, attempt and member. Replay needs no chapters to show the facts.
+Every attempt adds an event, including a rejected edit. Checks add no events.
+Casebook stops at the first failure, so only the final step can need a
+[failure report](../../casebook/reporting/text.py). It appears at that
+Circle's last event, which can be event zero. Passing checks stay in Casebook.
+Python resolves each chapter to an exact run, Circle, attempt and member.
 
 ## Where a change belongs
 
@@ -50,7 +52,7 @@ run, Circle, attempt and member. Replay needs no chapters to show the facts.
 | Narrative choices and interpretation | [Explain](../../../.agents/skills/tabacus-explain/SKILL.md) |
 | Attempts and chapter destinations | [Timeline](_timeline.py) and [chapters](_chapters.py) |
 | Account changes and suggested payments | [Comparisons](_changes.py) and [summary](components/summary.py) |
-| Replay, checks and illustrations | [Components](components/) and [assembly](_render.py) |
+| Replay and illustrations | [Components](components/) and [assembly](_render.py) |
 | Selections and interactions | [Navigation](assets/navigation.js) and [controller](assets/viewer.js) |
 | Presenting the selected account | [Evidence](assets/evidence.js) |
 | Layout, theme and narrow screens | [Replay CSS](assets/viewer.css) and [chapter CSS](assets/chapters.css) |
@@ -66,9 +68,9 @@ remain separate from AI narration and optional direct replay notes.
 
 In [Utilities](examples/expenses.py), a split correction at event 6 changes
 Jo's electricity share from $30 to $45 and internet from $20 to $30.
-Python marks changed shares, balances and suggestions. The browser selects
-the corresponding [account versions](components/members.py) using the same
-event ranges as the [ledger](components/ledger.py). Each [receipt](components/history.py)
+Python marks changed shares, balances and suggestions. The header and
+evidence reuse the [account versions](components/members.py) already
+in the [ledger](components/ledger.py). Each [receipt](components/history.py)
 retains its original figures. Only bundled assets supply code.
 
 ## What to protect

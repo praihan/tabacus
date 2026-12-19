@@ -1,26 +1,22 @@
 """Index recorded attempts once, preserving both execution and Circle order."""
 
-from dataclasses import dataclass, field
-from typing import assert_never
+from dataclasses import dataclass
 
 from casebook import Member
 from casebook.declaration.expectations import Rejects
-from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot, StepResult
+from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot
 
 from ._presentation import Case, Focus
 
 
-@dataclass
+@dataclass(frozen=True)
 class Stop:
-    """A selectable moment and the checks attached to it, including at event zero."""
+    """A founding snapshot or the outcome of one recorded attempt."""
 
     group: str | None
     position: int
     state: Snapshot
     attempt: AttemptResult | None = None
-    step_index: int | None = None
-    """Zero-based position in run.steps, absent for a founding snapshot."""
-    checks: list[StepResult] = field(default_factory=list)
 
     @property
     def before(self) -> Snapshot:
@@ -48,6 +44,7 @@ class Timeline:
     def __init__(self, case: Case) -> None:
         self.case = case
         run = case.run
+        self.failure = None if run.passed else run.steps[-1]
         self.circles = {key: [Stop(key, 0, state)] for key, state in run.initial.items()}
         self._attempts: dict[int, Stop] = {}
         for index, step in enumerate(run.steps):
@@ -55,24 +52,18 @@ class Timeline:
             stops = self.circles.get(group)
             if not stops or step.before is not stops[-1].state:
                 raise ValueError(f"{run.story_id} step {index + 1} does not follow its Circle.")
-            match step:
-                case CheckResult():
-                    stops[-1].checks.append(step)
-                case AttemptResult():
-                    stop = Stop(group, len(stops), step.after, step, index)
-                    if isinstance(step.step, Rejects) or not step.passed:
-                        if step.after is not step.before:
-                            raise ValueError(
-                                "A rejection trial or failed action cannot commit an edit."
-                            )
-                        stop.checks.append(step)
-                    stops.append(stop)
-                    self._attempts[id(step)] = stop
-                case _:
-                    assert_never(step)
+            if isinstance(step, CheckResult):
+                continue
+            uncommitted = isinstance(step.step, Rejects) or not step.passed
+            if uncommitted and step.after is not step.before:
+                raise ValueError("A rejection trial or failed action cannot commit an edit.")
+            stop = Stop(group, len(stops), step.after, step)
+            stops.append(stop)
+            self._attempts[id(step)] = stop
 
+        final = run.final
         for key, stops in self.circles.items():
-            if stops[-1].state is not run.final[key]:
+            if stops[-1].state is not final[key]:
                 raise ValueError(
                     f"The final ledger does not match the last event in {run.story_id}."
                 )
