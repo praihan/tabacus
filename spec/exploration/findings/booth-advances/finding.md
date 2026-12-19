@@ -30,7 +30,7 @@ take five payments.
 
 ## Rule
 
-[Settlement](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement](../../../design/settlement.md#ties)
 compares sender IDs first. Reversing the balances preserves the fewest
 possible payments. It changes whose IDs come first in the comparison.
 

@@ -2,14 +2,14 @@
 
 These executable stories demonstrate how Tabacus should behave.
 
-Accepted scenarios and the [design documents](../design/README.md) are
-equally authoritative for the behavior they cover. These stories make
-the [rules of engagement](../design/rules-of-engagement.md) concrete.
+Accepted scenarios and approved [design decisions](../design/README.md)
+are equally authoritative for the behavior they cover. These stories make
+the [rules in each topic](../design/README.md#conventions) concrete.
 
 [Casebook](../casebook/README.md) runs each story against the Python
 reference model and identifies the first expectation that fails.
 
-## Reading a story
+## Rent
 
 Suppose Maya pays $1,000 in rent. Under their agreement, Maya covers 60%
 and Jo covers 40%.

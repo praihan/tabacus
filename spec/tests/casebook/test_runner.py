@@ -60,6 +60,9 @@ def test_annotations_stay_on_executed_actions_and_out_of_the_ledger() -> None:
     assert result.focus is not None and result.focus.focus_member == jo
     assert result.focus.commentary == "The payment clears Jo’s share."
     assert result.focus.step == pay_utilities
+    assert result.focus.committed
+    assert isinstance(result.focus.observation, Accepted)
+    assert result.focus.edit is result.focus.observation.edit
     assert result.focus.location.number == 2
     assert result.final == run(home_utilities_settled).final
 
@@ -197,6 +200,8 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
     assert not result.passed and failure.location.number == 2
     assert isinstance(failure, AttemptResult)
     assert failure.observation == Rejected("A payment needs two distinct members.")
+    assert not failure.committed
+    assert failure.edit is failure.step
     assert failure.before == failure.after
 
 
@@ -413,6 +418,12 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
     assert not result.passed
     assert isinstance(failure, AttemptResult)
     assert not failure.passed
+    assert not failure.committed
+    assert failure.edit == action
+    if isinstance(failure.observation, Accepted):
+        assert failure.edit is failure.observation.edit
+    else:
+        assert failure.edit is action
     assert failure.before == failure.after == result.final[None]
     assert "payment" not in result.final[None].payments
     with pytest.raises(ValueError, match="did not record.*payment"):

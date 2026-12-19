@@ -18,7 +18,7 @@ send that money along with her own share.
 
 ## Rule
 
-[Suggestions](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Suggestions](../../../design/settlement.md#plans)
 minimize direct payments. The friends impose an external $1 minimum
 and allow money to pass through other people. Tabacus records the
 transfers they choose.

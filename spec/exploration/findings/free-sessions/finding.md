@@ -21,7 +21,7 @@ That would leave December 2 as the earliest start date.
 
 ## Rule
 
-[Dates and corrections](../../../design/rules-of-engagement.md#dates-and-corrections)
+[Dates and corrections](../../../design/splits.md#changes)
 require every undeleted bill using that split to retain a valid
 definition. A free session is still a bill. A blocked change must
 identify both affected sessions and leave the old ledger intact.

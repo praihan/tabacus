@@ -24,8 +24,8 @@ out that rounding the full fee again could give Ada a higher share.
 
 ## Rule
 
-The [correction](../../../design/rules-of-engagement.md#dates-and-corrections)
-recalculates the whole bill. [Rounding](../../../design/rules-of-engagement.md#expense)
+The [correction](../../../design/splits.md#changes)
+recalculates the whole bill. [Rounding](../../../design/splits.md#rounding)
 awards two leftover cents both times. At 147 pages, Bea and Cal win
 them. At 149, Eli takes the first and Ada beats Bea for the second
 by just 1/149 of a cent. No remainders tie.

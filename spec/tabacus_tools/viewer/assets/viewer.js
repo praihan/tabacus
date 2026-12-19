@@ -2,14 +2,13 @@ const root = document.getElementById("tabacus-replay");
 const find = selector => root.querySelector(selector);
 const all = selector => Array.from(root.querySelectorAll(selector));
 const reader = find("#reader");
-const chapters = all("#chapter-page template");
-const tabs = all("[data-page]");
 const menu = find("#variation");
 const replay = find("#replay");
 const cases = all("template[data-replay]").map(readCase);
-const links = chapters.map(page => {
-  const anchor = page.dataset.anchor;
-  return { anchor, at: chapterSelection(cases, anchor) };
+const chapters = all("#chapter-page template").map((template, index) => {
+  const tab = find(`#chapters [data-page="${index}"]`);
+  const anchor = template.dataset.anchor;
+  return { index, template, tab, anchor, at: chapterSelection(cases, anchor) };
 });
 
 // Read the template metadata and available controls once. IDs stay strings.
@@ -39,9 +38,8 @@ function readCircle(node, circle) {
 let chapter = null;
 let selection = null;
 
-function origin(index) {
-  const link = links[index];
-  return link && link.anchor === chapters[index].dataset.anchor ? link.at : null;
+function origin(page) {
+  return page && page.anchor === page.template.dataset.anchor ? page.at : null;
 }
 
 function brokenChapter() {
@@ -50,23 +48,22 @@ function brokenChapter() {
   open(startAt(cases[0]));
 }
 
-function turn(index) {
-  if (!origin(index)) return brokenChapter();
-  const page = chapters[index];
+function turn(page) {
+  if (!origin(page)) return brokenChapter();
   // Returning from Inspect reveals the same chapter, including open rows.
-  if (chapter !== index) {
-    find("#stage").replaceChildren(page.content.cloneNode(true));
+  if (chapter !== page) {
+    find("#stage").replaceChildren(page.template.content.cloneNode(true));
     find("#stage .chapter-caption")?.setAttribute("open", "");
   }
-  chapter = index;
+  chapter = page;
   selection = null;
-  tabs.forEach((tab, i) => {
-    if (i === index) tab.setAttribute("aria-current", "step");
+  for (const { tab, index } of chapters) {
+    if (index === page.index) tab.setAttribute("aria-current", "step");
     else tab.removeAttribute("aria-current");
-    tab.classList.toggle("past", i < index);
-  });
-  find("#back").disabled = index === 0;
-  find("#next").textContent = page.dataset.next;
+    tab.classList.toggle("past", index < page.index);
+  }
+  find("#back").disabled = page.index === 0;
+  find("#next").textContent = page.template.dataset.next;
   find("#chapter-error").hidden = true;
   find("#chapter-page").hidden = false;
   find("#inspecting").hidden = true;
@@ -122,15 +119,14 @@ function showSelection(next, updateEvidence = true) {
 // The inspection origin wins when several chapters share a destination.
 // A chapter's subject belongs to its copy, independent of the member being viewed.
 function bindStory(at) {
-  const order = [chapter, ...chapters.keys()];
-  for (const i of order) {
-    const to = origin(i);
+  for (const page of [chapter, ...chapters]) {
+    const to = origin(page);
     if (!to || to.index !== at.index || to.circle !== at.circle) continue;
     const panel = replay.querySelector(`.change[data-at="${to.position}"]`);
     if (panel.dataset.narration) continue;
 
-    const { content, dataset } = chapters[i];
-    panel.dataset.narration = tabs[i].dataset.label;
+    const { content, dataset } = page.template;
+    panel.dataset.narration = page.tab.dataset.label;
     panel.dataset.subject = dataset.subject;
     const recorded = panel.querySelector(".recorded");
     panel.querySelector(".event-reference").append(" · ", recorded.querySelector("h2").textContent);
@@ -155,7 +151,7 @@ function open(at) {
     find("#inspecting").hidden = chapter === null;
     if (chapter !== null) {
       find("#origin").textContent =
-        `From “${tabs[chapter].dataset.label}” · ${chapters[chapter].dataset.subject}’s story`;
+        `From “${chapter.tab.dataset.label}” · ${chapter.template.dataset.subject}’s story`;
       bindStory(at);
     }
   }
@@ -171,9 +167,8 @@ async function report() {
   const story = cases[at.index];
   const circle = story.circles[at.circle];
   const person = circle.people.find(p => p.token === at.member);
-  const page = chapters[chapter];
   const panel = selection && find("#replay .change:not([hidden])");
-  const label = tabs[chapter]?.dataset.label ?? null;
+  const label = chapter?.tab.dataset.label ?? null;
   const modelContent = {
     source: root.dataset.source, story: story.id, case: story.label, caseIndex: at.index,
     chapter: label, mode: selection ? "Replay" : "Story",
@@ -183,7 +178,7 @@ async function report() {
     member: person?.name ?? "Group", memberId: person?.id ?? null,
     section: selection?.section ?? null,
     narration: panel ? panel.dataset.narration ?? null : label,
-    subject: panel ? panel.dataset.subject ?? null : page.dataset.subject,
+    subject: panel ? panel.dataset.subject ?? null : chapter.template.dataset.subject,
   };
   const message = { modelContent };
   if (new TextEncoder().encode(JSON.stringify(message)).length >= 16 * 1024) return;
@@ -194,7 +189,7 @@ async function report() {
   }
 }
 
-if (reader) turn(0);
+if (reader) turn(chapters[0]);
 else open(startAt(cases[0]));
 
 menu.addEventListener("change", () => {
@@ -217,9 +212,9 @@ root.addEventListener("click", event => {
     button.nextElementSibling.hidden = expanded;
     button.setAttribute("aria-expanded", String(!expanded));
     return;
-  } else if (data.page != null) turn(Number(data.page));
-  else if (button.id === "back") turn(chapter - 1);
-  else if (button.id === "next") turn((chapter + 1) % chapters.length);
+  } else if (data.page != null) turn(chapters[Number(data.page)]);
+  else if (button.id === "back") turn(chapters[chapter.index - 1]);
+  else if (button.id === "next") turn(chapters[(chapter.index + 1) % chapters.length]);
   else if (button.id === "inspect") {
     const at = origin(chapter);
     if (!at) brokenChapter();

@@ -7,7 +7,7 @@ Before replay an independent agent expected one $120 transfer marked
 how to link the entries to the transfer.
 
 In [`two_accounts.intended_portions`](cases.py) each entry records the
-[amount applied to that Circle](../../../design/rules-of-engagement.md#payment).
+[amount applied to that Circle](../../../design/payments.md#recording).
 The two Friday snapshots, histories, IDs, recorders and timestamps match
 the duplicated $60 transfer exactly. The bank moved $120 in one story
 and $60 in the other.

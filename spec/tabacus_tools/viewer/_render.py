@@ -67,20 +67,14 @@ def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None)
     ]
 
 
-def _replay(
-    timeline: Timeline,
-    cases: tuple[Case, ...],
-    indices: dict[int, int],
-    title: str | None,
-) -> h.Element:
+def _replay(timeline: Timeline, selected: dict[int, Timeline], title: str | None) -> h.Element:
     case = timeline.case
     run = case.run
     comparison = None
     if timeline.focus and case.compare_to:
-        target = indices[id(case.compare_to)]
-        other = cases[target]
-        comparison = h.button("#compare", type="button", data_target=target)[
-            f"Compare with “{other.label or other.run.title}” →"
+        target = selected[id(case.compare_to)]
+        comparison = h.button("#compare", type="button", data_target=target.index)[
+            f"Compare with “{target.label}” →"
         ]
 
     initial = 0
@@ -141,11 +135,9 @@ def render(
         raise ValueError("Supply a nonempty title or omit it to use the story title.")
 
     selected = timelines(stories)
-    cases = tuple(timeline.case for timeline in selected.values())
-    indices = {identity: i for i, identity in enumerate(selected)}
     options = [
-        h.option(value=i, data_story=plain(case.run.story_id))[plain(case.label or case.run.title)]
-        for i, case in enumerate(cases)
+        h.option(value=t.index, data_story=plain(t.case.run.story_id))[plain(t.label)]
+        for t in selected.values()
     ]
     brand = (
         f"Casebook / {source.removeprefix('finding/')}"
@@ -153,21 +145,22 @@ def render(
         else "Casebook"
     )
     chapters = None
-    if narrative and all(case.run.passed for case in cases):
+    if narrative and all(t.failure is None for t in selected.values()):
         story = pages(narrative, selected)
-        chapters = reader(narrative.headline or title or cases[0].run.title, brand, story, indices)
+        first = next(iter(selected.values()))
+        chapters = reader(narrative.headline or title or first.case.run.title, brand, story)
     content = h.fragment[
         chapters,
         h.div(".shell", hidden=True)[
             h.header(".top.across")[
                 h.div[h.div(".caps.brand")[brand], h.h1("#title")],
-                h.label(".case-field.together", hidden=len(cases) == 1)[
+                h.label(".case-field.together", hidden=len(selected) == 1)[
                     "Case",
                     h.select("#variation")[options],
                 ],
                 h.label("#circle-field", hidden=True),
             ],
-            [_replay(t, cases, indices, title) for t in selected.values()],
+            [_replay(t, selected, title) for t in selected.values()],
             h.div("#replay"),
         ],
     ]

@@ -22,7 +22,7 @@ expense.
 
 ## Rule
 
-Each [expense](../../../design/rules-of-engagement.md#expense) counts
+Each [expense](../../../design/expenses.md#corrections) counts
 separately and can credit multiple contributors.
 
 ## Comparison

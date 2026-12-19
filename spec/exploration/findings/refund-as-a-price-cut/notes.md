@@ -3,7 +3,7 @@
 ## 2026-12-17 · Research · Partial refunds after settlement
 
 Maya and Leo paid $5 and $15, then Maya sent Leo $5. When Maya gets
-$15 back, her [balance](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+$15 back, her [balance](../../../design/balances.md#calculation)
 is −$10 net contribution − $2.50 share + $5 sent. She owes Leo $7.50.
 Every cent allocation of the remaining $5 instead asks Leo for $2.50
 to $7.50. As a control, if Maya paid all $20 and Leo sent her $10,

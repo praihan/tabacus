@@ -25,9 +25,9 @@ We then tested whether sending less through that service could work.
 
 ## Rule
 
-The [payment](../../../design/rules-of-engagement.md#payment)
+The [payment](../../../design/balances.md#calculation)
 reduces Maya’s debt. As the sender, she also covers Jo’s part of
-the new [fee expense](../../../design/rules-of-engagement.md#expense).
+the new [fee expense](../../../design/expenses.md#recording).
 On a 99¢ fee Maya takes the extra cent, leaving Jo’s part at 49¢.
 
 ## Comparison

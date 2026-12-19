@@ -2,15 +2,21 @@
 
 The specification describes how Tabacus should behave.
 
-The design documents and accepted scenarios are equally authoritative
+Approved design decisions and accepted scenarios are equally authoritative
 for the behavior they cover. The Python reference model lets us
 investigate the consequences of the rules it implements.
+
+For the product design, open `spec/design/` as an Obsidian vault and
+start with the [design index](design/README.md). Backlinks connect design
+topics. [Accepted scenarios](scenarios/README.md) and
+[research findings](exploration/README.md) remain in the repository
+outside the vault.
 
 ## How the pieces fit together
 
 | Component | Responsibility |
 | --- | --- |
-| [Product design](design/README.md) | Record principles, rules and decisions about the member experience, along with their rationale |
+| [Product design](design/README.md) | Explain the rules, member experience and rationale by topic, with principles for tradeoffs across topics |
 | [Accepted scenarios](scenarios/README.md) | Demonstrate behavior we intend to preserve |
 | [Python reference model](tabacus_rules/__init__.py) | Calculate expense shares, balances and suggested payments |
 | [Casebook](casebook/README.md) | Execute stories and check their expectations |
@@ -24,7 +30,7 @@ flowchart TD
     subgraph intent["Product intent"]
         subgraph design["Product design"]
             principles[Design principles]
-            rules[Rules of engagement]
+            rules[Rules by topic]
             experience[Member experience]
         end
         scenarios[Accepted scenarios]
@@ -38,15 +44,16 @@ flowchart TD
     review -->|Approved decisions| intent
 ```
 
-Start with [the rent story](scenarios/README.md#reading-a-story) to see
+Start with [the rent story](scenarios/README.md#rent) to see
 how an executable example connects a member's actions to the expected
 outcome.
 
 ## Scope and disagreements
 
-The [rules of engagement](design/rules-of-engagement.md) cover Circles
-and Trips. The Python model currently focuses on Circles. Decisions about
-presentation can stand on their own in the design documents.
+The [design topics](design/README.md#topics) cover Circles and
+Trips. Each topic’s [Rules sections](design/README.md#conventions)
+describe behavior for the Python model, which currently focuses on Circles.
+Decisions about presentation can stand on their own in the design documents.
 
 When the model disagrees with a rule or accepted scenario, compare all
 three. Correct implementation errors directly. Resolve ambiguous or

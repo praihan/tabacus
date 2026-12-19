@@ -18,7 +18,7 @@ test payment. Bo now sees Hal on his list and sends him $100 too.
 
 ## Rule
 
-[Settlement suggestions](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement suggestions](../../../design/settlement.md#plans)
 use recorded payments. Every $100 transfer followed a current suggestion
 when queued. Some arrive after the recipient has already been paid.
 

@@ -20,7 +20,7 @@ for the pair, then Maya records Jo’s paint payment in Studio.
 
 ## Rule
 
-[Each Circle settles separately](../../../design/rules-of-engagement.md#groups-and-members).
+[Each Circle settles separately](../../../design/groups.md#membership).
 [Casebook](../../../casebook/README.md) also records the order of
 attempts across a story. Its `at_focus()` gives every Circle’s
 snapshot immediately after the marked attempt.

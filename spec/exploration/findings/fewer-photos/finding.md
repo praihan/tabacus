@@ -25,8 +25,8 @@ from Bea to Ada if each bill used largest remainders.
 
 ## Rule
 
-The [agreement correction](../../../design/rules-of-engagement.md#dates-and-corrections)
-recalculates both bills. Each [awards leftover cents](../../../design/rules-of-engagement.md#expense)
+The [agreement correction](../../../design/splits.md#changes)
+recalculates both bills. Each [awards leftover cents](../../../design/splits.md#rounding)
 separately. The earlier payments still count.
 
 | Person | Storage before → after | Backup before → after | Already paid Dev |

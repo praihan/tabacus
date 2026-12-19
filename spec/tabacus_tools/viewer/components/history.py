@@ -14,7 +14,6 @@ from .._formatting import (
     money,
     payer_label,
     record_label,
-    recorded_action,
     recorded_at,
     split_label,
     unchanged_reason,
@@ -31,7 +30,7 @@ def _expense(attempt: AttemptResult, action: Charge | CorrectCharge, name: Names
     rows = [field(record_label(key), money(action.amount.cents))]
     if previous is not None:
         rows.append(field("Previous charge", money(previous.charge.cents)))
-    if attempt.before is attempt.after:
+    if not attempt.committed:
         if action.paid_by is not None:
             rows.append(field("Proposed payer", payer_label(action.paid_by, name)))
         if isinstance(action, Charge):
@@ -55,7 +54,7 @@ def _terms(attempt: AttemptResult, action: DefineTerms | CorrectTerms, name: Nam
     )
     day = action.on if isinstance(action, DefineTerms) else earlier.on if earlier else None
     label = "Corrected agreement" if earlier else "Agreement"
-    if attempt.before is attempt.after:
+    if not attempt.committed:
         label = "Attempted change"
     return h.fragment[
         h.strong[split_label(action.definition, name)],
@@ -73,8 +72,8 @@ def _terms(attempt: AttemptResult, action: DefineTerms | CorrectTerms, name: Nam
 
 
 def _receipt(attempt: AttemptResult, name: Names, identifier: str) -> h.Element:
-    edit = recorded_action(attempt)
-    committed = attempt.after is not attempt.before
+    edit = attempt.edit
+    committed = attempt.committed
     match edit.action:
         case Pay() as payment:
             body = h.fragment[
@@ -99,9 +98,9 @@ def _receipt(attempt: AttemptResult, name: Names, identifier: str) -> h.Element:
 def _kind(attempt: AttemptResult) -> h.Element:
     if isinstance(attempt.observation, Rejected):
         return h.span(".reject")["Rejected"]
-    if attempt.before is attempt.after:
+    if not attempt.committed:
         return h.span(".reject")["Trial only"]
-    action = attempt.observation.edit.action
+    action = attempt.edit.action
     match action:
         case Charge():
             return h.span["Expense"]
@@ -130,7 +129,7 @@ def _moment(stop: Stop, focus: Stop | None, name: Names, failed: bool) -> h.Elem
             h.span[
                 h.span(".action")[title],
                 h.span(".meta")[
-                    recorded_at(recorded_action(attempt).at) if attempt else None,
+                    recorded_at(attempt.edit.at) if attempt else None,
                     _kind(attempt) if attempt else None,
                     h.span["Setup"] if attempt and attempt.location.phase == "fixture" else None,
                     h.span(".focus-tag")["Review focus"] if stop is focus else None,

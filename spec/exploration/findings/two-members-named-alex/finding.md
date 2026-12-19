@@ -18,7 +18,7 @@ payer. Maya still owes exactly $60.
 
 ## Rule
 
-[Group-member IDs](../../../design/rules-of-engagement.md#groups-and-members)
+[Group-member IDs](../../../design/groups.md#identity)
 identify the people. Sending money to the original recipient settles
 Maya and leaves Alex 2 owing Alex 6 the full amount.
 

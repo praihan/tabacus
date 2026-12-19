@@ -9,7 +9,6 @@ from casebook import Member, Transfer
 from casebook.reporting import Names
 from casebook.results import Snapshot
 
-from .._changes import MemberAccount
 from .._formatting import money
 from .._timeline import Stop
 
@@ -66,16 +65,6 @@ def person(member: Member, name: Names) -> h.Element:
     return h.span(".together")[
         h.span(class_=f"avatar a{abs(member.id) % 4}", aria_hidden="true")[label[:1].upper()],
         label,
-    ]
-
-
-def instructions(account: MemberAccount, name: Names) -> list[str]:
-    """Present the recorded suggestions from one member's perspective."""
-    return [
-        f"Pay {name(t.recipient)} {money(t.amount.cents)}"
-        if t.sender == account.member
-        else f"Collect {money(t.amount.cents)} from {name(t.sender)}"
-        for t in account.suggestions
     ]
 
 

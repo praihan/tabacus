@@ -19,7 +19,7 @@ agreement to equal shares.
 
 ## Rule
 
-The [bill date](../../../design/rules-of-engagement.md#dates-and-corrections)
+The [bill date](../../../design/splits.md#dates)
 selects the latest eligible definition using the full date.
 The January bill is entered first. Correcting the earlier agreement
 can change only the December bill.

@@ -29,8 +29,8 @@ Circle can swap recipients and still settle in two payments.
 
 ## Rule
 
-[Circles settle separately](../../../design/rules-of-engagement.md#groups-and-members).
-The [shortest plan](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Circles settle separately](../../../design/groups.md#membership).
+The [shortest plan](../../../design/settlement.md#recipients)
 depends on current balances and member IDs. After a penny from Ada,
 all four Band balances are $49.99 in magnitude. The tie-break now
 pairs Ada with Dee and Bo with Cal.
@@ -52,5 +52,5 @@ payments too.
 
 Cash on hand is an external constraint. The friends record each
 transfer immediately and can use it without fees or delay. Tabacus
-allows [other recipients](../../../design/rules-of-engagement.md#payment).
+allows [other recipients](../../../design/payments.md#recording).
 The ledgers do not require the friends to wait.

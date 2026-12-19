@@ -15,7 +15,7 @@ from casebook import (
 )
 from casebook.declaration.actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Pay
 from casebook.reporting import Names
-from casebook.results import Accepted, AttemptResult, Rejected
+from casebook.results import AttemptResult, Rejected
 
 from ._timeline import Stop
 
@@ -64,22 +64,13 @@ def recorded_at(instant: Instant) -> str:
     return f"{_date(stamp)} · {time.isoformat(timespec=precision)} UTC"
 
 
-def recorded_action(attempt: AttemptResult) -> RecordedAction:
-    """Prefer the normalized observation, including for an uncommitted trial."""
-    if isinstance(attempt.observation, Accepted):
-        return attempt.observation.edit
-    step = attempt.step
-    return step if isinstance(step, RecordedAction) else step.attempt
-
-
 def event_title(stop: Stop, name: Names) -> str:
     """Describe the recorded action and distinguish an attempt from a committed edit."""
     if not stop.attempt:
         return "Starting balances"
-    edit = recorded_action(stop.attempt)
+    edit = stop.attempt.edit
     action, recorder = edit.action, name(edit.recorder)
-    committed = stop.before is not stop.state
-    if not committed:
+    if not stop.attempt.committed:
         return f"{recorder} tried to record " + _proposal(edit, name)
 
     match action:

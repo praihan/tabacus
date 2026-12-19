@@ -12,6 +12,7 @@ class Page:
 
     chapter: Chapter
     at: Destination
+    case_index: int
 
     @property
     def label(self) -> str:
@@ -31,5 +32,8 @@ def pages(narrative: Narrative, selected: dict[int, Timeline]) -> list[Page]:
         timeline = selected.get(id(chapter.run))
         if timeline is None:
             raise ValueError("Choose a run in this walkthrough for each chapter.")
-        result.append(Page(chapter, timeline.resolve(chapter.at)))
+        at = timeline.focus
+        if chapter.at is not None or at is None:
+            at = timeline.resolve(chapter.at)
+        result.append(Page(chapter, at, timeline.index))
     return result

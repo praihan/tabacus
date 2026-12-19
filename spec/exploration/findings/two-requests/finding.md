@@ -28,7 +28,7 @@ almost twice if the list changed, and was unsure who would repay her.
 
 ## Rule
 
-[Settlement](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement](../../../design/settlement.md#plans)
 considers the whole Circle. Bo’s $100.02 exactly matches Eli’s
 credit before the edit. Breaking that match changes the shortest
 plans. The tie-break now gives Ana a penny payment to Dev.

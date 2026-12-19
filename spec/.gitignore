@@ -5,3 +5,8 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 dist/
+
+# Share the design vault's Markdown settings. Workspaces and plugins stay local.
+/design/.obsidian/*
+!/design/.obsidian/app.json
+/design/.trash/

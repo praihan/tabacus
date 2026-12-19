@@ -23,8 +23,8 @@ more money.
 
 ## Rule
 
-The [payment rule](../../../design/rules-of-engagement.md#payment)
-calls for the actual parties. The [correction rules](../../../design/rules-of-engagement.md#dates-and-corrections)
+The [payment rule](../../../design/payments.md#recording)
+calls for the actual parties. The [correction rules](../../../design/ledger.md#deletions)
 allow members to delete a mistaken entry and keep its history.
 In the reference model a payment ID identifies one transfer in
 that Circle, even if the next attempt swaps the parties.

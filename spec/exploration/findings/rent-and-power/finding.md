@@ -18,7 +18,7 @@ toward both. That leaves Jo owing $150 before the correction.
 ## Rule
 
 Each bill uses the latest eligible definition of [its own named
-split](../../../design/rules-of-engagement.md#dates-and-corrections).
+split](../../../design/splits.md#dates).
 Two agreements can share a start day and the same participants and
 weights while remaining independently editable.
 

@@ -112,14 +112,13 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
     ]
 
 
-def reader(title: str, source: str, pages: list[Page], indices: dict[int, int]) -> h.Element:
+def reader(title: str, source: str, pages: list[Page]) -> h.Element:
     """Build the reader once. Inspect links use only validated destinations."""
     count = sum(page.chapter.kind == "chapter" for page in pages)
     number = 0
     tabs, content = [], []
     for i, page in enumerate(pages):
         at = page.at
-        case = indices[id(at.run)]
         circle = list(at.run.initial).index(at.stop.group)
         member = token(at.member)
         name = Names(at.stop.state)
@@ -143,7 +142,7 @@ def reader(title: str, source: str, pages: list[Page], indices: dict[int, int]) 
             next_label = "Next →" if following.chapter.kind == "chapter" else f"{following.label} →"
         content.append(
             h.template(
-                data_anchor=f"{case}/{circle}/{at.stop.position}/{member}",
+                data_anchor=f"{page.case_index}/{circle}/{at.stop.position}/{member}",
                 data_subject=subject,
                 data_next=next_label,
             )[_chapter(page, number, count, name)]

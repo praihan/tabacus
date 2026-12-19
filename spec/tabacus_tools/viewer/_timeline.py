@@ -39,23 +39,24 @@ class Destination:
 
 
 class Timeline:
-    """Keep references into one run. Only attempts create new stops."""
+    """Index one run at its menu position. Only attempts create new stops."""
 
-    def __init__(self, case: Case) -> None:
+    def __init__(self, case: Case, *, index: int = 0) -> None:
         self.case = case
+        self.index = index
         run = case.run
+        self.label = case.label or run.title
         self.failure = None if run.passed else run.steps[-1]
         self.circles = {key: [Stop(key, 0, state)] for key, state in run.initial.items()}
         self._attempts: dict[int, Stop] = {}
-        for index, step in enumerate(run.steps):
+        for number, step in enumerate(run.steps, start=1):
             group = step.location.group_key
             stops = self.circles.get(group)
             if not stops or step.before is not stops[-1].state:
-                raise ValueError(f"{run.story_id} step {index + 1} does not follow its Circle.")
+                raise ValueError(f"{run.story_id} step {number} does not follow its Circle.")
             if isinstance(step, CheckResult):
                 continue
-            uncommitted = isinstance(step.step, Rejects) or not step.passed
-            if uncommitted and step.after is not step.before:
+            if step.committed and (isinstance(step.step, Rejects) or not step.passed):
                 raise ValueError("A rejection trial or failed action cannot commit an edit.")
             stop = Stop(group, len(stops), step.after, step)
             stops.append(stop)
@@ -93,11 +94,11 @@ def timelines(stories: tuple[RunResult | Case, ...]) -> dict[int, Timeline]:
     if not stories:
         raise ValueError("The viewer needs at least one replay.")
     selected: dict[int, Timeline] = {}
-    for story in stories:
+    for index, story in enumerate(stories):
         case = story if isinstance(story, Case) else Case(story)
         if id(case.run) in selected:
             raise ValueError("Include each recorded run only once in a walkthrough.")
-        selected[id(case.run)] = Timeline(case)
+        selected[id(case.run)] = Timeline(case, index=index)
     for timeline in selected.values():
         case = timeline.case
         if timeline.focus and case.compare_to and id(case.compare_to) not in selected:

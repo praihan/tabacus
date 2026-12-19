@@ -21,7 +21,7 @@ An independent agent expected $80 outstanding until the transfer cleared.
 
 ## Rule
 
-The [payment rule](../../../design/rules-of-engagement.md#payment)
+The [payment rule](../../../design/payments.md#recording)
 describes recording money when it changes hands. It leaves validation
 of future payment dates open.
 

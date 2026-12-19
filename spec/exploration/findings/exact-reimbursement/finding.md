@@ -24,7 +24,7 @@ because the Circle could settle both purchases together.
 
 ## Rule
 
-[Settlement](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement](../../../design/settlement.md#ties)
 breaks ties between shortest plans by comparing the sorted transfers.
 Ana has the lowest sender ID. Dev’s ID is lower than Fran’s, so Ana
 paying Dev comes before Ana paying Fran.

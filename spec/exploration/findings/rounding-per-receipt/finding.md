@@ -19,7 +19,7 @@ expense. The same five people cover the same amounts in all four
 
 ## Rule
 
-[Each expense rounds independently](../../../design/rules-of-engagement.md#expense).
+[Each expense rounds independently](../../../design/splits.md#rounding).
 A penny can change which buyer exactly matches a card balance. Three
 payments suffice only when each buyer pays that matching card.
 

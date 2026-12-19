@@ -28,8 +28,10 @@ to the named finding or accepted scenarios. Leave `WIP-` folders to exploration.
   examples by relevance. Names can be reused, so match older references by
   story and look for retired evidence in accepted scenarios and Git history.
 
-For modeled behavior, compare the [rules of engagement](../../../spec/design/rules-of-engagement.md),
-[accepted scenarios](../../../spec/scenarios/) and [model](../../../spec/tabacus_rules/).
+Compare the relevant [design topics](../../../spec/design/README.md#topics),
+[accepted scenarios](../../../spec/scenarios/) and [reference model](../../../spec/tabacus_rules/).
+Consider [expected usage and design priorities](../../../spec/design/README.md#conventions)
+when assessing impact.
 Use the [product decision guidance](../../../AGENTS.md#product-decisions)
 to distinguish unclear intent, an implementation defect and surprising
 but correct behavior. Identify missing coverage separately. Group examples
@@ -84,12 +86,9 @@ existing approval unless the scope changes materially.
 
 ## Apply the approved answer
 
-1. Preserve unrelated edits. Record the decision and rationale in the
-   relevant [design document](../../../spec/design/README.md). Use
-   [principles](../../../spec/design/principles.md) for tradeoffs across
-   the product, the rules for member guarantees and product behavior, and
-   [member experience](../../../spec/design/member-experience.md) for
-   presentation, interaction, terminology and navigation.
+1. Preserve unrelated edits. Record the approved decision and rationale
+   following the [design conventions](../../../spec/design/README.md#conventions)
+   and [writing guidelines](../../../spec/design/README.md#writing).
 2. For a change to modeled behavior, align the rule, model and
    [accepted story](../../../spec/casebook/writing-stories.md). For existing
    behavior, inspect the nearest assertions before claiming coverage.

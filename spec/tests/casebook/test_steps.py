@@ -109,6 +109,8 @@ def test_an_expected_rejection_is_one_attempt_with_an_unchanged_ledger() -> None
     result = run(story)
     assert result.passed and result.focus is not None
     assert isinstance(result.focus.observation, Rejected)
+    assert result.focus.passed and not result.focus.committed
+    assert result.focus.edit is invalid
     assert result.focus.commentary == "Jo still owes Maya."
     assert [s.step for s in result.steps[-2:]] == [group.has_edit_count(2), jo.owes(dollars(40))]
     assert refusal.checks == () and refusal.focus_member is None and refusal.commentary is None

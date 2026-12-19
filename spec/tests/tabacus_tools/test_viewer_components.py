@@ -32,8 +32,7 @@ from tabacus_tools.viewer._changes import (
     suggested_senders,
 )
 from tabacus_tools.viewer._timeline import Timeline
-from tabacus_tools.viewer.components.common import instructions
-from tabacus_tools.viewer.components.members import account_versions
+from tabacus_tools.viewer.components.members import account_versions, member_row
 from tabacus_tools.viewer.components.summary import _evidence
 from tabacus_tools.viewer.examples.expenses import expense_story
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
@@ -190,8 +189,12 @@ def test_distinguish_plan_order_amounts_and_recipients() -> None:
     # A reordered plan changes the displayed lines without switching counterparties.
     assert not changed_transfers(old.suggestions, reordered.suggestions)
     assert member_account(old, a) != member_account(reordered, a)
-    assert instructions(member_account(old, a), Names(old)) == ["Pay B $0.01", "Pay C $99.99"]
-    assert instructions(member_account(old, c), Names(old)) == ["Collect $99.99 from A"]
+    sender = str(member_row([(member_account(old, a), {})], Names(old)))
+    recipient = str(member_row([(member_account(old, c), {})], Names(old)))
+    assert sender.count('class="pay"') == 2
+    assert sender.index("Pay B $0.01") < sender.index("Pay C $99.99")
+    assert '<dd class="collect">Collect $99.99 from A</dd>' in recipient
+    assert recipient.count('class="collect"') == 1
     assert changed_transfers(old.suggestions, old.suggestions[1:]) == {old.suggestions[0]}
     assert changed_transfers(old.suggestions, swapped) == {*old.suggestions, *swapped}
     reversed_payment = transfer(b, a, cents(1))

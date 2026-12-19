@@ -22,7 +22,7 @@ and Bo owing Cy $10.
 ## Rule
 
 A saved edit supplies a replacement charge. The earlier reimbursement remains. [Dates
-and corrections](../../../design/rules-of-engagement.md#dates-and-corrections)
+and corrections](../../../design/ledger.md#edits)
 
 ## Comparison
 

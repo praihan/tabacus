@@ -18,9 +18,9 @@ but puts the bill down as $400 split in half. Lee spots both errors.
 
 ## Rule
 
-[Any member](../../../design/rules-of-engagement.md#groups-and-members)
+[Any member](../../../design/ledger.md#edits)
 can enter or edit an expense.
-[Corrections](../../../design/rules-of-engagement.md#dates-and-corrections)
+[Corrections](../../../design/splits.md#changes)
 to a named split are open to every member too. The payment stands.
 
 ## Comparison

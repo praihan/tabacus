@@ -1,29 +1,61 @@
 # Product design
 
-This directory describes the product we intend to build and the reasoning
-behind its design.
+These documents specify how Tabacus works and the reasoning behind its
+design. The [design principles](principles.md) guide decisions and
+tradeoffs across the product.
 
-| Document | What belongs here |
+Approved design decisions and [accepted Casebook scenarios](../scenarios/README.md)
+are equally authoritative. Implementation details, [research findings](../exploration/README.md)
+and unresolved proposals belong outside this directory.
+
+## Topics
+
+Start with [Groups and members](groups.md) and [The group ledger](ledger.md)
+to understand the foundations of Tabacus.
+
+![[topics.base]]
+
+## Conventions
+
+Organize documentation by subject. Keep related decisions, their
+rationale and their consequences together.
+
+| Content | Convention |
 | --- | --- |
-| [Design principles](principles.md) | Values that guide decisions across Tabacus and help us weigh tradeoffs |
-| [Rules of engagement](rules-of-engagement.md) | What members can expect from Tabacus and how shared expenses, balances and payments work |
-| [Member experience](member-experience.md) | How members interact with Tabacus and how it presents information to them |
+| **Concepts and mechanisms** | Explain the vocabulary, conceptual models and underlying mechanisms needed to understand the product. |
+| **Rules** | Specify invariants and behavior belonging in [`tabacus_rules`](../tabacus_rules/__init__.py), including those yet to be implemented. Use **Rules** or **Rules for …** headings at any depth. |
+| **Member experience** | Describe presentation, interaction, terminology and navigation under descriptive headings. |
+| **Expected usage** | Document revisable assumptions about typical member behavior and the decisions they inform. Use `[!abstract] Expected usage` callouts. |
+| **Design priorities** | Explain which situations Tabacus deliberately optimizes for and why. |
 
-## Recording decisions
+A Rules section includes its subsections. Keep other kinds of design
+decisions outside Rules sections.
 
-Keep related decisions together. Record each approved decision and its
-rationale in the document that best fits it. When a decision affects
-several areas, link the relevant sections instead of repeating them.
+Usage assumptions and priorities guide tradeoffs. Rules apply across
+their entire scope.
 
-Extend an existing document when possible. Add a document to this index
-when a subject warrants its own treatment.
+## Writing
 
-## How this fits into the specification
+Write a precise, human-readable specification using the language of the
+product.
 
-The design documents and [accepted scenarios](../scenarios/README.md)
-are equally authoritative for the behavior they cover. Link to scenarios
-that illustrate a decision where useful.
+- Prefer declarative prose. Identify actors, conditions, effects and
+  preserved state where relevant.
+- Explain meaningful tradeoffs and keep rationale inline with each decision.
+- Favor local reasoning. Repeat context where helpful and link generously
+  across topics.
+- Keep individual explanations concise. Let the documentation grow with
+  the product.
+- Use concrete, realistic examples. The specification must remain complete
+  with every example collapsed.
 
-[Research findings](../exploration/README.md) inform review. Keep open
-questions and tentative answers in the discussion until a decision is
-explicitly approved.
+### Formatting
+
+- Give each topic a `scope` property with a short list of subjects.
+  It supplies the Topics table and helps agents find relevant documents.
+- Use `[!example]-` callouts for examples. Use `[!example]+` when an
+  expanded example improves understanding.
+- Reserve `[!note]` for surprising consequences.
+- Use Mermaid diagrams and mathematical notation where they clarify
+  relationships or calculations.
+- Use relative Markdown links and short, unique heading targets.

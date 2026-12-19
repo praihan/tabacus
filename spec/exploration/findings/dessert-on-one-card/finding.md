@@ -22,7 +22,7 @@ her own share and her card amount. She would still owe Jo $2.
 
 ## Rule
 
-For an [exact split](../../../design/rules-of-engagement.md#expense),
+For an [exact split](../../../design/splits.md#methods),
 the old shares add up to only $80. Saving the $88 correction requires
 updated shares. Here the itemized amounts are $58 and $30.
 

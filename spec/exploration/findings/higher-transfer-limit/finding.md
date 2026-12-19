@@ -25,7 +25,7 @@ might change the pairings and take five payments.
 
 ## Rule
 
-[Settlement suggestions](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement suggestions](../../../design/settlement.md#plans)
 minimize direct payments without a bank limit. After $75 to Dev, Ana
 can cover the remaining $75 and Bo can pay Cy. After $100, neither debt
 matches a credit. Two three-payment plans start with Ana paying Cy.

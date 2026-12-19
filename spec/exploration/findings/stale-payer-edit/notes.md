@@ -20,7 +20,7 @@ acceptance order or the final weights change.
 The [correction](../../../tabacus_rules/splits.py) replaces the
 definition’s weights. At three nights out of five a person’s
 share is $720. Their $600 card charge leaves $120 to pay. Each
-history retains both changes in [acceptance order](../../../design/rules-of-engagement.md#dates-and-corrections).
+history retains both changes in [acceptance order](../../../design/ledger.md#history).
 No one acted on an intermediate suggestion.
 
 A 2 / 3 submission could also be deliberate. We tested sequential

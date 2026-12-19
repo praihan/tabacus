@@ -18,7 +18,7 @@ The story author reuses Home’s references for two checks in Studio.
 
 ## Rule
 
-[Member IDs](../../../design/rules-of-engagement.md#groups-and-members)
+[Member IDs](../../../design/groups.md#identity)
 belong to a group. [Casebook references](../../../casebook/declaration/vocabulary.py)
 compare by ID in the selected Circle. Checking member 1 in Studio
 therefore checks Jo, even when the reference is labelled Maya.

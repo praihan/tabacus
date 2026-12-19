@@ -21,7 +21,7 @@ and Jo to owe $4.
 
 ## Rule
 
-A [sole payer’s contribution](../../../design/rules-of-engagement.md#expense)
+A [sole payer’s contribution](../../../design/expenses.md#corrections)
 follows the total. The rule leaves open whether a $0 row counts
 as another payer.
 

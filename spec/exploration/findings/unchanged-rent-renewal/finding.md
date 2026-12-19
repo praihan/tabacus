@@ -20,7 +20,7 @@ the September agreement. Jo’s share was supposed to be 60%.
 
 ## Rule
 
-A bill uses the [latest definition effective on its date](../../../design/rules-of-engagement.md#dates-and-corrections).
+A bill uses the [latest definition effective on its date](../../../design/splits.md#dates).
 Two definitions with the same weights can have different effects on
 future corrections.
 

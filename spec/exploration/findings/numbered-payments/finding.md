@@ -17,7 +17,7 @@ in that order.
 
 ## Rule
 
-[Entries on the same day](../../../design/rules-of-engagement.md#dates-and-corrections)
+[Entries on the same day](../../../design/ledger.md#dates)
 follow entry order, even when the recording times tie. The Casebook
 [after filter](../../../casebook/declaration/vocabulary.py) also
 uses acceptance order. Only Maya's payment follows entry 2.

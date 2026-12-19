@@ -32,7 +32,7 @@ contributions of each person and require no member payments.
 
 With three spots, Maya’s fractional remainder is half a cent
 on both bills. Jo’s spots each have a quarter on food and three
-quarters on drinks. The [rounding rule](../../../design/rules-of-engagement.md#expense)
+quarters on drinks. The [rounding rule](../../../design/splits.md#rounding)
 gives Maya one extra cent on food and Jo both on drinks.
 
 With two spots each odd-cent bill gives one member strictly more

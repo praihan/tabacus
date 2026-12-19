@@ -32,8 +32,12 @@ went unchecked and any story, step or first difference available.
 When inspecting new evidence, compare all `checked.runs` or selected accepted
 runs with `casebook.reporting.render_summary(result)` for counterexamples.
 Use `render_trace(result)` on runs that support or challenge the explanation.
-Check relevant snapshots, notes, fixtures and [rules](../../../spec/design/rules-of-engagement.md).
-Consult [design decisions](../../../spec/design/README.md) for claims about what members see or do.
+For long traces and supporting documents, read the sections around the
+decisive actions, checks and limits. Expand when the evidence is unclear.
+Check relevant snapshots, notes, fixtures and
+[design topics](../../../spec/design/README.md#topics). Follow the
+[design conventions](../../../spec/design/README.md#conventions) when
+distinguishing guarantees, member experience and assumptions.
 
 Present only `checked.for_review().runs` for findings. Open reproducible
 failures (including failed variations) and failed accepted runs at the
@@ -73,7 +77,8 @@ suggestions, outside commitments, transfers and when they were recorded.
 Fewer suggestions need not mean fewer actual payments. For [counts and totals](../../../spec/casebook/writing-stories.md#counting-recorded-payments),
 check the sender or recipient and any starting payment.
 
-- **Inline** — Read the host **Visualize** skill when available. Follow
+- **Inline** — When available, read the full host **Visualize** skill in
+  a separate call so other output can't crowd out its instructions. Follow
   the [viewer guide](references/viewer.md) for either mode. Keep chapters
   and replay in one visualization. **Always use wide mode** (`"mode":"wide"`).
   Leave browser validation to the [viewer tests](../../../spec/tabacus_tools/viewer/tests/).

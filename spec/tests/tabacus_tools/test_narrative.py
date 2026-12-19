@@ -64,9 +64,9 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     assert paid.chapter.visual == "payments"
     assert corrected.chapter.visual == "account"
     assert contrast.at.run is control
-    assert left.focus and corrected.at.stop is left.focus.stop
+    assert left.focus and corrected.at is left.focus
     assert corrected.at.stop.position == 4 and corrected.at.member == jo
-    assert right.focus and contrast.at.stop is right.focus.stop
+    assert right.focus and contrast.at is right.focus
     assert contrast.at.stop.position == 6
     assert left.focus.member == right.focus.member == jo
 
@@ -139,6 +139,7 @@ def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:
     selected = timelines((viewer.Case(second, label="Other"), viewer.Case(first, label="Original")))
     a, b = pages(replace(story, chapters=(chapter, contrast)), selected)
     assert a.at.run is first and b.at.run is second
+    assert (a.case_index, b.case_index) == (1, 0)
     assert (a.at.stop.group, a.at.stop.state.name, a.at.stop.position) == ("home", "Home", 2)
     assert (b.at.stop.group, b.at.stop.state.name, b.at.stop.position) == ("studio", "Studio", 1)
 

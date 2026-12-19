@@ -24,8 +24,8 @@ It was unsure when Lee would see an amount to pay.
 
 ## Rule
 
-A [saved change applies immediately](../../../design/rules-of-engagement.md#groups-and-members).
-The [bill date](../../../design/rules-of-engagement.md#dates-and-corrections)
+A [saved change applies immediately](../../../design/ledger.md#edits).
+The [bill date](../../../design/splits.md#dates)
 selects the agreement, even when that date is still ahead.
 
 ## Comparison

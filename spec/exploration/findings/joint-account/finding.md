@@ -25,7 +25,7 @@ It was unsure whether a payment can have two contributors.
 
 ## Rule
 
-The [payment rule](../../../design/rules-of-engagement.md#payment)
+The [payment rule](../../../design/payments.md#recording)
 calls for the actual sender, recipient and amount intended for the
 group. Here the receipt identifies the person who sent the money.
 The household knows who supplied it. The rule does not explain how

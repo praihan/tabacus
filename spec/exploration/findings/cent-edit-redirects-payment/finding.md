@@ -20,7 +20,7 @@ In retrospect, the senders might have expected just a penny left to settle.
 
 ## Rule
 
-After the edit, the only [two-transfer plan](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+After the edit, the only [two-transfer plan](../../../design/settlement.md#plans)
 swaps recipients. Keeping the original recipients takes one more payment.
 
 ## Comparison

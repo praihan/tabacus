@@ -17,7 +17,7 @@ Jo sends $60 first. The replay is marked to open on Jo before she pays.
 
 ## Rule
 
-[Group-member IDs](../../../design/rules-of-engagement.md#groups-and-members)
+[Group-member IDs](../../../design/groups.md#identity)
 identify the people throughout the ledger. The Python model accepts
 both IDs. The [viewer](../../../tabacus_tools/README.md) presents the
 same recorded facts.

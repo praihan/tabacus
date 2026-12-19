@@ -55,7 +55,7 @@ def _summary(
     stop: Stop, name: Names, subject: str | None, note: str | None, comparison: h.Element | None
 ) -> h.Element:
     status = None
-    if stop.attempt and stop.before is stop.state:
+    if stop.attempt and not stop.attempt.committed:
         label = "Edit rejected" if isinstance(stop.attempt.observation, Rejected) else "Trial only"
         status = h.p(".reject")[
             f"{label}. The ledger is unchanged. {unchanged_reason(stop.attempt)}"

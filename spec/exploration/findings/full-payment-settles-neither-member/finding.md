@@ -22,7 +22,7 @@ The agent allowed other routes.
 
 ## Rule
 
-[Settlement](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement](../../../design/settlement.md#plans)
 minimizes transfers across the group. One instruction can cover
 only part of each balance.
 

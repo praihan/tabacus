@@ -4,14 +4,14 @@ from collections.abc import Iterator
 
 import htpy as h
 
-from casebook import Member
+from casebook import Member, Transfer
 from casebook.reporting import Names
 from casebook.results import Snapshot
 
 from .._changes import MemberAccount, member_account
 from .._formatting import amount_for, balance_label, money, record_label
 from .._timeline import Stop
-from .common import instructions, person, token, versions
+from .common import person, token, versions
 
 type AccountVersion = tuple[MemberAccount, dict[str, int | None]]
 """One account and the visibility attributes for its header, balance and details."""
@@ -36,10 +36,16 @@ def account_versions(stops: list[Stop], member: Member) -> Iterator[AccountVersi
             yield account, {"data-from": first.position, "data-until": until}
 
 
+def _suggestion(transfer: Transfer, member: Member, name: Names) -> h.Element:
+    amount = money(transfer.amount.cents)
+    if transfer.sender == member:
+        return h.dd(".pay")[f"Pay {name(transfer.recipient)} {amount}"]
+    return h.dd(".collect")[f"Collect {amount} from {name(transfer.sender)}"]
+
+
 def _details(version: AccountVersion, name: Names) -> h.Element:
     account, visibility = version
     totals = _totals(account, include_share=True)
-    plan = zip(account.suggestions, instructions(account, name), strict=True)
     cents = account.balance.cents
     label = "Your balance" if not cents else "You owe" if cents < 0 else "You can collect"
     return h.dl(
@@ -49,10 +55,7 @@ def _details(version: AccountVersion, name: Names) -> h.Element:
         data_amount=money(abs(cents), fixed=True) if visibility else None,
     )[
         [(h.dt[label], h.dd[money(value)]) for label, value in totals.items()],
-        [
-            (h.dt["Suggestion"], h.dd(".pay" if t.sender == account.member else ".collect")[text])
-            for t, text in plan
-        ],
+        [(h.dt["Suggestion"], _suggestion(t, account.member, name)) for t in account.suggestions],
     ]
 
 

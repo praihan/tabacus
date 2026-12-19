@@ -17,7 +17,7 @@ Leo gets his money.
 
 ## Rule
 
-The [full refund example](../../../design/rules-of-engagement.md#expense)
+The [full refund example](../../../design/expenses.md#recording)
 gives Maya a net contribution of −$10 and Leo a contribution of $10.
 Both shares are zero. After Maya pays Leo, both should be settled.
 

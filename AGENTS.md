@@ -2,7 +2,7 @@
 
 ## Product decisions
 
-The [design documents](spec/design/README.md) and
+Approved [design decisions](spec/design/README.md) and
 [accepted Casebook scenarios](spec/scenarios/README.md) are equally
 authoritative for the behavior they cover. The Python reference model
 should reflect the rules and scenarios it supports.
@@ -17,11 +17,9 @@ Research findings describe observed behavior. They do not establish intended beh
 
 **New or revised product decisions require explicit approval.**
 
-Record each approved decision and its rationale where it belongs.
-
-- [Design principles](spec/design/principles.md) guide tradeoffs across the product.
-- [Rules of engagement](spec/design/rules-of-engagement.md) define what members can expect and how Tabacus works.
-- [Member experience](spec/design/member-experience.md) covers presentation, interaction, terminology and navigation.
+Record each approved decision and its rationale in the relevant design
+document. Follow the [design conventions](spec/design/README.md#conventions)
+and [writing guidelines](spec/design/README.md#writing).
 
 When a decision changes modeled behavior, update the rules, reference
 model and accepted scenarios together and verify that they agree.
@@ -120,7 +118,7 @@ Report what passed, what failed and what remains unchecked.
 
 Document public types and functions where defined. Explain guarantees, when
 changes take effect and what operations preserve. Use terminology consistent
-with the rules of engagement.
+with the relevant [design topics](spec/design/README.md#topics).
 
 Keep docstring examples short and deterministic. Use Casebook for multi-step stories.
 

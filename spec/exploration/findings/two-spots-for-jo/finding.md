@@ -27,8 +27,8 @@ happen to earlier splits.
 
 ## Rule
 
-[Claiming an NPC spot](../../../design/rules-of-engagement.md#groups-and-members)
-keeps its ID, payments and balance. An [equal split for everyone](../../../design/rules-of-engagement.md#named-split-definition)
+[Claiming an NPC spot](../../../design/groups.md#identity)
+keeps its ID, payments and balance. An [equal split for everyone](../../../design/splits.md#everyone)
 includes NPCs. The rules leave open how to handle an account that
 already has its own ID and history in the same Trip.
 

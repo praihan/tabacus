@@ -23,7 +23,7 @@ Leo would get one back.
 
 ## Rule
 
-[Proportional splits](../../../design/rules-of-engagement.md#expense)
+[Proportional splits](../../../design/splits.md#rounding)
 give leftover cents to the largest fractional remainders. At $70.03,
 Leo wins the only leftover cent with 3/7 of a cent against 2/7 each
 for Maya and Jo. At $70.04, two cents remain. Maya and Jo each have

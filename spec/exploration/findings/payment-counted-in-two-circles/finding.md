@@ -21,7 +21,7 @@ once.
 
 ## Rule
 
-Each [Circle](../../../design/rules-of-engagement.md#groups-and-members)
+Each [Circle](../../../design/groups.md#membership)
 keeps an independent history. Payment IDs apply within a Circle.
 
 ## Comparison

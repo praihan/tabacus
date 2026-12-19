@@ -18,12 +18,12 @@ one shirt. She owes exactly $10 after rounding in both examples.
 
 ## Rule
 
-After [rounding down](../../../design/rules-of-engagement.md#expense)
+After [rounding down](../../../design/splits.md#rounding)
 there are two cents left. Dev wins the first with a remainder of 4/7
 of a cent. Cy and Flo have 3/7 each despite ordering three and ten
 shirts. The lower member ID wins.
 
-Each buyer can settle in one payment. The [fewest-payment rule](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+Each buyer can settle in one payment. The [fewest-payment rule](../../../design/settlement.md#plans)
 then forces every recipient. There is no second tie to break.
 
 ## Comparison

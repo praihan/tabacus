@@ -1,0 +1,24 @@
+filters:
+  and:
+    - file.ext == "md"
+    - file.name != "README"
+    - file.name != "principles"
+formulas:
+  topic: file.asLink(file.name.title())
+properties:
+  formula.topic:
+    displayName: Topic
+  note.scope:
+    displayName: Scope
+views:
+  - type: table
+    name: Topics
+    order:
+      - formula.topic
+      - note.scope
+    sort:
+      - property: file.name
+        direction: ASC
+    columnSize:
+      formula.topic: 150
+      note.scope: 450

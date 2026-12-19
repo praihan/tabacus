@@ -8,8 +8,9 @@ circumstances change.
 
 ## Where to start
 
-- [Product design](spec/design/README.md) — Our principles, the member
-  experience and the [rules of engagement](spec/design/rules-of-engagement.md).
+- [Product design](spec/design/README.md) — How Tabacus works, from
+  [sharing a bill](spec/design/expenses.md) to [settling up](spec/design/settlement.md),
+  and the [principles](spec/design/principles.md) behind the design.
 - [Executable specification](spec/README.md) — How we implement, demonstrate
   and verify product behavior.
 - [Exploration and review](spec/exploration/README.md) — How we investigate

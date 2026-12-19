@@ -24,10 +24,10 @@ whether the ledger would suggest a separate penny transfer.
 
 ## Rule
 
-The [payment](../../../design/rules-of-engagement.md#payment) reduces
+The [payment](../../../design/balances.md#calculation) reduces
 Ana’s debt and Cy’s credit by $10 each. Neither remaining debt matches
 either credit, so two transfers cannot finish the job. Both the predicted
-plan and the [suggested plan](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+plan and the [suggested plan](../../../design/settlement.md#ties)
 take three. Ana comes first by ID, and Cy’s ID is lower than Dev’s.
 
 ## Comparison

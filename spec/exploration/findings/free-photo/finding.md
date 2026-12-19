@@ -25,7 +25,7 @@ Before anyone reimburses them, Gus adds his photo to the agreement.
 
 ## Rule
 
-[Recalculating the split](../../../design/rules-of-engagement.md#expense)
+[Recalculating the split](../../../design/splits.md#rounding)
 moves the two leftover cents from Cal and Dee to Ada and Bea. Dee used
 to cover Fran's $50 exactly. If she paid Fran $49.99 now, nobody else
 could supply the last penny without splitting a payment. So Dee must

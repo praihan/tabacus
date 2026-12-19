@@ -214,6 +214,26 @@ class AttemptResult:
     """The author's explanation of this attempt. It has no effect on the verdict."""
 
     @property
+    def committed(self) -> bool:
+        """Whether the attempt advanced the ledger.
+
+        Rejections and rejection trials reuse the prior snapshot, even when
+        the Circle accepted the proposed edit during a trial.
+        """
+        return self.after is not self.before
+
+    @property
+    def edit(self) -> RecordedAction:
+        """Return the normalized edit on acceptance or the original proposal on rejection.
+
+        An accepted trial also has a normalized edit. Check committed to see
+        whether the edit entered the ledger.
+        """
+        if isinstance(self.observation, Accepted):
+            return self.observation.edit
+        return self.step.attempt if isinstance(self.step, s.Rejects) else self.step
+
+    @property
     def passed(self) -> bool:
         """An ordinary action must succeed. An expected rejection must match the exact reason."""
         match self.step, self.observation:

@@ -24,8 +24,8 @@ Bo, probably $8.01, with some uncertainty over the last cent.
 
 ## Rule
 
-Correcting the [dated agreement](../../../design/rules-of-engagement.md#dates-and-corrections)
-recalculates each bill. [Rounding](../../../design/rules-of-engagement.md#expense)
+Correcting the [dated agreement](../../../design/splits.md#changes)
+recalculates each bill. [Rounding](../../../design/splits.md#rounding)
 compares everyone’s fractional cents, including those of people whose
 percentages stayed the same.
 

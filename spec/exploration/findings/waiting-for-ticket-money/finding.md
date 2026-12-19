@@ -24,7 +24,7 @@ minimize payments across outings.
 
 ## Rule
 
-[Settlement](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement](../../../design/settlement.md#plans)
 uses the balances of the whole Circle. To finish in three payments,
 each buyer must pay one person and each cardholder must receive one
 payment. Only Ana can cover Eli’s $70, Bo matches Cy’s $30 and Flo

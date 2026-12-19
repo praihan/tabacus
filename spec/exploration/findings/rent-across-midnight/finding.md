@@ -25,8 +25,8 @@ date money changed hands.
 
 ## Rule
 
-The [bill date](../../../design/member-experience.md#bill-date) defaults
-to the entry date. The [saved date](../../../design/rules-of-engagement.md#dates-and-corrections)
+The [bill date](../../../design/expenses.md#date) defaults
+to the entry date. The [saved date](../../../design/splits.md#dates)
 selects the agreement. The default time zone remains open.
 
 ## Comparison

@@ -24,7 +24,7 @@ new purchase and was unsure about paying out cash before redemption.
 
 ## Rule
 
-The [expense rule](../../../design/rules-of-engagement.md#expense)
+The [expense rule](../../../design/expenses.md#recording)
 puts money returned by a merchant on the original bill. It leaves
 open whether an unredeemed store credit counts as money returned
 and when a member should be able to collect against it.

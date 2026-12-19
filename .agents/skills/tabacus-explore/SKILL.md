@@ -14,8 +14,8 @@ From `spec/` with the project Python, import `replay, research` from `tabacus_to
 Check `research.unfinished()` and `research.verify_all()` for a baseline.
 Start with the named finding or use `research.brief()` to survey the collection.
 Find [accepted stories](../../../spec/scenarios/) by ID and title in `replay.accepted()`.
-Read the relevant [rules](../../../spec/design/rules-of-engagement.md) and
-[design decisions](../../../spec/design/README.md).
+Read the relevant [design topics](../../../spec/design/README.md#topics),
+including any [usage assumptions and design priorities](../../../spec/design/README.md#conventions).
 
 - **Untimed question or topic** — Investigate one concrete consequence.
 - **No topic** — Test one question per goal below.
@@ -26,7 +26,11 @@ Read the relevant [rules](../../../spec/design/rules-of-engagement.md) and
 
 ## Choose the next question
 
-Prioritize questions that affect what members do or understand.
+Prioritize questions that affect what members do or understand in the
+situations the design targets. If a surprise depends on unusual timing
+or coordination, try the everyday workflow first. State what has to
+change for the surprise to occur. Check rule discrepancies across the
+full scope of the rule, even in unusual situations.
 
 | Goal | Before replay |
 | --- | --- |

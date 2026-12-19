@@ -24,7 +24,7 @@ It assumed that the payment app allows cents above $1.
 
 ## Rule
 
-[Settlement suggestions](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+[Settlement suggestions](../../../design/settlement.md#plans)
 minimize the number of direct payments. With three transfers, one buyer
 has to send all $40 to one cardholder. Only Dev can take $40, leaving
 exactly one cent for the other buyer to send Dev.

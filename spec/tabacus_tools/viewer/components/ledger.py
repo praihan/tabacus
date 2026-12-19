@@ -6,7 +6,7 @@ from casebook.declaration.actions import Pay
 from casebook.reporting import Names
 from casebook.results import PaymentFacts
 
-from .._formatting import day_label, money, recorded_action, recorded_at
+from .._formatting import day_label, money, recorded_at
 from .._timeline import Stop
 from .common import payment_route, person, plain, token
 from .expenses import expenses
@@ -57,12 +57,11 @@ def _payments(stops: list[Stop], name: Names) -> list[h.Element]:
     payments = stops[-1].state.payments
     rows = []
     for stop in stops:
-        if stop.attempt and stop.before is not stop.state:
-            action = recorded_action(stop.attempt).action
-            if isinstance(action, Pay):
-                rows.append(
-                    payment_row(action.id, payments[action.id], name, position=stop.position)
-                )
+        if not stop.attempt or not stop.attempt.committed:
+            continue
+        action = stop.attempt.edit.action
+        if isinstance(action, Pay):
+            rows.append(payment_row(action.id, payments[action.id], name, position=stop.position))
     return rows
 
 

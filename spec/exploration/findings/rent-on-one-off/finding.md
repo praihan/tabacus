@@ -26,9 +26,9 @@ equal shares only because October terms were unavailable.
 
 ## Rule
 
-The [default](../../../design/member-experience.md#default-split)
+The [default](../../../design/expenses.md#default)
 preselects a choice when the bill is entered. Without October terms,
-the form starts on One-off. Saving [one-off equal shares](../../../design/rules-of-engagement.md#named-split-definition)
+the form starts on One-off. Saving [one-off equal shares](../../../design/splits.md#agreements)
 keeps that agreement on the bill. Adding matching Rent terms later does not link it.
 
 ## Comparison
