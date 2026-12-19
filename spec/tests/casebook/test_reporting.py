@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from casebook import (
+    GroupedSteps,
     Steps,
     cents,
     circle,
@@ -14,6 +15,7 @@ from casebook import (
     expect,
     expense,
     group,
+    in_group,
     instant,
     member,
     named_split,
@@ -22,7 +24,7 @@ from casebook import (
 )
 from casebook.declaration.expectations import BalanceEquals
 from casebook.execution import run
-from casebook.reporting import failure_details, render_failure
+from casebook.reporting import failure_details, render_failure, render_summary, render_trace
 from casebook.results import (
     AttemptResult,
     CheckResult,
@@ -32,6 +34,59 @@ from casebook.results import (
     RunResult,
     Snapshot,
 )
+
+from .home_and_studio import home_utilities_due, home_utilities_settled, jo, pay_utilities
+
+
+def test_summary_shows_the_focused_members_suggestions_before_later_settlement() -> None:
+    ana, bo = member("Ana", id=1), member("Bo", id=2)
+    first, second = member("Alex", id=3), member("Alex", id=4)
+    on, at = day("2026-11-07"), instant("2026-11-07 12:00Z")
+
+    @scenario(id="test.change", start=circle("Club", members=(ana, bo, first, second)))
+    def story() -> Steps:
+        """Bo's partial payment changes which Alex Ana should pay."""
+        yield second.pays_for("coffee", dollars(10), on=on, split={ana: 1}).recorded_by(ana, at=at)
+        yield first.pays_for("lunch", dollars(20), on=on, split={bo: 1}).recorded_by(bo, at=at)
+        yield bo.pays(first, dollars(10), on=on, id="half").recorded_by(bo, at=at).focus_on(ana)
+        yield ana.pays(first, dollars(10), on=on, id="coffee").recorded_by(ana, at=at)
+        yield bo.pays(second, dollars(10), on=on, id="rest").recorded_by(bo, at=at)
+
+    summary = render_summary(run(story))
+    assert "test.change · Passed" in summary
+    assert "Focus [Club] step 3 · half: Bo to Alex (ID 3), $10.00" in summary
+    assert "Before · Ana owes $10.00 · Suggested payments: Ana to Alex (ID 4) $10.00" in summary
+    assert "After · Ana owes $10.00 · Suggested payments: Ana to Alex (ID 3) $10.00" in summary
+    assert "Bo to Alex (ID 4)" not in summary
+    assert "Final Club · 3 recorded payments totaling $30.00 · Everyone is settled." in summary
+
+
+def test_reports_keep_fixture_payments_and_rejections_in_their_own_circles() -> None:
+    @scenario(id="test.local", start={"paid": home_utilities_settled, "due": home_utilities_due})
+    def story() -> GroupedSteps:
+        """Retrying a payment leaves the other Circle's debt open."""
+        retry = pay_utilities.expect_rejection(because="Duplicate payment ID in this circle.")
+        yield in_group("paid")(retry.focus_on(jo))
+        yield in_group("due")(expect(jo.owes(dollars(40))))
+
+    result = run(story)
+    summary = render_summary(result)
+    assert "Focus [paid] step 1" in summary and "rejected as expected" in summary
+    assert summary.count("Jo is settled · Suggested payments: (none)") == 2
+    assert (
+        "Final Home [paid] · 1 recorded payment totaling $40.00 · Everyone is settled." in summary
+    )
+    assert (
+        "Final Home [due] · 0 recorded payments totaling $0.00 · Maya can collect $40.00" in summary
+    )
+
+    trace = render_trace(result).splitlines()
+    assert len(trace) == len(result.steps) + 1
+    assert "[paid] fixture home.utilities_settled, step 1" in trace[3]
+    assert "[paid] step 1" in trace[-2] and "rejected as expected" in trace[-2]
+    assert trace[-1] == "✓ [due] step 2 · Jo owes $40.00"
+    with pytest.raises(ValueError, match="requires a failed run"):
+        render_failure(result)
 
 
 def test_render_a_result_without_running_a_story() -> None:
@@ -47,7 +102,13 @@ def test_render_a_result_without_running_a_story() -> None:
         CheckResult(location, (check, 0, 0), state)  # ty: ignore[invalid-argument-type]
         CheckResult(location, (check, cents(0), 0), state)  # ty: ignore[invalid-argument-type]
     step = CheckResult(location, (check, cents(0), cents(-1)), state)
-    trace = render_failure(RunResult("test.trace", "Jo has a balance.", groups, (step,)))
+    result = RunResult("test.trace", "Jo has a balance.", groups, (step,))
+    summary = render_summary(result)
+    assert "test.trace · Failed at [Home] step 1" in summary
+    assert "No marked attempt reached." in summary
+    assert "Jo owes $0.01, Maya can collect $0.01" in summary
+    trace = render_trace(result)
+    assert trace == render_failure(result)
     assert "[Home] step 1" in trace
     assert "observed 'Jo owes $0.01'" in trace
 

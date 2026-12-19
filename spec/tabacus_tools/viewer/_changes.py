@@ -23,6 +23,11 @@ class MemberAccount:
     suggestions: Suggestions
 
 
+def suggested_senders(before: Suggestions, after: Suggestions) -> tuple[Member, ...]:
+    """List each sender once in the original order, appending new senders in plan order."""
+    return tuple(dict.fromkeys(t.sender for t in (*before, *after)))
+
+
 def changed_transfers(before: Suggestions, after: Suggestions) -> set[Transfer]:
     """Identify suggestions added or removed, ignoring changes in display order."""
     old, new = Counter(before), Counter(after)
@@ -56,5 +61,5 @@ def member_account(state: Snapshot, member: Member) -> MemberAccount:
         share=sum(b.shares[member].cents for b in bills if member in b.shares),
         sent=sum(p.amount.cents for p in payments if p.sender == member),
         received=sum(p.amount.cents for p in payments if p.recipient == member),
-        suggestions=tuple(t for t in state.suggestions if member in (t.sender, t.recipient)),
+        suggestions=state.suggestions_for(member),
     )

@@ -16,35 +16,30 @@ Give the reader one read-only walkthrough. Choose how it opens from the request.
 
 ## Use the evidence once
 
-During [review](../tabacus-review/SKILL.md), reuse the question, contrast
-and verified results. Otherwise read the finding, notes, relevant
-[scenarios](../../../spec/scenarios/), fixtures and [rules](../../../spec/design/rules-of-engagement.md).
-For questions about what members see or do, consult the relevant
-[design documents](../../../spec/design/README.md).
-From `spec/`, use the project Python and [tabacus_tools](../../../spec/tabacus_tools/README.md).
-For standalone requests, call `research.finding(name).verify()` once per
-completed finding or `replay.run_scenarios(*ids)` for accepted stories.
-Leave unfinished work to exploration.
+Keep the original runs in one Python execution through rendering.
+During [review](../tabacus-review/SKILL.md), reuse the question, contrast,
+verified results and inspection.
 
-Keep the original objects in one Python execution through rendering.
-Check for blockers first. For reviewable findings, inspect all `checked.runs`
-for limits and counterexamples. Present only `checked.for_review().runs`.
+For standalone requests, use [tabacus_tools](../../../spec/tabacus_tools/README.md)
+with the project Python from `spec/`. Read a completed finding with
+`research.finding(name)` or `research.read_finding(folder)` and call
+`checked = item.verify()` once. For [accepted stories](../../../spec/scenarios/),
+use `replay.run_scenarios(*ids)`. Leave unfinished work to exploration.
 
-- **Blocked or unverified** — If `checked.blockers` is nonempty or verification
-  crashes, skip that finding. Report the unchecked evidence and any story,
-  step or first difference available. Retained runs are for diagnosis only.
-- **Reproducible failure** — Open directly at the failure, even for a failed
-  variation. Show expected and observed results without chapters or
-  interpretation. Treat failed accepted runs the same way.
-- **Passing evidence** — Check each marked attempt, member and surrounding
-  snapshots. A rejected edit leaves the ledger unchanged.
+Skip findings with `checked.blockers` or a verification crash. Report what
+went unchecked and any story, step or first difference available.
+
+When inspecting new evidence, compare all `checked.runs` or selected accepted
+runs with `casebook.reporting.render_summary(result)` for counterexamples.
+Use `render_trace(result)` on runs that support or challenge the explanation.
+Check relevant snapshots, notes, fixtures and [rules](../../../spec/design/rules-of-engagement.md).
+Consult [design decisions](../../../spec/design/README.md) for claims about what members see or do.
+
+Present only `checked.for_review().runs` for findings. Open reproducible
+failures (including failed variations) and failed accepted runs at the
+discrepancy. Give expected and observed values without interpretation or chapters.
 
 ## Tell the member's story
-
-Python establishes what happened from the recorded results. You decide
-what matters to a reader. Choose the person, moments and comparison.
-Explain why the changes matter, including any important unchanged value.
-The viewer supplies the financial evidence for every perspective.
 
 Start with one person's concrete consequence. Prefer an ordinary household
 example. A small difference can matter if it redirects a large payment.
@@ -54,7 +49,7 @@ example. A small difference can matter if it redirects a large payment.
 2. Anchor each chapter to a member and recorded attempt. Give it a title
    and brief narration. Shorten the navigation label when useful. Use a
    caption for what the illustration leaves unsaid. Leave detailed accounting
-   in replay. Consult the Casebook results for passing checks.
+   in replay.
 3. Show the smallest useful contrast. Say what changed and what stayed
    the same. A single example can stand alone. Never invent a control,
    a receipt, intent or a screen someone saw. Distinguish approved design
@@ -68,9 +63,7 @@ example. A small difference can matter if it redirects a large payment.
 ## Present the walkthrough
 
 Keep recorded facts, authored Casebook commentary and AI interpretation
-distinct. Write each chapter's explanation once. Inspect replay reuses
-its title, narration and optional caption at the exact event, even when
-the reader switches members. Name the subject so the explanation stands
+distinct. Write each explanation once and name its subject so it stands
 on its own. Use the relevant rule to explain a contrast and give a
 practical takeaway where useful. Let ordinary events speak for themselves.
 For direct replay, add a short note only if it helps. Omit notes for raw evidence.
@@ -83,6 +76,7 @@ check the sender or recipient and any starting payment.
 - **Inline** — Read the host **Visualize** skill when available. Follow
   the [viewer guide](references/viewer.md) for either mode. Keep chapters
   and replay in one visualization. **Always use wide mode** (`"mode":"wide"`).
+  Leave browser validation to the [viewer tests](../../../spec/tabacus_tools/viewer/tests/).
 - **Chat only** — Without inline rendering, skip HTML generation. Tell the
   short story and its limits or give a direct before/after comparison for replay.
 
@@ -90,6 +84,5 @@ After a story, add at most one fresh, checked observation in chat if it
 changes how to read the evidence. Skip the recap. Leave product responses,
 tradeoffs and decision questions to the reviewer.
 
-For a standalone request, stop there. During review, resume the discussion
-in the same response. Answer follow-ups from recorded evidence where
-possible. Return to review for new experiments, choices or edits.
+Answer follow-ups from recorded evidence where possible. Return to review
+for new experiments, choices or edits.

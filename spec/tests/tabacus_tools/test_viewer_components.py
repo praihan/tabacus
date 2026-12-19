@@ -25,7 +25,12 @@ from casebook.reporting import Names, failure_details
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
-from tabacus_tools.viewer._changes import changed_transfers, member_account, share_changes
+from tabacus_tools.viewer._changes import (
+    changed_transfers,
+    member_account,
+    share_changes,
+    suggested_senders,
+)
 from tabacus_tools.viewer._timeline import Timeline
 from tabacus_tools.viewer.components.common import instructions
 from tabacus_tools.viewer.components.members import account_versions
@@ -196,6 +201,21 @@ def test_distinguish_plan_order_amounts_and_recipients() -> None:
     }
     assert changed_transfers((), old.suggestions) == set(old.suggestions)
     assert changed_transfers(old.suggestions, ()) == set(old.suggestions)
+
+
+def test_plan_comparisons_preserve_member_and_sender_order() -> None:
+    base = fees(6).initial[None]
+    a, b, c, d, e, *_ = base.balances
+    before = (transfer(b, e, cents(3)), transfer(b, d, cents(1)), transfer(a, d, cents(2)))
+    after = (transfer(c, d, cents(2)), transfer(b, d, cents(1)))
+    state = replace(base, suggestions=before)
+
+    assert state.suggestions_for(b) == before[:2]
+    assert state.suggestions_for(d) == before[1:]
+    assert state.suggestions_for(c) == ()
+    # Keep A's old row, append C and show B only once across both plans.
+    assert suggested_senders(before, after) == (b, a, c)
+    assert suggested_senders((), ()) == ()
 
 
 def test_evidence_marks_balance_and_suggestion_changes_independently() -> None:

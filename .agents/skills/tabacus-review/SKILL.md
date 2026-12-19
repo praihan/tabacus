@@ -14,12 +14,9 @@ review state or decision log.
 Start with the relevant [design documents](../../../spec/design/README.md).
 For a design question that needs no replay, discuss the choices directly.
 
-When examining evidence, use the project Python from `spec/` and the
-[research tools](../../../spec/tabacus_tools/README.md).
-For research, use `research.brief()` for the overview or
-`item = research.finding(name)` for a completed finding. Leave `WIP-` folders
-to exploration until verified. For a request limited to accepted scenarios,
-go straight to those stories.
+Use the [research tools](../../../spec/tabacus_tools/README.md) from `spec/`
+with the project Python. Use `research.brief()` for an overview or go straight
+to the named finding or accepted scenarios. Leave `WIP-` folders to exploration.
 
 - **Bare review** — Consider all completed findings, including ambiguities
   and coverage gaps. Group consequences into everyday themes. Offer a short
@@ -40,9 +37,9 @@ only when one answer would address them together.
 
 ## Examine the evidence
 
-Read relevant findings, notes and declarations. Call `checked = item.verify()`
-once per finding or `replay.run_scenarios(*ids)` for accepted scenarios.
-Keep the results through rendering in one Python execution. Read and verify
+Read the selected finding and call `checked = research.finding(name).verify()`
+once, or use `replay.run_scenarios(*ids)` for accepted scenarios. Keep the
+original results through rendering in one Python execution. Read and verify
 again if the evidence changes.
 
 Report verification crashes and blockers with the story, step or first
@@ -50,27 +47,23 @@ difference if known. Omit affected findings from the walkthrough and keep
 them open. Lead with reproducible failures, including what was expected
 and observed.
 
-Inspect all reviewable `checked.runs` for variations and limits. Check each
-marked attempt, member and snapshots. Use `result.at_focus()` for other Circles
-at that moment. Find the assertion behind each central claim. Distinguish
+Compare all reviewable `checked.runs` or selected accepted runs with
+`casebook.reporting.render_summary(result)`. Use `render_trace(result)` to
+find the checks behind central claims. Follow those claims into the relevant
+notes, declarations and snapshots. Use `result.at_focus()` for other Circles.
+Flag claims that could change while checks pass. Distinguish
 [recorded payments](../../../spec/casebook/writing-stories.md#counting-recorded-payments)
-from suggestions. Flag claims that could change while checks pass. One
-route cannot establish the cost of every route. Verify another variation
-in `exploration/scratch/` when it could change the answer.
+from suggestions. One route cannot establish the cost of every route. Verify
+another variation in `exploration/scratch/` when it could change the answer.
 
 ## Explain once, then discuss
 
-For a selected question with verified evidence, use
-[$tabacus-explain](../tabacus-explain/SKILL.md)
-with the question, smallest useful contrast and existing verifications or
-accepted runs. Lead with one walkthrough. Let Explain choose the member,
-show the consequence and challenge its significance and realism. Use direct
-replay for failures or an explicit request to inspect the ledger. Save
-product recommendations and tradeoffs for the discussion that follows.
+For a selected question with verified evidence, lead with one walkthrough.
+Give [$tabacus-explain](../tabacus-explain/SKILL.md) the question, smallest
+useful contrast, original verification or accepted runs and what you found.
 
-Resume as reviewer in the same response after the walkthrough and any
-fresh observation. Start from the key uncertainty or consequence without
-retelling the story. On follow-up, answer the owner's point directly.
+Resume the discussion in the same response. Start from the key uncertainty
+or consequence without retelling the story. Answer follow-ups directly.
 Reopen the walkthrough only for a useful new view or changed evidence.
 
 Separate observations, approved design decisions and predicted reactions.
@@ -107,9 +100,9 @@ existing approval unless the scope changes materially.
    Check related findings for regressions. On a discrepancy, show the
    evidence and keep the research.
 4. Retire only fully addressed, approved folders. Keep remaining consequences
-   and evidence under the same name. After retirement, repair references
-   and inspect `research.verify_all()` for the remaining inbox. Leave
-   staging and commits to the owner.
+   and evidence under the same name. Repair references and inspect the findings
+   check after retirement. Run `research.verify_all()` if that check hasn't
+   run since the changes. Leave staging and commits to the owner.
 
 Close with what changed, where the answer lives, what passed and what
 remains open or unchecked.

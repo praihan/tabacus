@@ -10,12 +10,12 @@ Preserve review notes and Git state. Execute only trusted local declarations.
 
 ## Start
 
-From `spec/` with the project Python, import `replay, research` from
-`tabacus_tools`. Start with `research.brief()` and `replay.accepted()`.
-Check `research.unfinished()` and `research.verify_all()`.
-Read relevant findings, notes, [rules](../../../spec/design/rules-of-engagement.md)
-and [accepted stories](../../../spec/scenarios/) in full. Check the
-[design documents](../../../spec/design/README.md) for related decisions.
+From `spec/` with the project Python, import `replay, research` from `tabacus_tools`.
+Check `research.unfinished()` and `research.verify_all()` for a baseline.
+Start with the named finding or use `research.brief()` to survey the collection.
+Find [accepted stories](../../../spec/scenarios/) by ID and title in `replay.accepted()`.
+Read the relevant [rules](../../../spec/design/rules-of-engagement.md) and
+[design decisions](../../../spec/design/README.md).
 
 - **Untimed question or topic** — Investigate one concrete consequence.
 - **No topic** — Test one question per goal below.
@@ -57,9 +57,11 @@ explicit requests or questions that require completeness.
 
 ## Establish the evidence
 
-Use the public rules API for screening. Reproduce discoveries in Casebook.
-Inspect decisive snapshots. `result.at_focus()` shows all Circles
-at the marked attempt. Test `amount.cents` because `Money(0)` is truthy.
+Screen with the public rules API and reproduce discoveries in Casebook.
+Compare outcomes with `casebook.reporting.render_summary(result)`. Use
+`render_trace(result)` for decisive actions and checks, then inspect the
+relevant snapshots, declarations and notes for assumptions and limits.
+Test `amount.cents` because `Money(0)` is truthy.
 
 Before reporting a model discrepancy, check the rule, declaration, adapter
 and public API. Label assumptions, unsupported actions and workarounds.
@@ -84,7 +86,7 @@ Check central claims on both sides. Use [recorded counts and totals](../../../sp
 for workload and cash moved, and `group.suggests(...)` for unpaid plans.
 
 Run `ruff check`, `ruff format --check` and `ty check` on changed stories
-before `checked = research.complete(folder)`. Inspect each focus in
+before `checked = research.complete(folder)`. Read the summaries of all
 `checked.runs`, preserve `checked.failures` and use `checked.finding.path`
 after the rename.
 
@@ -93,7 +95,9 @@ Preserve evidence after crashes and continue independent work.
 
 ## Finish in chat
 
-Run `research.verify_all()` again and the [applicable project checks](../../../spec/README.md#development).
+Run the [applicable project checks](../../../spec/README.md#development).
+Compare the final findings check with the baseline. `just check` includes
+this step. Call `research.verify_all()` separately only if it didn't run.
 Lead with failures, blockers and unchecked work. Distinguish new issues
 from existing ones. For unstable replays, name the story and first differing
 step or field. List unfinished folders.

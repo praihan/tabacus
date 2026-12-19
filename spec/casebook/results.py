@@ -97,6 +97,10 @@ class Snapshot:
     suggestions: Suggestions
     history: History
 
+    def suggestions_for(self, member: Member) -> Suggestions:
+        """Return the member's incoming and outgoing suggestions in recorded order."""
+        return tuple(t for t in self.suggestions if member in (t.sender, t.recipient))
+
     @cached_property
     def payments(self) -> frozendict[str, PaymentFacts]:
         """Look up accepted payments by ID, in the order the Circle recorded them.

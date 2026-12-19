@@ -71,10 +71,14 @@ demonstrates that the two Circles remain independent.
 ```python
 from casebook import expense
 from casebook.execution import run
+from casebook.reporting import render_summary, render_trace
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 
 result = run(case_two_receipts_named_paint)  # Execute the story once.
 assert result.passed  # Check the verdict before interpreting the ending.
+
+print(render_summary(result))  # See each Circle's ending and any marked focus.
+print(render_trace(result))  # Examine every attempted action and check.
 
 original = result.recorded_step(expense("paint"), group="home")  # Find Home's first charge.
 home = result.final["home"]  # Read Home's last snapshot.
@@ -95,8 +99,9 @@ The same `RunResult` also lets you inspect earlier moments.
 | Where did every Circle stand at that moment? | `result.at_focus()` |
 | Where did each Circle finish? | `result.final` |
 
-Reporting, research and visualization reuse these recorded facts. This
-keeps every explanation consistent with the execution it describes.
+Text reports make a run easy to inspect. Research and visualization
+work directly with the same `RunResult`, preserving the original
+attempts, snapshots and checks throughout.
 
 ## Further reading
 

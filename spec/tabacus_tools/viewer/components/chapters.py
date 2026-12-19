@@ -8,6 +8,7 @@ from casebook import Member
 from casebook.reporting import Names
 from casebook.results import Snapshot
 
+from .._changes import suggested_senders
 from .._chapters import Page
 from .._formatting import balance_label, event_title, money
 from .._timeline import Stop
@@ -28,7 +29,7 @@ def _payments(state: Snapshot, name: Names) -> h.Element:
 
 def _change(stop: Stop, name: Names) -> h.Element:
     """Align by sender while preserving the order and amounts of all their transfers."""
-    senders = dict.fromkeys(t.sender for t in (*stop.before.suggestions, *stop.state.suggestions))
+    senders = suggested_senders(stop.before.suggestions, stop.state.suggestions)
     if not senders:
         return suggested_routes(stop.state, name, "Before and now")
 

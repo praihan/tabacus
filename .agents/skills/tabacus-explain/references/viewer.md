@@ -1,173 +1,70 @@
 # Build a Casebook walkthrough
 
+Use the original verification or accepted runs from [Explain](../SKILL.md#use-the-evidence-once).
 Run from `spec/` with `.venv/Scripts/python.exe` on Windows, `.venv/bin/python`
 on POSIX, or `uv run --locked python`. Keep temporary drivers outside Git.
-Feed them to `python -B -` from that directory. Reuse any verification or
-accepted runs already in memory.
+You can feed a driver to `python -B -`.
 
-Use the [viewer API](../../../../spec/tabacus_tools/viewer/__init__.py).
-The [authoring types](../../../../spec/tabacus_tools/viewer/_presentation.py)
-take the original [Casebook results](../../../../spec/casebook/results.py).
-Both [render functions](../../../../spec/tabacus_tools/viewer/_render.py)
-produce a complete offline fragment with the same controls.
+## Choose the replay
 
-Choose a [finding](#show-a-finding) or [accepted scenarios](#show-accepted-scenarios).
-For a story, [add chapters](#open-a-story-on-chapters) to that same replay.
-[Check the result](#save-and-inspect-the-walkthrough) in either mode.
+Import `viewer` from `tabacus_tools`. Both [render functions](../../../../spec/tabacus_tools/viewer/_render.py)
+return a complete offline HTML fragment. For direct replay, [save it](#save-the-walkthrough).
+For a story, supply `narrative=story` in the same call.
 
-## Show a finding
+| Evidence | Render |
+| --- | --- |
+| Verified finding | `viewer.render_finding(checked)` |
+| Passing accepted scenarios | `viewer.render(*runs)` |
+| Any failed accepted scenarios | `viewer.render(*failed)` with only the failed runs |
 
-Reuse `checked` from review. For a standalone request, set
-`checked = research.finding(name).verify()` using the selected name, or
-use `research.read_finding(folder).verify()` for a completed folder.
+For a passing finding, build chapters from `selection = checked.for_review()`
+using `selection.example` and, when present, `selection.control`. The viewer
+labels and links the pair. For a failed finding it shows only the failed runs.
 
-```python
-from casebook import RecordedAction
-from casebook.reporting import render_failure
-from tabacus_tools import research, viewer
+For direct replay, use `example_note` or `control_note` for a finding and
+`Case.note` for an accepted run. Omit notes for raw evidence and failures.
 
-# Report blockers and stop before selecting evidence.
-if checked.blockers:
-    for issue in checked.blockers:
-        print(issue.kind, issue.message)
-    raise SystemExit(1)
+## Choose a destination
 
-selection = checked.for_review()
-for run in selection.runs:
-    if not run.passed:
-        print(render_failure(run))
-        continue
-    point = run.focus
-    if point is None:
-        print(run.story_id, "No marked attempt")
-        continue
-    where = point.location
-    member = next(m for m in point.after.balances if m == point.focus_member)
-    edit = point.step if isinstance(point.step, RecordedAction) else point.step.attempt
-    circle = point.after.name
-    if where.group_key is not None:
-        circle += f" ({where.group_key})"
-    print(f"{run.story_id} · {where.phase} step {where.number} · {circle}")
-    print(f"{member.name} (ID {member.id}) · {type(edit.action).__name__} by {edit.recorder.name}")
-```
+A chapter follows the run's focus by default. For a supporting event,
+set `Chapter.at` to `viewer.Focus(attempt, member=member)`. The viewer
+locates that exact attempt in its Circle.
 
-Use the step location to find the action in its fixture or scenario.
-Viewer event numbers count attempts within the selected Circle, including
-setup and rejections. Use the original attempt object for a destination.
+- Use `run.recorded_step(payment("rent"))` or `run.recorded_step(expense("lunch"))`
+  for original entries, including setup. Import `payment` and `expense` from
+  `casebook`. Supply `group=` when Circles share a record ID.
+- For corrections and rejection trials, choose the original object from
+  `run.attempts`. Check the original bill just after entry when explaining
+  a correction.
+- Unmarked runs open at the ending in group view. Set `Case.at` only
+  to give an unmarked run an opening focus.
 
-For `research.FailedCases`, use `fragment = viewer.render_finding(checked)`
-to show just the failed runs at their failures. The same call presents
-passing evidence with its recorded focuses and comparison links when
-the reader wants a replay without notes.
+Wrap accepted runs in `viewer.Case` to customize them and call
+`viewer.render(*cases)`. Pass each run once, with a distinct label.
+`compare_to` takes the original run even when story IDs repeat.
+See [Rent](../../../../spec/tabacus_tools/viewer/examples/rent.py) for a linked comparison.
 
-For a passing story, build chapters from the original `selection.example`
-and `selection.control` (when present) and pass `narrative=story` to
-`viewer.render_finding(checked, ...)`. The viewer labels and links a pair
-both ways. A direct replay can include optional plain text in `example_note`
-or `control_note` at each marked focus. Omit `control_note` for a single run.
+## Add chapters
 
-## Show accepted scenarios
-
-Use the [settlement scenarios](../../../../spec/scenarios/settlement/test_plans.py)
-to compare Ana's suggested recipient after Bo pays Cy $10 or $9.
+Given the passing [September rent correction](../../../../spec/scenarios/splits/test_corrections.py)
+(`splits.correct_settled_rent`) as `result`, the marked attempt already
+identifies Jo and the correction.
 
 ```python
-from casebook import expense, payment
-from scenarios.settlement.test_plans import ana
-from tabacus_tools import replay, viewer
+from tabacus_tools import viewer
 
-half, part = replay.run_scenarios(
-    "settlement.half_payment_changes_both_recipients",
-    "settlement.below_half_keeps_recipients",
+chapter = viewer.Chapter(
+    result,
+    title="Jo owes another $100",
+    narration="Jo paid $400. Changing the split to equal shares raises "
+              "her share to $500. Her payment still counts.",
+    visual="account",
 )
+story = viewer.Narrative(chapters=(chapter,))
+fragment = viewer.render(result, narrative=story)
 ```
 
-If a run fails, pass the failed runs directly to `viewer.render(*failed)`
-and stop there. Replay opens at the failed expectation and shows Casebook's
-expected and observed values. This includes setup and event zero. Passing
-checks remain available in `run.steps`.
-
-On success, `viewer.render(half, part)` gives a factual replay. Each run
-opens at its marked focus or at the ending in group view.
-
-## Compare cases
-
-Choose a member and original attempt with `Focus` for unmarked runs.
-For marked runs, omit `Case.at` to respect the author's focus. Use
-`recorded_step()` for original entries, including setup. Specify `group=`
-when Circles share a record ID. For corrections and trials, select the exact
-attempt from `run.attempts`. Pass each run once, with a distinct label.
-`compare_to` targets the original run, even if story IDs repeat.
-
-```python
-cases = (
-    viewer.Case(
-        half, label="Bo pays $10", compare_to=part,
-        at=viewer.Focus(half.recorded_step(payment("half")), member=ana),
-    ),
-    viewer.Case(
-        part, label="Bo pays $9", compare_to=half,
-        at=viewer.Focus(part.recorded_step(payment("part")), member=ana),
-    ),
-)
-title = "Who gets Ana's $10?"
-```
-
-For direct replay call `viewer.render(*cases, title=title)`. An optional
-`Case.note` is a plain-text AI note about the focused member and event.
-Keep raw replays free of notes. For a story write the explanation once
-in the chapter instead.
-
-## Open a story on chapters
-
-Use one ordered sequence. A chapter follows the case's focus by default.
-Override `at` for a supporting event without moving the review focus.
-
-```python
-story = viewer.Narrative(
-    chapters=(
-        viewer.Chapter(
-            half, label="Two bills", title="Ana owes $10 for coffee",
-            at=viewer.Focus(half.recorded_step(expense("lunch")), member=ana),
-            narration="Dev paid for Ana's coffee. Cy covered Bo's $20 lunch.",
-            visual="plan",
-        ),
-        viewer.Chapter(
-            half, label="Bo pays", title="Ana’s suggested recipient changes",
-            narration="Bo pays Cy half his lunch bill. Ana still owes $10, "
-                      "but Tabacus now suggests she pay Cy instead of Dev.",
-            caption="Both pairings take two transfers. Ana comes first by sender ID, "
-                    "and Cy has the lower recipient ID.",
-            caption_label="Why Cy?", visual="plan-change",
-        ),
-        viewer.Chapter(
-            part, kind="comparison", title="What if Bo pays Cy $9 instead?",
-            narration="Bo still owes $11. Ana's suggested recipient stays Dev.",
-            visual="plan",
-        ),
-        viewer.Chapter(
-            half, kind="assessment", title="Ana's balance alone hides the change",
-            narration="Ana would need to check the recipient again to follow the new suggestion.",
-            caption="The story doesn't establish whether Ana saw or acted on either suggestion.",
-            visual="plan-change",
-        ),
-    ),
-)
-fragment = viewer.render(*cases, title=title, narrative=story)
-```
-
-**Inspect replay** reuses the chapter's title and narration. A caption
-becomes an expandable note. Use `caption_label` for a specific question.
-The evidence follows the selected member while the explanation identifies
-the chapter's subject. When several chapters share an event, the originating
-chapter takes precedence. At other events the first matching chapter in
-story order supplies the explanation. Unannotated events use factual titles.
-
-The story uses the replay title unless you supply `headline`. Navigation
-uses chapter titles, **Compare** and **Assessment** by default. Set `label`
-when a shorter tab would help.
-
-Choose a visual that makes the relevant consequence easy to inspect.
+Choose the visual that shows the consequence.
 
 | Visual | Use for |
 | --- | --- |
@@ -175,27 +72,27 @@ Choose a visual that makes the relevant consequence easy to inspect.
 | `"members"` | Balances across the Circle |
 | `"payments"` | Recorded transfers |
 | `"plan"` | Current settlement suggestions |
-| `"plan-change"` | Changes to suggested recipients and amounts |
-
-Use `"plan-change"` at the attempt that changes the suggestions.
+| `"plan-change"` | The attempt that changed suggested recipients or amounts |
 
 Keep outside commitments in the narration. A scheduled transfer enters
-the replay only when someone records it.
+replay only when someone records it.
 
-For corrections, use **Details** on the original event to inspect the bill
-as recorded. A control alone cannot establish the real payer or total.
+See [Settlement](../../../../spec/tabacus_tools/viewer/examples/settlement.py)
+for a complete comparison and assessment, [Utilities](../../../../spec/tabacus_tools/viewer/examples/expenses.py)
+for a correction affecting two bills and the [authoring types](../../../../spec/tabacus_tools/viewer/_presentation.py)
+for optional labels and captions.
 
-## Save and inspect the walkthrough
+## Save the walkthrough
 
-Preserve the shared layout, controls, styling and semantic checks.
-Use only the supplied viewer assets. Never execute code
-from a view, call a server, add financial logic in JavaScript or edit
-research records. Selections are never decisions.
+Check the opening Circle, member and event. Verify narration, captions
+and notes against recorded snapshots and checks. Use only the supplied
+viewer assets and controls. Never execute code from a view, call a server,
+add financial logic in JavaScript or edit research records.
 
-If the fragment exceeds 1,000,000 UTF-8 bytes, select fewer runs or a
-shorter story that still demonstrates the point. Never truncate evidence.
-If chapters cannot be assembled, explain why and try direct replay from
-the same evidence. Report errors and discard stale output.
+If the fragment exceeds 1,000,000 UTF-8 bytes, choose fewer runs or a
+shorter story without truncating evidence. If chapters cannot be assembled,
+explain why and try direct replay from the same evidence. Report errors
+and discard stale output.
 
 Choose a fresh absolute `Path` named `output` in the thread's writable
 visualization directory outside Git. Write the final fragment once.
@@ -205,25 +102,5 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
     stream.write(fragment)
 ```
 
-Check the resulting walkthrough before presenting it.
-
-- Verify the opening member, Circle and event.
-- Check each caption or note against its subject and recorded event.
-- Follow comparison links in both directions.
-- Confirm that figures agree with the recorded results.
-- For a chapter walkthrough, use **Inspect replay** and **Return to story** at both the cause and consequence.
-- Switch members. Verify that evidence follows the selection while the
-  explanation stays with its subject. Return to the originating chapter.
-
-The viewer always opens at its intended starting point. Treat any
-`modelContent` selection reported to Codex as a hint for follow-ups.
-Check the run, Circle, event and member against the evidence.
-
-For working examples, see [Rent](../../../../spec/tabacus_tools/viewer/examples/rent.py)
-for authored focuses, [Settlement](../../../../spec/tabacus_tools/viewer/examples/settlement.py)
-for guided comparison and [Utilities](../../../../spec/tabacus_tools/viewer/examples/expenses.py)
-for a correction affecting two bills. Run from `spec/` with a fresh absolute output path.
-
-```console
-python -B -m tabacus_tools.viewer.examples.rent "/absolute/path/to/rent.html"
-```
+For follow-ups, treat `modelContent` as a hint. Check the run, Circle,
+event and member against the evidence. Selections are never decisions.

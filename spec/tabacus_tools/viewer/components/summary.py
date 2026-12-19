@@ -8,7 +8,7 @@ from casebook import Member
 from casebook.reporting import Names
 from casebook.results import Rejected
 
-from .._changes import changed_transfers, share_changes
+from .._changes import changed_transfers, share_changes, suggested_senders
 from .._formatting import event_title, money, record_label, unchanged_reason
 from .._timeline import Stop, Timeline
 from .common import plain, token
@@ -21,7 +21,7 @@ def _tokens(members: Iterable[Member]) -> str:
 def _evidence(stop: Stop) -> h.Element:
     """Select account versions from the ledger. Only bill changes need their own values."""
     old, new = stop.before, stop.state
-    senders = dict.fromkeys(t.sender for t in (*old.suggestions, *new.suggestions))
+    senders = suggested_senders(old.suggestions, new.suggestions)
     balances = (m for m, v in new.balances.items() if old.balances[m] != v)
     transfers = changed_transfers(old.suggestions, new.suggestions)
     changed_senders = {t.sender for t in transfers}

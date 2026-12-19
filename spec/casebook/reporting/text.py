@@ -1,4 +1,4 @@
-"""Text traces and individual failure details from recorded Casebook results."""
+"""Summaries, traces and failure details from recorded Casebook results."""
 
 from collections import Counter
 from collections.abc import Mapping
@@ -268,33 +268,89 @@ def _describe_balance(result: CheckResult, member: v.Member, amount: Money, name
     return f"{message} {expense_id}: {name(member)}'s share {share}, paid {paid}."
 
 
-def _describe_settlement(result: CheckResult, name: Names) -> str:
-    if result.passed:
-        return "Everyone is settled."
-    balances = result.before.balances
-    return "Expected everyone to be settled. " + ", ".join(
-        f"{name(m)} {_position(balances[m])}"
-        for m in sorted(balances, key=lambda m: m.id)
-        if balances[m].cents
+def _open_balances(state: Snapshot, name: Names) -> str:
+    return ", ".join(
+        f"{name(m)} {_position(state.balances[m])}"
+        for m in sorted(state.balances, key=lambda m: m.id)
+        if state.balances[m].cents
     )
 
 
-def render_failure(result: RunResult) -> str:
-    """Render a failed run as a text trace, using only its recorded results.
-
-    Steps appear in execution order, including fixture setup and the final failed
-    step. Each line identifies the selected group and step. Failed comparisons show
-    the expected and observed values. A passing RunResult raises ValueError.
-    """
+def _describe_settlement(result: CheckResult, name: Names) -> str:
     if result.passed:
-        raise ValueError("A failure trace requires a failed run.")
+        return "Everyone is settled."
+    return "Expected everyone to be settled. " + _open_balances(result.before, name)
+
+
+def _location(step: StepResult) -> str:
+    loc = step.location
+    group = loc.group_key if loc.group_key is not None else step.before.name
+    origin = f"fixture {loc.story_id}, " if loc.phase == "fixture" else ""
+    return f"[{group}] {origin}step {loc.number}"
+
+
+def render_summary(result: RunResult) -> str:
+    """Show the verdict, marked attempt and ending of a recorded run.
+
+    When the run reaches a focus, show the marked member's balance and
+    suggested incoming and outgoing payments before and after the attempt.
+
+    Each Circle's ending lists open balances and the count and gross total
+    of recorded payments. Totals include fixture payments and exclude
+    suggestions and rejected attempts.
+
+    A failed run ends at its first failed step. Use render_trace() to
+    examine the actions and checks leading to that outcome.
+    """
+    verdict = "Passed" if result.passed else f"Failed at {_location(result.steps[-1])}"
+    lines = [f"{result.story_id} · {verdict}"]
+    focus = result.focus
+    if focus is None:
+        lines.append("No marked attempt reached.")
+    else:
+        member = focus.focus_member
+        assert member is not None
+        name = Names(focus.before)
+        lines.append(f"Focus {_location(focus)} · {_describe_attempt(focus, name)}")
+        for label, state in (("Before", focus.before), ("After", focus.after)):
+            lines.append(
+                f"  {label} · {name(member)} {_position(state.balances[member])} · "
+                f"Suggested payments: {_value(state.suggestions_for(member), name)}"
+            )
+
+    for key, state in result.final.items():
+        group = state.name if key is None else f"{state.name} [{key}]"
+        payments = state.payments
+        total = Money(cents=sum(p.amount.cents for p in payments.values()))
+        noun = "payment" if len(payments) == 1 else "payments"
+        ending = _open_balances(state, Names(state)) or "Everyone is settled."
+        lines.append(
+            f"Final {group} · {len(payments)} recorded {noun} totaling {_money(total)} · {ending}"
+        )
+    return "\n".join(lines)
+
+
+def render_trace(result: RunResult) -> str:
+    """Render every recorded attempt and check in execution order, including setup.
+
+    Each step identifies its Circle, location and verdict. Step numbers
+    count both attempts and checks, starting at one for each fixture or
+    scenario execution.
+
+    Passing and failed runs use the same format. Failed comparisons show
+    the expected and observed values.
+    """
     lines = [f"{result.story_id} · {result.title}"]
     names = {key: Names(state) for key, state in result.initial.items()}
     for item in result.steps:
-        loc = item.location
-        group = loc.group_key if loc.group_key is not None else item.before.name
-        origin = f"fixture {loc.story_id}, " if loc.phase == "fixture" else ""
         marker = "✓" if item.passed else "✗"
-        detail = _describe(item, names[loc.group_key])
-        lines.append(f"{marker} [{group}] {origin}step {loc.number} · {detail}")
+        detail = _describe(item, names[item.location.group_key])
+        lines.append(f"{marker} {_location(item)} · {detail}")
     return "\n".join(lines)
+
+
+def render_failure(result: RunResult) -> str:
+    """Render the recorded trace through the failed step. Raise ValueError for a passing run."""
+    if result.passed:
+        raise ValueError("A failure trace requires a failed run.")
+    return render_trace(result)
