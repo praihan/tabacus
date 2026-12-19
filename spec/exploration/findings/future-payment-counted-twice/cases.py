@@ -46,13 +46,6 @@ def enter_before_transfer() -> ActionStep:
     )
 
 
-@scenario(id="payments.future_date_counts_at_entry", start=home)
-def case_week_early() -> Steps:
-    """An $80 entry dated next Saturday clears Jo's debt this Saturday."""
-    yield buy_shelf()
-    yield enter_before_transfer()
-
-
 @scenario(id="payments.bank_confirmation_entered_again", start=home)
 def case_confirmation() -> Steps:
     """Entering the later bank confirmation separately makes Maya appear to owe Jo $80."""

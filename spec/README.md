@@ -2,15 +2,15 @@
 
 The specification describes how Tabacus should behave.
 
-The written rules and accepted scenarios are equally authoritative. The
-Python reference model implements that behavior and lets us investigate
-its consequences.
+The design documents and accepted scenarios are equally authoritative
+for the behavior they cover. The Python reference model lets us
+investigate the consequences of the rules it implements.
 
 ## How the pieces fit together
 
 | Component | Responsibility |
 | --- | --- |
-| [Rules of engagement](tabacus-rules-of-engagement.md) | Explain product behavior and the reasoning behind it |
+| [Product design](design/README.md) | Record principles, rules and decisions about the member experience, along with their rationale |
 | [Accepted scenarios](scenarios/README.md) | Demonstrate behavior we intend to preserve |
 | [Python reference model](tabacus_rules/__init__.py) | Calculate expense shares, balances and suggested payments |
 | [Casebook](casebook/README.md) | Execute stories and check their expectations |
@@ -19,14 +19,18 @@ its consequences.
 ```mermaid
 flowchart TD
     accTitle: How the Tabacus specification fits together
-    accDescr: Written rules and accepted scenarios establish intended behavior. Casebook checks the Python model against scenario expectations. Research informs future product decisions.
+    accDescr: Design documents and accepted scenarios establish product intent. Casebook checks the Python model against scenario expectations. Research informs future product decisions.
 
-    subgraph intent["Intended behavior"]
-        rules[Rules of engagement]
+    subgraph intent["Product intent"]
+        subgraph design["Product design"]
+            principles[Design principles]
+            rules[Rules of engagement]
+            experience[Member experience]
+        end
         scenarios[Accepted scenarios]
     end
 
-    rules -->|Implemented by| model[Python reference model]
+    rules -->|Implemented in part by| model[Python reference model]
     scenarios -->|Executed by| casebook[Casebook]
     casebook -->|Exercises| model
     casebook --> results[Recorded outcomes]
@@ -40,12 +44,13 @@ outcome.
 
 ## Scope and disagreements
 
-The written rules cover Circles and Trips. The Python model currently
-focuses on Circles.
+The [rules of engagement](design/rules-of-engagement.md) cover Circles
+and Trips. The Python model currently focuses on Circles. Decisions about
+presentation can stand on their own in the design documents.
 
-When supported behavior contradicts the written rules or an accepted
-scenario, examine all three. Correct implementation errors directly.
-Resolve ambiguous or conflicting product expectations together.
+When the model disagrees with a rule or accepted scenario, compare all
+three. Correct implementation errors directly. Resolve ambiguous or
+conflicting product expectations together.
 
 [Exploration and review](exploration/README.md) helps us investigate
 these disagreements, surprising consequences and gaps in coverage.
@@ -59,6 +64,10 @@ Run `uv sync --locked` in `spec/` to set up the Python environment.
 
 Run **`just check`** from the repository root or `spec/` for the full suite.
 
+The viewer CI job also runs a separate browser check. For local use, run
+`uv run --locked playwright install --only-shell chromium` once in `spec/`,
+then `just viewer-browser`.
+
 ### Run from this directory
 
 | Command | What it checks |
@@ -69,6 +78,7 @@ Run **`just check`** from the repository root or `spec/` for the full suite.
 | `just format-check` | Formatting without rewriting files |
 | `just typecheck` | Python types |
 | `just viewer` | Viewer JavaScript |
+| `just viewer-browser` | Generated walkthroughs in offline Chromium |
 | `just findings` | Reproducibility of completed findings |
 
 From the repository root, add `spec` to individual commands, as in

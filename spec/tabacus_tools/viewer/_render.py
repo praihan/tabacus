@@ -1,200 +1,136 @@
-"""Build a self-contained HTML walkthrough from recorded Casebook results.
-
-The viewer preserves the author's marked attempt with or without a
-reviewer's interpretation. Only repository assets become executable code.
-Story text, member names and ledger facts travel in an escaped JSON block.
-"""
+"""Assemble recorded Casebook results into one self-contained HTML walkthrough."""
 
 import json
 from collections import Counter
-from dataclasses import KW_ONLY, asdict, dataclass
 from hashlib import sha256
-from html import escape
 from pathlib import Path
-from textwrap import indent
 from typing import assert_never
 
-from casebook import Member
-from casebook.results import AttemptResult, RunResult
+import htpy as h
+from markupsafe import Markup
 
-from ._chapters import Narrative
-from ._serialize import capture
+from casebook.results import RunResult
+
+from ._changes import affected_member
+from ._chapters import Page, pages
+from ._formatting import Names
+from ._presentation import Case, Interpretation, Narrative
+from ._timeline import Stop, Timeline, timelines
+from .components.chapters import reader
+from .components.checks import inspector
+from .components.common import plain, token
+from .components.history import history
+from .components.ledger import ledger
+from .components.summary import summaries
 lazy from ..research import FailedCases, ReviewCases, Verification
 
 ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
 
 
-@dataclass(frozen=True, kw_only=True)
-class Interpretation:
-    """Explain the significance of one recorded moment for a member.
-
-    Supply nonempty plain text for the question, explanation and takeaway.
-    The viewer compares the recorded snapshots. A new interpretation
-    preserves the Casebook commentary and amounts.
-    """
-
-    question: str
-    """The question this moment helps answer."""
-
-    explanation: str
-    """How the recorded outcome follows from the applicable rules."""
-
-    takeaway: str
-    """The practical implication for the member."""
-
-    def __post_init__(self) -> None:
-        if not all(text.strip() for text in (self.question, self.explanation, self.takeaway)):
-            raise ValueError("An interpretation needs a question, explanation and takeaway.")
-
-
-@dataclass(frozen=True)
-class Focus:
-    """Choose a recorded attempt and member for an unmarked case or a chapter.
-
-    Choose an attempt from run.attempts. The viewer derives the
-    Circle and timeline position, including setup and rejected attempts.
-    A comparison attaches to an attempt and cannot itself be selected.
-    """
-
-    step: AttemptResult
-    _: KW_ONLY
-    member: Member
-    """A member of the Circle where the attempt took place."""
-
-    def __post_init__(self) -> None:
-        if self.member not in self.step.before.balances:
-            raise ValueError(f"{self.member.name} does not belong to {self.step.before.name}.")
-
-
-@dataclass(frozen=True)
-class Case:
-    """Customize the presentation of one recorded run.
-
-    A passing story opens at the author's focus or, if unmarked, at the
-    ending. A failed story always opens at the failure without guidance.
-    """
-
-    run: RunResult
-    _: KW_ONLY
-    label: str | None = None
-    """Menu text for this case. Defaults to the story title."""
-
-    at: Focus | None = None
-    """Choose an opening moment for an unmarked story without changing the run."""
-
-    interpretation: Interpretation | None = None
-    """Explain the focused moment independently of any comparison."""
-
-    compare_to: RunResult | None = None
-    """Link the focus to this exact run in the walkthrough, even when story IDs match."""
-
-    def __post_init__(self) -> None:
-        if not self.run.story_id.strip() or not self.run.initial:
-            raise ValueError("Each run needs a story ID and a starting Circle.")
-        if self.label is not None and not self.label.strip():
-            raise ValueError("Supply a nonempty label or omit it to use the story title.")
-        if not self.run.passed:
-            return
-        name = self.run.story_id
-        if self.at is not None:
-            if self.run.focus is not None:
-                raise ValueError(f"{name} already has a Casebook focus.")
-            self._position()
-        elif self.run.focus is None and (
-            self.interpretation is not None or self.compare_to is not None
-        ):
-            raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
-        if self.compare_to is self.run:
-            raise ValueError(f"{name} cannot link to itself.")
-
-    def _position(self, at: Focus | None = None) -> tuple[AttemptResult, int, Member]:
-        """Locate the chapter or default focus on this execution's Circle timeline."""
-        point = at or self.at
-        step = point.step if point else self.run.focus
-        if step is None:
-            raise ValueError(f"{self.run.story_id} has no focus. Supply a Focus for this chapter.")
-        member = point.member if point else step.focus_member
-        assert member is not None
-        group = step.location.group_key
-        event = 0
-        for current in self.run.attempts:
-            if current.location.group_key != group:
-                continue
-            event += 1
-            if current is step:
-                # Names and local IDs in bookmarks must come from the captured Circle.
-                person = next(m for m in current.before.balances if m == member)
-                return current, event, person
-        raise ValueError(f"Choose an attempt from this execution of {self.run.story_id}.")
-
-    def _serialize_focus(self, keys: dict[int, str]) -> dict[str, object] | None:
-        """Keep the opening position even when the viewer has no notes to show."""
-        if not self.run.passed or (self.run.focus is None and self.at is None):
-            return None
-        step, event, member = self._position()
-        target = None
-        if self.compare_to is not None:
-            target = keys.get(id(self.compare_to))
-            if target is None:
-                raise ValueError(f"{self.run.story_id} must link to a run in this walkthrough.")
-
-        return {
-            "group_key": step.location.group_key,
-            "event": event,
-            "member_id": member.id,
-            "interpretation": asdict(self.interpretation) if self.interpretation else None,
-            "compare_to": target,
-        }
-
-
-def _case_keys(cases: tuple[Case, ...]) -> dict[int, str]:
-    """Resolve links by object identity. Only deterministic keys reach the browser."""
-    shared_ids = len({case.run.story_id for case in cases}) < len(cases)
+def _case_menu(cases: tuple[Case, ...]) -> tuple[list[h.Element], str]:
+    """Build bookmark keys and preserve the default source of older walkthroughs."""
+    counts = Counter(case.run.story_id for case in cases)
     occurrences: Counter[tuple[str, str]] = Counter()
-    by_run = {}
-    for case in cases:
-        key = case.run.story_id
-        if shared_ids:
-            # Distinct labels keep bookmarks stable across menu changes.
-            # Only identical ID/label pairs depend on their relative order.
-            pair = (key, case.label or case.run.title)
-            occurrences[pair] += 1
-            key = json.dumps((*pair, occurrences[pair]))
-        by_run[id(case.run)] = key
-    if len(by_run) != len(cases):
-        raise ValueError("Include each recorded run only once in a walkthrough.")
-    return by_run
+    has_duplicate_ids = len(counts) < len(cases)
+    source_ids = []
+    options = []
+    for index, case in enumerate(cases):
+        story = plain(case.run.story_id)
+        label = plain(case.label or case.run.title)
+        occurrences[story, label] += 1
+        qualified = json.dumps((story, label, occurrences[story, label]))
+        # Older menus qualified every ID if any story was repeated. Accept both
+        # spellings, but keep a unique story's own key stable as its peers change.
+        source_ids.append(qualified if has_duplicate_ids else story)
+        key, alias = (qualified, story) if counts[story] > 1 else (story, qualified)
+        options.append(h.option(value=index, data_key=key, data_alias=alias)[label])
+    source = source_ids[0] if len(cases) == 1 else json.dumps(source_ids)
+    return options, source
 
 
-def _asset(name: str) -> str:
-    return (ASSETS / name).read_text(encoding="utf-8").rstrip()
+def _circle(
+    timeline: Timeline, stops: list[Stop], story: list[Page], comparison: h.Element | None
+) -> h.Element:
+    run = timeline.case.run
+    name = Names(stops[0].state)
+    focus = timeline.focus
+    if focus and focus.stop.group == stops[0].group:
+        start, member = focus.stop, focus.member
+    else:
+        start = stops[-1]
+        member = affected_member(start.before, start.state)
+    return h.template(
+        data_group=plain(start.group) if start.group is not None else None,
+        data_name=plain(start.state.name),
+        data_end=stops[-1].position,
+        data_focus=start.position if focus and focus.stop is start else None,
+        data_position=start.position,
+        data_member=token(member),
+        data_section="expenses" if stops[-1].state.expenses else "payments",
+    )[
+        summaries(timeline, stops, name, story, comparison),
+        h.div(".body")[
+            history(stops, focus.stop if focus else None, name),
+            ledger(stops, name),
+        ],
+        inspector(run, stops, name),
+    ]
 
 
-def _assemble_html(payload: dict[str, object]) -> str:
-    """Embed the evidence as inert data and keep the fragment within the host's byte limit."""
-    data = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-    script_names = json.loads(_asset("scripts.json"))
-    styles = _asset("viewer.css")
-    chapters = ""
-    if "narrative" in payload:
-        # A finding name can be reused. Resume only with the same evidence and text.
-        version = sha256(data.encode("utf-8")).hexdigest()
-        chapters = _asset("chapters.html").replace("<!-- version -->", version)
-        styles += "\n" + _asset("chapters.css")
-        script_names.append("chapters.js")
-    scripts = "\n\n".join(_asset(name) for name in script_names)
-    # Insert data last so even literal template markers in a member name stay text.
-    fragment = (
-        _asset("viewer.html")
-        .replace("<!-- chapters -->", chapters)
-        .replace("/* styles */", indent(styles, "    "))
-        .replace("/* scripts */", indent(scripts, "      "))
-        .replace("<!-- evidence -->", escape(data, quote=False))
-    )
-    if len(fragment.encode("utf-8")) > MAX_BYTES:
-        raise ValueError("Replay exceeds the inline limit. Select fewer stories with render().")
-    return fragment
+def _replay(
+    timeline: Timeline,
+    cases: tuple[Case, ...],
+    indices: dict[int, int],
+    story: list[Page],
+    title: str | None,
+) -> h.Element:
+    case = timeline.case
+    run = case.run
+    comparison = None
+    if timeline.focus and case.compare_to:
+        target = indices[id(case.compare_to)]
+        other = cases[target]
+        comparison = h.button("#compare", type="button", data_target=target)[
+            f"Compare with “{other.label or other.run.title}” →"
+        ]
+
+    notice = None
+    initial = 0
+    groups = list(timeline.circles)
+    if not run.passed:
+        failure = run.steps[-1].location
+        initial = groups.index(failure.group_key)
+        circle = run.final[failure.group_key].name
+        notice = h.div("#notice.reject", role="alert")[
+            f"Replay stopped in {circle} at {failure.phase} step {failure.number}. "
+            "See the failed check in the debug toolbox."
+        ]
+    elif timeline.focus:
+        initial = groups.index(timeline.focus.stop.group)
+
+    return h.template(
+        data_replay=indices[id(run)],
+        data_circle=initial,
+        data_failed=not run.passed,
+        data_title=plain(title or run.title),
+    )[
+        h.label("#circle-field.case-field.together", hidden=len(groups) == 1)[
+            "Circle",
+            h.select("#circle")[
+                [
+                    h.option(value=i)[
+                        f"{run.initial[key].name} · {key}"
+                        if key is not None
+                        else plain(run.initial[key].name)
+                    ]
+                    for i, key in enumerate(groups)
+                ]
+            ],
+        ],
+        notice,
+        [_circle(timeline, stops, story, comparison) for stops in timeline.circles.values()],
+    ]
 
 
 def render(
@@ -220,32 +156,42 @@ def render(
     The viewer reserves the finding/ prefix for named finding walkthroughs.
     A fragment over the host's 1,000,000-byte UTF-8 limit raises ValueError.
     """
-    if not stories:
-        raise ValueError("The viewer needs at least one replay.")
     if source is not None and not source.strip():
         raise ValueError("Supply a nonempty source or omit it to use the story IDs.")
     if title is not None and not title.strip():
         raise ValueError("Supply a nonempty title or omit it to use the story title.")
 
-    cases = tuple(story if isinstance(story, Case) else Case(story) for story in stories)
-    keys = _case_keys(cases)
-    if source is None:
-        ids = list(keys.values())
-        source = ids[0] if len(ids) == 1 else json.dumps(ids)
-
-    payload: dict[str, object] = {"source": source, "title": title}
-    if narrative is not None and all(case.run.passed for case in cases):
-        payload["narrative"] = narrative._prepare(cases, keys)
-    payload["stories"] = [
-        {
-            **capture(case.run),
-            "case_id": keys[id(case.run)],
-            "label": case.label or case.run.title,
-            "focus": case._serialize_focus(keys),
-        }
-        for case in cases
+    selected = timelines(stories)
+    cases = tuple(timeline.case for timeline in selected.values())
+    indices = {identity: i for i, identity in enumerate(selected)}
+    options, default_source = _case_menu(cases)
+    source = source or default_source
+    brand = (
+        f"Casebook / {source.removeprefix('finding/')}"
+        if source.startswith("finding/")
+        else "Casebook"
+    )
+    story = []
+    chapters = None
+    if narrative and all(case.run.passed for case in cases):
+        story = pages(narrative, selected)
+        chapters = reader(narrative.headline or title or cases[0].run.title, brand, story, indices)
+    content = h.fragment[
+        chapters,
+        h.div(".shell", hidden=True)[
+            h.header(".top.across")[
+                h.div[h.div(".caps.brand")[brand], h.h1("#title")],
+                h.label(".case-field.together", hidden=len(cases) == 1)[
+                    "Case",
+                    h.select("#variation")[options],
+                ],
+                h.label("#circle-field", hidden=True),
+            ],
+            [_replay(t, cases, indices, story, title) for t in selected.values()],
+            h.div("#replay"),
+        ],
     ]
-    return _assemble_html(payload)
+    return _document(content, source, guided=chapters is not None)
 
 
 def render_finding(
@@ -267,15 +213,25 @@ def render_finding(
     for any narrative destinations.
     """
     item = checked.finding
-    source = f"finding/{item.name}"
+    return render(
+        *_finding_cases(checked, example_note, control_note),
+        source=f"finding/{item.name}",
+        title=item.title,
+        narrative=narrative,
+    )
 
+
+def _finding_cases(
+    checked: Verification, example_note: Interpretation | None, control_note: Interpretation | None
+) -> list[Case]:
+    """Select the verified examples, or just the failed executions."""
     selected = checked.for_review()
     match selected:
         case FailedCases(runs):
-            return render(*runs, source=source, title=item.title)
+            return [Case(run) for run in runs]
         case ReviewCases(example, control):
             if control is None and control_note is not None:
-                raise ValueError(f"Finding {item.name} has no control.")
+                raise ValueError(f"Finding {checked.finding.name} has no control.")
             cases = [
                 Case(example, label="Example", interpretation=example_note, compare_to=control)
             ]
@@ -283,6 +239,39 @@ def render_finding(
                 cases.append(
                     Case(control, label="Control", interpretation=control_note, compare_to=example)
                 )
-            return render(*cases, source=source, title=item.title, narrative=narrative)
+            return cases
         case _:
             assert_never(selected)
+
+
+def _asset(name: str) -> str:
+    return (ASSETS / name).read_text(encoding="utf-8").rstrip()
+
+
+def _document(content: h.Fragment, source: str, *, guided: bool) -> str:
+    """Version the escaped content independently of the bundled styles and scripts."""
+    styles = _asset("viewer.css")
+    if guided:
+        styles += "\n" + _asset("chapters.css")
+    # Only repository assets bypass htpy's escaping.
+    markup = content.__html__()
+    version = sha256(source.encode() + b"\0" + markup.encode()).hexdigest()
+    scripts = "\n\n".join(_asset(name) for name in ("navigation.js", "bookmarks.js", "viewer.js"))
+    fragment = h.div(
+        "#tabacus-replay",
+        role="region",
+        aria_label="Tabacus group replay",
+        data_version=version,
+        data_source=plain(source),
+    )[
+        h.style[Markup(styles)],
+        markup,
+        h.script[Markup(f'(() => {{\n"use strict";\n{scripts}\n}})();')],
+    ]
+    html = str(fragment.__html__())
+    if len(html.encode("utf-8")) > MAX_BYTES:
+        raise ValueError(
+            "Replay exceeds the inline limit of 1,000,000 bytes. "
+            "Select fewer stories or a shorter run."
+        )
+    return html

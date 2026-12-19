@@ -6,8 +6,9 @@ control = "tickets.pay_dev_in_full"
 
 # Ana pays the full $10 suggestion and still owes $50
 
-Add a Casebook check for both outstanding balances and the exact unpaid instructions
-after a full payment.
+Ana pays exactly what her list says to send Cy. Both still have
+open balances. The other suggestions remain intact until someone
+makes a partial payment.
 
 ## Story
 
@@ -21,16 +22,25 @@ The agent allowed other routes.
 
 ## Rule
 
-The planner minimizes transfers across the whole group. One instruction may cover
+[Settlement](../../../design/rules-of-engagement.md#balances-and-settlement-suggestions)
+minimizes transfers across the group. One instruction can cover
 only part of each balance.
-[Settlement](../../../tabacus-rules-of-engagement.md#balances-and-settlement-suggestions)
 
 ## Comparison
 
-Ana still owes $50 and Cy can collect $10. Paying Dev $50 first settles Dev. Either
-full payment preserves the remaining list. [Replays](cases.py) · [Notes](notes.md)
+In the [ticket replays](cases.py), Cy can still collect $10.
+Paying Dev $50 first settles him. Either full payment preserves the
+remaining list. The [accepted order case](../../../scenarios/settlement/test_payment_order.py)
+covers a recipient who settles.
+
+| Replay | Why a paid instruction returns |
+| --- | --- |
+| `seats.ten` | Bo pays Eli $10 of $20. A tie sends Ana to Cy for another $10. At $9.99 she still pays Dev. |
+| `seats.three_times` | Two partial payments by Cy bring Ana’s $10 payment to Dev back twice. All three payments count. |
+| `finale.forty` | After two installments, Bo must pay Dev $10 again to finish in four. One cent less from Cy leaves five payments. |
 
 ## Limit
 
-No other entries intervene. In the accepted [payment order case](../../../scenarios/settlement/test_payment_order.py)
-the recipient settles, so it misses this combination.
+The bill stays fixed and everyone pays toward current suggestions.
+An [immediate repeat after one installment](notes.md) requires a
+tie. A second installment can force the repeat.

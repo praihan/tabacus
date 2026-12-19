@@ -23,7 +23,7 @@ Leo would get one back.
 
 ## Rule
 
-[Proportional splits](../../../tabacus-rules-of-engagement.md#expense)
+[Proportional splits](../../../design/rules-of-engagement.md#expense)
 give leftover cents to the largest fractional remainders. At $70.03,
 Leo wins the only leftover cent with 3/7 of a cent against 2/7 each
 for Maya and Jo. At $70.04, two cents remain. Maya and Jo each have
@@ -31,11 +31,18 @@ for Maya and Jo. At $70.04, two cents remain. Maya and Jo each have
 
 ## Comparison
 
-The [two replays](cases.py) start with the same settled receipt and
-payments. Correcting the total to $70.05 instead keeps Leo’s share at
-$10.01. Jo still owes a penny, but it goes to Maya.
+The [grocery replays](cases.py) keep both reimbursements. At $70.04
+Jo sends 1¢ to Leo. At $70.05 Leo’s share stays $10.01 and Jo sends
+that penny to Maya. Reusing the rounded shares as weights would
+[miss Leo’s refund](notes.md).
+
+| Other replays | What the correction changes |
+| --- | --- |
+| Five settled buyers (`delivery.up`) | Raising $110.05 by 1¢ reopens every balance. Three people owe 1¢ each. Mia collects 2¢ and Jo 1¢. |
+| Eight open balances (`delivery.mias_card`) | The shortest plan grows from four payments to seven. Putting the penny on Flo’s card allows six. |
+| Photo club (`album.forty`) | Raising $10.01 to $40 gives Mia her penny back. At $40.01 she keeps her original share. |
 
 ## Limit
 
-The direction depends on the weights and the original total. Both
-corrections leave the recorded payments intact.
+The starting price and weights matter. [Exactly multiplying a price
+by a whole number](notes.md) can never lower a share.

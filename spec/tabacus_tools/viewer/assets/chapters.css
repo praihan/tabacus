@@ -14,7 +14,7 @@
   color: var(--green);
 }
 
-#reader .imprint > :is(svg, strong) {
+#reader .imprint > strong {
   flex-shrink: 0;
 }
 
@@ -141,16 +141,8 @@
   font-weight: 600;
 }
 
-#reader #chapter-view .proof {
-  margin: 0;
-  vertical-align: middle;
-}
-
-#reader #chapter-view .proof tbody tr:last-child > * {
-  color: var(--green);
-}
-
 #reader .plan-change {
+  color: var(--ink);
   width: 100%;
   table-layout: fixed;
   border-spacing: 0;
@@ -497,6 +489,9 @@
 }
 
 @container (max-width: 650px) {
+  #reader #chapters:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   #reader #chapters {
     grid-template-columns: repeat(auto-fit, minmax(28%, 1fr));
     gap: 6px;
@@ -527,14 +522,19 @@
   }
 }
 
+@container (max-width: 460px) {
+  #reader #chapters:has(> :nth-child(4):last-child) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @container (max-width: 420px) {
   #reader #chapter-event {
     padding: 10px;
     font-size: 13px;
   }
 
-  #reader #chapters button span,
-  #reader #inspect svg {
+  #reader #chapters button span {
     display: none;
   }
 

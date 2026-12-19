@@ -11,6 +11,7 @@ from casebook import (
     group,
     instant,
     member,
+    named_split,
     payment,
     scenario,
     transfer,
@@ -110,3 +111,101 @@ def case_final_receipt_lower() -> Steps:
     yield expect(group.everyone_is_settled())
     yield delivery.correct_charge(dollars(60)).recorded_by(cy, at=instant("2026-12-12 14:00Z"))
     yield expect(group.suggests(transfer(cy, maya, dollars(10)), transfer(cy, bo, dollars(10))))
+
+
+jo = member("Jo", id=4)
+cabin = circle("Cabin", members=(maya, jo))
+lodging = expense("lodging")
+nights = named_split("nights")
+weekend = nights.definition("weekend")
+cards = {maya: dollars(600), jo: dollars(600)}
+two_each = weekend.starts_on(friday, weights={maya: 2, jo: 2}).recorded_by(
+    maya, at=instant("2026-12-11 12:00Z")
+)
+receipt = lodging.charge(dollars(1200), on=friday, paid_by=cards, split=nights).recorded_by(
+    jo, at=instant("2026-12-11 13:00Z")
+)
+checkout = instant("2026-12-14 10:00Z")
+maya_corrects = weekend.correct_to({maya: 3, jo: 2}).recorded_by(maya, at=checkout)
+jo_corrects = weekend.correct_to({maya: 2, jo: 3}).recorded_by(jo, at=checkout)
+both_correct = weekend.correct_to({maya: 3, jo: 3}).recorded_by(jo, at=checkout)
+unchanged = expect(
+    lodging.has_contributions(cards),
+    lodging.uses_definition(weekend),
+    group.has_payment_count(0),
+    group.has_payment_total(dollars(0)),
+)
+halves = expect(lodging.has_shares(cards), group.everyone_is_settled(), group.suggests())
+maya_more = expect(
+    lodging.has_shares({maya: dollars(720), jo: dollars(480)}),
+    maya.owes(dollars(120)),
+    jo.can_collect(dollars(120)),
+    group.suggests(transfer(maya, jo, dollars(120))),
+)
+jo_more = expect(
+    lodging.has_shares({maya: dollars(480), jo: dollars(720)}),
+    jo.owes(dollars(120)),
+    maya.can_collect(dollars(120)),
+    group.suggests(transfer(jo, maya, dollars(120))),
+)
+
+
+def booking() -> Steps:
+    """The original weights and the real three nights each give equal shares."""
+    yield two_each
+    yield receipt
+    yield unchanged
+    yield halves
+
+
+@scenario(id="nights.jo_last", start=cabin)
+def case_jo_last() -> Steps:
+    """Jo submits two nights for Maya and three for herself. She owes Maya $120."""
+    yield from booking()
+    yield maya_corrects
+    yield maya_more
+    yield jo_corrects.focus_on(jo)
+    yield jo_more
+    yield unchanged
+    yield expect(group.has_history(two_each, receipt, maya_corrects, jo_corrects))
+
+
+@scenario(id="nights.maya_last", start=cabin)
+def case_maya_last() -> Steps:
+    """The very same corrections in reverse order leave Jo collecting $120."""
+    yield from booking()
+    yield jo_corrects
+    yield jo_more
+    yield maya_corrects.focus_on(jo)
+    yield maya_more
+    yield unchanged
+    yield expect(group.has_history(two_each, receipt, jo_corrects, maya_corrects))
+
+
+@scenario(id="nights.both", start=cabin)
+def case_both_three() -> Steps:
+    """Jo keeps Maya's revised number when submitting hers. Neither owes a payment."""
+    yield from booking()
+    yield maya_corrects
+    yield maya_more
+    yield both_correct.focus_on(jo)
+    yield halves
+    yield unchanged
+    yield expect(group.has_history(two_each, receipt, maya_corrects, both_correct))
+
+
+@scenario(id="nights.earlier_clock", start=cabin)
+def case_earlier_clock() -> Steps:
+    """The last submission wins even if its supplied clock reads one microsecond earlier."""
+    yield from booking()
+    yield maya_corrects
+    yield maya_more
+    earlier = weekend.correct_to({maya: 2, jo: 3}).recorded_by(
+        jo, at=instant("2026-12-14 09:59:59.999999Z")
+    )
+    yield earlier.focus_on(
+        jo, note="Jo's timestamp is just before Maya's. Her correction arrived second."
+    )
+    yield jo_more
+    yield unchanged
+    yield expect(group.has_history(two_each, receipt, maya_corrects, earlier))

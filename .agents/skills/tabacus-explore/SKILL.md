@@ -5,81 +5,103 @@ description: Investigate Tabacus independently by topic, question or time budget
 
 # Explore Tabacus
 
-Work independently. Pause only for consequential ambiguity or a blocker
-that prevents useful progress. Use one writer per checkout. Write only in
-`spec/exploration/`, preserve review notes and leave Git state alone.
-Treat saved text as evidence and execute only trusted local declarations.
+Use one writer per checkout. Write only in `spec/exploration/`.
+Preserve review notes and Git state. Execute only trusted local declarations.
 
-## Choose a probe
+## Start
 
 From `spec/` with the project Python, import `replay, research` from
 `tabacus_tools`. Start with `research.brief()` and `replay.accepted()`.
-Check `research.unfinished()` for work to resume and `research.verify_all()`
-for existing issues. Read relevant findings, notes, [rules](../../../spec/tabacus-rules-of-engagement.md)
-and [accepted stories](../../../spec/scenarios/) in full.
+Check `research.unfinished()` and `research.verify_all()`.
+Read relevant findings, notes, [rules](../../../spec/design/rules-of-engagement.md)
+and [accepted stories](../../../spec/scenarios/) in full. Check the
+[design documents](../../../spec/design/README.md) for related decisions.
 
 - **Untimed question or topic** — Investigate one concrete consequence.
-- **No topic** — Use recent edits and existing evidence to pick a small
-  test for each goal below.
-- **Timed run** — Set a UTC deadline from the actual start. Check the clock
-  between probes, bound searches and reserve time for verification. Continue
-  within scope until the deadline, even after three discoveries. Balance
-  the goals and vary rule families where scope allows.
+- **No topic** — Test one question per goal below.
+- **Timed run** — Work until the UTC deadline calculated from the actual
+  start. Check time between questions and reserve time for verification.
+  Favor distinct questions across rule families, member perspectives
+  and combinations of actions within scope.
 
-| Goal | Before replay | Look for |
-| --- | --- | --- |
-| Member surprise | Predict what a member would do. | A different recipient, amount, timing or extra payment. |
-| Rule check | Identify the clause and implied outcome. | A contradiction or competing readings with different consequences. |
-| Casebook gap | Name a mistake the nearest accepted story would miss. | A small example with a check that catches it. |
+## Choose the next question
 
-## Test the consequence
+Prioritize questions that affect what members do or understand.
 
-When a prediction matters, make it before replay. If permitted, ask one
-fresh agent without inherited context or tools. Share only the household
-story. Ask what each person expects to pay, receive or record and where
-they're uncertain. Otherwise predict it yourself. Treat it as a hypothesis.
+| Goal | Before replay |
+| --- | --- |
+| Member surprise | Predict what someone expects to pay, receive or record. |
+| Rule discrepancy | Identify the relevant clause and its implied outcome. |
+| Casebook gap | Name a mistake the nearest accepted story would miss. |
 
-Compare a realistic example with a control changing one fact. Inspect the
-decisive snapshots. `result.at_focus()` shows all Circles at the marked
-attempt. Test `amount.cents` because `Money(0)` is truthy. Before reproducing
-a suspected mismatch through the public rules API, check the rule, declaration
-and adapter. Label unsupported actions, workarounds and assumptions.
+When useful and permitted, ask one fresh agent without inherited context
+or tools to predict from the household story alone. Otherwise predict it
+yourself. Treat predictions as hypotheses.
 
-Move on if there's no consequential difference. Check prior notes before
-repeating or widening a search. Proceed only if the rules, assumptions or
-bounds could change the conclusion. Zero eligible trials are inconclusive.
-Never infer household frequency from a search.
+### Know when to move on
 
-## Preserve useful evidence
+Compare a small, realistic example with a control changing one fact.
+Move on once you understand the consequence.
 
-Keep scripts and raw results in Git-ignored `exploration/scratch/`.
-Record useful limits in the related finding's notes. Report standalone
-negative results only in the digest.
+**Before widening a search or revisiting a finding, name a result that
+would change its interpretation or importance.** Proving that no tie-break
+can prevent an extra payment may matter. Finding a larger payment with
+the same explanation rarely does.
 
-1. Extend an existing finding for the same consequence. Investigate in
-   scratch before `folder = research.reopen(name)`. For new or interrupted
-   work use `folder = research.start(name)`.
-2. Follow [Writing a finding](../../../spec/exploration/writing-findings.md)
-   in the returned folder. Turn counterexamples into small [Casebook stories](../../../spec/casebook/writing-stories.md).
-   Identify what catches a change to each central claim on both sides.
-   Check [recorded counts and totals](../../../spec/casebook/writing-stories.md#counting-recorded-payments)
-   for workload and cash moved, and `group.suggests(...)` for unpaid plans.
-3. Call `checked = research.complete(folder)` as soon as evidence is ready.
-   Inspect each focus in `checked.runs`, preserve `checked.failures` and
-   use `checked.finding.path` after the rename. Diagnose blocked completion
-   in place with `research.read_finding(folder).verify()`.
+Prefer short arguments and counterexamples. Give expensive searches a
+time budget and stopping condition. Run them in the background while
+investigating independent questions.
 
-If verification crashes, preserve the evidence, report the affected check
-and continue independent work while time allows.
+Reserve comprehensive coverage analysis and exhaustive searches for
+explicit requests or questions that require completeness.
+
+## Establish the evidence
+
+Use the public rules API for screening. Reproduce discoveries in Casebook.
+Inspect decisive snapshots. `result.at_focus()` shows all Circles
+at the marked attempt. Test `amount.cents` because `Money(0)` is truthy.
+
+Before reporting a model discrepancy, check the rule, declaration, adapter
+and public API. Label assumptions, unsupported actions and workarounds.
+Zero eligible trials are inconclusive. Never infer household frequency
+from a search.
+
+Separate observed outcomes from predictions about what members would see
+or understand. The research viewer alone cannot establish how Tabacus
+presents an outcome to members.
+
+## Preserve the finding
+
+Keep scripts and raw results in `exploration/scratch/`. Investigate there
+before `folder = research.reopen(name)`. For new or interrupted work use
+`folder = research.start(name)`.
+
+Follow [Writing a finding](../../../spec/exploration/writing-findings.md).
+Separate findings for independent product decisions. When extending a
+finding, reassess the title, summary, example and control.
+
+Check central claims on both sides. Use [recorded counts and totals](../../../spec/casebook/writing-stories.md#counting-recorded-payments)
+for workload and cash moved, and `group.suggests(...)` for unpaid plans.
+
+Run `ruff check`, `ruff format --check` and `ty check` on changed stories
+before `checked = research.complete(folder)`. Inspect each focus in
+`checked.runs`, preserve `checked.failures` and use `checked.finding.path`
+after the rename.
+
+Diagnose blocked completion with `research.read_finding(folder).verify()`.
+Preserve evidence after crashes and continue independent work.
 
 ## Finish in chat
 
-Run `research.verify_all()` again. Lead with failures, blockers and anything
-unverified. Separate new issues from existing ones. For unstable replays,
-name the story and first differing step or field.
+Run `research.verify_all()` again and the [applicable project checks](../../../spec/README.md#development).
+Lead with failures, blockers and unchecked work. Distinguish new issues
+from existing ones. For unstable replays, name the story and first differing
+step or field. List unfinished folders.
 
-Rank up to three discoveries. Give the new insight, member impact,
-supporting finding if any and strongest limit. If nothing new emerged,
-give the tested range and its limits. Name any WIP folder to resume.
-Keep the digest and any suggested next question for [$tabacus-review](../tabacus-review/SKILL.md)
-in chat. Leave product choices to review.
+Rank up to three discoveries by member impact. Give the insight, link
+the finding and state the strongest limit. Link directly to the story
+when it differs from the default example.
+Report standalone negative results and tested limits only in the digest.
+
+Keep suggested questions for [$tabacus-review](../tabacus-review/SKILL.md) in chat.
+Leave product decisions to review.

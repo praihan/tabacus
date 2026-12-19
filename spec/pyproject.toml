@@ -7,7 +7,14 @@ requires-python = ">=3.15"
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest", "ruff", "ty"]
+dev = [
+    "htpy>=26.12.0",
+    "markupsafe>=3.0.4",
+    "playwright>=1.66.0",
+    "pytest",
+    "ruff",
+    "ty",
+]
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]

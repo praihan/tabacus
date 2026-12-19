@@ -27,7 +27,7 @@ flowchart LR
 | --- | --- |
 | [`replay.py`](replay.py) | Run stories and [compare recorded runs](_comparison.py) |
 | [`research.py`](research.py) | Verify evidence, select stories for review and manage [finding folders](_storage.py) |
-| [`viewer/`](viewer/) | Present recorded runs as interactive replays and narrated stories |
+| [`viewer/`](viewer/README.md) | Present recorded runs as interactive replays and narrated stories |
 
 Research works independently of visualization. The viewer presents the
 same recorded facts we inspect in Python, without rerunning stories or

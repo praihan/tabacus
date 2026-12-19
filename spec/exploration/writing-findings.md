@@ -2,8 +2,10 @@
 
 A finding is a self-contained observation about the current Tabacus rules.
 
-Give each distinct consequence its own folder containing the explanation,
-executable evidence and any useful research notes.
+Organize findings by consequence. Extend an existing finding when new
+evidence explains the same outcome or establishes its limits. If two
+consequences could warrant independent product decisions, give each its
+own folder even when they arise from the same rule.
 
 ```text
 <finding-name>/
@@ -48,8 +50,22 @@ Choose one `kind`.
 | `contradiction` | Observed behavior appears to conflict with an established rule |
 | `coverage` | An important consequence lacks an effective accepted check |
 
-Set `example` to a local story ID. An optional `control` names a different
-story that helps explain the consequence.
+### Choose what reviewers see first
+
+Set `example` to the local ID of the story that most clearly demonstrates
+the consequence in the opening paragraph. An optional `control` names a
+different story that helps explain it. Prefer a comparison that changes
+one relevant fact.
+
+In the lunch example, Bo pays $10 in one story and $9 in the other.
+Ana owes $10 in both. Seeing the two plans together makes it clear that
+Bo's extra dollar changes whom Ana should pay.
+
+When extending a finding, reread the title and opening paragraph alongside
+the selected stories. Would a reviewer who saw only these understand the
+most important consequence? If the answer is no, update the title, summary
+and story selection together. Keep useful variations in `cases.py` and
+refer to them by story ID when explaining what they establish.
 
 ### Explain the evidence
 
@@ -76,8 +92,9 @@ For the example and optional control,
 [mark the decisive attempt](../casebook/writing-stories.md#mark-the-moment-that-matters)
 with `.focus_on(member)`.
 
-Check every central claim. If the finding concerns a changed recipient,
-checking only the balance leaves the consequence unprotected.
+Check every central claim on both sides of a comparison. If the finding
+concerns a changed recipient, checking only the balance leaves the
+consequence unprotected.
 
 ## notes.md
 

@@ -1,6 +1,7 @@
 """Rendering individual runs with their focus, interpretation and comparison links."""
 
 from dataclasses import replace
+from html import escape
 from inspect import Parameter, signature
 from pathlib import Path
 from unittest.mock import patch
@@ -30,8 +31,11 @@ from scenarios.splits.test_corrections import (
     case_correction_stops_at_next_definition,
 )
 from tabacus_tools import replay, viewer
+from tabacus_tools.viewer._formatting import Names
+from tabacus_tools.viewer._timeline import Timeline, timelines
+from tabacus_tools.viewer.components.checks import check_text
 
-from .helpers import PAINT_NOTE, verify_story, viewer_payload
+from .helpers import PAINT_NOTE, verify_story
 
 
 def test_only_the_recorded_evidence_is_positional() -> None:
@@ -51,17 +55,20 @@ def test_render_preserves_a_failed_check_and_keeps_the_title_inert() -> None:
     title = "Rent </template> & <!-- evidence -->"
     fragment = viewer.render(result, title=title)
     assert title not in fragment
-    payload = viewer_payload(fragment)
-    assert payload["title"] == title
-    (story,) = payload["stories"]
-    assert story["focus"] is None
-    assert not story["passed"]
-    failed = story["steps"][-1]
-    assert failed["before"] == failed["after"]
-    assert failed["focus_member_id"] is None and failed["commentary"] is None
-    snapshot = story["states"][failed["after"]]
-    assert snapshot["balances"][str(jo.id)] == -40_000
-    assert failed["observation"] == {"kind": "Comparison", "expected": 0, "actual": -40_000}
+    assert escape(title, quote=False) in fragment
+    timeline = Timeline(viewer.Case(result))
+    assert not result.passed and timeline.focus is None
+    failed = timeline.circles[None][-1]
+    assert failed.state is result.final[None]
+    assert failed.state.balances[jo].cents == -40_000
+    assert failed.commentary is None
+    check = result.steps[-1]
+    assert check.before is check.after and failed.checks[-1] is check
+    assert check_text(check, Names(failed.state)) == [
+        "Jo",
+        "Expected · Settled",
+        "Observed · Owes $400",
+    ]
 
 
 def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
@@ -70,16 +77,15 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     correction = result.attempts[2]
     focus = viewer.Focus(correction, member=jo)
     case = viewer.Case(result, label="Home", at=focus, interpretation=PAINT_NOTE)
-    (story,) = viewer_payload(viewer.render(case))["stories"]
-    recorded = story["focus"]
-    assert recorded["group_key"] == "home" and recorded["event"] == 2
-    assert recorded["member_id"] == jo.id
-    assert recorded["interpretation"]["question"] == PAINT_NOTE.question
-    assert recorded["compare_to"] is None
-    plain = viewer.Case(result, at=focus)
-    (plain_story,) = viewer_payload(viewer.render(plain))["stories"]
-    assert plain_story["focus"] == {**recorded, "interpretation": None}
-    assert result.focus is None and story["steps"][2]["focus_member_id"] is None
+    timeline = Timeline(case)
+    recorded = timeline.focus
+    assert recorded is not None and recorded.stop is timeline.circles["home"][2]
+    assert recorded.stop.attempt is correction and recorded.member == jo
+    assert PAINT_NOTE.question in viewer.render(case)
+    plain = replace(case, interpretation=None)
+    assert Timeline(plain).focus == recorded
+    assert PAINT_NOTE.question not in viewer.render(plain)
+    assert result.focus is None and correction.focus_member is None
 
     with pytest.raises(ValueError, match="does not belong"):
         viewer.Focus(correction, member=member("Guest", id=99))
@@ -104,15 +110,13 @@ def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
 
 def test_plain_replay_opens_at_the_casebook_focus_without_an_interpretation() -> None:
     result = run(case_correct_settled_rent)
-    (story,) = viewer_payload(viewer.render(result))["stories"]
-    assert result.focus is not None
-    assert story["focus"] == {
-        "group_key": result.focus.location.group_key,
-        "event": result.attempts.index(result.focus) + 1,
-        "member_id": jo.id,
-        "interpretation": None,
-        "compare_to": None,
-    }
+    (timeline,) = timelines((result,)).values()
+    assert result.focus is not None and timeline.focus is not None
+    stop = timeline.focus.stop
+    assert stop.attempt is result.focus and stop.group == result.focus.location.group_key
+    assert stop.position == result.attempts.index(result.focus) + 1
+    assert timeline.focus.member == jo
+    assert timeline.case.interpretation is None and timeline.case.compare_to is None
 
 
 def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
@@ -132,11 +136,11 @@ def test_case_settings_follow_the_run_in_menu_order() -> None:
     marked = run(case_correct_settled_rent)
     plain = run(case_two_receipts_named_paint)
     case = viewer.Case(marked, label="Rent", interpretation=PAINT_NOTE, compare_to=plain)
-    left, right = viewer_payload(viewer.render(case, plain))["stories"]
-    assert left["label"] == "Rent" and right["label"] == plain.title
-    assert left["focus"]["compare_to"] == right["case_id"]
-    assert right["focus"] is None
-    assert viewer_payload(viewer.render(plain, case))["stories"] == [right, left]
+    rent, paint = timelines((case, plain)).values()
+    assert rent.case is case and rent.case.compare_to is paint.case.run
+    assert paint.focus is None
+    first, second = timelines((plain, case)).values()
+    assert first.case.run is plain and second.case is case
     with pytest.raises(ValueError, match="nonempty label"):
         replace(case, label=" ")
 
@@ -174,11 +178,10 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
     assert circles["studio"].balances[jo].cents == 5000
     assert result.final["studio"].balances[jo].cents == 0
     assert circles["home"] is result.final["home"]
-    (story,) = viewer_payload(fragment)["stories"]
-    guidance = story["focus"]
-    assert guidance["group_key"] == "home" and guidance["event"] == 2
-    assert guidance["interpretation"]["question"] == PAINT_NOTE.question
-    assert story["story_id"] == result.story_id
+    focus = Timeline(viewer.Case(result)).focus
+    assert focus is not None and focus.stop.state is circles["home"]
+    assert focus.stop.group == "home" and focus.stop.position == 2 and focus.member == jo
+    assert PAINT_NOTE.question in fragment and result.story_id in fragment
 
 
 @pytest.mark.parametrize("insert_trial", [False, True])
@@ -214,21 +217,23 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
     assert point and point.focus_member
     fragment = viewer.render_finding(verified, example_note=PAINT_NOTE)
     assert note not in fragment
-    data = viewer_payload(fragment)
-    focus = data["stories"][0]["focus"]
-    assert focus["event"] == (4 if insert_trial else 3)
-    assert focus["member_id"] == point.focus_member.id == jo.id
+    timeline = Timeline(viewer.Case(result))
+    focus = timeline.focus
+    assert focus is not None and focus.stop.attempt is point
+    assert focus.stop.position == (4 if insert_trial else 3)
+    assert focus.member == point.focus_member == jo
     assert point.after.balances[jo].cents == -1200
-    assert point.commentary == claim
-    steps = data["stories"][0]["steps"]
-    assert [s["commentary"] for s in steps if s["commentary"]] == [note, claim, "Later receipt."]
-    assert [s["commentary"] for s in steps if s["focus_member_id"] == jo.id] == [claim]
-    assert focus["interpretation"]["question"] == PAINT_NOTE.question
+    assert focus.stop.commentary == claim
+    stops = timeline.circles[None]
+    assert [s.commentary for s in stops if s.commentary] == [note, claim, "Later receipt."]
+    assert [a.commentary for a in result.attempts if a.focus_member == jo] == [claim]
+    assert fragment.index(escape(note)) < fragment.index(claim) < fragment.index("Later receipt.")
+    assert PAINT_NOTE.question in fragment
 
 
 def test_unmarked_ending_has_no_interpretation() -> None:
     result = run(case_two_receipts_named_paint)
-    assert viewer_payload(viewer.render(result))["stories"][0]["focus"] is None
+    assert Timeline(viewer.Case(result)).focus is None
     with pytest.raises(ValueError, match="needs a focus"):
         viewer.Case(result, interpretation=PAINT_NOTE)
     with pytest.raises(ValueError, match="needs a focus"):

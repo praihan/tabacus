@@ -1,9 +1,6 @@
-"""Shared rent stories, finding files and viewer evidence for tool tests."""
+"""Shared rent stories, finding files and interpretations for tool tests."""
 
-import json
-from html import unescape
 from pathlib import Path
-from typing import Any
 from unittest.mock import patch
 
 from casebook import (
@@ -16,6 +13,7 @@ from scenarios.fixtures.maya_and_jo import jo
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
+    case_correction_stops_at_next_definition,
 )
 from tabacus_tools import replay, research, viewer
 
@@ -56,6 +54,14 @@ def verify_story(inbox: Path, story: Scenario) -> research.Verification:
         return research.finding("example").verify()
 
 
+def verify_rent_pair(inbox: Path) -> research.Verification:
+    """Declare the control first so a viewer must follow the verified review order."""
+    control = case_correction_stops_at_next_definition
+    rent_folder(inbox / "rent", f'control = "{control.id}"')
+    with patch.object(replay, "_scenarios_in", return_value=[control, case_correct_settled_rent]):
+        return research.finding("rent").verify()
+
+
 @scenario(id="rent.unpaid", start=september_rent_due)
 def unpaid_rent() -> Steps:
     """Jo still owes rent."""
@@ -67,9 +73,3 @@ PAINT_NOTE = viewer.Interpretation(
     explanation="The paint charge fell from $20 to $12.",
     takeaway="The Studio receipt has the same name and stays at $50.",
 )
-
-
-def viewer_payload(fragment: str) -> dict[str, Any]:
-    """Read the recorded evidence embedded in a rendered walkthrough."""
-    data = fragment.split('<template id="evidence">', 1)[1].split("</template>", 1)[0]
-    return json.loads(unescape(data))

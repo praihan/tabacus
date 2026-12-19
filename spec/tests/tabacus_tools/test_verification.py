@@ -172,7 +172,8 @@ def test_verification_explains_the_first_changed_step_without_rendering(inbox: P
     folder = rent_folder(research.start("rent"))
     with (
         patch.object(replay, "run_file", side_effect=[[result], [changed]]),
-        patch("tabacus_tools.viewer._render.capture", side_effect=AssertionError("rendered")),
+        patch.object(viewer, "render", side_effect=AssertionError("rendered")),
+        patch.object(viewer, "render_finding", side_effect=AssertionError("rendered")),
         pytest.raises(ValueError, match="unstable") as error,
     ):
         research.complete(folder)

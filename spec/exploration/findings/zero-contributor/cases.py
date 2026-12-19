@@ -100,3 +100,76 @@ def case_no_positive_payer() -> Steps:
     yield expect(group.everyone_is_settled())
     yield shelf.correct_charge(dollars(48), paid_by=maya).recorded_by(jo, at=corrected_at)
     yield expect(group.suggests(transfer(jo, maya, dollars(24))))
+
+
+card_slips = {maya: dollars(40), jo: dollars(40)}
+both_zero = {maya: dollars(0), jo: dollars(0)}
+original = shelf.charge(
+    dollars(80), on=friday, paid_by=card_slips, split=equal_shares(maya, jo)
+).recorded_by(maya, at=instant("2026-12-11 17:00Z"))
+restore_total = shelf.correct_charge(dollars(80)).recorded_by(jo, at=corrected_at)
+restore_cards = shelf.correct_charge(dollars(80), paid_by=card_slips).recorded_by(
+    jo, at=instant("2026-12-12 10:05Z")
+)
+matches_slips = expect(
+    shelf.has_contributions(card_slips),
+    shelf.has_shares({maya: dollars(40), jo: dollars(40)}),
+    group.has_payment_count(0),
+    group.everyone_is_settled(),
+    group.suggests(),
+)
+
+
+def zero_receipt(change: RecordedAction) -> Steps:
+    """The members mistake a genuine receipt for a duplicate and enter a zero charge."""
+    yield original
+    yield matches_slips
+    yield change
+    yield expect(
+        group.has_history(original, change),
+        shelf.has_shares(both_zero),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+
+@scenario(id="shelf.restore_one_row", start=home)
+def case_restore_one_row() -> Steps:
+    """Restoring the $80 price alone credits Maya for both card slips."""
+    zero = shelf.correct_charge(dollars(0), paid_by={maya: dollars(0)}).recorded_by(
+        maya, at=settled_at
+    )
+    yield from zero_receipt(zero)
+    yield expect(shelf.has_contributions({maya: dollars(0)}))
+    yield restore_total.focus_on(jo)
+    yield expect(
+        group.has_history(original, zero, restore_total),
+        shelf.has_contributions({maya: dollars(80)}),
+        shelf.has_shares({maya: dollars(40), jo: dollars(40)}),
+        jo.owes(dollars(40)),
+        maya.can_collect(dollars(40)),
+        group.has_payment_count(0),
+        group.suggests(transfer(jo, maya, dollars(40))),
+    )
+    yield restore_cards
+    yield matches_slips
+
+
+@scenario(id="shelf.restore_two_rows", start=home)
+def case_restore_two_rows() -> Steps:
+    """Two zero amounts block the price-only edit. Supplying both original amounts works."""
+    zero = shelf.correct_charge(dollars(0), paid_by=both_zero).recorded_by(maya, at=settled_at)
+    yield from zero_receipt(zero)
+    yield expect(shelf.has_contributions(both_zero))
+    yield restore_total.expect_rejection(
+        because="Payer amounts total 0 cents. The expense charge is 8000 cents."
+    ).focus_on(jo)
+    yield expect(
+        group.has_history(original, zero),
+        shelf.has_contributions(both_zero),
+        shelf.has_shares(both_zero),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+    yield restore_cards
+    yield matches_slips

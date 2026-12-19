@@ -6,8 +6,8 @@ control = "two_accounts.confirm_before_recording"
 
 # Returning Saturday’s $60 leaves Maya short even though both Circles show settled
 
-Both ledgers can look settled after a mistaken refund leaves Maya $60 short. The bank
-statement exposes the duplicate.
+Jo pays for two purchases. Counting Friday’s transfer in both Circles
+makes Saturday’s payment look like an overpayment.
 
 ## Story
 
@@ -21,17 +21,20 @@ once.
 
 ## Rule
 
-The Circles have separate histories. A transfer in one cannot validate an entry in
-the other. [Groups and
-members](../../../tabacus-rules-of-engagement.md#groups-and-members)
+Each [Circle](../../../design/rules-of-engagement.md#groups-and-members)
+keeps an independent history. Payment IDs apply within a Circle.
 
 ## Comparison
 
-Counting Friday twice makes Saturday’s real payment look like a $60 overpayment.
-Recording Friday only in Home leaves Studio settled on Saturday. [Replays](cases.py)
+In the [replays](cases.py), recording Friday only in Home leaves
+Studio settled on Saturday. Counting Friday twice and returning
+Saturday’s $60 produces the same two zero balances but leaves Maya
+with only $60 for $120 of purchases.
+
+The [same Friday records](notes.md) can correctly represent two
+halves of one $120 transfer. Only the external evidence differs.
 
 ## Limit
 
-The bank statement is external. Neither the rules API nor Casebook can
-delete a payment or move it between Circles. Maya’s return transfer adds
-a new payment and leaves Friday’s duplicate in place.
+The model cannot move or delete a payment. Maya’s return is a new
+transfer. The ledger cannot check it against the bank statement.

@@ -2,8 +2,9 @@
 
 These executable stories demonstrate how Tabacus should behave.
 
-Together with the [rules of engagement](../tabacus-rules-of-engagement.md),
-they establish the product behavior we intend to preserve.
+Accepted scenarios and the [design documents](../design/README.md) are
+equally authoritative for the behavior they cover. These stories make
+the [rules of engagement](../design/rules-of-engagement.md) concrete.
 
 [Casebook](../casebook/README.md) runs each story against the Python
 reference model and identifies the first expectation that fails.

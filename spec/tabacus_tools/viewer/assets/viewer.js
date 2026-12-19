@@ -1,292 +1,247 @@
-/**
- * Resolve navigation against the current capture. The host stores small,
- * untrusted bookmarks. Never let a stale index, a reused local member ID or
- * an inherited property choose a case or a renderer.
- */
-function openReplay(evidence, choice = {}) {
-  // A story ID is local to its finding. Navigation uses the viewer's case ID.
-  const { stories } = evidence;
-  const story = stories.find(item => item.case_id === choice.story) ?? stories[0];
-  const point = story.focus;
-  // Casebook stops on the first failed check or action, including during setup.
-  const failure = story.passed ? null : story.steps.at(-1);
-  const preferred = failure ? failure.location.group_key : point?.group_key;
-  const group = story.initial.find(item => item.key === choice.group)
-    ?? story.initial.find(item => item.key === preferred)
-    ?? story.initial[0];
-  const stops = timeline(story, group);
-  const guide = !failure && point?.group_key === group.key ? point : null;
-  const end = stops.length - 1;
-  const start = failure ? end : guide?.event ?? end;
-  const position = Number.isInteger(choice.position) && stops[choice.position] ? choice.position : start;
-  const defaultId = guide ? String(guide.member_id) : affectedMember(stops[start]);
-  const id = restorePerspective(choice, group, stops[0].state, defaultId);
+const root = document.getElementById("tabacus-replay");
+const find = selector => root.querySelector(selector);
+const all = selector => Array.from(root.querySelectorAll(selector));
+const { version, source } = root.dataset;
+const reader = find("#reader");
+const chapters = all("#chapter-page template");
+const tabs = all("[data-page]");
+const menu = find("#variation");
+const replay = find("#replay");
+const cases = all("template[data-replay]").map(readCase);
 
-  const section = typeof choice.section === "string" && Object.hasOwn(ledgerSections, choice.section)
-    ? choice.section : "expenses";
-  const disclosed = Array.isArray(choice.disclosed) ? choice.disclosed : [];
+// Read the template metadata and available controls once. IDs stay strings.
+function readCase(template, index) {
+  const option = menu.options[index];
   return {
-    story, group, guide, failure, stops, position, id, section,
-    expanded: choice.expanded === true && guide?.event === position && Boolean(guide.interpretation),
-    disclosed: new Set(disclosed.filter(n => Number.isInteger(n) && n > 0 && n <= end)),
+    index, template, initial: Number(template.dataset.circle),
+    failed: template.hasAttribute("data-failed"),
+    key: option.dataset.key, alias: option.dataset.alias, label: option.textContent,
+    circles: Array.from(template.content.querySelectorAll("template[data-end]"), readCircle),
   };
 }
 
-/** A local ID may refer to a different person in another Circle or variation. */
-function restorePerspective(choice, group, initial, defaultId) {
-  if (choice.group !== group.key || choice.circle !== initial.name) return defaultId;
-  const member = choice.member;
-  if (member === null) return ""; // The user explicitly chose the entire group.
-  if (typeof member?.id !== "string" || !Object.hasOwn(initial.members, member.id)) return defaultId;
-  return initial.members[member.id] === member.name ? member.id : defaultId;
+function readCircle(node, circle) {
+  const data = node.dataset;
+  return {
+    node, circle, group: data.group ?? null, name: data.name, end: Number(data.end),
+    focus: data.focus == null ? null : Number(data.focus),
+    hasInterpretation: Boolean(node.content.querySelector(".interpret")),
+    position: Number(data.position), member: data.member, section: data.section,
+    sections: Array.from(node.content.querySelectorAll("[data-view]"), b => b.dataset.view),
+    people: Array.from(node.content.querySelectorAll(".people [data-id]"), button => ({
+      token: button.dataset.member, id: button.dataset.id, name: button.dataset.name,
+    })),
+  };
 }
 
-/**
- * Keep the reader's place when possible. A failure or a pair of corresponding
- * review points may require switching Circles. In either case let the new
- * story select the target before considering the old bookmark.
- */
-function switchReplay(evidence, current, selection, caseId) {
-  const target = evidence.stories.find(story => story.case_id === caseId);
-  const point = target.focus;
-  const followFocus = current.guide?.event === current.position && Boolean(point);
-  if (!target.passed || (followFocus && point.group_key !== current.group.key)) {
-    return openReplay(evidence, { story: caseId, section: selection.section });
-  }
+function visibleRows(container) {
+  return Array.from(container.querySelectorAll(".entries:not([hidden]) > details:not([hidden])"));
+}
 
-  const next = openReplay(evidence, {
-    story: caseId,
-    group: current.group.key,
-    circle: selection.circle,
-    member: selection.member,
-    section: selection.section,
+function openRows(container) {
+  return visibleRows(container).flatMap((row, i) => row.open ? [i] : []);
+}
+
+function restoreRows(container, rows) {
+  if (!rows.length) return;
+  const open = new Set(rows);
+  visibleRows(container).forEach((row, i) => { if (open.has(i)) row.open = true; });
+}
+
+function setReceipt(button, open) {
+  button.nextElementSibling.hidden = !open;
+  button.setAttribute("aria-expanded", String(open));
+}
+
+function readDisclosures() {
+  const receipts = replay.querySelectorAll('[data-receipt][aria-expanded="true"]');
+  return {
+    expanded: Boolean(replay.querySelector(".change:not([hidden]) details[open]")),
+    disclosed: Array.from(receipts, b => Number(b.dataset.receipt)),
+    inspector: replay.querySelector("#inspector").open, rows: openRows(replay),
+  };
+}
+
+function restoreDisclosures({ expanded, disclosed, inspector, rows }) {
+  const open = new Set(disclosed);
+  for (const button of replay.querySelectorAll("[data-receipt]")) {
+    setReceipt(button, open.has(Number(button.dataset.receipt)));
+  }
+  const note = replay.querySelector(".change:not([hidden]) details");
+  if (note) note.open = expanded;
+  replay.querySelector("#inspector").open = inspector;
+  restoreRows(replay, rows);
+}
+
+// Inspect keeps the originating chapter even when the replay moves elsewhere.
+let chapter = null;
+let selection = null;
+
+function origin(index) {
+  return chapterSelection(cases, chapters[index]?.dataset, tabs[index]?.dataset.anchor);
+}
+
+function brokenChapter() {
+  chapter = null;
+  find("#chapter-error").hidden = false;
+  open(startAt(cases[0]));
+}
+
+function turn(index, rows = []) {
+  if (!origin(index)) return brokenChapter();
+  chapter = index;
+  selection = null;
+  const page = chapters[index];
+  find("#stage").replaceChildren(page.content.cloneNode(true));
+  restoreRows(find("#stage"), rows);
+  tabs.forEach((tab, i) => {
+    if (i === index) tab.setAttribute("aria-current", "step");
+    else tab.removeAttribute("aria-current");
+    tab.classList.toggle("past", i < index);
   });
-  if (current.group.key === next.group.key && selection.circle === next.stops[0].state.name) {
-    next.position = correspondingPosition(
-      current.position, current.stops, next.stops, current.guide, next.guide,
-    );
+  find("#back").disabled = index === 0;
+  find("#next").textContent = page.dataset.next;
+  find("#chapter-error").hidden = true;
+  find("#chapter-page").hidden = false;
+  find("#inspecting").hidden = true;
+  find(".shell").hidden = true;
+}
+
+function isVisible(data, { position, member, section }) {
+  return (data.at == null || Number(data.at) === position)
+    && (data.from == null || position >= Number(data.from))
+    && (data.until == null || position < Number(data.until))
+    && (data.for == null || data.for === member)
+    && (data.section == null || data.section === section)
+    && (data.members == null || member === "group" || data.members.split(" ").includes(member));
+}
+
+// Within a mounted Circle, ledger details belong to the view and notes to the event.
+function select(next) {
+  if (selection.position === next.position && selection.member === next.member
+    && selection.section === next.section) return;
+  for (const row of replay.querySelectorAll(".entries details[open]")) row.open = false;
+  if (selection.position !== next.position) {
+    for (const note of replay.querySelectorAll(".change details[open]")) note.open = false;
   }
-  return next;
+  showSelection(next);
 }
 
-/** An earlier edit can move the focus while leaving a bookmarked index in range. */
-function restoreReplay(evidence, choice) {
-  if (!choice || choice.source !== evidence.source) return openReplay(evidence);
-  const story = evidence.stories.find(item => item.case_id === choice.story);
-  if (!story) return openReplay(evidence);
-  if (!story.passed) return openReplay(evidence, { story: choice.story });
-  const point = story.focus;
-  if (point && (point.event !== choice.focusEvent || point.group_key !== choice.focusGroup)) {
-    return openReplay(evidence, { story: choice.story });
+function showSelection(next) {
+  selection = next;
+  const { position, member, section } = selection;
+  for (const button of replay.querySelectorAll("[data-position]")) {
+    const n = Number(button.dataset.position);
+    button.setAttribute("aria-pressed", String(n === position));
+    button.classList.toggle("future", n > position);
+    const later = button.querySelector(".later");
+    if (later) later.hidden = n <= position;
   }
-  return openReplay(evidence, choice);
+  for (const button of replay.querySelectorAll("[data-member]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.member === member));
+  }
+  for (const button of replay.querySelectorAll("[data-view]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.view === section));
+  }
+  const filters = "[data-at], [data-from], [data-until], [data-for], [data-section], [data-members]";
+  for (const panel of replay.querySelectorAll(filters)) {
+    panel.hidden = !isVisible(panel.dataset, selection);
+  }
+  // Python puts the default first and marks any chapter-specific explanations.
+  const explanations = all("#replay .change:not([hidden])");
+  const active = explanations.find(panel =>
+    panel.dataset.origins?.split(" ").includes(String(chapter))
+  ) ?? explanations[0];
+  for (const panel of explanations) panel.hidden = panel !== active;
+  const entries = replay.querySelector(".entries:not([hidden])");
+  const empty = entries.querySelector(".empty");
+  if (empty) empty.hidden = !!entries.querySelector("details:not([hidden])");
 }
 
-function populate(select, options) {
-  select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
-  select.parentElement.hidden = options.length < 2;
+function open(at, disclosures) {
+  const { index, circle } = at;
+  const story = cases[index];
+  const body = story.template.content;
+  menu.selectedIndex = index;
+  find("#title").textContent = story.template.dataset.title;
+  find("#circle-field").replaceWith(body.querySelector("#circle-field").cloneNode(true));
+  find("#circle").selectedIndex = circle;
+  replay.replaceChildren(story.circles[circle].node.content.cloneNode(true));
+  if (story.failed) replay.prepend(body.querySelector("#notice").cloneNode(true));
+  if (reader) {
+    find("#chapter-page").hidden = true;
+    find("#inspecting").hidden = chapter === null;
+    if (chapter !== null) find("#origin").textContent = chapters[chapter].dataset.origin;
+  }
+  find(".shell").hidden = false;
+  showSelection(at);
+  if (disclosures) restoreDisclosures(disclosures);
 }
 
-/**
- * The replay controller owns the only mutable selection. Rebuild navigation
- * only when changing Circle or case. Moving the cursor must preserve open
- * receipts, the member perspective and focus on the initiating button.
- */
-function mountViewer(root) {
-  const find = id => root.querySelector(`#${id}`);
-  const evidence = JSON.parse(find("evidence").content.textContent);
-  const { source, stories } = evidence;
-  const labels = new Map(stories.map(story => [story.case_id, story.label]));
-  const cases = find("variation");
-  const circles = find("circle");
-  const history = find("history");
-  const inspector = find("inspector");
-  let view;
-  let reader = null;
+function readView() {
+  const page = chapter === null ? null : {
+    index: chapter, label: tabs[chapter].dataset.label, at: origin(chapter),
+    event: find("#chapter-event strong").textContent, rows: openRows(find("#stage")),
+  };
+  const cursor = selection && {
+    at: selection, event: replay.querySelector('.event[aria-pressed="true"] .action').textContent,
+    memberLabel: replay.querySelector(".app-user:not([hidden])").textContent,
+    disclosures: readDisclosures(),
+  };
+  return { page, cursor };
+}
 
-  populate(cases, Array.from(labels));
-  const prefix = "finding/";
-  find("source").textContent = source.startsWith(prefix)
-    ? `Casebook / ${source.slice(prefix.length)}` : "Casebook";
+function restoreView({ page, cursor }) {
+  if (page) {
+    turn(page.index, page.rows);
+    if (chapter === null) return; // The chapter link was broken.
+  }
+  if (cursor) open(cursor.at, cursor.disclosures);
+}
 
-  function buildNavigation() {
-    const { story, group, stops, guide, failure } = view;
-    const { name, members } = stops[0].state;
-    cases.value = story.case_id;
-    populate(circles, story.initial.map(({ state, key }, i) => [
-      i, `${story.states[state].name} · ${key}`,
-    ]));
-    circles.value = String(story.initial.indexOf(group));
-    find("title").textContent = evidence.title ?? story.title;
-    find("circle-name").textContent = name;
-    find("notice").hidden = !failure;
-    if (failure) {
-      const { phase, number } = failure.location;
-      const circle = story.states[failure.after].name;
-      find("notice").textContent = `Replay stopped in ${circle} at ${phase} step ${number}. `
-        + "See the failed check in the debug toolbox.";
+const save = connectBookmarks(
+  { cases, source, version, chapterCount: chapters.length }, readView, restoreView,
+);
+
+menu.addEventListener("change", () => {
+  open(switchCase(cases, selection, menu.selectedIndex));
+  save();
+});
+root.addEventListener("change", event => {
+  if (event.target.id !== "circle") return;
+  const story = cases[selection.index];
+  open(startAt(story, story.circles[event.target.selectedIndex], selection.section));
+  find("#circle").focus({ preventScroll: true });
+  save();
+});
+root.addEventListener("toggle", event => {
+  if (event.target.matches("details")) save();
+}, true);
+root.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const data = button.dataset;
+  if (data.receipt != null) {
+    setReceipt(button, button.getAttribute("aria-expanded") !== "true");
+  } else if (data.page != null) turn(Number(data.page));
+  else if (button.id === "back") turn(chapter - 1);
+  else if (button.id === "next") turn((chapter + 1) % chapters.length);
+  else if (button.id === "inspect") {
+    const at = origin(chapter);
+    if (!at) brokenChapter();
+    else {
+      open(at);
+      find("#return").focus();
     }
-
-    const years = new Set(stops.slice(1).map(stop => recordedAction(stop.event).at.slice(0, 4)));
-    find("history-title").textContent = years.size === 1 ? `${name} · ${[...years][0]}` : name;
-    history.replaceChildren(...stops.map((stop, i) =>
-      historyRow(stop, i, guide?.event === i, years.size !== 1)
-    ));
-    const people = Object.entries(members).map(([id, label]) => {
-      const item = button("", person(label, id));
-      item.dataset.member = id;
-      return item;
-    });
-    const all = button("group-view", "Group");
-    all.dataset.member = "";
-    find("people").replaceChildren(...people, all);
-  }
-
-  function renderMember() {
-    const { stops, position, section, id } = view;
-    const { state } = stops[position];
-    for (const item of find("people").children) {
-      item.setAttribute("aria-pressed", String(item.dataset.member === id));
-    }
-    for (const item of find("sections").children) {
-      item.setAttribute("aria-pressed", String(item.dataset.view === section));
-    }
-    find("identity").replaceChildren(id ? person(state.members[id], id) : "Whole group");
-    find("facts").replaceChildren(...accountFacts(state, id));
-    const rows = ledgerSections[section](state, id);
-    if (!rows.length) rows.push(element("div", "empty", `No ${section} to show at this point.`));
-    find("entries").replaceChildren(...rows);
-  }
-
-  function showInspector() {
-    const { story, stops, position } = view;
-    const stop = stops[position];
-    const count = stop.checks.length;
-    const failed = stop.checks.filter(check => !check.passed).length;
-    const status = failed
-      ? `${failed} of ${count} failed` : `${count} ${count === 1 ? "check" : "checks"} passed`;
-    find("focus-count").textContent = count ? status : "No checks at this event";
-    find("focus-count").classList.toggle("reject", failed > 0);
-    if (inspector.open) renderChecks(find("checks"), story, stop, position);
-    else find("checks").replaceChildren();
-  }
-
-  function render() {
-    const { stops, position, guide, expanded, disclosed } = view;
-    const point = guide?.event === position ? guide : null;
-    updateHistory(history, position, disclosed);
-    // A supporting chapter can highlight a different participant in this event.
-    const origin = reader?.origin;
-    const atOrigin = origin && origin.story === view.story.case_id
-      && origin.group === view.group.key && origin.position === position;
-    renderChange(find, stops[position], point, expanded, labels, atOrigin ? origin.member.id : "");
-    renderMember();
-    showInspector();
-  }
-
-  function bookmark() {
-    const { story, group, id, stops, position, section } = view;
-    const { state } = stops[position];
-    return {
-      source, story: story.case_id, group: group.key, circle: state.name, position, section,
-      member: id ? { id, name: state.members[id] } : null,
-    };
-  }
-
-  function save() {
-    if (!window.openai?.setWidgetState) return;
-    const selection = bookmark();
-    const point = view.story.focus;
-    const saved = {
-      modelContent: { ...selection, event: eventTitle(view.stops[view.position]) },
-      privateContent: {
-        ...selection, expanded: view.expanded, disclosed: [...view.disclosed],
-        focusEvent: point?.event ?? null, focusGroup: point?.group_key ?? null,
-      },
-    };
-    if (reader) reader.save(saved);
-    else window.openai.setWidgetState(saved).catch(() => {});
-  }
-
-  function openSelection(next) {
-    view = next;
-    buildNavigation();
-    render();
-  }
-
-  function changeCase(id, followLink = false) {
-    view = followLink ? openReplay(evidence, { story: id }) : switchReplay(evidence, view, bookmark(), id);
-    buildNavigation();
-    render();
-    save();
-  }
-
-  cases.addEventListener("change", () => changeCase(cases.value));
-  circles.addEventListener("change", () => {
-    const group = view.story.initial[circles.selectedIndex];
-    view = openReplay(evidence, { story: view.story.case_id, group: group.key, section: view.section });
-    buildNavigation();
-    render();
-    save();
-  });
-  history.addEventListener("click", event => {
-    const target = event.target.closest("button");
-    if (!target) return;
-    if (target.dataset.receipt) {
-      const index = Number(target.dataset.receipt);
-      if (view.disclosed.has(index)) view.disclosed.delete(index);
-      else view.disclosed.add(index);
-      updateHistory(history, view.position, view.disclosed);
-    } else {
-      view.position = Number(target.dataset.position);
-      view.expanded = false;
-      render();
-    }
-    save();
-  });
-  find("people").addEventListener("click", event => {
-    const target = event.target.closest("button[data-member]");
-    if (!target) return;
-    view.id = target.dataset.member;
-    renderMember();
-    save();
-  });
-  find("sections").addEventListener("click", event => {
-    const target = event.target.closest("button[data-view]");
-    if (!target) return;
-    view.section = target.dataset.view;
-    renderMember();
-    save();
-  });
-  find("interpret").addEventListener("click", () => {
-    if (view.guide?.event !== view.position || !view.guide.interpretation) return;
-    view.expanded = !view.expanded;
-    renderChange(find, view.stops[view.position], view.guide, view.expanded, labels);
-    save();
-  });
-  find("compare").addEventListener("click", () => {
-    if (view.guide?.event !== view.position || !view.guide.compare_to) return;
-    changeCase(view.guide.compare_to, true);
-    const target = find("interpret").hidden ? cases : find("interpret");
-    target.focus({ preventScroll: true });
-  });
-  inspector.addEventListener("toggle", showInspector);
-  if (evidence.narrative) {
-    reader = mountChapters(root, evidence, next => {
-      inspector.open = false;
-      openSelection(next);
-      save();
-    });
-  }
-
-  function restore(saved) {
-    const next = reader ? reader.restore(saved) : restoreReplay(evidence, saved?.privateContent);
-    if (next) openSelection(next);
-  }
-
-  window.addEventListener("openai:set_globals", event => {
-    const globals = event.detail?.globals;
-    if (globals && "widgetState" in globals) restore(globals.widgetState);
-  });
-  restore(window.openai?.widgetState);
-}
+  } else if (button.id === "return") {
+    turn(chapter, openRows(find("#stage")));
+    find("#inspect").focus();
+  } else if (data.target != null) {
+    open(startAt(cases[Number(data.target)]));
+    (find(".change:not([hidden]) .interpret") ?? menu).focus({ preventScroll: true });
+  } else if (data.position != null) select({ ...selection, position: Number(data.position) });
+  else if (data.member != null) select({ ...selection, member: data.member });
+  else if (data.view != null) select({ ...selection, section: data.view });
+  else return;
+  save();
+});

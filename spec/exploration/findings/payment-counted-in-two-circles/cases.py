@@ -1,4 +1,4 @@
-"""Observed suggestions when the same Friday deposit is entered in two Circles."""
+"""Compare applying a deposit twice with recording the intended portion in each Circle."""
 
 from casebook import (
     GroupedSteps,
@@ -31,16 +31,25 @@ mic = maya.pays_for("microphone", dollars(60), on=thursday, split={jo: 1}).recor
 lamp_payment = jo.pays(maya, dollars(60), on=friday, id="lamp-payment").recorded_by(
     jo, at=instant("2026-12-11 12:00Z")
 )
+deposit = jo.pays(maya, dollars(60), on=friday, id="deposit").recorded_by(
+    maya, at=instant("2026-12-11 12:05Z")
+)
 mic_payment = jo.pays(maya, dollars(60), on=saturday, id="mic-payment").recorded_by(
     jo, at=instant("2026-12-12 10:00Z")
 )
 
 
-def lamp_reimbursed() -> GroupedSteps:
+def purchases() -> GroupedSteps:
+    """Each purchase leaves Jo owing Maya $60 in its own Circle."""
     yield home(lamp)
     yield studio(mic)
     yield home(expect(group.suggests(transfer(jo, maya, dollars(60)))))
     yield studio(expect(group.suggests(transfer(jo, maya, dollars(60)))))
+
+
+def lamp_reimbursed() -> GroupedSteps:
+    """Home records $60 while Studio still shows the full microphone price due."""
+    yield from purchases()
     yield home(lamp_payment)
     yield home(
         expect(
@@ -52,14 +61,26 @@ def lamp_reimbursed() -> GroupedSteps:
     yield studio(expect(group.suggests(transfer(jo, maya, dollars(60)))))
 
 
+def check_friday() -> GroupedSteps:
+    """Both the duplicate and the intentional portions have these exact records."""
+    for select, purchase, paid in ((home, lamp, lamp_payment), (studio, mic, deposit)):
+        yield select(
+            expect(
+                group.has_history(purchase, paid),
+                group.has_payment_count(1),
+                group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+                group.everyone_is_settled(),
+                group.suggests(),
+            )
+        )
+
+
 @scenario(id="two_accounts.return_undoes_second_payment", start=accounts)
 def case_friday_deposit_counted_twice() -> GroupedSteps:
     """Both Circles show settled again after Maya sends the second $60 straight back."""
     yield from lamp_reimbursed()
-    deposit = jo.pays(maya, dollars(60), on=friday, id="deposit").recorded_by(
-        maya, at=instant("2026-12-11 12:05Z")
-    )
     yield studio(deposit)
+    yield from check_friday()
     yield studio(
         expect(
             payment("deposit").was_recorded_by(maya),
@@ -140,3 +161,41 @@ def case_matching_local_ids() -> GroupedSteps:
     yield home(expect(payment("lamp-payment").was_recorded_by(jo)))
     yield studio(expect(group.everyone_is_settled()))
     yield home(expect(group.everyone_is_settled()))
+
+
+@scenario(id="two_accounts.intended_portions", start=accounts)
+def case_intended_portions() -> GroupedSteps:
+    """One $120 bank transfer covers both purchases. Each Circle records its own $60."""
+    yield from lamp_reimbursed()
+    yield studio(deposit.focus_on(jo, note="The friends earmarked $60 of the $120 for Studio."))
+    yield from check_friday()
+
+
+@scenario(id="two_accounts.entire_amount_at_home", start=accounts)
+def case_entire_amount_at_home() -> GroupedSteps:
+    """Posting the entire $120 in Home leaves two opposing $60 suggestions."""
+    yield from purchases()
+    entire = jo.pays(maya, dollars(120), on=friday, id="lamp-payment").recorded_by(
+        jo, at=instant("2026-12-11 12:00Z")
+    )
+    yield home(entire.focus_on(jo))
+    yield home(
+        expect(
+            group.has_history(lamp, entire),
+            group.has_payment_count(1),
+            group.has_payment_total(dollars(120), sender=jo, recipient=maya),
+            jo.can_collect(dollars(60)),
+            maya.owes(dollars(60)),
+            group.suggests(transfer(maya, jo, dollars(60))),
+        )
+    )
+    yield studio(
+        expect(
+            group.has_history(mic),
+            group.has_payment_count(0),
+            group.has_payment_total(dollars(0)),
+            maya.can_collect(dollars(60)),
+            jo.owes(dollars(60)),
+            group.suggests(transfer(jo, maya, dollars(60))),
+        )
+    )

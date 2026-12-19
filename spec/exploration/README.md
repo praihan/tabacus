@@ -68,7 +68,8 @@ Casebook commentary and AI interpretations are presented separately.
 
 Start with `$tabacus-review` for a short list of outstanding questions
 grouped by theme, or bring your own. The reviewer compares the evidence
-with written rules, accepted scenarios and reasonable member expectations.
+with the [design documents](../design/README.md), accepted scenarios
+and reasonable member expectations.
 
 After the walkthrough, discuss alternatives and tradeoffs in the same
 conversation. The reviewer summarizes the proposed changes, their impact
@@ -91,11 +92,12 @@ flowchart TD
     verify -->|Yes| retire([Retire covered findings])
 ```
 
-An approved outcome might involve a product rule change, an explanatory
-note about surprising behavior, or an additional accepted scenario.
+Record approved decisions and their rationale in the relevant design
+document. Open questions and tentative answers stay in conversation.
 
-Open questions and tentative answers stay in conversation. Agreed decisions
-and their rationale live in the specification.
+A principle or a decision about the member experience may need only a
+documentation change. When a decision changes a modeled rule, update the
+rule, reference model and accepted scenarios together.
 
 A finding is retired only when the approved changes fully address it and
 verification confirms the result.

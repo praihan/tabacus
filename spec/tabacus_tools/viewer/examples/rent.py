@@ -14,9 +14,12 @@ from casebook.execution import run
 from scenarios.splits import test_corrections as cases
 from tabacus_tools.viewer import Case, Interpretation, render
 
+TITLE = "Correcting rent after payment"
+SOURCE = "rent-corrections"
 
-def rent_replay() -> str:
-    """Run the three rent scenarios and return their walkthrough as HTML.
+
+def rent_cases() -> tuple[Case, Case, Case]:
+    """Run the three rent scenarios and prepare their linked cases.
 
     Each story opens at its own marked correction, so the reader can
     compare the same decision even when October adds two earlier events.
@@ -32,7 +35,7 @@ def rent_replay() -> str:
             raise ValueError(f"{result.story_id} failed at {result.steps[-1].location}.")
 
     settled, october, rejected = runs
-    return render(
+    return (
         Case(
             settled,
             label="September was settled",
@@ -78,9 +81,12 @@ def rent_replay() -> str:
                 takeaway="The rejection leaves Jo's $400 share and payment intact.",
             ),
         ),
-        source="rent-corrections",
-        title="Correcting rent after payment",
     )
+
+
+def rent_replay() -> str:
+    """Build the public walkthrough from the three verified rent cases."""
+    return render(*rent_cases(), source=SOURCE, title=TITLE)
 
 
 if __name__ == "__main__":

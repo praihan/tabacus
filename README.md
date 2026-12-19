@@ -8,8 +8,8 @@ circumstances change.
 
 ## Where to start
 
-- [Rules of engagement](spec/tabacus-rules-of-engagement.md) — What members
-  can expect from Tabacus and why.
+- [Product design](spec/design/README.md) — Our principles, the member
+  experience and the [rules of engagement](spec/design/rules-of-engagement.md).
 - [Executable specification](spec/README.md) — How we implement, demonstrate
   and verify product behavior.
 - [Exploration and review](spec/exploration/README.md) — How we investigate

@@ -6,13 +6,14 @@ control = "payments.record_only_when_received"
 
 # Next Saturday’s bank transfer clears Jo’s balance today
 
-An early entry and a later confirmation can count the same transfer twice. A UTC date
-check can also flag genuine payments.
+Jo’s $80 debt disappears while she can still cancel the transfer.
+When Maya records the receipt a week later, the ledger says Maya owes
+Jo $80.
 
 ## Story
 
-Jo schedules $80 for a shelf on December 19. On December 12 she records it with the
-later date while she can still cancel.
+On December 12 Jo schedules an $80 shelf payment for December 19
+and records it with that later date.
 
 ## Expectation
 
@@ -20,16 +21,19 @@ An independent agent expected $80 outstanding until the transfer cleared.
 
 ## Rule
 
-The rule describes recording money when it changes hands. Validation of a future
-transfer date is unspecified.
-[Payments](../../../tabacus-rules-of-engagement.md#payment)
+The [payment rule](../../../design/rules-of-engagement.md#payment)
+describes recording money when it changes hands. It leaves validation
+of future payment dates open.
 
 ## Comparison
 
-The early entry settles Jo immediately. Recording confirmation under a new ID makes
-Maya owe $80. Waiting for receipt settles the bill once. [Replays](cases.py)
+In the [replays](cases.py), Jo settles immediately on December 12.
+Reusing the payment ID on December 19 fails. A new ID counts both
+entries, totaling $160. Recording only the receipt settles the shelf
+once.
 
 ## Limit
 
-A real local transfer in UTC+13 can be dated a day later than its UTC recording
-instant.
+A later calendar date alone cannot establish that money has yet to
+move. In UTC+13 a genuine payment can fall a day ahead of its UTC
+recording date.

@@ -6,13 +6,14 @@ control = "cards.keep_both_contributions"
 
 # Keeping just one copy of a $90 dinner can cost Jo $20
 
-Test that correcting a duplicate preserves both actual contributions and each diner’s
-share.
+Two of the three diners entered the same meal. Zeroing Jo’s copy
+without moving her $20 contribution to the other bill makes her owe
+$30 instead of $10.
 
 ## Story
 
-Maya pays $70 and Jo $20 for a dinner split with Leo. Each enters the entire $90 as
-their own payment.
+Maya pays $70 and Jo $20. They share the meal equally with Leo.
+Each payer records the entire $90 as their own contribution.
 
 ## Expectation
 
@@ -21,14 +22,20 @@ expense.
 
 ## Rule
 
-A charge can have multiple contributions. Each saved expense counts separately.
-[Expenses](../../../tabacus-rules-of-engagement.md#expense)
+Each [expense](../../../design/rules-of-engagement.md#expense) counts
+separately and can credit multiple contributors.
 
 ## Comparison
 
-Zeroing Jo’s entry alone leaves Jo owing $30. Restoring both contributions reduces
-that to $10. Leo owes $30 either way. [Replays](cases.py)
+The [replays](cases.py) zero the second charge. Crediting both slips
+on the first leaves Jo owing $10. Leo owes $30 either way.
+
+A [late copy](notes.md) can restore the unpaid dinner’s suggestions
+after Jo and Leo have each sent Maya $30. With both slips on file
+Maya should return $20 to Jo. Adding the old bill under a fresh ID
+instead asks Jo for $10 and Leo for $30 again.
 
 ## Limit
 
-An identical amount and date can also describe two genuine purchases.
+Zeroing a charge keeps its history. The stories assume one meal.
+Two genuine purchases can have identical amounts and dates.

@@ -99,3 +99,102 @@ def case_separate_slips() -> Steps:
         second.has_shares({maya: cents(667), jo: cents(667), leo: cents(666)}),
         group.suggests(transfer(jo, maya, dollars(10)), transfer(leo, maya, cents(2999))),
     )
+
+
+first_bill = maya.pays_for(first.id, dollars(90), on=friday, split=even).recorded_by(
+    maya, at=instant("2026-12-11 19:00Z")
+)
+paid_jo = jo.pays(maya, dollars(30), on=friday, id=first.id).recorded_by(
+    jo, at=instant("2026-12-11 19:30Z")
+)
+paid_leo = leo.pays(maya, dollars(30), on=friday, id="leo").recorded_by(
+    leo, at=instant("2026-12-11 19:30Z")
+)
+after_meal = instant("2026-12-11 20:00Z")
+slips = first.correct_charge(dollars(90), paid_by=real_cards).recorded_by(jo, at=after_meal)
+each = {m: dollars(30) for m in (maya, jo, leo)}
+separate = first.correct_charge(dollars(90), paid_by=each).recorded_by(jo, at=after_meal)
+copy = expense("other-receipt")
+retry_time = instant("2026-12-11 20:30Z")
+retry = maya.pays_for(first.id, dollars(90), on=friday, split=even).recorded_by(maya, at=retry_time)
+again = maya.pays_for(copy.id, dollars(90), on=friday, split=even).recorded_by(maya, at=retry_time)
+reimbursements = expect(
+    group.has_payment_count(2),
+    group.has_payment_total(dollars(60)),
+    group.has_payment_total(dollars(30), sender=jo, recipient=maya),
+    group.has_payment_total(dollars(30), sender=leo, recipient=maya),
+)
+jo_collects = expect(
+    first.has_contributions(real_cards),
+    first.has_shares(each),
+    group.has_history(first_bill, paid_jo, paid_leo, slips),
+    jo.can_collect(dollars(20)),
+    maya.owes(dollars(20)),
+    leo.is_settled(),
+    group.suggests(transfer(maya, jo, dollars(20))),
+)
+
+
+def meal_paid() -> Steps:
+    """Jo's payment uses the bill reference as its payment ID."""
+    yield first_bill
+    yield expect(group.suggests(transfer(jo, maya, dollars(30)), transfer(leo, maya, dollars(30))))
+    yield paid_jo
+    yield paid_leo
+    yield expect(group.everyone_is_settled(), group.suggests())
+    yield reimbursements
+
+
+@scenario(id="receipt.old_reference", start=dinner)
+def case_old_reference() -> Steps:
+    """A retry under the original expense ID leaves Maya owing Jo $20."""
+    yield from meal_paid()
+    yield slips
+    yield jo_collects
+    yield retry.expect_rejection(because="Duplicate expense ID in this circle.").focus_on(jo)
+    yield jo_collects
+    yield reimbursements
+
+
+@scenario(id="receipt.new_reference", start=dinner)
+def case_new_reference() -> Steps:
+    """A fresh ID makes the old receipt count again and Jo owes Maya $10."""
+    yield from meal_paid()
+    yield slips
+    yield jo_collects
+    yield again.focus_on(jo)
+    yield expect(
+        group.has_history(first_bill, paid_jo, paid_leo, slips, again),
+        first.has_contributions(real_cards),
+        first.has_shares(each),
+        copy.has_contributions({maya: dollars(90)}),
+        copy.has_shares(each),
+        jo.owes(dollars(10)),
+        leo.owes(dollars(30)),
+        maya.can_collect(dollars(40)),
+        group.suggests(*accurate),
+    )
+    yield reimbursements
+
+
+@scenario(id="receipt.three_cards", start=dinner)
+def case_three_cards() -> Steps:
+    """If everyone paid their own $30 at the restaurant, the duplicate hides both repayments."""
+    yield from meal_paid()
+    yield separate
+    yield expect(
+        first.has_contributions(each),
+        first.has_shares(each),
+        group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, leo, dollars(30))),
+    )
+    yield again.focus_on(jo)
+    yield expect(
+        group.has_history(first_bill, paid_jo, paid_leo, separate, again),
+        first.has_contributions(each),
+        first.has_shares(each),
+        copy.has_contributions({maya: dollars(90)}),
+        copy.has_shares(each),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+    yield reimbursements

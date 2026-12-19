@@ -42,3 +42,8 @@ jobs:
           version: latest-known
       - run: uv sync --locked
       - run: uvx --from rust-just==1.59.0 just ${{ matrix.recipe }}
+      - name: Test generated walkthroughs in Chromium
+        if: matrix.recipe == 'viewer'
+        run: |
+          uv run --locked playwright install --with-deps --only-shell chromium
+          uvx --from rust-just==1.59.0 just viewer-browser

@@ -27,7 +27,11 @@ doctest:
 
 # Test the viewer's JavaScript.
 viewer:
-    node --test --test-reporter=dot tabacus_tools/viewer/tests/viewer.test.cjs
+    node --test --test-reporter=dot tabacus_tools/viewer/tests/navigation.test.cjs
+
+# Mount generated walkthroughs in offline Chromium.
+viewer-browser:
+    ./{{bin}}/python -m pytest -q tabacus_tools/viewer/tests/browser.py tabacus_tools/viewer/tests/navigation.py
 
 # Replay completed findings and report any issues.
 findings:

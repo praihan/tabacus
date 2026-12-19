@@ -11,7 +11,11 @@ review state or decision log.
 
 ## Choose a question
 
-Use the project Python from `spec/` and the [research tools](../../../spec/tabacus_tools/README.md).
+Start with the relevant [design documents](../../../spec/design/README.md).
+For a design question that needs no replay, discuss the choices directly.
+
+When examining evidence, use the project Python from `spec/` and the
+[research tools](../../../spec/tabacus_tools/README.md).
 For research, use `research.brief()` for the overview or
 `item = research.finding(name)` for a completed finding. Leave `WIP-` folders
 to exploration until verified. For a request limited to accepted scenarios,
@@ -27,7 +31,7 @@ go straight to those stories.
   examples by relevance. Names can be reused, so match older references by
   story and look for retired evidence in accepted scenarios and Git history.
 
-Compare the [written rules](../../../spec/tabacus-rules-of-engagement.md),
+For modeled behavior, compare the [rules of engagement](../../../spec/design/rules-of-engagement.md),
 [accepted scenarios](../../../spec/scenarios/) and [model](../../../spec/tabacus_rules/).
 Use the [product decision guidance](../../../AGENTS.md#product-decisions)
 to distinguish unclear intent, an implementation defect and surprising
@@ -69,16 +73,17 @@ fresh observation. Start from the key uncertainty or consequence without
 retelling the story. On follow-up, answer the owner's point directly.
 Reopen the walkthrough only for a useful new view or changed evidence.
 
-Separate observations, written rules and predicted reactions. Compare
-plausible choices, including keeping today's behavior. Explain affected
+Separate observations, approved design decisions and predicted reactions.
+Compare plausible choices, including keeping today's behavior. Explain affected
 examples, costs, counterexamples and limits. Recommend an answer when
 intent is unclear. Ask one consequential question at a time and let the
 owner respond. Leave unresolved evidence in place.
 
 ## Agree on scope before editing
 
-Respect discussion-only requests. Summarize the proposed rule or note,
-model impact, accepted examples, findings to retire and what stays open.
+Respect discussion-only requests. Summarize the proposed decision, its
+rationale and where it belongs. Identify any affected rules, model behavior,
+accepted examples, findings to retire and what stays open.
 Get **explicit permission to apply that scope**. Agreement with an idea,
 a viewer selection or permission to investigate alone never authorizes
 edits. Leave tracked files and findings alone until authorized. Reuse
@@ -86,20 +91,25 @@ existing approval unless the scope changes materially.
 
 ## Apply the approved answer
 
-1. Preserve unrelated edits. Align the rule, model and [accepted story](../../../spec/casebook/writing-stories.md)
-   for a behavior change. Record the rationale with the rule or scenario.
-   For existing behavior, reuse or strengthen the nearest check and inspect
-   its assertions before claiming coverage.
-2. For surprising but correct behavior, an approved note or tip can explain
-   the risk without prescribing an interface or changing the model. Add
-   coverage only if agreed.
-3. Run the relevant scenarios and [spec checks](../../../spec/README.md#development).
-   Compare actual outcomes with the approval and inspect related findings
-   for regressions. On a discrepancy, show the evidence and keep the research.
+1. Preserve unrelated edits. Record the decision and rationale in the
+   relevant [design document](../../../spec/design/README.md). Use
+   [principles](../../../spec/design/principles.md) for tradeoffs across
+   the product, the rules for member guarantees and product behavior, and
+   [member experience](../../../spec/design/member-experience.md) for
+   presentation, interaction, terminology and navigation.
+2. For a change to modeled behavior, align the rule, model and
+   [accepted story](../../../spec/casebook/writing-stories.md). For existing
+   behavior, inspect the nearest assertions before claiming coverage.
+   A clarification, principle or presentation decision can stand alone.
+   Add or strengthen coverage only when agreed.
+3. Verify the approved scope. Check documents for consistency and links.
+   Run applicable scenarios and [spec checks](../../../spec/README.md#development).
+   Check related findings for regressions. On a discrepancy, show the
+   evidence and keep the research.
 4. Retire only fully addressed, approved folders. Keep remaining consequences
-   and evidence under the same name. Repair references and inspect
-   `research.verify_all()` for the remaining inbox. Leave staging and commits
-   to the owner.
+   and evidence under the same name. After retirement, repair references
+   and inspect `research.verify_all()` for the remaining inbox. Leave
+   staging and commits to the owner.
 
 Close with what changed, where the answer lives, what passed and what
 remains open or unchecked.

@@ -5,6 +5,12 @@ on POSIX, or `uv run --locked python`. Keep temporary drivers outside Git.
 Feed them to `python -B -` from that directory. Reuse any verification or
 accepted runs already in memory.
 
+Use the [viewer API](../../../../spec/tabacus_tools/viewer/__init__.py).
+The [authoring types](../../../../spec/tabacus_tools/viewer/_presentation.py)
+take the original [Casebook results](../../../../spec/casebook/results.py).
+Both [render functions](../../../../spec/tabacus_tools/viewer/_render.py)
+produce a complete offline fragment with the same controls.
+
 Choose a [finding](#show-a-finding) or [accepted scenarios](#show-accepted-scenarios).
 For a story, [add chapters](#open-a-story-on-chapters) to that same replay.
 [Check the result](#save-and-inspect-the-walkthrough) in either mode.
@@ -16,20 +22,43 @@ Reuse `checked` from review. For a standalone request, set
 use `research.read_finding(folder).verify()` for a completed folder.
 
 ```python
+from casebook import RecordedAction
+from casebook.reporting import render_failure
 from tabacus_tools import research, viewer
 
-# Stop here for a blocked finding. for_review() rejects blocked evidence.
-for issue in checked.blockers:
-    print(issue.kind, issue.message)
-if not checked.blockers:
-    selection = checked.for_review()
-    for run in selection.runs:
-        print(run.story_id, run.passed, run.focus)
+# Report blockers and stop before selecting evidence.
+if checked.blockers:
+    for issue in checked.blockers:
+        print(issue.kind, issue.message)
+    raise SystemExit(1)
+
+selection = checked.for_review()
+for run in selection.runs:
+    if not run.passed:
+        print(render_failure(run))
+        continue
+    point = run.focus
+    if point is None:
+        print(run.story_id, "No marked attempt")
+        continue
+    where = point.location
+    member = next(m for m in point.after.balances if m == point.focus_member)
+    edit = point.step if isinstance(point.step, RecordedAction) else point.step.attempt
+    circle = point.after.name
+    if where.group_key is not None:
+        circle += f" ({where.group_key})"
+    print(f"{run.story_id} · {where.phase} step {where.number} · {circle}")
+    print(f"{member.name} (ID {member.id}) · {type(edit.action).__name__} by {edit.recorder.name}")
 ```
 
-For `research.FailedCases` or an explicit request for raw evidence, use
-`fragment = viewer.render_finding(checked)`. This preserves the recorded
-focus and any comparison links without adding notes.
+Use the step location to find the action in its fixture or scenario.
+Viewer event numbers count attempts within the selected Circle, including
+setup and rejections. Use the original attempt object for a destination.
+
+For `research.FailedCases`, use `fragment = viewer.render_finding(checked)`
+to show just the failed runs at their failures. The same call presents
+passing evidence with its recorded focuses and comparison links when
+the reader wants a replay without notes.
 
 For `research.ReviewCases`, write an [interpretation](#explain-the-review-focus)
 for `selection.example` and one for `selection.control` if present.
@@ -212,7 +241,7 @@ the replay only when someone records it.
 
 ### Comparing a receipt
 
-Use a [receipt comparison](../../../../spec/tabacus_tools/viewer/_chapters.py)
+Use a [receipt comparison](../../../../spec/tabacus_tools/viewer/_presentation.py)
 only when the scenario independently establishes the real payer and total.
 
 Point `viewer.Receipt(run, expense=key)` at a selected run whose
@@ -228,7 +257,8 @@ Keep **What changed?** visible. Use only the supplied viewer assets. Never execu
 from a view, call a server, add financial logic in JavaScript or edit
 research records. Selections are never decisions.
 
-If the inline fragment exceeds the host limit, narrow the comparison.
+If the fragment exceeds 1,000,000 UTF-8 bytes, select fewer runs or a
+shorter story that still demonstrates the point. Never truncate evidence.
 If chapters cannot be assembled, explain why and try direct replay from
 the same evidence. Report errors and discard stale output.
 
@@ -249,8 +279,10 @@ Check the resulting walkthrough before presenting it.
 - For a chapter walkthrough, use **Inspect replay** and **Return to story** at both the cause and consequence.
 - Confirm that returning restores the originating chapter.
 
-For a comparison with authored focuses, run the [rent example](../../../../spec/tabacus_tools/viewer/examples/rent.py)
-from `spec/` with a fresh absolute output path.
+For working examples, see [Rent](../../../../spec/tabacus_tools/viewer/examples/rent.py)
+for authored focuses, [Settlement](../../../../spec/tabacus_tools/viewer/examples/settlement.py)
+for guided comparison and [Utilities](../../../../spec/tabacus_tools/viewer/examples/expenses.py)
+for a correction affecting two bills. Run from `spec/` with a fresh absolute output path.
 
 ```console
 python -B -m tabacus_tools.viewer.examples.rent "/absolute/path/to/rent.html"

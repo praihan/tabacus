@@ -18,7 +18,9 @@ Give the reader one read-only walkthrough. Choose how it opens from the request.
 
 During [review](../tabacus-review/SKILL.md), reuse the question, contrast
 and verified results. Otherwise read the finding, notes, relevant
-[scenarios](../../../spec/scenarios/), fixtures and [rules](../../../spec/tabacus-rules-of-engagement.md).
+[scenarios](../../../spec/scenarios/), fixtures and [rules](../../../spec/design/rules-of-engagement.md).
+For questions about what members see or do, consult the relevant
+[design documents](../../../spec/design/README.md).
 From `spec/`, use the project Python and [tabacus_tools](../../../spec/tabacus_tools/README.md).
 For standalone requests, call `research.finding(name).verify()` once per
 completed finding or `replay.run_scenarios(*ids)` for accepted stories.
@@ -50,7 +52,8 @@ example. A small difference can matter if it redirects a large payment.
    and checks in replay.
 3. Show the smallest useful contrast. Say what changed and what stayed
    the same. A single example can stand alone. Never invent a control,
-   a receipt, intent or a screen someone saw.
+   a receipt, intent or a screen someone saw. Distinguish approved design
+   decisions from the way the research viewer presents a replay.
 4. Close a finding with an **assessment**. Challenge the significance and
    realism. Who is affected, by how much and under what conditions? Who
    could notice it and what would recovery take? Use a checked recovery
