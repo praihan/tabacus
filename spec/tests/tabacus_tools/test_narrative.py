@@ -1,7 +1,7 @@
 """Chapter and receipt destinations within recorded walkthroughs."""
 
 from dataclasses import replace
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from unittest.mock import patch
 
@@ -41,19 +41,20 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     receipt = viewer.Receipt(control, expense="september-rent")
     story = viewer.Narrative(
         headline="Rent </template> & <!-- chapters -->",
-        chapters=(chapter, replace(chapter, at=None, title="Correction", visual=receipt)),
-        comparison=replace(chapter, at=None, run=control, title="October"),
+        chapters=(
+            chapter,
+            replace(chapter, at=None, title="Correction", visual=receipt),
+            replace(chapter, at=None, run=control, title="October", kind="comparison"),
+        ),
     )
-    note = viewer.Interpretation(
-        question="Why $100 more?", explanation="Jo’s share rose.", takeaway="Her payment stands."
-    )
+    note = "Jo's share rose. Her payment stands."
     plain = viewer.render_finding(checked, example_note=note, control_note=note)
     with patch.object(replay, "run_file", side_effect=AssertionError("unexpected execution")):
         page = viewer.render_finding(checked, example_note=note, control_note=note, narrative=story)
     assert story.headline and story.headline not in page
     assert escape(story.headline) in page
     assert "chapter-sheet" in page and "chapter-sheet" not in plain
-    assert note.question in page and note.question in plain
+    assert note in unescape(page) and note in unescape(plain)
 
     runs = timelines((example, control))
     left, right = runs.values()
@@ -74,9 +75,9 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
 def test_navigation_labels_follow_the_chapter_role_unless_overridden() -> None:
     result = run(case_correct_settled_rent)
     chapter = viewer.Chapter(result, title="Rent", narration="Jo paid her original share.")
-    contrast = replace(chapter, title="Equal shares")
-    assessment = replace(chapter, title="A reopened balance")
-    story = viewer.Narrative(chapters=(chapter,), comparison=contrast, assessment=assessment)
+    contrast = replace(chapter, title="Equal shares", kind="comparison")
+    assessment = replace(chapter, title="A reopened balance", kind="assessment")
+    story = viewer.Narrative(chapters=(chapter, contrast, assessment))
 
     selected = timelines((result,))
 
@@ -86,10 +87,13 @@ def test_navigation_labels_follow_the_chapter_role_unless_overridden() -> None:
     assert labels(story) == ["Rent", "Compare", "Assessment"]
     custom = replace(
         story,
-        comparison=replace(contrast, label="Split"),
-        assessment=replace(assessment, label="Impact"),
+        chapters=(replace(contrast, label="Split"), chapter, replace(assessment, label="Impact")),
     )
-    assert labels(custom) == ["Rent", "Split", "Impact"]
+    assert labels(custom) == ["Split", "Rent", "Impact"]
+    with pytest.raises(ValueError, match="requires a caption"):
+        replace(chapter, caption_label="Why?")
+    with pytest.raises(ValueError, match="nonempty caption"):
+        replace(chapter, caption=" ")
 
 
 def test_plan_change_uses_the_attempt_that_switches_another_members_recipient() -> None:
@@ -134,7 +138,7 @@ def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:
     studio = viewer.Focus(second.attempts[1], member=maya)
     contrast = replace(chapter, run=second, at=studio, title="Studio")
     selected = timelines((viewer.Case(second, label="Other"), viewer.Case(first, label="Original")))
-    a, b = pages(replace(story, comparison=contrast), selected)
+    a, b = pages(replace(story, chapters=(chapter, contrast)), selected)
     assert a.at.run is first and b.at.run is second
     assert (a.at.stop.group, a.at.stop.state.name, a.at.stop.position) == ("home", "Home", 2)
     assert (b.at.stop.group, b.at.stop.state.name, b.at.stop.position) == ("studio", "Studio", 1)
@@ -180,7 +184,7 @@ def test_receipt_tracks_a_specific_run_and_circle_across_menu_orders() -> None:
 def test_receipt_needs_the_bill_at_both_events() -> None:
     result = run(case_correct_settled_rent)
     before = viewer.Focus(result.attempts[0], member=jo)
-    case = viewer.Case(result, interpretation=PAINT_NOTE)
+    case = viewer.Case(result, note=PAINT_NOTE)
     for at, reference_at in ((before, None), (None, before)):
         receipt = viewer.Receipt(result, expense="september-rent", at=reference_at)
         chapter = viewer.Chapter(
@@ -197,7 +201,7 @@ def test_chapter_can_inspect_a_rejection_without_creating_a_review_focus() -> No
     assert result.attempts[-1] is rejected
     with pytest.raises(ValueError, match="does not belong"):
         viewer.Focus(rejected, member=member("Guest", id=99))
-    case = viewer.Case(result, interpretation=PAINT_NOTE)
+    case = viewer.Case(result, note=PAINT_NOTE)
     chapter = viewer.Chapter(
         result,
         at=viewer.Focus(rejected, member=maya),

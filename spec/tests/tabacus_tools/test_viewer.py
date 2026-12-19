@@ -76,15 +76,17 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     # The Studio action between the Home edits is in another Circle.
     correction = result.attempts[2]
     focus = viewer.Focus(correction, member=jo)
-    case = viewer.Case(result, label="Home", at=focus, interpretation=PAINT_NOTE)
+    case = viewer.Case(result, label="Home", at=focus, note=PAINT_NOTE)
     timeline = Timeline(case)
     recorded = timeline.focus
     assert recorded is not None and recorded.stop is timeline.circles["home"][2]
     assert recorded.stop.attempt is correction and recorded.member == jo
-    assert PAINT_NOTE.question in viewer.render(case)
-    plain = replace(case, interpretation=None)
+    assert PAINT_NOTE in viewer.render(case)
+    with pytest.raises(ValueError, match="nonempty"):
+        replace(case, note=" ")
+    plain = replace(case, note=None)
     assert Timeline(plain).focus == recorded
-    assert PAINT_NOTE.question not in viewer.render(plain)
+    assert PAINT_NOTE not in viewer.render(plain)
     assert result.focus is None and correction.focus_member is None
 
     with pytest.raises(ValueError, match="does not belong"):
@@ -98,14 +100,14 @@ def test_temporary_focus_rejects_an_equal_step_from_another_execution() -> None:
     assert first == second
     focus = viewer.Focus(first.attempts[2], member=jo)
     with pytest.raises(ValueError, match="this execution"):
-        viewer.Case(second, at=focus, interpretation=PAINT_NOTE)
+        viewer.Case(second, at=focus, note=PAINT_NOTE)
 
 
 def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
     result = run(case_correct_settled_rent)
     focus = viewer.Focus(result.attempts[0], member=maya)
     with pytest.raises(ValueError, match="already has a Casebook focus"):
-        viewer.Case(result, at=focus, interpretation=PAINT_NOTE)
+        viewer.Case(result, at=focus, note=PAINT_NOTE)
 
 
 def test_plain_replay_opens_at_the_casebook_focus_without_an_interpretation() -> None:
@@ -116,17 +118,17 @@ def test_plain_replay_opens_at_the_casebook_focus_without_an_interpretation() ->
     assert stop.attempt is result.focus and stop.group == result.focus.location.group_key
     assert stop.position == result.attempts.index(result.focus) + 1
     assert timeline.focus.member == jo
-    assert timeline.case.interpretation is None and timeline.case.compare_to is None
+    assert timeline.case.note is None and timeline.case.compare_to is None
 
 
 def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
     result = run(case_correct_settled_rent)
     other = run(case_correction_stops_at_next_definition)
-    case = viewer.Case(result, interpretation=PAINT_NOTE, compare_to=other)
+    case = viewer.Case(result, note=PAINT_NOTE, compare_to=other)
     with pytest.raises(ValueError, match="cannot link to itself"):
         replace(case, compare_to=result)
     with pytest.raises(ValueError, match="run in this walkthrough"):
-        other_case = viewer.Case(replace(other), interpretation=PAINT_NOTE)
+        other_case = viewer.Case(replace(other), note=PAINT_NOTE)
         viewer.render(case, other_case)
     with pytest.raises(ValueError, match="only once"):
         viewer.render(case, case)
@@ -135,7 +137,7 @@ def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
 def test_case_settings_follow_the_run_in_menu_order() -> None:
     marked = run(case_correct_settled_rent)
     plain = run(case_two_receipts_named_paint)
-    case = viewer.Case(marked, label="Rent", interpretation=PAINT_NOTE, compare_to=plain)
+    case = viewer.Case(marked, label="Rent", note=PAINT_NOTE, compare_to=plain)
     rent, paint = timelines((case, plain)).values()
     assert rent.case is case and rent.case.compare_to is paint.case.run
     assert paint.focus is None
@@ -181,7 +183,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
     focus = Timeline(viewer.Case(result)).focus
     assert focus is not None and focus.stop.state is circles["home"]
     assert focus.stop.group == "home" and focus.stop.position == 2 and focus.member == jo
-    assert PAINT_NOTE.question in fragment and result.story_id in fragment
+    assert PAINT_NOTE in fragment and result.story_id in fragment
 
 
 @pytest.mark.parametrize("insert_trial", [False, True])
@@ -228,14 +230,14 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
     assert [s.commentary for s in stops if s.commentary] == [note, claim, "Later receipt."]
     assert [a.commentary for a in result.attempts if a.focus_member == jo] == [claim]
     assert fragment.index(escape(note)) < fragment.index(claim) < fragment.index("Later receipt.")
-    assert PAINT_NOTE.question in fragment
+    assert PAINT_NOTE in fragment
 
 
 def test_unmarked_ending_has_no_interpretation() -> None:
     result = run(case_two_receipts_named_paint)
     assert Timeline(viewer.Case(result)).focus is None
     with pytest.raises(ValueError, match="needs a focus"):
-        viewer.Case(result, interpretation=PAINT_NOTE)
+        viewer.Case(result, note=PAINT_NOTE)
     with pytest.raises(ValueError, match="needs a focus"):
         viewer.Case(result, compare_to=run(case_correct_settled_rent))
 

@@ -122,8 +122,12 @@ def fragments() -> dict[str, str]:
     rent_cases = rent.rent_cases()
     (paint,) = replay.run_scenarios("groups.same_expense_id_in_two_circles")
     comparison = viewer.Narrative(
-        chapters=(viewer.Chapter(six, title="Six", narration="Six", visual="members"),),
-        comparison=viewer.Chapter(five, title="Five", narration="Five", visual="members"),
+        chapters=(
+            viewer.Chapter(six, title="Six", narration="Six", visual="members"),
+            viewer.Chapter(
+                five, title="Five", narration="Five", visual="members", kind="comparison"
+            ),
+        ),
     )
     samples = {
         "Rent": viewer.render(*rent_cases, source=rent.SOURCE, title=rent.TITLE),

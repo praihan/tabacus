@@ -28,11 +28,6 @@ class Stop:
         return self.attempt.before if self.attempt else self.state
 
     @property
-    def everyone_settled(self) -> bool:
-        """Whether every recorded balance in this Circle is zero."""
-        return all(balance.cents == 0 for balance in self.state.balances.values())
-
-    @property
     def commentary(self) -> str | None:
         """The Casebook author's note for this event, if any."""
         return self.attempt.commentary if self.attempt else None

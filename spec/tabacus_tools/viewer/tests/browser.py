@@ -34,6 +34,24 @@ from tests.tabacus_tools.helpers import unpaid_rent, verify_rent_pair, verify_st
 from tests.tabacus_tools.viewer_samples import NOON, SATURDAY, fees, payments
 
 
+def _expect_change(page: Page, label: str, before: str, now: str) -> None:
+    """Check the visible comparison, including the distinction between old and current."""
+    field = page.locator(".member-change .field:visible").filter(
+        has=page.get_by_text(label, exact=True)
+    )
+    expect(field.locator("del")).to_have_text(before)
+    expect(field.locator(".reading strong")).to_have_text(now)
+
+
+def _capture_context(page: Page, previous: object = None) -> None:
+    page.evaluate(
+        """state => {
+            window.openai = {widgetState: state, setWidgetState: async value => window.saved = value};
+        }""",
+        previous,
+    )
+
+
 @pytest.mark.parametrize("width", [320, 1024])
 def test_payment_journey(page: Page, width: int) -> None:
     cases, story = settlement_story()
@@ -43,7 +61,7 @@ def test_payment_journey(page: Page, width: int) -> None:
     page.emulate_media(color_scheme="dark" if width == 320 else "light")
     expect(page.get_by_role("heading", name="Ana owes $10 for coffee")).to_be_visible()
     page.get_by_role("button", name=re.compile("Bo pays$")).click()
-    chapter = page.get_by_role("heading", name="Ana's suggestion switches to Cy")
+    chapter = page.get_by_role("heading", name="Ana’s suggested recipient changes")
     expect(chapter).to_be_visible()
     row = page.get_by_role("table").get_by_role("row").nth(1)
     expect(row).to_contain_text(re.compile("Ana.*Dev.*Cy", re.DOTALL))
@@ -61,10 +79,21 @@ def test_payment_journey(page: Page, width: int) -> None:
     facts = page.locator(".app-facts:visible")
     expect(facts).to_contain_text("Pay Cy $10")
     expect(facts).to_contain_text("$10.00")
-    expect(page.locator(".change:visible h2")).to_have_text("Ana’s suggested recipient changed.")
-    expect(page.locator(".change:visible .reason")).to_have_text(
-        "Bo paid Cy $10. Ana still owes $10."
-    )
+    change = page.locator(".change:visible")
+    expect(change.locator(".byline")).to_have_text("Ana’s story")
+    expect(change.locator(".credit")).to_have_text("AI narration")
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[1].title)
+    expect(change.locator(".reason")).to_have_text(story.chapters[1].narration)
+    expect(change.locator(".event-reference")).to_contain_text("Bo paid Cy $10")
+    _expect_change(page, "Suggested payment", "Pay Dev $10", "Pay Cy $10")
+    balance = change.locator(".field:visible").filter(has_text="Balance")
+    expect(balance.locator("strong")).to_have_text("Owes $10")
+    expect(balance.locator(".same")).to_contain_text("Unchanged")
+    expect(balance.locator("del")).to_have_count(0)
+    caption = change.locator(".chapter-caption")
+    expect(caption.locator("summary")).to_have_text("Why Cy?")
+    caption.locator("summary").press("Enter")
+    expect(caption.locator("p")).to_contain_text("Cy has the lower recipient ID")
     page.get_by_role("button", name="Payments", exact=True).click()
     entries = page.locator(".entries:visible")
     expect(entries).to_contain_text("No payments")
@@ -78,11 +107,34 @@ def test_payment_journey(page: Page, width: int) -> None:
     page.get_by_role("button", name="Cy", exact=True).click()
     expect(payment).to_be_visible()
     expect(entries.locator("details[open]")).to_have_count(0)
-    expect(page.locator(".change:visible")).to_contain_text("Ana")
+    expect(change.locator(".proof-heading:visible")).to_contain_text("What changed for Cy?")
+    _expect_change(page, "Suggested payment", "Collect $20 from Bo", "Collect $10 from Ana")
+    _expect_change(page, "Balance", "Collects $20", "Collects $10")
+    expect(change.locator(".byline")).to_have_text("Ana’s story")
+    expect(change.locator(".reason")).to_have_text(story.chapters[1].narration)
+    expect(caption.locator("p")).to_be_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="Group", exact=True).click()
+    expect(change.locator(".proof-heading:visible")).to_have_text("Group suggestions")
+    _expect_change(page, "Ana", "Pay Dev $10", "Pay Cy $10")
+    _expect_change(page, "Bo", "Pay Cy $20", "Pay Dev $10")
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[1].title)
     page.get_by_role("button", name="Ana", exact=True).click()
     expect(payment).not_to_be_visible()
     expect(entries).to_contain_text("No payments")
+    page.get_by_role("button", name="Cy", exact=True).click()
     page.get_by_role("button", name=re.compile("Compare with.*Bo pays \\$9")).click()
+    expect(page.locator("#compare")).to_be_focused()
+    expect(page.locator("#origin")).to_have_text("From “Bo pays” · Ana’s story")
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[2].title)
+    expect(change.locator(".reason")).to_have_text(story.chapters[2].narration)
+    expect(caption.locator("summary")).to_have_text("Why Dev?")
+    expect(caption.locator("p")).to_be_hidden()
+    expect(page.get_by_role("button", name="Cy", exact=True, pressed=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Payments", exact=True, pressed=True)).to_be_visible()
+    _expect_change(page, "Balance", "Collects $20", "Collects $11")
+    expect(facts).to_contain_text("Collect $11 from Bo")
+    page.get_by_role("button", name="Ana", exact=True).click()
     expect(facts).to_contain_text("Pay Dev $10")
     expect(facts).to_contain_text("$10.00")
     expect(
@@ -138,6 +190,12 @@ def test_plan_change_keeps_split_payments_with_the_correct_sender(page: Page) ->
         expect(cells.nth(i).locator(".destination")).to_have_text(
             [re.compile(r"Cy.*\$9\.99"), re.compile(r"Dev.*\$10\.01")]
         )
+    page.locator("#inspect").click()
+    both = "Pay Cy $9.99 Pay Dev $10.01"
+    _expect_change(page, "Suggested payment", "None", both)
+    page.get_by_role("button", name="Group", exact=True).click()
+    _expect_change(page, "Alex (ID 1)", both, "None")
+    _expect_change(page, "Alex (ID 2)", "None", both)
 
 
 @pytest.mark.parametrize("width", [320, 1024])
@@ -158,18 +216,19 @@ def test_expense_correction_journey(page: Page, width: int) -> None:
         ["Electricity", "Internet", "Groceries"]
     )
     expect(shares).to_have_text(corrected)
-    expect(page.locator(".change:visible h2")).to_have_text("Jo’s share changed on 2 bills.")
+    change = page.locator(".change:visible")
+    expect(change.locator(".story-heading")).to_contain_text("Maya corrected the Utilities split")
+    expect(change.locator(".casebook")).to_contain_text("Jo’s $65 payment still counts.")
+    expect(change.locator(".reason")).to_be_hidden()
     expenses = page.locator('.entries[data-section="expenses"]')
     expect(expenses).to_have_count(1)
     expect(expenses.locator("details")).to_have_count(5)
     expect(expenses.locator('details[data-until="6"]')).to_have_count(2)
     expect(rows.first).to_have_css("border-top-width", "0px")
-    expect(page.locator(".proof tbody td")).to_have_text(
-        ["$30", "$45", "$20", "$30", "Settled", "Owes $25"]
-    )
-    expect(page.locator(".proof tbody th")).to_have_text(
-        ["Electricity share", "Internet share", "Balance"]
-    )
+    _expect_change(page, "Electricity share", "$30", "$45")
+    _expect_change(page, "Internet share", "$20", "$30")
+    _expect_change(page, "Balance", "Settled", "Owes $25")
+    expect(change.get_by_text("Groceries share")).to_have_count(0)
     rows.first.locator("summary").press("Enter")
     detail = entries.locator(".item-detail:visible")
     expect(detail).to_contain_text("Utilities")
@@ -185,7 +244,8 @@ def test_expense_correction_journey(page: Page, width: int) -> None:
 
     events.nth(5).click()
     expect(facts).to_contain_text("$0.00")
-    expect(page.locator(".change:visible h2")).to_have_text("Everyone is settled.")
+    expect(change.locator(".casebook")).to_be_hidden()
+    _expect_change(page, "Balance", "Owes $65", "Settled")
     expect(detail).to_have_count(0)
     expect(shares).to_have_text(["Maya $60", "Jo $30", "Maya $40", "Jo $20", "Maya $15", "Jo $15"])
     rows.first.locator("summary").click()
@@ -201,12 +261,8 @@ def test_expense_correction_journey(page: Page, width: int) -> None:
     expect(personal).to_have_count(0)
 
     events.nth(3).click()
-    summary = page.locator(".change:visible")
-    expect(summary.locator("h2")).to_have_text("Jo owes $50.")
-    expect(summary.locator(".reason")).to_have_text(
-        "Maya paid $60 for Internet. Jo’s share is $20."
-    )
-    expect(summary.locator(".state .money")).to_have_text(["Pay Maya $30", "Pay Maya $50"])
+    expect(change.locator(".story-heading")).to_have_text("Maya paid $60 for Internet")
+    _expect_change(page, "Jo", "Pay Maya $30", "Pay Maya $50")
 
     events.nth(2).click()
     expect(rows).to_have_count(1)
@@ -226,7 +282,7 @@ def test_expense_correction_journey(page: Page, width: int) -> None:
     rows.last.locator("summary").click()
     expect(detail).to_contain_text("Maya × 1 · Jo × 1")
     expect(detail).to_contain_text("One-off")
-    expect(page.locator(".change:visible")).to_contain_text("Jo")
+    _expect_change(page, "Jo", "None", "Pay Maya $25")
 
 
 def test_splits_and_members_follow_the_selected_snapshot(page: Page) -> None:
@@ -347,7 +403,7 @@ def test_expense_participation_tracks_recorded_zeros_and_missing_shares(page: Pa
     row = entries.locator("details:visible")
     expect(entries.get_by_text("No expenses", exact=False)).to_be_visible()
     expect(row).to_have_count(0)
-    expect(page.locator(".proof tbody tr").first.locator("td")).to_have_text(["$0", "—"])
+    _expect_change(page, f"{ticket.id} share", "$0", "—")
     page.locator(".event").nth(2).click()
     expect(row.locator("summary strong").first).to_have_text(str(ticket.id))
     expect(row.locator(".key")).to_have_text("B $0")
@@ -436,10 +492,11 @@ def test_a_correction_can_change_both_the_share_and_payment_direction(page: Page
     result = run(story)
     assert result.passed
     page.set_content(viewer.render(result))
-    change = page.locator(".change:visible")
-    expect(change.locator(".instruction")).to_have_text(["Collect $1 from Maya", "Pay Maya $2"])
-    expect(change.locator(".proof td")).to_have_text(["$5", "$8", "Collects $1", "Owes $2"])
-    expect(change).to_contain_text("The $6 already sent still counts.")
+    _expect_change(page, "Suggested payment", "Collect $1 from Maya", "Pay Maya $2")
+    _expect_change(page, "Train share", "$5", "$8")
+    _expect_change(page, "Balance", "Collects $1", "Owes $2")
+    page.get_by_role("button", name="Payments", exact=True).click()
+    expect(page.locator(".entries:visible summary:visible")).to_contain_text("$6")
 
 
 def test_rejected_correction_preserves_the_original_contributions(page: Page) -> None:
@@ -489,10 +546,10 @@ def test_receipt_shows_prior_and_current_contributions_against_another_run(page:
     expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
 
 
-def test_inspects_supporting_event_and_restores_exact_selection(page: Page) -> None:
+def test_chapter_origin_and_current_event_are_separate_in_codex_context(page: Page) -> None:
     cases, story = settlement_story()
-    page.evaluate("window.openai = {setWidgetState: async value => window.saved = value}")
-    page.set_content(viewer.render(*cases, title=TITLE, narrative=story))
+    _capture_context(page)
+    page.set_content(viewer.render(*cases, source="settlement", title=TITLE, narrative=story))
     assert page.evaluate("window.saved") is None
     page.get_by_role("button", name="Inspect replay").click()
     expect(page.locator(".event[aria-pressed=true]")).to_contain_text("Lunch")
@@ -504,27 +561,42 @@ def test_inspects_supporting_event_and_restores_exact_selection(page: Page) -> N
     page.locator(".event").filter(has_text="Bo paid Cy").click()
     expect(entries.locator("summary")).to_be_visible()
     saved = page.evaluate("window.saved")
-    assert saved["modelContent"]["chapter"] == "Two bills"
-    assert saved["modelContent"]["member"] == "Whole group"
-    assert saved["modelContent"]["section"] == "payments"
+    assert set(saved) == {"modelContent"}
+    expected = {
+        "source": "settlement",
+        "story": cases[0].run.story_id,
+        "chapter": "Two bills",
+        "mode": "Replay",
+        "case": "Bo pays $10",
+        "circle": "Club",
+        "event": 3,
+        "action": "Bo paid Cy $10",
+        "subject": "Ana",
+        "narration": "Bo pays",
+        "member": "Group",
+        "section": "payments",
+    }
+    assert expected.items() <= saved["modelContent"].items()
+    change = page.locator(".change:visible")
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[1].title)
+    change.locator(".chapter-caption summary").click()
     page.get_by_role("button", name=re.compile("Starting balances")).click()
+    expect(change.locator(".story-heading")).to_have_text("Starting balances")
+    expect(change.locator(".reason, .chapter-caption").filter(visible=True)).to_have_count(0)
+    current = page.evaluate("window.saved.modelContent")
+    assert current["event"] == 0
+    assert current["narration"] is None and current["subject"] is None
     expect(entries.locator("summary")).to_be_hidden()
     page.get_by_role("button", name="Expenses", exact=True).click()
     expect(entries).to_contain_text("No expenses")
     expect(page.locator(".app-facts:visible")).to_contain_text("$0.00")
-
-    page.evaluate(
-        """widgetState => {
-        window.saved = null;
-        window.dispatchEvent(new CustomEvent("openai:set_globals", {detail:{globals:{widgetState}}}));
-    }""",
-        saved,
-    )
-    assert page.evaluate("window.saved") is None
-    expect(entries.locator("summary")).to_be_visible()
-    expect(entries).to_contain_text("Bo paid Cy")
+    page.locator(".event").last.click()
+    expect(change.locator(".chapter-caption p")).to_be_hidden()
     page.get_by_role("button", name=re.compile("Return to story")).click()
     expect(page.get_by_role("heading", name="Ana owes $10 for coffee")).to_be_visible()
+    current = page.evaluate("window.saved.modelContent")
+    assert current["mode"] == "Story" and current["chapter"] == "Two bills"
+    assert current["member"] == "Ana" and current["event"] == 2 and current["section"] is None
 
 
 def test_handles_large_ids_a_third_party_recorder_and_untrusted_text(page: Page) -> None:
@@ -538,6 +610,7 @@ def test_handles_large_ids_a_third_party_recorder_and_untrusted_text(page: Page)
         yield a.pays(b, cents(123), on=SATURDAY, id="test").recorded_by(recorder, at=NOON)
         yield check(group.has_payment_count(1))
 
+    _capture_context(page)
     page.set_content(viewer.render(run(story), title=hostile))
     assert page.evaluate("window.injected") is None
     expect(page.get_by_role("heading", name=str(hostile))).to_be_visible()
@@ -545,6 +618,10 @@ def test_handles_large_ids_a_third_party_recorder_and_untrusted_text(page: Page)
     for person in (a, b):
         page.get_by_role("button", name=f"Alex (ID {person.id})", exact=True).click()
         expect(entries.locator("summary")).to_be_visible()
+        expect(page.locator(".proof-heading:visible")).to_contain_text(f"Alex (ID {person.id})")
+        current = page.evaluate("window.saved.modelContent")
+        assert current["member"] == "Alex" and current["memberId"] == str(person.id)
+        assert current["group"] is None and current["circle"] == "Club"
     entries.locator("summary").click()
     expect(entries.get_by_text("Recorded by Sam")).to_be_visible()
     page.get_by_role("button", name="Sam", exact=True).click()
@@ -565,9 +642,10 @@ def test_stress_inputs_keep_order_and_one_header_visible(page: Page) -> None:
 
     page.goto("about:blank")
     page.set_content(viewer.render(fees(6), fees(5), title="Fees"))
-    expect(page.locator(".proof tbody th")).to_have_count(7)  # Six bills and the balance.
+    shares = page.locator(".field-label:visible").filter(has_text=re.compile(" share$"))
+    expect(shares).to_have_count(6)
     page.get_by_role("combobox").select_option(index=1)
-    expect(page.locator(".proof tbody th")).to_have_count(6)
+    expect(shares).to_have_count(5)
     expect(rows.locator(".key").filter(has_text=re.compile("^B "))).to_have_text(
         ["B $1.75"] * 5 + ["B $1"]
     )
@@ -582,16 +660,25 @@ def test_stress_inputs_keep_order_and_one_header_visible(page: Page) -> None:
     expect(rows.first.locator("summary")).to_contain_text("B paid A")
 
 
-def test_compare_without_notes_and_cycle_chapters(page: Page) -> None:
+def test_assessment_keeps_its_own_text_at_a_shared_event(page: Page) -> None:
     cases, story = settlement_story()
-    raw = [replace(case, interpretation=None) for case in cases]
-    page.set_content(viewer.render(*raw, title=TITLE, narrative=story))
+    page.set_content(viewer.render(*cases, title=TITLE, narrative=story))
     page.get_by_role("button", name="Assessment", exact=True).click()
     page.get_by_role("button", name="Inspect replay").click()
-    expect(page.locator(".interpret")).to_have_count(0)
-    page.get_by_role("button", name=re.compile("Compare with")).click()
-    expect(page.locator(".app-facts:visible")).to_contain_text("Pay Dev $10")
+    change = page.locator(".change:visible")
+    expect(change.locator(".credit")).to_have_text("AI assessment")
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[-1].title)
+    expect(change.locator(".reason")).to_have_text(story.chapters[-1].narration)
+    group = page.get_by_role("button", name="Group", exact=True)
+    group.click()
+    compare = page.get_by_role("button", name=re.compile("Compare with"))
+    compare.click()
+    expect(group).to_have_attribute("aria-pressed", "true")
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[2].title)
+    compare.click()
+    expect(change.locator(".story-heading")).to_have_text(story.chapters[-1].title)
     page.get_by_role("button", name=re.compile("Return to story")).click()
+    expect(page.locator("#chapter-title")).to_have_text(story.chapters[-1].title)
     page.get_by_role("button", name=re.compile("Start over")).click()
     expect(page.get_by_role("heading", name="Ana owes $10 for coffee")).to_be_visible()
 
@@ -599,8 +686,13 @@ def test_compare_without_notes_and_cycle_chapters(page: Page) -> None:
 def test_unmarked_replay_opens_at_ending_in_each_circle(page: Page) -> None:
     (paint,) = replay.run_scenarios("groups.same_expense_id_in_two_circles")
     page.set_content(viewer.render(paint))
+    group = page.get_by_role("button", name="Group", exact=True, pressed=True)
+    expect(group).to_be_visible()
     expect(page.locator(".event[aria-pressed=true]")).to_contain_text("corrected Paint")
+    page.get_by_role("button", name="Jo", exact=True).click()
     page.get_by_role("combobox", name="Circle").select_option(index=1)
+    expect(page.locator("#circle")).to_be_focused()
+    expect(group).to_be_visible()
     expect(page.locator(".event[aria-pressed=true]")).to_contain_text("$50")
 
 
@@ -610,9 +702,7 @@ def test_verified_chapter_preserves_both_review_focuses_and_comparison_links(
     monkeypatch.setattr(research, "ROOT", tmp_path)
     checked = verify_rent_pair(tmp_path / "findings")
     example, _ = checked.for_review().runs
-    note = viewer.Interpretation(
-        question="Why another $100?", explanation="Jo’s share rose.", takeaway="Her payment stands."
-    )
+    note = "Jo’s share rose. Her payment stands."
     paid = viewer.Chapter(
         example,
         title="Payment",
@@ -628,21 +718,23 @@ def test_verified_chapter_preserves_both_review_focuses_and_comparison_links(
     position = page.locator(".event[aria-pressed=true] .number")
     expect(position).to_have_text("3")
     expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
-    expect(page.locator(".interpret:visible, #compare:visible")).to_have_count(0)
+    expect(page.locator(".direct-note:visible, #compare:visible")).to_have_count(0)
     page.locator(".event").nth(4).click()
-    expect(page.locator(".interpret:visible")).to_contain_text(note.question)
-    page.locator(".interpret:visible").click()
-    expect(page.locator(".note:visible")).to_contain_text(note.explanation)
-    expect(page.locator(".note:visible")).to_contain_text(note.takeaway)
+    direct_note = page.locator(".direct-note:visible")
+    expect(direct_note.locator("summary")).to_have_text("About Jo · AI note")
+    direct_note.locator("summary").press("Enter")
+    expect(direct_note.get_by_text(note)).to_be_visible()
+    expect(page.locator(".change:visible .reason")).to_be_hidden()
     compare = page.locator("#compare:visible")
     expect(compare).to_contain_text("Control")
     compare.click()
     expect(position).to_have_text("6")
-    expect(page.locator(".interpret:visible")).to_have_count(0)
+    expect(direct_note).to_have_count(0)
+    expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
     expect(compare).to_contain_text("Example")
     compare.click()
     expect(position).to_have_text("4")
-    expect(page.get_by_role("button", name="Jo", exact=True, pressed=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
     page.locator("#return").click()
     expect(page.locator("#chapter-title")).to_have_text("Payment")
 
@@ -652,42 +744,41 @@ def test_finding_failure_opens_at_failed_check(
 ) -> None:
     monkeypatch.setattr(research, "ROOT", tmp_path)
     checked = verify_story(tmp_path / "findings", unpaid_rent)
-    page.evaluate("window.openai = {setWidgetState: async value => window.saved = value}")
-    page.set_content(viewer.render_finding(checked))
+    _capture_context(page)
+    page.set_content(viewer.render_finding(checked, example_note="Should not appear"))
     expect(page.get_by_role("alert")).to_contain_text("Replay stopped")
     page.get_by_text("Debug toolbox", exact=True).click()
     expect(page.locator("#checks")).to_be_visible()
     expect(page.locator("#checks .check:visible").filter(has_text="Failed")).to_contain_text("$400")
-    expect(page.locator(".interpret:visible")).to_have_count(0)
-    page.wait_for_function("window.saved?.privateContent.inspector")
+    expect(page.locator(".direct-note, #reader")).to_have_count(0)
+    page.get_by_role("button", name="Jo", exact=True).click()
     assert page.evaluate("window.saved.modelContent.source") == "finding/example"
 
 
-def test_replay_restores_receipts_and_member_without_saving_on_load(page: Page) -> None:
+def test_direct_replay_reopens_at_the_focus_without_restoring_interactions(page: Page) -> None:
     (run,) = replay.run_scenarios("splits.correct_settled_rent")
     fragment = viewer.render(run)
-    page.evaluate("""window.openai = {setWidgetState: async value => window.saved = value}""")
+    _capture_context(page)
     page.set_content(fragment)
     assert page.evaluate("window.saved") is None
     expect(page.get_by_role("button", name="Jo", exact=True, pressed=True)).to_be_visible()
     expect(page.locator(".event[aria-pressed=true] .number")).to_have_text("4")
-    expect(page.locator(".interpret:visible, #compare:visible")).to_have_count(0)
+    expect(page.locator(".direct-note:visible, #compare:visible")).to_have_count(0)
     page.get_by_role("button", name="Maya", exact=True).click()
+    page.locator(".event").first.click()
     page.locator(".show-detail").first.click()
     saved = page.evaluate("window.saved")
-    assert saved["modelContent"]["member"]["name"] == "Maya"
-    assert saved["privateContent"]["disclosed"] == [1]
+    assert set(saved) == {"modelContent"}
+    assert saved["modelContent"]["member"] == "Maya"
+    assert saved["modelContent"]["event"] == 0
+    assert saved["modelContent"]["chapter"] is None
 
     page.goto("about:blank")
-    page.evaluate(
-        """state => window.openai = {
-      widgetState: state, setWidgetState: async value => window.saved = value
-    }""",
-        saved,
-    )
+    _capture_context(page, saved)
     page.set_content(fragment)
-    expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
-    expect(page.locator(".receipt").first).to_be_visible()
+    expect(page.get_by_role("button", name="Jo", exact=True, pressed=True)).to_be_visible()
+    expect(page.locator(".event[aria-pressed=true] .number")).to_have_text("4")
+    expect(page.locator(".receipt").first).to_be_hidden()
     assert page.evaluate("window.saved") is None
 
 
@@ -760,11 +851,6 @@ def test_shows_an_accepted_trial_without_booking_it(page: Page) -> None:
 
 
 def test_receipts_stay_at_entry_and_rejected_terms_stay_out_of_the_ledger(page: Page) -> None:
-    # The inline host immediately echoes a copy of every saved selection.
-    page.evaluate("""window.openai = {setWidgetState: async value => {
-        const globals = {widgetState: structuredClone(value)};
-        window.dispatchEvent(new CustomEvent('openai:set_globals', {detail: {globals}}));
-    }}""")
     page.set_content(viewer.render(*rent.rent_cases(), title=rent.TITLE))
     expect(page.locator(".app-facts:visible")).to_contain_text("Pay Maya $100")
     buttons = page.locator(".show-detail")
@@ -815,16 +901,20 @@ def test_receipt_chapter_and_two_subjects_at_one_unmarked_event(page: Page) -> N
     expect(page.locator(".bill-entry .mismatch")).to_contain_text("$20")
     expect(page.locator(".bill-entry del")).to_have_count(0)
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-    for subject, other_member in [("Maya", "Jo"), ("Jo", "Maya")]:
+    change = page.locator(".change:visible")
+    for origin, subject, other_member in [(chapter, "Maya", "Jo"), (other, "Jo", "Maya")]:
         page.locator("#inspect").click()
         expect(page.locator(".event[aria-pressed=true] .number")).to_have_text("1")
         expect(page.get_by_role("button", name=subject, exact=True, pressed=True)).to_be_visible()
         page.get_by_role("button", name=other_member, exact=True).click()
-        expect(page.locator(".change:visible .state.after h3")).to_contain_text(subject)
+        expect(change.locator(".byline")).to_have_text(f"{subject}’s story")
+        expect(change.locator(".proof-heading:visible")).to_contain_text(other_member)
+        expect(change.locator(".story-heading")).to_have_text(origin.title)
         page.locator(".event").last.click()
         expect(page.locator(".app-facts:visible")).to_contain_text("$12.00")
+        expect(change.locator(".byline")).to_have_text("Recorded event")
         page.locator(".event").nth(1).click()
-        expect(page.locator(".change:visible .state.after h3")).to_contain_text(subject)
+        expect(change.locator(".story-heading")).to_have_text(origin.title)
         page.locator("#return").click()
         page.locator("#next").click()
         if subject == "Maya":
@@ -837,13 +927,12 @@ def test_receipt_chapter_and_two_subjects_at_one_unmarked_event(page: Page) -> N
     expect(page.locator("#chapter-view details")).to_have_count(2)
     expect(page.locator("#chapter-view details").first).to_contain_text("You")
     page.locator("#inspect").click()
+    expect(change.locator(".story-heading")).to_have_text("Studio")
     expect(page.locator(".app-title:visible")).to_have_text("Studio")
     expect(page.locator(".app-facts:visible")).to_contain_text("$50.00")
 
 
-def test_payment_chapter_inspects_the_member_but_the_authored_focus_keeps_its_subject(
-    page: Page,
-) -> None:
+def test_chapter_overrides_a_direct_note_but_preserves_casebook_commentary(page: Page) -> None:
     result = expense_story()
     chapter = viewer.Chapter(
         result,
@@ -852,16 +941,23 @@ def test_payment_chapter_inspects_the_member_but_the_authored_focus_keeps_its_su
         visual="payments",
         at=viewer.Focus(result.attempts[-1], member=maya),
     )
-    page.set_content(viewer.render(result, narrative=viewer.Narrative(chapters=(chapter,))))
+    case = viewer.Case(result, note="The same payment counts toward the revised share.")
+    page.set_content(viewer.render(case, narrative=viewer.Narrative(chapters=(chapter,))))
     expect(page.locator(".chapter-balances")).to_contain_text("Owes $25")
     page.locator("#chapter-view summary").click()
     expect(page.locator("#chapter-view .item-detail")).to_contain_text("Recorded by Jo")
     page.locator("#inspect").click()
     expect(page.get_by_role("button", name="Maya", exact=True, pressed=True)).to_be_visible()
-    expect(page.locator(".change:visible h2")).to_contain_text("Jo")
+    change = page.locator(".change:visible")
+    expect(change.locator(".byline")).to_have_text("Maya’s story")
+    expect(change.locator(".reason")).to_have_text(chapter.narration)
+    expect(change.locator(".direct-note")).to_have_count(0)
+    expect(change.locator(".casebook")).to_contain_text("Jo’s $65 payment still counts.")
     expect(page.locator(".app-facts:visible")).to_contain_text("Collect $25 from Jo")
     page.locator("#inspector summary").click()
     expect(page.locator("#checks .check:visible")).to_have_count(6)
     page.locator(".event").nth(5).click()
     expect(page.locator("#checks .check:visible")).to_have_count(4)
     expect(page.locator("#checks .check:visible").first).to_contain_text("Everyone is settled.")
+    page.locator("#return").click()
+    expect(page.locator("#chapter-view .item-detail")).to_be_visible()

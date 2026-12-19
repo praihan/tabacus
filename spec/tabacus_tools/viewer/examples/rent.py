@@ -4,7 +4,7 @@ From spec/, run python -m tabacus_tools.viewer.examples.rent OUTPUT.
 Choose a new output path. The command refuses to overwrite a file.
 
 Casebook supplies the ledger facts. This example supplies the labels,
-interpretations and comparison links for one review.
+notes and comparison links for one review.
 """
 
 import sys
@@ -12,7 +12,7 @@ from pathlib import Path
 
 from casebook.execution import run
 from scenarios.splits import test_corrections as cases
-from tabacus_tools.viewer import Case, Interpretation, render
+from tabacus_tools.viewer import Case, render
 
 TITLE = "Correcting rent after payment"
 SOURCE = "rent-corrections"
@@ -40,45 +40,27 @@ def rent_cases() -> tuple[Case, Case, Case]:
             settled,
             label="September was settled",
             compare_to=october,
-            interpretation=Interpretation(
-                question="Why is rent due again?",
-                explanation=(
-                    "Jo paid the full amount the two of them agreed on at the time. "
-                    "Maya then changed the agreement that covered September. The payment "
-                    "still counts, but it no longer covers Jo’s whole share."
-                ),
-                takeaway=(
-                    "It would be easy to expect a new split to apply only to future bills. "
-                    "Here Maya edited an existing agreement. Starting a new agreement "
-                    "in October would leave September alone."
-                ),
+            note=(
+                "Jo’s $400 payment still counts. Correcting September’s split raises her share "
+                "to $500, leaving $100 to pay."
             ),
         ),
         Case(
             october,
             label="October has its own split",
             compare_to=settled,
-            interpretation=Interpretation(
-                question="Why only September?",
-                explanation=(
-                    "Both expenses use the rent split. Jo entered a new agreement starting "
-                    "October 1, the very day of the October bill. That bill keeps its own "
-                    "split even after Maya corrects September."
-                ),
-                takeaway=(
-                    "The suggestion combines what was already due for October with the "
-                    "difference from September. Only the September row changed."
-                ),
+            note=(
+                "October has its own agreement. Jo owes the same $750 for October "
+                "plus $100 more for September."
             ),
         ),
         Case(
             rejected,
             label="Nonmember edit rejected",
             compare_to=settled,
-            interpretation=Interpretation(
-                question="Why is Jo still settled?",
-                explanation="The proposed split includes someone outside the Circle.",
-                takeaway="The rejection leaves Jo's $400 share and payment intact.",
+            note=(
+                "The proposed split includes someone outside the Circle. "
+                "Jo’s $400 payment still covers her full share."
             ),
         ),
     )

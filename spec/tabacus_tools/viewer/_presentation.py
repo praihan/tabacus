@@ -7,27 +7,9 @@ from casebook import Member
 from casebook.results import AttemptResult, RunResult
 
 
-@dataclass(frozen=True, kw_only=True)
-class Interpretation:
-    """Explain the significance of one recorded moment for a member.
-
-    Supply nonempty plain text for the question, explanation and takeaway.
-    The viewer compares the recorded snapshots. A new interpretation
-    preserves the Casebook commentary and amounts.
-    """
-
-    question: str
-    """The question this moment helps answer."""
-
-    explanation: str
-    """How the recorded outcome follows from the applicable rules."""
-
-    takeaway: str
-    """The practical implication for the member."""
-
-    def __post_init__(self) -> None:
-        if not all(text.strip() for text in (self.question, self.explanation, self.takeaway)):
-            raise ValueError("An interpretation needs a question, explanation and takeaway.")
+def _optional_text(value: str | None, field: str) -> None:
+    if value is not None and not value.strip():
+        raise ValueError(f"Supply a nonempty {field} or omit it.")
 
 
 @dataclass(frozen=True)
@@ -65,8 +47,8 @@ class Case:
     at: Focus | None = None
     """Choose an opening moment for an unmarked story without changing the run."""
 
-    interpretation: Interpretation | None = None
-    """Explain the focused moment independently of any comparison."""
+    note: str | None = None
+    """Optional AI explanation at the review focus in a direct replay."""
 
     compare_to: RunResult | None = None
     """Link the focus to this exact run in the walkthrough, even when story IDs match."""
@@ -74,8 +56,8 @@ class Case:
     def __post_init__(self) -> None:
         if not self.run.story_id.strip() or not self.run.initial:
             raise ValueError("Each run needs a story ID and a starting Circle.")
-        if self.label is not None and not self.label.strip():
-            raise ValueError("Supply a nonempty label or omit it to use the story title.")
+        _optional_text(self.label, "label")
+        _optional_text(self.note, "note")
         if not self.run.passed:
             return
         name = self.run.story_id
@@ -84,15 +66,14 @@ class Case:
                 raise ValueError(f"{name} already has a Casebook focus.")
             if not any(attempt is self.at.step for attempt in self.run.attempts):
                 raise ValueError(f"Choose an attempt from this execution of {name}.")
-        elif self.run.focus is None and (
-            self.interpretation is not None or self.compare_to is not None
-        ):
-            raise ValueError(f"{name} needs a focus for an interpretation or comparison.")
+        elif self.run.focus is None and (self.note is not None or self.compare_to is not None):
+            raise ValueError(f"{name} needs a focus for a note or comparison.")
         if self.compare_to is self.run:
             raise ValueError(f"{name} cannot link to itself.")
 
 
 type _ReplayView = Literal["account", "plan", "plan-change", "members", "payments"]
+type _ChapterKind = Literal["chapter", "comparison", "assessment"]
 
 
 @dataclass(frozen=True)
@@ -127,11 +108,17 @@ class Chapter:
     title: str
     narration: str
     at: Focus | None = None
+    kind: _ChapterKind = "chapter"
+    """Only regular chapters are numbered. All kinds appear in the supplied order."""
+
     label: str | None = None
-    """Navigation label. Defaults to the chapter title, Compare or Assessment by role."""
+    """Navigation label. Defaults to the chapter title, Compare or Assessment by kind."""
 
     caption: str | None = None
-    """Optional takeaway or limit on what can be inferred from this event."""
+    """Optional takeaway shown in the story and expandable in replay."""
+
+    caption_label: str | None = None
+    """Label for expanding the caption in replay. Defaults to Story note."""
 
     visual: _ReplayView | Receipt = "account"
     """Show a replay view or compare one expense with its receipt."""
@@ -139,8 +126,13 @@ class Chapter:
     def __post_init__(self) -> None:
         if not self.title.strip() or not self.narration.strip():
             raise ValueError("Give each chapter a title and narration.")
-        if self.label is not None and not self.label.strip():
-            raise ValueError("Supply a nonempty chapter label or omit it to use the title.")
+        if self.kind not in get_args(_ChapterKind.__value__):
+            raise ValueError("Choose chapter, comparison or assessment as the chapter kind.")
+        _optional_text(self.label, "chapter label")
+        _optional_text(self.caption, "caption")
+        _optional_text(self.caption_label, "caption label")
+        if self.caption_label is not None and self.caption is None:
+            raise ValueError("A caption label requires a caption.")
         views = get_args(_ReplayView.__value__)
         if not isinstance(self.visual, Receipt) and self.visual not in views:
             raise ValueError("Choose a supported chapter view or supply a Receipt.")
@@ -148,16 +140,13 @@ class Chapter:
 
 @dataclass(frozen=True, kw_only=True)
 class Narrative:
-    """Read chapters in order, with an optional contrast and closing assessment."""
+    """Read chapters, comparisons and assessments in the supplied order."""
 
     chapters: tuple[Chapter, ...]
     headline: str | None = None
     """Override the replay title in the chapter reader. If neither is set, use the first story."""
-    comparison: Chapter | None = None
-    assessment: Chapter | None = None
 
     def __post_init__(self) -> None:
         if not self.chapters:
             raise ValueError("Supply at least one chapter.")
-        if self.headline is not None and not self.headline.strip():
-            raise ValueError("Supply a nonempty headline or omit it to use the replay title.")
+        _optional_text(self.headline, "headline")

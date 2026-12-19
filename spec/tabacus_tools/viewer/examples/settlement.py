@@ -26,31 +26,17 @@ def settlement_story() -> tuple[tuple[viewer.Case, viewer.Case], viewer.Narrativ
 
     half_payment = half.recorded_step(payment("half"))
     part_payment = part.recorded_step(payment("part"))
-    switch = viewer.Interpretation(
-        question="Why is Ana now asked to pay Cy?",
-        explanation="Two plans tie. Ana comes first by member ID and Cy has the lower recipient ID.",
-        takeaway="Ana still owes $10. Only her suggested recipient changed.",
-    )
-
-    same = viewer.Interpretation(
-        question="Why is Ana still asked to pay Dev?",
-        explanation="Bo owes $11. Only the original pairing settles everyone in two transfers.",
-        takeaway="Ana can follow the original suggestion.",
-    )
-
     cases = (
         viewer.Case(
             half,
             label="Bo pays $10",
             at=viewer.Focus(half_payment, member=ana),
-            interpretation=switch,
             compare_to=part,
         ),
         viewer.Case(
             part,
             label="Bo pays $9",
             at=viewer.Focus(part_payment, member=ana),
-            interpretation=same,
             compare_to=half,
         ),
     )
@@ -66,31 +52,50 @@ def settlement_story() -> tuple[tuple[viewer.Case, viewer.Case], viewer.Narrativ
                 title="Ana owes $10 for coffee",
                 narration="Dev paid for Ana's coffee. Cy covered Bo's $20 lunch.",
                 caption="Tabacus suggests Ana pay Dev and Bo pay Cy.",
+                caption_label="Takeaway",
                 visual="plan",
             ),
             viewer.Chapter(
                 half,
                 label="Bo pays",
-                title="Ana's suggestion switches to Cy",
+                title="Ana’s suggested recipient changes",
                 narration=(
-                    "Bo sends Cy $10. Now both debtors owe $10 and both creditors can collect $10."
+                    "Bo pays Cy half his lunch bill. Ana still owes $10, but Tabacus now "
+                    "suggests she pay Cy instead of Dev."
                 ),
-                caption="Either pairing takes two transfers. Member IDs break the tie.",
+                caption=(
+                    "Both pairings take two transfers. Ana comes first by sender ID, "
+                    "and Cy has the lower recipient ID."
+                ),
+                caption_label="Why Cy?",
                 visual="plan-change",
             ),
-        ),
-        comparison=viewer.Chapter(
-            part,
-            title="What if Bo sends $9?",
-            narration="Bo still owes $11. Ana's suggested recipient stays Dev.",
-            visual="plan",
-        ),
-        assessment=viewer.Chapter(
-            half,
-            title="Ana's balance alone hides the change",
-            narration="Ana would need to check the recipient again to follow the new suggestion.",
-            caption="The story does not establish whether Ana saw or acted on either suggestion.",
-            visual="plan-change",
+            viewer.Chapter(
+                part,
+                kind="comparison",
+                title="What if Bo pays Cy $9 instead?",
+                narration=(
+                    "Bo still owes $11. Ana still owes $10, and Tabacus keeps her paired with Dev."
+                ),
+                caption=(
+                    "Only the original pairing settles everyone in two transfers. "
+                    "Dev can collect exactly $10 and Cy can collect $11."
+                ),
+                caption_label="Why Dev?",
+                visual="plan",
+            ),
+            viewer.Chapter(
+                half,
+                kind="assessment",
+                title="Ana's balance alone hides the change",
+                narration=(
+                    "Ana would need to check the recipient again to follow the new suggestion."
+                ),
+                caption=(
+                    "The story does not establish whether Ana saw or acted on either suggestion."
+                ),
+                visual="plan-change",
+            ),
         ),
     )
     return cases, story

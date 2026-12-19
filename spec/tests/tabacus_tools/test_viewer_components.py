@@ -1,6 +1,7 @@
 """Guard the viewer's rendering boundary and representative size limits."""
 
 from dataclasses import replace
+from html import unescape
 from unittest.mock import patch
 
 import pytest
@@ -23,21 +24,14 @@ from casebook.execution import run
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
-from tabacus_tools.viewer import _render
-from tabacus_tools.viewer._changes import (
-    affected_member,
-    member_account,
-    member_change,
-    plan_change,
-)
-from tabacus_tools.viewer._chapters import SummarySubject, pages, summary_subjects
+from tabacus_tools.viewer._changes import changed_transfers, member_account, share_changes
 from tabacus_tools.viewer._formatting import Names
 from tabacus_tools.viewer._timeline import Timeline
 from tabacus_tools.viewer.components.checks import check_text
 from tabacus_tools.viewer.components.common import instructions
 from tabacus_tools.viewer.components.members import account_versions
 from tabacus_tools.viewer.components.receipts import _same_payers
-from tabacus_tools.viewer.components.summary import _describe
+from tabacus_tools.viewer.components.summary import _evidence
 from tabacus_tools.viewer.examples.expenses import expense_story
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
 
@@ -62,6 +56,19 @@ def test_reuses_recorded_evidence_and_emits_no_snapshot_payload() -> None:
     assert fragment.count("<strong>Bo paid Cy</strong>") == 2
 
 
+def test_inspect_reuses_the_direct_replay_and_chapter_text() -> None:
+    cases, story = settlement_story()
+    direct = viewer.render(*cases, title=TITLE)
+    guided = viewer.render(*cases, title=TITLE, narrative=story)
+    shell = direct[direct.index('<div class="shell"') : direct.index("<script>")]
+    assert guided.count(shell) == 1
+    text = unescape(guided)
+    for chapter in story.chapters:
+        assert text.count(chapter.narration) == 1
+        if chapter.caption:
+            assert text.count(chapter.caption) == 1
+
+
 def test_unchanged_expenses_need_only_one_row_each() -> None:
     result = bills(78)
     fragment = viewer.render(result, title="Bills")
@@ -69,18 +76,13 @@ def test_unchanged_expenses_need_only_one_row_each() -> None:
     assert "data-until=" not in fragment
 
 
-def test_chapter_revision_tracks_the_source_but_excludes_assets() -> None:
+def test_chapter_source_is_optional_and_does_not_version_the_content() -> None:
     cases, story = settlement_story()
-
-    def version(source: str) -> str:
-        page = viewer.render(*cases, source=source, narrative=story)
-        return page.split('data-version="', 1)[1].split('"', 1)[0]
-
-    original = version("review")
-    assert version("another review") != original
-    asset = _render._asset
-    with patch.object(_render, "_asset", side_effect=lambda name: asset(name) + "\n/* updated */"):
-        assert version("review") == original
+    plain = viewer.render(*cases, narrative=story)
+    labeled = viewer.render(*cases, source="review", narrative=story)
+    assert 'data-source="review"' in labeled
+    assert 'data-source="' not in plain
+    assert labeled.replace(' data-source="review"', "") == plain
 
 
 def test_longer_payment_run_and_exact_byte_limit() -> None:
@@ -109,21 +111,25 @@ def test_text_and_navigation_labels_stay_inert_even_with_a_trust_marker() -> Non
     assert str(hostile) not in fragment
 
 
-def test_compare_only_existing_bills_with_changed_shares() -> None:
+def test_new_shares_and_corrections_preserve_the_recorded_payment() -> None:
     stops = Timeline(viewer.Case(expense_story())).circles[None]
     electricity, correction = stops[2], stops[-1]
-    for person, share in ((maya, 6000), (jo, 3000)):
-        charge = member_change(electricity, person)
-        assert charge.new_share == cents(share) and not charge.changed_bills
-        change = member_change(correction, person)
-        assert change.new_share is None
-        assert change.changed_bills == ("electricity", "internet")
-        assert change.balance_changed and not change.routes_changed
+    assert list(share_changes(electricity)) == [
+        ("electricity", None, cents(6000), [maya]),
+        ("electricity", None, cents(3000), [jo]),
+    ]
+    assert list(share_changes(correction)) == [
+        ("electricity", cents(6000), cents(4500), [maya]),
+        ("electricity", cents(3000), cents(4500), [jo]),
+        ("internet", cents(4000), cents(3000), [maya]),
+        ("internet", cents(2000), cents(3000), [jo]),
+    ]
     assert correction.before.payments == correction.state.payments
-    jo_change = member_change(correction, jo)
-    assert jo_change.before.sent == jo_change.after.sent == 6500
-    assert jo_change.before.share == 6500 and jo_change.after.share == 9000
-    assert jo_change.before.balance == cents(0) and jo_change.after.balance == cents(-2500)
+    before = member_account(correction.before, jo)
+    after = member_account(correction.state, jo)
+    assert before.sent == after.sent == 6500
+    assert before.share == 6500 and after.share == 9000
+    assert before.balance == cents(0) and after.balance == cents(-2500)
 
 
 def test_removing_a_zero_share_changes_the_bill_even_when_the_account_is_identical() -> None:
@@ -140,12 +146,12 @@ def test_removing_a_zero_share_changes_the_bill_even_when_the_account_is_identic
     result = run(story)
     assert result.passed
     charge, stop = Timeline(viewer.Case(result)).circles[None][-2:]
-    assert member_change(charge, jo).new_share == cents(0)
+    assert ("bill", None, cents(0), [jo]) in share_changes(charge)
     assert stop.before.expenses["bill"].shares[jo] == cents(0)
     assert jo not in stop.state.expenses["bill"].shares
-    change = member_change(stop, jo)
-    assert change.before == change.after
-    assert change.changed_bills == ("bill",)
+    assert member_account(stop.before, jo) == member_account(stop.state, jo)
+    assert list(share_changes(stop)) == [("bill", cents(0), None, [jo])]
+    assert 'data-before="$0" data-now="—"' in str(_evidence(stop))
 
 
 def test_account_versions_include_totals_even_when_the_member_stays_settled() -> None:
@@ -177,28 +183,31 @@ def test_distinguish_plan_order_amounts_and_recipients() -> None:
     swapped = (transfer(a, b, cents(9999)), transfer(a, c, cents(1)))
     reordered = replace(old, suggestions=old.suggestions[::-1])
     # A reordered plan changes the displayed lines without switching counterparties.
-    assert plan_change(old.suggestions, reordered.suggestions) is None
+    assert not changed_transfers(old.suggestions, reordered.suggestions)
     assert member_account(old, a) != member_account(reordered, a)
     assert instructions(member_account(old, a), Names(old)) == ["Pay B $0.01", "Pay C $99.99"]
     assert instructions(member_account(old, c), Names(old)) == ["Collect $99.99 from A"]
-    assert plan_change(old.suggestions, old.suggestions[1:]) == "routes"
-    assert plan_change(old.suggestions, swapped) == "amounts"
-    assert plan_change((transfer(a, b, cents(1)),), (transfer(b, a, cents(1)),)) == "routes"
-    assert plan_change((), old.suggestions) is None
-    assert plan_change(old.suggestions, ()) is None
+    assert changed_transfers(old.suggestions, old.suggestions[1:]) == {old.suggestions[0]}
+    assert changed_transfers(old.suggestions, swapped) == {*old.suggestions, *swapped}
+    reversed_payment = transfer(b, a, cents(1))
+    assert changed_transfers(old.suggestions[:1], (reversed_payment,)) == {
+        old.suggestions[0],
+        reversed_payment,
+    }
+    assert changed_transfers((), old.suggestions) == set(old.suggestions)
+    assert changed_transfers(old.suggestions, ()) == set(old.suggestions)
 
 
-def test_automatic_subject_prefers_a_recipient_switch_over_a_changed_debt() -> None:
+def test_evidence_marks_balance_and_suggestion_changes_independently() -> None:
     (half, part), _ = settlement_story()
-    switched = half.run.attempts[-1]
-    paid = part.run.attempts[-1]
-    assert half.at is not None
-    assert affected_member(switched.before, switched.after) == half.at.member
-    change = member_change(Timeline(half).resolve().stop, half.at.member)
-    assert change.routes_changed and not change.balance_changed
-    assert change.before.suggestions[0].recipient.name == "Dev"
-    assert change.after.suggestions[0].recipient.name == "Cy"
-    assert affected_member(paid.before, paid.after) == paid.after.payments["part"].sender
+    switched = str(_evidence(Timeline(half).resolve().stop))
+    paid = str(_evidence(Timeline(part).resolve().stop))
+    # Both debtors switch recipients at $10. Only Bo's suggestion changes at $9.
+    assert 'data-changed-senders="m1 m2"' in switched and 'data-changed-senders="m2"' in paid
+    assert 'data-changed-plans="m4 m3 m2 m1"' in switched and 'data-changed-plans="m3 m2"' in paid
+    for proof in (switched, paid):
+        assert 'data-changed-balances="m3 m2"' in proof
+        assert 'data-senders="m1 m2"' in proof
 
 
 def test_receipt_compares_payer_identity_and_shared_contributions_without_order() -> None:
@@ -235,49 +244,27 @@ def test_summary_distinguishes_redistributed_amounts_from_a_smaller_debt() -> No
     result = run(story)
     assert result.passed
     stops = Timeline(viewer.Case(result)).circles[None]
-    name = Names(stops[0].state)
-    swap, payment, correction = [member_change(stop, ana) for stop in stops[2:]]
-    assert swap.plan_change == payment.plan_change == correction.plan_change == "amounts"
-    assert _describe(swap.stop, swap, name) == (
-        "Ana’s suggested amounts changed.",
-        "Flo corrected Tickets to $100. Ana owes $100.",
-    )
-    assert _describe(payment.stop, payment, name) == ("Ana owes $90.", "Ana paid Flo $10.")
-    # The corrected share takes precedence even though Ana still owes $90.
-    assert _describe(correction.stop, correction, name) == (
-        "Ana’s share changed on one bill.",
-        "Flo corrected Tickets to $110. Ana owes $90. The $10 already sent still counts.",
-    )
+    swap, payment, correction = stops[2:]
+    for stop in (swap, payment, correction):
+        assert 'data-changed-senders="m1"' in str(_evidence(stop))
+    assert swap.before.balances[ana] == swap.state.balances[ana] == cents(-10000)
+    assert payment.state.balances[ana] == correction.state.balances[ana] == cents(-9000)
+    assert not list(share_changes(swap)) and not list(share_changes(payment))
+    assert list(share_changes(correction)) == [("tickets", cents(10000), cents(11000), [ana])]
+    assert member_account(correction.state, ana).sent == 1000
 
 
-def test_focus_and_chapter_subjects_resolve_only_at_the_exact_stop() -> None:
+def test_direct_note_belongs_only_to_the_exact_focus_in_its_circle() -> None:
     paint = run(case_two_receipts_named_paint)
-    timeline = Timeline(viewer.Case(paint))
-    home = timeline.circles["home"][1]
-    studio = timeline.circles["studio"][1]
-    first, second, _ = paint.attempts
-    original = viewer.Chapter(
-        paint, at=viewer.Focus(first, member=maya), title="Home", narration="Maya paid."
+    case = viewer.Case(paint, at=viewer.Focus(paint.attempts[0], member=maya), note="Only at Home.")
+    fragment = viewer.render(case, run(case_two_receipts_named_paint))
+    assert fragment.count("Only at Home.") == 1
+    assert fragment.count("About Maya · AI note") == 1
+    assert (
+        fragment.index('data-group="home"')
+        < fragment.index("Only at Home.")
+        < fragment.index('data-group="studio"')
     )
-    other = replace(original, at=viewer.Focus(second, member=jo))
-    alternate = replace(original, at=viewer.Focus(first, member=jo))
-    story = viewer.Narrative(chapters=(original, other, alternate, original))
-    chapters = pages(story, {id(paint): timeline})
-
-    # Jo is the automatic subject at Home, even though Maya's chapter comes first.
-    assert summary_subjects(home, None, chapters) == [
-        SummarySubject(jo, (2,)),
-        SummarySubject(maya, (0, 3)),
-    ]
-    assert summary_subjects(studio, None, chapters) == [
-        SummarySubject(maya),
-        SummarySubject(jo, (1,)),
-    ]
-    focus = timeline.resolve(original.at)
-    assert summary_subjects(home, focus, chapters) == [SummarySubject(maya, focused=True)]
-    assert summary_subjects(studio, focus, chapters) == summary_subjects(studio, None, chapters)
-    other_run = Timeline(viewer.Case(run(case_two_receipts_named_paint)))
-    assert summary_subjects(other_run.circles["home"][1], focus, chapters) == [SummarySubject(jo)]
 
 
 def test_inspector_preserves_payment_filters_recorders_and_failed_total() -> None:

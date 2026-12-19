@@ -1,10 +1,9 @@
 /* Reading and inspection share the replay's palette and type scale. */
 #tabacus-replay #reader {
-  --gutter: clamp(15px, 3.5cqw, 34px);
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 20px;
-  padding-inline: var(--gutter);
+  padding-inline: clamp(15px, 3.5cqw, 34px);
 }
 
 #reader .imprint {
@@ -18,11 +17,15 @@
   flex-shrink: 0;
 }
 
+#chapter-source,
+#reader #origin {
+  color: var(--sub);
+  font-size: 13px;
+}
+
 #chapter-source {
   padding-left: 12px;
   border-left: 1px solid var(--line);
-  color: var(--sub);
-  font-size: 13px;
   letter-spacing: 0;
 }
 
@@ -85,7 +88,6 @@
 }
 
 #reader #chapter-label {
-  font-size: 11px;
   color: var(--green);
 }
 
@@ -125,9 +127,7 @@
   background: var(--pine);
   color: var(--snow);
   padding: 12px 16px;
-  display: flex;
   gap: 12px;
-  align-items: center;
   border-radius: 12px 12px 0 0;
 }
 
@@ -147,7 +147,6 @@
   table-layout: fixed;
   border-spacing: 0;
   padding: 0 12px 12px;
-  text-align: left;
 }
 
 #reader .plan-change caption {
@@ -415,13 +414,8 @@
 }
 
 #reader .chapter-actions button {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
+  text-align: center;
   color: var(--green);
-  font-size: 14px;
   font-weight: 600;
   border: 1px solid var(--line);
   padding: 9px 15px;
@@ -460,11 +454,6 @@
 
 #reader:has(#chapter-page[hidden]) {
   margin-bottom: 10px;
-}
-
-#reader #origin {
-  font-size: 13px;
-  color: var(--sub);
 }
 
 #reader #chapter-error {

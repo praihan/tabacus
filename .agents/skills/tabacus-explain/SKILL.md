@@ -41,6 +41,11 @@ for limits and counterexamples. Present only `checked.for_review().runs`.
 
 ## Tell the member's story
 
+Python establishes what happened from the recorded results. You decide
+what matters to a reader. Choose the person, moments and comparison.
+Explain why the changes matter, including any important unchanged value.
+The viewer supplies the financial evidence for every perspective.
+
 Start with one person's concrete consequence. Prefer an ordinary household
 example. A small difference can matter if it redirects a large payment.
 
@@ -63,10 +68,12 @@ example. A small difference can matter if it redirects a large payment.
 ## Present the walkthrough
 
 Keep recorded facts, authored Casebook commentary and AI interpretation
-distinct. For each passing review focus, write a short question, explain
-the observed change using the rule and give a practical takeaway. Explain
-what caused the contrast in a control. Keep ordinary steps factual.
-Omit interpretations when the owner asks for raw evidence.
+distinct. Write each chapter's explanation once. Inspect replay reuses
+its title, narration and optional caption at the exact event, even when
+the reader switches members. Name the subject so the explanation stands
+on its own. Use the relevant rule to explain a contrast and give a
+practical takeaway where useful. Let ordinary events speak for themselves.
+For direct replay, add a short note only if it helps. Omit notes for raw evidence.
 
 Show a changed suggestion at the attempt that caused it. Distinguish
 suggestions, outside commitments, transfers and when they were recorded.
@@ -74,8 +81,8 @@ Fewer suggestions need not mean fewer actual payments. For [counts and totals](.
 check the sender or recipient and any starting payment.
 
 - **Inline** — Read the host **Visualize** skill when available. Follow
-  the [viewer guide](references/viewer.md) for either mode. Include the
-  interpretations as collapsible notes. **Always use wide mode** (`"mode":"wide"`).
+  the [viewer guide](references/viewer.md) for either mode. Keep chapters
+  and replay in one visualization. **Always use wide mode** (`"mode":"wide"`).
 - **Chat only** — Without inline rendering, skip HTML generation. Tell the
   short story and its limits or give a direct before/after comparison for replay.
 

@@ -7,7 +7,7 @@ import htpy as h
 from casebook import Member
 from casebook.results import Snapshot
 
-from .._changes import MemberAccount, MemberChange, member_account
+from .._changes import MemberAccount, member_account
 from .._formatting import Names, amount_for, balance_label, money, record_label
 from .._timeline import Stop
 from .common import instructions, person, token, versions
@@ -38,9 +38,13 @@ def account_versions(stops: list[Stop], member: Member) -> Iterator[AccountVersi
 def _details(version: AccountVersion, name: Names) -> h.Element:
     account, visibility = version
     totals = _totals(account, include_share=True)
+    plan = zip(account.suggestions, instructions(account, name), strict=True)
     return h.dl(".item-detail", visibility)[
         [(h.dt[label], h.dd[money(value)]) for label, value in totals.items()],
-        [(h.dt["Suggestion"], h.dd[text]) for text in instructions(account, name)],
+        [
+            (h.dt["Suggestion"], h.dd(".pay" if t.sender == account.member else ".collect")[text])
+            for t, text in plan
+        ],
     ]
 
 
@@ -53,7 +57,7 @@ def member_row(
     personal = None
     if selected is None or selected == member:
         personal = h.span(".muted", data_for=token(member) if selected is None else None)["You"]
-    return h.details[
+    return h.details(data_account=token(member) if selected is None else None)[
         h.summary[
             h.span[person(member, name), personal],
             [h.strong(visibility)[balance_label(a.balance.cents)] for a, visibility in accounts],
@@ -70,20 +74,16 @@ def members(state: Snapshot, name: Names, *, selected: Member) -> list[h.Element
     ]
 
 
-def account_comparison(
-    change: MemberChange, name: Names, *, changed_only: bool = False
-) -> h.Element:
-    """Display a full account or just changed shares and the recorded balances."""
-    member = change.member
-    old, new = change.stop.before, change.stop.state
+def account_comparison(stop: Stop, member: Member, name: Names) -> h.Element:
+    """Show the full account at a chapter's event, including unchanged shares."""
+    old, new = stop.before, stop.state
 
     def row(label: str, before: str, after: str) -> h.Element:
         return h.tr[h.th(scope="row")[label], h.td[before], h.td[after]]
 
     rows = []
-    for key in change.changed_bills if changed_only else new.expenses:
+    for key, current in new.expenses.items():
         previous = old.expenses.get(key)
-        current = new.expenses[key]
         if member in current.shares or (previous and member in previous.shares):
             rows.append(
                 row(
@@ -92,16 +92,15 @@ def account_comparison(
                     amount_for(current.shares, member),
                 )
             )
-    if not changed_only:
-        before = _totals(change.before, include_share=False)
-        for label, amount in _totals(change.after, include_share=False).items():
-            if before[label] or amount:
-                rows.append(row(label, money(before[label]), money(amount)))
+    before = _totals(member_account(old, member), include_share=False)
+    for label, amount in _totals(member_account(new, member), include_share=False).items():
+        if before[label] or amount:
+            rows.append(row(label, money(before[label]), money(amount)))
     rows.append(
         row(
             "Balance",
-            balance_label(change.before.balance.cents),
-            balance_label(change.after.balance.cents),
+            balance_label(old.balances[member].cents),
+            balance_label(new.balances[member].cents),
         )
     )
     return h.table(".proof")[

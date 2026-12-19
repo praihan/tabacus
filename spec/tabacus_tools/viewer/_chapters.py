@@ -1,16 +1,11 @@
-"""Resolve chapter destinations, receipt comparisons and the subjects they explain."""
+"""Resolve chapter destinations and receipt comparisons against the selected runs."""
 
 from dataclasses import dataclass
-from typing import Literal
 
-from casebook import Member
 from casebook.results import RunResult
 
-from ._changes import affected_member
 from ._presentation import Chapter, Focus, Narrative, Receipt
-from ._timeline import Destination, Stop, Timeline
-
-type Role = Literal["chapter", "comparison", "assessment"]
+from ._timeline import Destination, Timeline
 
 
 @dataclass(frozen=True)
@@ -18,38 +13,18 @@ class Page:
     """One chapter with its exact inspection point and optional receipt reference."""
 
     chapter: Chapter
-    kind: Role
-    label: str
     at: Destination
     reference: Destination | None = None
 
-
-@dataclass(frozen=True)
-class SummarySubject:
-    """One explanation shared by the chapters that inspect the same member and event."""
-
-    member: Member | None
-    origins: tuple[int, ...] = ()
-    focused: bool = False
-
-
-def summary_subjects(
-    stop: Stop, focus: Destination | None, pages: list[Page]
-) -> list[SummarySubject]:
-    """A review focus wins. Else put the automatic subject first for direct replay.
-
-    Chapter indices refer to the full reader. Only the exact destination can override
-    the default, even when different Circles or executions share a local event number.
-    """
-    if focus is not None and focus.stop is stop:
-        return [SummarySubject(focus.member, focused=True)]
-
-    default = affected_member(stop.before, stop.state)
-    origins: dict[Member | None, list[int]] = {default: []}
-    for index, page in enumerate(pages):
-        if page.at.stop is stop:
-            origins.setdefault(page.at.member, []).append(index)
-    return [SummarySubject(member, tuple(indices)) for member, indices in origins.items()]
+    @property
+    def label(self) -> str:
+        """Use the author's label or the default for this kind of chapter."""
+        defaults = {
+            "chapter": self.chapter.title,
+            "comparison": "Compare",
+            "assessment": "Assessment",
+        }
+        return self.chapter.label or defaults[self.chapter.kind]
 
 
 def pages(narrative: Narrative, selected: dict[int, Timeline]) -> list[Page]:
@@ -61,7 +36,8 @@ def pages(narrative: Narrative, selected: dict[int, Timeline]) -> list[Page]:
             raise ValueError("Choose a run in this walkthrough for each chapter or receipt.")
         return timeline.resolve(at)
 
-    def page(chapter: Chapter, kind: Role, default: str) -> Page:
+    result = []
+    for chapter in narrative.chapters:
         at = resolve(chapter.run, chapter.at)
         reference = None
         if isinstance(receipt := chapter.visual, Receipt):
@@ -72,11 +48,5 @@ def pages(narrative: Narrative, selected: dict[int, Timeline]) -> list[Page]:
             for stop in (current, other):
                 if receipt.expense not in stop.state.expenses:
                     raise ValueError(f"Both events must include expense {receipt.expense!r}.")
-        return Page(chapter, kind, chapter.label or default, at, reference)
-
-    result = [page(c, "chapter", c.title) for c in narrative.chapters]
-    if narrative.comparison:
-        result.append(page(narrative.comparison, "comparison", "Compare"))
-    if narrative.assessment:
-        result.append(page(narrative.assessment, "assessment", "Assessment"))
+        result.append(Page(chapter, at, reference))
     return result

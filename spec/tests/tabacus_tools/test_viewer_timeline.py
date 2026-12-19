@@ -22,7 +22,7 @@ from casebook.execution import run
 from casebook.results import Accepted, RunResult
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
-from tabacus_tools.viewer._changes import member_change
+from tabacus_tools.viewer._changes import changed_transfers, member_account, share_changes
 from tabacus_tools.viewer._formatting import Names, day_label, event_title, money, recorded_at
 from tabacus_tools.viewer._timeline import Timeline
 from tabacus_tools.viewer.components.splits import splits
@@ -72,9 +72,9 @@ def test_starting_check_and_repeated_trials_preserve_the_ledger() -> None:
     for i, stop in enumerate(stops):
         assert stop.state is result.initial[None]
         assert len(stop.checks) == 1 and stop.checks[0] is result.steps[i]
-        change = member_change(stop, a)
-        assert change.before == change.after
-        assert not change.changed_bills and change.plan_change is None
+        assert member_account(stop.before, a) == member_account(stop.state, a)
+        assert not changed_transfers(stop.before.suggestions, stop.state.suggestions)
+        assert not list(share_changes(stop)) and not stop.state.payments
     for i, attempt in enumerate(result.attempts, 1):
         assert timeline.resolve(viewer.Focus(attempt, member=b)).stop is stops[i]
         assert "tried" in event_title(stops[i], Names(stops[i].state))

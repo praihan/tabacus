@@ -34,7 +34,7 @@ def test_moved_finding_can_replay_verify_and_render_without_an_inbox(inbox: Path
         assert checked.for_review() == research.ReviewCases(checked.runs[0])
         fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
         assert fragment == viewer.render(
-            viewer.Case(checked.runs[0], label="Example", interpretation=PAINT_NOTE),
+            viewer.Case(checked.runs[0], label="Example", note=PAINT_NOTE),
             source="finding/rent",
             title="Rent",
         )
@@ -52,7 +52,7 @@ def test_review_keeps_the_original_evidence_after_edits(inbox: Path) -> None:
     assert selection.control is None and selection.runs == (original,)
     fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
     assert fragment == viewer.render(
-        viewer.Case(original, label="Example", interpretation=PAINT_NOTE),
+        viewer.Case(original, label="Example", note=PAINT_NOTE),
         source="finding/rent",
         title="Rent",
     )
@@ -76,21 +76,13 @@ def test_review_links_the_example_and_control_with_or_without_notes(inbox: Path)
     selected = checked.for_review()
     assert selected == research.ReviewCases(example=checked.runs[1], control=checked.runs[0])
     assert selected.runs == (checked.runs[1], checked.runs[0])
-    example = viewer.Interpretation(
-        question="Why does Jo owe another $100?",
-        explanation="Her share rose to $500 and her $400 payment still counts.",
-        takeaway="The correction reopened September.",
-    )
-    control = viewer.Interpretation(
-        question="Why does Jo owe $850?",
-        explanation="The $100 for September adds to the $750 due for October.",
-        takeaway="October keeps its own agreement.",
-    )
+    example = "Her share rose to $500 and her $400 payment still counts."
+    control = "The $100 for September adds to the $750 due for October."
     example_run, control_run = selected.runs
     for a, b in ((None, None), (example, None), (None, control), (example, control)):
         assert viewer.render_finding(checked, example_note=a, control_note=b) == viewer.render(
-            viewer.Case(example_run, label="Example", interpretation=a, compare_to=control_run),
-            viewer.Case(control_run, label="Control", interpretation=b, compare_to=example_run),
+            viewer.Case(example_run, label="Example", note=a, compare_to=control_run),
+            viewer.Case(control_run, label="Control", note=b, compare_to=example_run),
             source="finding/rent",
             title="Rent",
         )
@@ -163,7 +155,7 @@ def test_name_and_viewer_source_survive_completion(inbox: Path) -> None:
     assert selected is checked.runs[0] and selected.story_id == item.example
     fragment = viewer.render_finding(checked, example_note=PAINT_NOTE)
     assert fragment == viewer.render(
-        viewer.Case(selected, label="Example", interpretation=PAINT_NOTE),
+        viewer.Case(selected, label="Example", note=PAINT_NOTE),
         source="finding/rent-correction",
         title="Rent",
     )
@@ -189,8 +181,8 @@ def test_equal_runs_from_different_findings_render_deterministically(inbox: Path
     (right,) = checked.for_review().runs
     assert left is first.runs[0] and right is checked.runs[0]
     assert left == right and left is not right
-    left_case = viewer.Case(left, label="First", interpretation=PAINT_NOTE, compare_to=right)
-    right_case = viewer.Case(right, label="Second", interpretation=PAINT_NOTE, compare_to=left)
+    left_case = viewer.Case(left, label="First", note=PAINT_NOTE, compare_to=right)
+    right_case = viewer.Case(right, label="Second", note=PAINT_NOTE, compare_to=left)
     fragment = viewer.render(left_case, right_case)
     assert left.story_id == right.story_id == shared_id
     assert left.steps[-1].location.story_id == shared_id

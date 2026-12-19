@@ -60,164 +60,104 @@ to show just the failed runs at their failures. The same call presents
 passing evidence with its recorded focuses and comparison links when
 the reader wants a replay without notes.
 
-For `research.ReviewCases`, write an [interpretation](#explain-the-review-focus)
-for `selection.example` and one for `selection.control` if present.
-Omit `control_note` or pass `None` for a single example.
-
-```python
-fragment = viewer.render_finding(
-    checked,
-    example_note=example_note,
-    control_note=control_note,
-)
-```
-
-For a story, build chapters from these exact runs and add `narrative=story`
-to the render call. The viewer supplies labels and links both ways for a pair.
+For a passing story, build chapters from the original `selection.example`
+and `selection.control` (when present) and pass `narrative=story` to
+`viewer.render_finding(checked, ...)`. The viewer labels and links a pair
+both ways. A direct replay can include optional plain text in `example_note`
+or `control_note` at each marked focus. Omit `control_note` for a single run.
 
 ## Show accepted scenarios
 
-The following example uses the [accepted settlement scenarios](../../../../spec/scenarios/settlement/test_plans.py)
-involving Ana's coffee and Bo's lunch.
-
-```python
-from casebook.reporting import render_failure
-from tabacus_tools import replay, viewer
-
-# Load the two accepted stories in presentation order.
-half, part = replay.run_scenarios(
-    "settlement.half_payment_changes_both_recipients",
-    "settlement.below_half_keeps_recipients",
-)
-
-# Inspect failures before adding interpretations or chapters.
-failed = [run for run in (half, part) if not run.passed]
-for run in failed:
-    print(render_failure(run))
-
-# Produce a factual replay from the recorded evidence.
-fragment = viewer.render(*failed) if failed else viewer.render(half, part)
-```
-
-If either story fails, preserve the failure and present it directly.
-Continue to the guided walkthrough only when both stories pass.
-
-## Choose a focus for an unmarked story
-
-A plain run opens at its authored focus or the ending. For an authored
-focus, use `viewer.Case(run, interpretation=note)` and omit `at`.
-For an unmarked story, choose the attempt and a member of its Circle.
-Use `recorded_step()` to find the original charge or payment, including
-setup. Supply `group=` when Circles share an ID. For corrections and
-rejected actions, choose the relevant attempt from `run.attempts`.
+Use the [settlement scenarios](../../../../spec/scenarios/settlement/test_plans.py)
+to compare Ana's suggested recipient after Bo pays Cy $10 or $9.
 
 ```python
 from casebook import expense, payment
 from scenarios.settlement.test_plans import ana
+from tabacus_tools import replay, viewer
 
-# Locate Bo's payment in each run.
-half_payment = half.recorded_step(payment("half"))
-part_payment = part.recorded_step(payment("part"))
-```
-
-## Explain the review focus
-
-Tie each interpretation to the recorded change. Make the two explanations
-complementary and avoid repeating the author's Casebook commentary.
-
-```python
-switch = viewer.Interpretation(
-    question="Why is Ana now asked to pay Cy?",
-    explanation="Two plans tie. Ana comes first by member ID and Cy has the lower recipient ID.",
-    takeaway="Ana still owes $10. Only her suggested recipient changed.",
-)
-
-same = viewer.Interpretation(
-    question="Why is Ana still asked to pay Dev?",
-    explanation="Bo owes $11. Only the original pairing settles everyone in two transfers.",
-    takeaway="Ana can follow the original suggestion.",
+half, part = replay.run_scenarios(
+    "settlement.half_payment_changes_both_recipients",
+    "settlement.below_half_keeps_recipients",
 )
 ```
+
+If a run fails, pass the failed runs directly to `viewer.render(*failed)`
+and stop there. On success, `viewer.render(half, part)` gives a factual
+replay. Each run opens at its marked focus or at the ending in group view.
 
 ## Compare cases
 
-For a custom comparison, take accepted runs or the exact runs from each
-finding's `checked.for_review().runs`. Pass each once in menu order with a
-distinct label. Set `compare_to` to the target run, even across shared
-story IDs. For raw comparisons omit `interpretation` and keep the links.
+Choose a member and original attempt with `Focus` for unmarked runs.
+For marked runs, omit `Case.at` to respect the author's focus. Use
+`recorded_step()` for original entries, including setup. Specify `group=`
+when Circles share a record ID. For corrections and trials, select the exact
+attempt from `run.attempts`. Pass each run once, with a distinct label.
+`compare_to` targets the original run, even if story IDs repeat.
 
 ```python
 cases = (
     viewer.Case(
-        half,
-        label="Bo pays $10",
-        at=viewer.Focus(half_payment, member=ana),
-        interpretation=switch,
-        compare_to=part,
+        half, label="Bo pays $10", compare_to=part,
+        at=viewer.Focus(half.recorded_step(payment("half")), member=ana),
     ),
     viewer.Case(
-        part,
-        label="Bo pays $9",
-        at=viewer.Focus(part_payment, member=ana),
-        interpretation=same,
-        compare_to=half,
+        part, label="Bo pays $9", compare_to=half,
+        at=viewer.Focus(part.recorded_step(payment("part")), member=ana),
     ),
 )
-
 title = "Who gets Ana's $10?"
-fragment = viewer.render(*cases, title=title)
 ```
 
-Keep the same `source` across related versions to restore a saved selection.
-Give the comparison a short shared title.
+For direct replay call `viewer.render(*cases, title=title)`. An optional
+`Case.note` is a plain-text AI note about the focused member and event.
+Keep raw replays free of notes. For a story write the explanation once
+in the chapter instead.
 
 ## Open a story on chapters
 
-A chapter defaults to the case's focus. Use `at` for a supporting event
-without changing the review focus. Begin here when Cy records lunch.
+Use one ordered sequence. A chapter follows the case's focus by default.
+Override `at` for a supporting event without moving the review focus.
 
 ```python
-lunch = half.recorded_step(expense("lunch"))
-
 story = viewer.Narrative(
     chapters=(
         viewer.Chapter(
-            half,
-            at=viewer.Focus(lunch, member=ana),
-            label="Two bills",
-            title="Ana owes $10 for coffee",
+            half, label="Two bills", title="Ana owes $10 for coffee",
+            at=viewer.Focus(half.recorded_step(expense("lunch")), member=ana),
             narration="Dev paid for Ana's coffee. Cy covered Bo's $20 lunch.",
-            caption="Tabacus suggests Ana pay Dev and Bo pay Cy.",
             visual="plan",
         ),
         viewer.Chapter(
-            half,
-            label="Bo pays",
-            title="Ana's suggestion switches to Cy",
-            narration=(
-                "Bo sends Cy $10. Now both debtors owe $10 and both creditors can collect $10."
-            ),
-            caption="Either pairing takes two transfers. Member IDs break the tie.",
+            half, label="Bo pays", title="Ana’s suggested recipient changes",
+            narration="Bo pays Cy half his lunch bill. Ana still owes $10, "
+                      "but Tabacus now suggests she pay Cy instead of Dev.",
+            caption="Both pairings take two transfers. Ana comes first by sender ID, "
+                    "and Cy has the lower recipient ID.",
+            caption_label="Why Cy?", visual="plan-change",
+        ),
+        viewer.Chapter(
+            part, kind="comparison", title="What if Bo pays Cy $9 instead?",
+            narration="Bo still owes $11. Ana's suggested recipient stays Dev.",
+            visual="plan",
+        ),
+        viewer.Chapter(
+            half, kind="assessment", title="Ana's balance alone hides the change",
+            narration="Ana would need to check the recipient again to follow the new suggestion.",
+            caption="The story doesn't establish whether Ana saw or acted on either suggestion.",
             visual="plan-change",
         ),
     ),
-    comparison=viewer.Chapter(
-        part,
-        title="What if Bo sends $9?",
-        narration="Bo still owes $11. Ana's suggested recipient stays Dev.",
-        visual="plan",
-    ),
-    assessment=viewer.Chapter(
-        half,
-        title="Ana's balance alone hides the change",
-        narration="Ana would need to check the recipient again to follow the new suggestion.",
-        caption="The story does not establish whether Ana saw or acted on either suggestion.",
-        visual="plan-change",
-    ),
 )
-
 fragment = viewer.render(*cases, title=title, narrative=story)
 ```
+
+**Inspect replay** reuses the chapter's title and narration. A caption
+becomes an expandable note. Use `caption_label` for a specific question.
+The evidence follows the selected member while the explanation identifies
+the chapter's subject. When several chapters share an event, the originating
+chapter takes precedence. At other events the first matching chapter in
+story order supplies the explanation. Unannotated events use factual titles.
 
 The story uses the replay title unless you supply `headline`. Navigation
 uses chapter titles, **Compare** and **Assessment** by default. Set `label`
@@ -253,7 +193,7 @@ alone cannot establish reality.
 ## Save and inspect the walkthrough
 
 Preserve the shared layout, controls, styling and semantic checks.
-Keep **What changed?** visible. Use only the supplied viewer assets. Never execute code
+Use only the supplied viewer assets. Never execute code
 from a view, call a server, add financial logic in JavaScript or edit
 research records. Selections are never decisions.
 
@@ -273,11 +213,16 @@ with output.open("x", encoding="utf-8", newline="\n") as stream:
 Check the resulting walkthrough before presenting it.
 
 - Verify the opening member, Circle and event.
-- Expand each AI interpretation and check it against the marked event.
+- Check each caption or note against its subject and recorded event.
 - Follow comparison links in both directions.
 - Confirm that figures agree with the recorded results.
 - For a chapter walkthrough, use **Inspect replay** and **Return to story** at both the cause and consequence.
-- Confirm that returning restores the originating chapter.
+- Switch members. Verify that evidence follows the selection while the
+  explanation stays with its subject. Return to the originating chapter.
+
+The viewer always opens at its intended starting point. Treat any
+`modelContent` selection reported to Codex as a hint for follow-ups.
+Check the run, Circle, event and member against the evidence.
 
 For working examples, see [Rent](../../../../spec/tabacus_tools/viewer/examples/rent.py)
 for authored focuses, [Settlement](../../../../spec/tabacus_tools/viewer/examples/settlement.py)

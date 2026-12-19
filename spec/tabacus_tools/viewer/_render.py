@@ -1,8 +1,5 @@
 """Assemble recorded Casebook results into one self-contained HTML walkthrough."""
 
-import json
-from collections import Counter
-from hashlib import sha256
 from pathlib import Path
 from typing import assert_never
 
@@ -11,10 +8,9 @@ from markupsafe import Markup
 
 from casebook.results import RunResult
 
-from ._changes import affected_member
-from ._chapters import Page, pages
+from ._chapters import pages
 from ._formatting import Names
-from ._presentation import Case, Interpretation, Narrative
+from ._presentation import Case, Narrative
 from ._timeline import Stop, Timeline, timelines
 from .components.chapters import reader
 from .components.checks import inspector
@@ -28,30 +24,7 @@ ASSETS = Path(__file__).with_name("assets")
 MAX_BYTES = 1_000_000  # Visualize's inline fragment limit.
 
 
-def _case_menu(cases: tuple[Case, ...]) -> tuple[list[h.Element], str]:
-    """Build bookmark keys and preserve the default source of older walkthroughs."""
-    counts = Counter(case.run.story_id for case in cases)
-    occurrences: Counter[tuple[str, str]] = Counter()
-    has_duplicate_ids = len(counts) < len(cases)
-    source_ids = []
-    options = []
-    for index, case in enumerate(cases):
-        story = plain(case.run.story_id)
-        label = plain(case.label or case.run.title)
-        occurrences[story, label] += 1
-        qualified = json.dumps((story, label, occurrences[story, label]))
-        # Older menus qualified every ID if any story was repeated. Accept both
-        # spellings, but keep a unique story's own key stable as its peers change.
-        source_ids.append(qualified if has_duplicate_ids else story)
-        key, alias = (qualified, story) if counts[story] > 1 else (story, qualified)
-        options.append(h.option(value=index, data_key=key, data_alias=alias)[label])
-    source = source_ids[0] if len(cases) == 1 else json.dumps(source_ids)
-    return options, source
-
-
-def _circle(
-    timeline: Timeline, stops: list[Stop], story: list[Page], comparison: h.Element | None
-) -> h.Element:
+def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None) -> h.Element:
     run = timeline.case.run
     name = Names(stops[0].state)
     focus = timeline.focus
@@ -59,7 +32,7 @@ def _circle(
         start, member = focus.stop, focus.member
     else:
         start = stops[-1]
-        member = affected_member(start.before, start.state)
+        member = None
     return h.template(
         data_group=plain(start.group) if start.group is not None else None,
         data_name=plain(start.state.name),
@@ -69,7 +42,7 @@ def _circle(
         data_member=token(member),
         data_section="expenses" if stops[-1].state.expenses else "payments",
     )[
-        summaries(timeline, stops, name, story, comparison),
+        summaries(timeline, stops, name, comparison),
         h.div(".body")[
             history(stops, focus.stop if focus else None, name),
             ledger(stops, name),
@@ -82,7 +55,6 @@ def _replay(
     timeline: Timeline,
     cases: tuple[Case, ...],
     indices: dict[int, int],
-    story: list[Page],
     title: str | None,
 ) -> h.Element:
     case = timeline.case
@@ -129,7 +101,7 @@ def _replay(
             ],
         ],
         notice,
-        [_circle(timeline, stops, story, comparison) for stops in timeline.circles.values()],
+        [_circle(timeline, stops, comparison) for stops in timeline.circles.values()],
     ]
 
 
@@ -142,7 +114,7 @@ def render(
     """Return a self-contained HTML fragment in the supplied case order.
 
     Pass runs directly to preserve their focus. Use Case to add a label,
-    temporary focus, interpretation or comparison. Each run can appear once.
+    temporary focus, note or comparison. Each run can appear once.
     Runs from different findings may share local story IDs. Optional chapters
     refer to those exact runs. Failed runs bypass the chapter reader.
 
@@ -150,28 +122,28 @@ def render(
     >>> runs = replay.run_scenarios("payments.partial_rent")
     >>> html = render(*runs)
 
-    The source identifies the walkthrough when restoring a saved selection.
-    It defaults to the ordered case IDs. Give runs with the same local ID
-    distinct labels to keep their bookmarks stable under a shared source.
-    The viewer reserves the finding/ prefix for named finding walkthroughs.
+    Optional source identifies the walkthrough for follow-up questions.
+    Use finding/ for the name shown in a finding walkthrough. Selection is
+    local to the open viewer. Unmarked runs open on the group at the end.
     A fragment over the host's 1,000,000-byte UTF-8 limit raises ValueError.
     """
     if source is not None and not source.strip():
-        raise ValueError("Supply a nonempty source or omit it to use the story IDs.")
+        raise ValueError("Supply a nonempty source or omit it.")
     if title is not None and not title.strip():
         raise ValueError("Supply a nonempty title or omit it to use the story title.")
 
     selected = timelines(stories)
     cases = tuple(timeline.case for timeline in selected.values())
     indices = {identity: i for i, identity in enumerate(selected)}
-    options, default_source = _case_menu(cases)
-    source = source or default_source
+    options = [
+        h.option(value=i, data_story=plain(case.run.story_id))[plain(case.label or case.run.title)]
+        for i, case in enumerate(cases)
+    ]
     brand = (
         f"Casebook / {source.removeprefix('finding/')}"
-        if source.startswith("finding/")
+        if source and source.startswith("finding/")
         else "Casebook"
     )
-    story = []
     chapters = None
     if narrative and all(case.run.passed for case in cases):
         story = pages(narrative, selected)
@@ -187,7 +159,7 @@ def render(
                 ],
                 h.label("#circle-field", hidden=True),
             ],
-            [_replay(t, cases, indices, story, title) for t in selected.values()],
+            [_replay(t, cases, indices, title) for t in selected.values()],
             h.div("#replay"),
         ],
     ]
@@ -197,8 +169,8 @@ def render(
 def render_finding(
     checked: Verification,
     *,
-    example_note: Interpretation | None = None,
-    control_note: Interpretation | None = None,
+    example_note: str | None = None,
+    control_note: str | None = None,
     narrative: Narrative | None = None,
 ) -> str:
     """Present a verified finding without rerunning its stories.
@@ -206,7 +178,7 @@ def render_finding(
     Use example_note and control_note to explain the selected runs. Both
     notes are optional. The viewer always labels and links a pair both ways.
     A single example has no comparison link. The finding name identifies
-    the walkthrough across revisions, including while work is in progress.
+    the walkthrough to Codex for follow-up questions.
 
     Blockers raise ValueError. Reproducible failures appear on their own
     without interpretations or chapters. Use checked.for_review().runs
@@ -222,7 +194,7 @@ def render_finding(
 
 
 def _finding_cases(
-    checked: Verification, example_note: Interpretation | None, control_note: Interpretation | None
+    checked: Verification, example_note: str | None, control_note: str | None
 ) -> list[Case]:
     """Select the verified examples, or just the failed executions."""
     selected = checked.for_review()
@@ -232,13 +204,9 @@ def _finding_cases(
         case ReviewCases(example, control):
             if control is None and control_note is not None:
                 raise ValueError(f"Finding {checked.finding.name} has no control.")
-            cases = [
-                Case(example, label="Example", interpretation=example_note, compare_to=control)
-            ]
+            cases = [Case(example, label="Example", note=example_note, compare_to=control)]
             if control is not None:
-                cases.append(
-                    Case(control, label="Control", interpretation=control_note, compare_to=example)
-                )
+                cases.append(Case(control, label="Control", note=control_note, compare_to=example))
             return cases
         case _:
             assert_never(selected)
@@ -248,24 +216,21 @@ def _asset(name: str) -> str:
     return (ASSETS / name).read_text(encoding="utf-8").rstrip()
 
 
-def _document(content: h.Fragment, source: str, *, guided: bool) -> str:
-    """Version the escaped content independently of the bundled styles and scripts."""
+def _document(content: h.Fragment, source: str | None, *, guided: bool) -> str:
+    """Bundle the reader and replay in one self-contained fragment."""
     styles = _asset("viewer.css")
     if guided:
         styles += "\n" + _asset("chapters.css")
     # Only repository assets bypass htpy's escaping.
-    markup = content.__html__()
-    version = sha256(source.encode() + b"\0" + markup.encode()).hexdigest()
-    scripts = "\n\n".join(_asset(name) for name in ("navigation.js", "bookmarks.js", "viewer.js"))
+    scripts = "\n\n".join(_asset(name) for name in ("navigation.js", "evidence.js", "viewer.js"))
     fragment = h.div(
         "#tabacus-replay",
         role="region",
         aria_label="Tabacus group replay",
-        data_version=version,
-        data_source=plain(source),
+        data_source=plain(source) if source else None,
     )[
         h.style[Markup(styles)],
-        markup,
+        content,
         h.script[Markup(f'(() => {{\n"use strict";\n{scripts}\n}})();')],
     ]
     html = str(fragment.__html__())

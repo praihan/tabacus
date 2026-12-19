@@ -15,7 +15,7 @@ from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
     case_correction_stops_at_next_definition,
 )
-from tabacus_tools import replay, research, viewer
+from tabacus_tools import replay, research
 
 
 def rent_record(
@@ -68,8 +68,4 @@ def unpaid_rent() -> Steps:
     yield expect(jo.is_settled())
 
 
-PAINT_NOTE = viewer.Interpretation(
-    question="Why does Jo owe less at Home?",
-    explanation="The paint charge fell from $20 to $12.",
-    takeaway="The Studio receipt has the same name and stays at $50.",
-)
+PAINT_NOTE = "The paint charge fell from $20 to $12. The Studio receipt stays at $50."
