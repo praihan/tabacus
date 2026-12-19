@@ -9,6 +9,7 @@ Implementation details, [research findings](../exploration/README.md) and unreso
 ## Topics
 
 Start with [Groups and members](groups.md) and [The group ledger](ledger.md) to understand the foundations of Tabacus.
+The [glossary](glossary.md) links each term to its definition and requires Dataview with JavaScript queries enabled.
 
 ![[topics.base]]
 
@@ -61,13 +62,21 @@ Reserve inline bold for definitions.
 You may bold a complete sentence to highlight an important consequence.
 Use italics for interface labels.
 
+The [glossary](glossary.md) quotes the line containing each definition and links to its section.
+Write each definition so it makes sense in isolation.
+Keep definitions outside callouts and code blocks.
+The glossary flags duplicate definitions and displays them together for comparison.
+
+In definition tables, put the [term](expenses.md#recording) or [condition](balances.md#calculation) in the first column, its meaning in the second and any constraints in subsequent columns.
+Use leading and trailing pipes and avoid pipes within cells.
+
 ### Formatting
 
 - Write one sentence per line.
   Let the editor handle visual wrapping.
   Use blank lines to separate paragraphs.
 - Give each topic a `scope` property with a short list of subjects.
-  It supplies the Topics table and helps agents find relevant documents.
+  It identifies topics for the table and glossary and helps agents find relevant documents.
 - Use `[!example]-` callouts for examples.
   Use `[!example]+` when an expanded example improves understanding.
 - Reserve `[!note]` for surprising consequences.

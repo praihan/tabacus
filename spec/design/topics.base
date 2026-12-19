@@ -1,8 +1,7 @@
 filters:
   and:
     - file.ext == "md"
-    - file.name != "README"
-    - file.name != "principles"
+    - file.hasProperty("scope")
 formulas:
   topic: file.asLink(file.name.title())
 properties:
