@@ -1,24 +1,21 @@
 # Product design
 
-These documents specify how Tabacus works and the reasoning behind its
-design. The [design principles](principles.md) guide decisions and
-tradeoffs across the product.
+These documents specify how Tabacus works and the reasoning behind its design.
+The [design principles](principles.md) guide decisions and tradeoffs across the product.
 
-Approved design decisions and [accepted Casebook scenarios](../scenarios/README.md)
-are equally authoritative. Implementation details, [research findings](../exploration/README.md)
-and unresolved proposals belong outside this directory.
+Approved design decisions and [accepted Casebook scenarios](../scenarios/README.md) are equally authoritative.
+Implementation details, [research findings](../exploration/README.md) and unresolved proposals belong outside this directory.
 
 ## Topics
 
-Start with [Groups and members](groups.md) and [The group ledger](ledger.md)
-to understand the foundations of Tabacus.
+Start with [Groups and members](groups.md) and [The group ledger](ledger.md) to understand the foundations of Tabacus.
 
 ![[topics.base]]
 
 ## Conventions
 
-Organize documentation by subject. Keep related decisions, their
-rationale and their consequences together.
+Organize documentation by subject.
+Keep related decisions, their rationale and their consequences together.
 
 | Content | Convention |
 | --- | --- |
@@ -28,34 +25,35 @@ rationale and their consequences together.
 | **Expected usage** | Document revisable assumptions about typical member behavior and the decisions they inform. Use `[!abstract] Expected usage` callouts. |
 | **Design priorities** | Explain which situations Tabacus deliberately optimizes for and why. |
 
-A Rules section includes its subsections. Keep other kinds of design
-decisions outside Rules sections.
+A Rules section includes its subsections.
+Keep other kinds of design decisions outside Rules sections.
 
-Usage assumptions and priorities guide tradeoffs. Rules apply across
-their entire scope.
+Usage assumptions and priorities guide tradeoffs.
+Rules apply across their entire scope.
 
 ## Writing
 
-Write a precise, human-readable specification using the language of the
-product.
+Write a precise, human-readable specification using the language of the product.
 
-- Prefer declarative prose. Identify actors, conditions, effects and
-  preserved state where relevant.
+- Prefer declarative prose.
+  Identify actors, conditions, effects and preserved state where relevant.
 - Explain meaningful tradeoffs and keep rationale inline with each decision.
-- Favor local reasoning. Repeat context where helpful and link generously
-  across topics.
-- Keep individual explanations concise. Let the documentation grow with
-  the product.
-- Use concrete, realistic examples. The specification must remain complete
-  with every example collapsed.
+- Favor local reasoning.
+  Repeat context where helpful and link generously across topics.
+- Keep individual explanations concise.
+  Let the documentation grow with the product.
+- Use concrete, realistic examples.
+  The specification must remain complete with every example collapsed.
 
 ### Formatting
 
+- Write one sentence per line.
+  Let the editor handle visual wrapping.
+  Use blank lines to separate paragraphs.
 - Give each topic a `scope` property with a short list of subjects.
   It supplies the Topics table and helps agents find relevant documents.
-- Use `[!example]-` callouts for examples. Use `[!example]+` when an
-  expanded example improves understanding.
+- Use `[!example]-` callouts for examples.
+  Use `[!example]+` when an expanded example improves understanding.
 - Reserve `[!note]` for surprising consequences.
-- Use Mermaid diagrams and mathematical notation where they clarify
-  relationships or calculations.
+- Use Mermaid diagrams and mathematical notation where they clarify relationships or calculations.
 - Use relative Markdown links and short, unique heading targets.
