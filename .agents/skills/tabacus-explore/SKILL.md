@@ -15,7 +15,7 @@ Check `research.unfinished()` and `research.verify_all()` for a baseline.
 Start with the named finding or use `research.brief()` to survey the collection.
 Find [accepted stories](../../../spec/scenarios/) by ID and title in `replay.accepted()`.
 Read the relevant [design topics](../../../spec/design/README.md#topics),
-including any [usage assumptions and design priorities](../../../spec/design/README.md#conventions).
+including any [usage assumptions and design priorities](../../../spec/design/README.md#reading-the-specification).
 
 - **Untimed question or topic** — Investigate one concrete consequence.
 - **No topic** — Test one question per goal below.

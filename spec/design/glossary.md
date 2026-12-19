@@ -1,5 +1,5 @@
 # Glossary
 
 ```dataviewjs
-await dv.view("glossary")
+await dv.view("meta/glossary")
 ```

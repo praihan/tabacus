@@ -6,7 +6,7 @@ scope: Charges, contributions, shares and refunds
 An **expense** records a merchant charge and how the group divides its cost.
 
 A member’s **contribution** is the amount they paid the merchant before any refunds.
-Their **share** is the amount of the [final cost](#recording) allocated to them by the [split](splits.md).
+A member’s **share** is the portion of an expense’s [final cost](#recording) allocated to them by the [split](splits.md).
 
 A member can pay the entire charge without participating in the split.
 A member can also participate in the split without paying the merchant.
@@ -15,23 +15,23 @@ A member can also participate in the split without paying the merchant.
 
 ### Recording
 
-Each expense belongs to [one group](groups.md#membership) and records the bill date, merchant charge, contributions and split.
-The **bill date** is the calendar day the group assigns to the expense for accounting purposes.
+Each expense belongs to [one group](groups.md#membership) and records the expense date, merchant charge, contributions and split.
+The expense date is the calendar day the group assigns to the expense for accounting purposes.
 It determines [which definition of a named split applies](splits.md#dates).
 
 A **payer** is a member designated to cover all or part of the merchant charge.
 The payers’ contributions must add up to the charge.
-A payer may [cover the bill for other members](../scenarios/expenses/test_rounding.py) without participating in the split.
+A payer may [cover the expense for other members](../scenarios/expenses/test_rounding.py) without participating in the split.
 
 A payer’s contribution can be zero, as on a [zero-cost expense](../scenarios/expenses/test_totals.py).
 If the expense has a sole payer, that member automatically covers any [later increase in the charge](#corrections).
 
-A **refund** is money the merchant returns to a member.
+A refund is money the merchant returns to a member.
 Members record a refund by editing the original expense to specify the amount returned and the member who received it.
 
 | Amount | Meaning | Constraint |
 | --- | --- | --- |
-| **Merchant charge** | Amount the merchant charged before refunds | Must be zero or greater |
+| Merchant charge | Amount the merchant charged before refunds | Must be zero or greater |
 | **Final cost** | Merchant charge minus all refunds | Must be zero or greater |
 | **Net contribution** | A member’s contribution minus refunds that member received | May be negative |
 
@@ -67,7 +67,7 @@ The split determines how a change in final cost affects shares.
 For multiple payers, the revised charge alone gives no indication of which member paid the difference.
 The correction must account for it even when the [shares can be recalculated](splits.md#methods) automatically.
 
-> [!example]- A parking bill increases from $80 to $90
+> [!example]- A parking charge increases from $80 to $90
 > Jo pays $60 and Maya pays $20.
 > Maya and Leo split the cost equally.
 > Jo is owed $60, Maya owes $20 and Leo owes $40.
@@ -94,13 +94,13 @@ The correction can leave a previously settled member with [money to collect](bal
 
 ### Date
 
-The [bill date](#recording) defaults to the day the expense is entered.
+The [expense date](#recording) defaults to the day the expense is entered.
 Members may [choose a different date](ledger.md#dates).
 
 ### Default
 
-The form preselects the group’s [default named split](splits.md#agreements) if it has a definition in effect on the bill date.
+The form preselects the group’s [default named split](splits.md#agreements) if it has a definition in effect on the expense date.
 If the group has no default or the default has no applicable definition, the form starts on *One-off*.
 
-All other named splits valid on the bill date remain available.
+All other named splits valid on the expense date remain available.
 Members may choose a different split before saving.

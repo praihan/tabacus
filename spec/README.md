@@ -51,7 +51,7 @@ outcome.
 ## Scope and disagreements
 
 The [design topics](design/README.md#topics) cover Circles and
-Trips. Each topic’s [Rules sections](design/README.md#conventions)
+Trips. Each topic’s [Rules sections](design/README.md#reading-the-specification)
 describe behavior for the Python model, which currently focuses on Circles.
 Decisions about presentation can stand on their own in the design documents.
 

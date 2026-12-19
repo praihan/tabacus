@@ -1,84 +1,50 @@
-# Product design
+# Tabacus
 
-These documents specify how Tabacus works and the reasoning behind its design.
-The [design principles](principles.md) guide decisions and tradeoffs across the product.
+Tabacus helps people share expenses, understand what they owe and settle up with one another.
 
-Approved design decisions and [accepted Casebook scenarios](../scenarios/README.md) are equally authoritative.
-Implementation details, [research findings](../exploration/README.md) and unresolved proposals belong outside this directory.
+## Design philosophy
+
+Shared finances should be understandable and predictable, even when circumstances change.
+
+Members should be able to explain what they owe, how they arrived at that amount and why it changed.
+They should be able to correct mistakes without losing track of what happened.
+
+Tabacus is designed for people who know and trust one another.
+It should accommodate the way people share expenses in practice, including uneven participation, informal agreements and settlement outside the app.
+
+The [design principles](principles.md) explain how these goals guide decisions and tradeoffs across the product.
 
 ## Topics
 
+The specification is organized by subject.
+Each topic brings together related concepts, decisions and their rationale.
+
 Start with [Groups and members](groups.md) and [The group ledger](ledger.md) to understand the foundations of Tabacus.
-The [glossary](glossary.md) links each term to its definition and requires Dataview with JavaScript queries enabled.
 
-![[topics.base]]
+![[meta/topics.base]]
 
-## Conventions
+The [glossary](glossary.md) collects definitions from across the specification.
 
-Organize documentation by subject.
-Keep related decisions, their rationale and their consequences together.
+## Reading the specification
 
-| Content | Convention |
+The specification describes how Tabacus should work.
+Some decisions are yet to be implemented.
+
+| Content | What it describes |
 | --- | --- |
-| **Concepts and mechanisms** | Explain the vocabulary, conceptual models and underlying mechanisms needed to understand the product. |
-| **Rules** | Specify invariants and behavior belonging in [`tabacus_rules`](../tabacus_rules/__init__.py), including those yet to be implemented. Use `Rules` or `Rules for …` headings at any depth. |
-| **Member experience** | Describe presentation, interaction, terminology and navigation under descriptive headings. |
-| **Expected usage** | Document revisable assumptions about typical member behavior and the decisions they inform. Use `[!abstract] Expected usage` callouts. |
-| **Design priorities** | Explain which situations Tabacus deliberately optimizes for and why. |
+| Concepts and mechanisms | The vocabulary and underlying mechanics of Tabacus. |
+| Rules | The behavior and invariants Tabacus must uphold. |
+| Member experience | How members interact with Tabacus and how information is presented to them. |
+| Expected usage | Our assumptions about how members typically behave. |
+| Design priorities | Which situations Tabacus deliberately optimizes for and why. |
 
-A Rules section includes its subsections.
-Keep other kinds of design decisions outside Rules sections.
+Rules appear under *Rules* or *Rules for …* headings, including their subsections.
+They belong in [`tabacus_rules`](../tabacus_rules/__init__.py).
 
-Usage assumptions and priorities guide tradeoffs.
-Rules apply across their entire scope.
+**Rules apply across their entire scope.**
+Expected usage and design priorities guide tradeoffs.
+Usage assumptions may change as we learn.
 
-## Writing
+Approved design decisions and [accepted Casebook scenarios](../scenarios/README.md) are equally authoritative for the behavior they cover.
 
-Write a precise, human-readable specification using the language of the product.
-
-- Prefer declarative prose.
-  Identify actors, conditions, effects and preserved state where relevant.
-- Explain meaningful tradeoffs and keep rationale inline with each decision.
-- Give readers enough context to understand each section on its own and link generously across topics.
-- Keep individual explanations concise.
-  Let the documentation grow with the product.
-- Use concrete, realistic examples.
-  The specification must remain complete with every example collapsed.
-
-### Terminology
-
-When a term has a specific meaning in Tabacus, define it in the topic that explains the concept.
-Use precise, natural language in prose, lists or tables.
-
-- Bold the term where you define it, preferably in the singular.
-  Define related terms together when the distinction matters.
-- Use one term consistently for each concept.
-  Distinguish concepts that everyday language can blur, such as a participant’s relative [weight](splits.md#methods) and their monetary [share](expenses.md).
-- When introducing a term from another topic, link to the section that defines it.
-  Restate its meaning where helpful for local reasoning.
-- Keep behavioral constraints and invariants under Rules.
-
-Reserve inline bold for definitions.
-You may bold a complete sentence to highlight an important consequence.
-Use italics for interface labels.
-
-The [glossary](glossary.md) quotes the line containing each definition and links to its section.
-Write each definition so it makes sense in isolation.
-Keep definitions outside callouts and code blocks.
-The glossary flags duplicate definitions and displays them together for comparison.
-
-In definition tables, put the [term](expenses.md#recording) or [condition](balances.md#calculation) in the first column, its meaning in the second and any constraints in subsequent columns.
-Use leading and trailing pipes and avoid pipes within cells.
-
-### Formatting
-
-- Write one sentence per line.
-  Let the editor handle visual wrapping.
-  Use blank lines to separate paragraphs.
-- Give each topic a `scope` property with a short list of subjects.
-  It identifies topics for the table and glossary and helps agents find relevant documents.
-- Use `[!example]-` callouts for examples.
-  Use `[!example]+` when an expanded example improves understanding.
-- Reserve `[!note]` for surprising consequences.
-- Use Mermaid diagrams and mathematical notation where they clarify relationships or calculations.
-- Use relative Markdown links and short, unique heading targets.
+See [Writing the design specification](meta/writing.md) for editorial conventions.

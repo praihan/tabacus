@@ -4,7 +4,7 @@ These executable stories demonstrate how Tabacus should behave.
 
 Accepted scenarios and approved [design decisions](../design/README.md)
 are equally authoritative for the behavior they cover. These stories make
-the [rules in each topic](../design/README.md#conventions) concrete.
+the [rules in each topic](../design/README.md#reading-the-specification) concrete.
 
 [Casebook](../casebook/README.md) runs each story against the Python
 reference model and identifies the first expectation that fails.

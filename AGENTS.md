@@ -18,8 +18,7 @@ Research findings describe observed behavior. They do not establish intended beh
 **New or revised product decisions require explicit approval.**
 
 Record each approved decision and its rationale in the relevant design
-document. Follow the [design conventions](spec/design/README.md#conventions)
-and [writing guidelines](spec/design/README.md#writing).
+document. Follow the [writing guidelines](spec/design/meta/writing.md).
 
 When a decision changes modeled behavior, update the rules, reference
 model and accepted scenarios together and verify that they agree.

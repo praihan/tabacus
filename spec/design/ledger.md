@@ -4,7 +4,7 @@ scope: Entries, dates, corrections and history
 # The group ledger
 
 The **ledger** is a [group’s](groups.md) record of expenses, payments and named split definitions.
-An **entry** records one of these items and its calendar date.
+An **entry** is a dated record of an expense, payment or named split definition in a group’s ledger.
 
 Current entries determine the members’ [balances](balances.md).
 The [edit history](#history) explains how the entries changed.
@@ -13,7 +13,7 @@ The [edit history](#history) explains how the entries changed.
 
 | Entry | What it records | Date |
 | --- | --- | --- |
-| [Expense](expenses.md) | A merchant charge, contributions, refunds and the agreed split | [Bill date](expenses.md#recording) |
+| [Expense](expenses.md) | A merchant charge, contributions, refunds and the agreed split | [Expense date](expenses.md#recording) |
 | [Payment](payments.md) | The sender, recipient and applied amount of a transfer | [Payment date](payments.md#recording) |
 | [Named split definition](splits.md#agreements) | The participants and proportions of a reusable agreement | [Effective date](splits.md#dates) |
 
@@ -34,7 +34,7 @@ Edits and deletions belong to the history of the entry they affect.
 > If they later correct the agreement to 50/50, Jo’s share becomes $500.
 > Her $400 payment still counts, [leaving $100 due](balances.md#corrections).
 
-The bill date selects the applicable definition of a [named split](splits.md#agreements).
+The expense date selects the applicable definition of a [named split](splits.md#agreements).
 The resulting [shares](expenses.md) and the members’ [net contributions](expenses.md#recording) enter the [balance calculation](balances.md#calculation).
 Each payment affects balances by its [applied amount](payments.md#recording).
 Tabacus uses the resulting debts and credits to build a [settlement plan](settlement.md).
@@ -57,7 +57,7 @@ flowchart TD
 ### Dates
 
 Each entry date identifies a calendar day.
-A member may [choose a bill date](expenses.md#date) that differs from the day the expense is entered.
+A member may [choose an expense date](expenses.md#date) that differs from the day the expense is entered.
 
 Entries on the same date follow the order in which they were added, with one exception.
 **A named split definition takes effect at the start of its effective date.**
@@ -65,7 +65,7 @@ It applies even to expenses already entered for that day using the [named split]
 
 > [!example]- An evening change affects breakfast
 > Maya records Saturday’s breakfast using *Meals* and lunch using a one-off split.
-> Both bills are divided equally.
+> Both expenses are divided equally.
 > That evening Jo changes *Meals* effective Saturday.
 > Only breakfast is recalculated.
 >
@@ -95,9 +95,9 @@ The [rules for changing a definition](splits.md#changes) govern whether the dele
 The **edit history** records every change the group accepts, including additions, corrections and deletions.
 For each change, it identifies the member who made it, what changed and the instant the group accepted it.
 
-Changes appear in **acceptance order**, the sequence in which the group accepted them.
+Changes appear in acceptance order, the sequence in which the group accepted them.
 This order holds even when [two changes share a timestamp](../scenarios/groups/test_history.py).
-The date of acceptance can differ from the bill date, payment date or effective date recorded on the entry.
+The date of acceptance can differ from the expense date, payment date or effective date recorded on the entry.
 
 > [!example]- A September payment recorded in October
 > Jo pays Maya on September 29 and records the payment on October 1.

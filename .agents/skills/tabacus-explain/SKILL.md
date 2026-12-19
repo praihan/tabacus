@@ -36,7 +36,7 @@ For long traces and supporting documents, read the sections around the
 decisive actions, checks and limits. Expand when the evidence is unclear.
 Check relevant snapshots, notes, fixtures and
 [design topics](../../../spec/design/README.md#topics). Follow the
-[design conventions](../../../spec/design/README.md#conventions) when
+[design conventions](../../../spec/design/README.md#reading-the-specification) when
 distinguishing guarantees, member experience and assumptions.
 
 Present only `checked.for_review().runs` for findings. Open reproducible

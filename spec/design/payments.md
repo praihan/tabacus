@@ -34,8 +34,8 @@ Enforcing when members transfer money or record payments falls outside the inten
 ### Recording
 
 Members record a payment once money changes hands.
-The **payment date** is the calendar day the money changed hands.
-The **applied amount** is the portion of the transfer the members intend to count toward this group.
+The payment date is the calendar day the money changed hands.
+The **applied amount** is the portion of a transfer that members intend to count toward a particular group’s balances.
 The entry records the actual sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
 
 Any group member with a linked account may record a payment, including one between two other members.
@@ -54,9 +54,11 @@ The transfer has already taken place, so the revised obligation appears in the [
 Only the applied amount affects the members’ [balances](balances.md#calculation).
 For a member paying toward a debt, Tabacus compares the applied amount with the sender’s total outstanding debt in this group immediately before the payment.
 
-- A **partial payment** covers less than the outstanding debt and leaves the sender owing the difference.
-- A payment equal to the outstanding debt settles the sender in this group.
-- An **overpayment** exceeds the outstanding debt and leaves the sender with a credit for the excess.
+| Payment | Meaning | Consequence |
+| --- | --- | --- |
+| Partial payment | The applied amount is less than the sender’s total outstanding debt in the group. | The sender still owes the difference. |
+| Payment in full | The applied amount equals the sender’s total outstanding debt in the group. | The sender is [settled](balances.md#calculation). |
+| Overpayment | The applied amount exceeds the sender’s total outstanding debt in the group. | The sender has a credit for the excess. |
 
 A [settlement plan](settlement.md) may suggest that the sender pay several recipients.
 **A payment can exceed the suggestion for one recipient and still be a partial payment.**
@@ -76,13 +78,13 @@ A [settlement plan](settlement.md) may suggest that the sender pay several recip
 >
 > - If the entire transfer counts toward the Circle, Jo has made an overpayment and has $2 to collect.
 > - If Jo meant “keep the change,” the applied amount is $18.
->   Both members are settled.
+>   This is a payment in full and both members are settled.
 >
 > See the [partial payment and overpayment scenarios](../scenarios/payments/test_amounts.py).
 
 ### Duplicates
 
-Each payment has a **payment ID** that uniquely identifies it within its group.
+Each payment has a payment ID that uniquely identifies it within its group.
 Tabacus rejects a retry with the same payment ID.
 Matching dates, parties and amounts alone cannot establish that two entries describe the same transfer.
 

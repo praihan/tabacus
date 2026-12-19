@@ -3,8 +3,8 @@ scope: Amounts owed and due
 ---
 # Balances
 
-A **balance** measures a member’s net debt or credit in [one group](groups.md#membership).
-The balance determines how much remains to settle.
+A member’s **balance** shows how much they owe or can collect in [one group](groups.md#membership).
+A positive balance represents a credit, a negative balance represents a debt and a zero balance means the member is settled.
 The [settlement plan](settlement.md) suggests who could pay whom.
 
 ## Rules for balances
@@ -25,9 +25,9 @@ $$
 
 | Balance | Meaning |
 | --- | --- |
-| Positive | The member’s **credit** is the amount they can collect in this group. |
-| Zero | The member is **settled** in this group. |
-| Negative | The member’s **debt** is the amount they owe in this group, equal to the absolute value of the balance. |
+| Positive | The member’s credit is the amount they can collect in this group. |
+| Zero | The member is settled in this group. |
+| Negative | The member’s debt is the amount they owe in this group, equal to the absolute value of the balance. |
 
 An [overpayment](payments.md#amounts) turns the sender’s debt into a credit.
 The recipient’s credit can turn into a debt even when the sender still owes money.

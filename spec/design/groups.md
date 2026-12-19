@@ -3,14 +3,14 @@ scope: Circles, Trips, membership, identity and participation
 ---
 # Groups and members
 
-A **group** is the unit of accounting in Tabacus.
+A **group** is the unit of accounting in Tabacus and settles its balances independently of other groups.
 Each group has its own [ledger](ledger.md), [member balances](balances.md) and [settlement plan](settlement.md).
 
 ## Rules for Circles and Trips
 
 ### Membership
 
-A **member** is a person with a [group-member ID](#identity) and a [balance](balances.md) in the group.
+A **member** is a person with a stable [group-member ID](#identity) and a [balance](balances.md) in the group.
 
 | Group | Membership |
 | --- | --- |
@@ -34,12 +34,12 @@ These rules use one currency throughout.
 
 ### Identity
 
-Each member receives a **group-member ID** on joining a Circle or Trip.
-It uniquely identifies that member within the group and stays the same throughout their membership.
+A group-member ID uniquely identifies a member within one group and stays the same throughout their membership.
+Each member receives this ID on joining a Circle or Trip.
 An NPC receives an ID when the spot is created.
 Claiming the spot through an invitation preserves the ID and all expenses, payments and balances associated with it.
 
-**Member order** is ascending group-member ID.
+Member order ranks members from lowest to highest group-member ID.
 It resolves ties in [rounding](splits.md#rounding) and in the [comparison of settlement plans](settlement.md#ties).
 
 ## Participation
@@ -78,7 +78,7 @@ Preventing intentional dishonesty is a secondary consideration.
 ### Rules for ended Trips
 
 Any Trip member with a linked account may mark the Trip as ended.
-Members with linked accounts retain access to their balances and may still [record payments](payments.md#recording), enter late bills and [make corrections](ledger.md#edits).
+Members with linked accounts retain access to their balances and may still [record payments](payments.md#recording), enter late expenses and [make corrections](ledger.md#edits).
 
 Ending a Trip leaves its balances intact.
 A member is [settled](balances.md#calculation) whenever their balance in the Trip is zero.

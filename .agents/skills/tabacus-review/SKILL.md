@@ -30,7 +30,7 @@ to the named finding or accepted scenarios. Leave `WIP-` folders to exploration.
 
 Compare the relevant [design topics](../../../spec/design/README.md#topics),
 [accepted scenarios](../../../spec/scenarios/) and [reference model](../../../spec/tabacus_rules/).
-Consider [expected usage and design priorities](../../../spec/design/README.md#conventions)
+Consider [expected usage and design priorities](../../../spec/design/README.md#reading-the-specification)
 when assessing impact.
 Use the [product decision guidance](../../../AGENTS.md#product-decisions)
 to distinguish unclear intent, an implementation defect and surprising
@@ -87,8 +87,7 @@ existing approval unless the scope changes materially.
 ## Apply the approved answer
 
 1. Preserve unrelated edits. Record the approved decision and rationale
-   following the [design conventions](../../../spec/design/README.md#conventions)
-   and [writing guidelines](../../../spec/design/README.md#writing).
+   following the [writing guidelines](../../../spec/design/meta/writing.md).
 2. For a change to modeled behavior, align the rule, model and
    [accepted story](../../../spec/casebook/writing-stories.md). For existing
    behavior, inspect the nearest assertions before claiming coverage.
