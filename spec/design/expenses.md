@@ -1,28 +1,39 @@
 ---
-scope: Charges, contributions and refunds
+scope: Charges, contributions, shares and refunds
 ---
 # Expenses
 
-An **expense** records a merchant charge and how the group shares its cost.
-Contributions describe who paid the merchant.
-Shares describe who bears the cost.
-A member can pay the entire charge without taking a share.
+An **expense** records a merchant charge and how the group divides its cost.
+
+A member’s **contribution** is the amount they paid the merchant before any refunds.
+Their **share** is the amount of the [final cost](#recording) allocated to them by the [split](splits.md).
+
+A member can pay the entire charge without participating in the split.
+A member can also participate in the split without paying the merchant.
 
 ## Rules for expenses
 
 ### Recording
 
-Each expense belongs to [one group](groups.md#membership) and records the bill date, merchant charge, payer amounts and [split](splits.md).
-The amounts paid to the merchant must add up to the charge.
+Each expense belongs to [one group](groups.md#membership) and records the bill date, merchant charge, contributions and split.
+The **bill date** is the calendar day the group assigns to the expense for accounting purposes.
+It determines [which definition of a named split applies](splits.md#dates).
+
+A **payer** is a member designated to cover all or part of the merchant charge.
+The payers’ contributions must add up to the charge.
 A payer may [cover the bill for other members](../scenarios/expenses/test_rounding.py) without participating in the split.
 
-A merchant refund is recorded by editing the original expense.
-Each refund specifies the amount returned and the member who received it.
+A payer’s contribution can be zero, as on a [zero-cost expense](../scenarios/expenses/test_totals.py).
+If the expense has a sole payer, that member automatically covers any [later increase in the charge](#corrections).
 
-| Amount | Calculation | Constraint |
+A **refund** is money the merchant returns to a member.
+Members record a refund by editing the original expense to specify the amount returned and the member who received it.
+
+| Amount | Meaning | Constraint |
 | --- | --- | --- |
+| **Merchant charge** | Amount the merchant charged before refunds | Must be zero or greater |
 | **Final cost** | Merchant charge minus all refunds | Must be zero or greater |
-| **Net contribution** | Amount a member paid the merchant minus refunds that member received | May be negative |
+| **Net contribution** | A member’s contribution minus refunds that member received | May be negative |
 
 A refund can change who owes whom even when it reduces the final cost to zero.
 The group still needs to account for which member received the money.
@@ -32,26 +43,26 @@ The group still needs to account for which member received the money.
 > The alley returns $20 to Maya.
 > The final cost and both shares are zero.
 >
-> | Member | Paid | Refunded | Net contribution |
+> | Member | Contribution | Refund received | Net contribution |
 > | --- | ---: | ---: | ---: |
 > | Maya | $10 | $20 | −$10 |
 > | Leo | $10 | $0 | +$10 |
 >
 > Maya owes Leo $10.
-> Her transfer to Leo is a [payment](payments.md).
+> When Maya sends Leo $10, the group records the [transfer as a payment](payments.md).
 
 ### Corrections
 
-A correction can be saved only when **net contributions and shares each total the final cost**.
+**A correction can be saved only when net contributions and shares each total the final cost.**
 The choice of payers determines how a charge correction affects contributions.
 The split determines how a change in final cost affects shares.
 
 | Choice | What the expense keeps | When the amount changes |
 | --- | --- | --- |
-| One payer | The member who paid the merchant | The payer automatically covers the full revised charge before refunds. |
-| Multiple payers | The exact amount each member paid the merchant | The revised amounts must add up to the revised charge. |
-| Equal, by shares, or by percentage | The participants and their proportions | Tabacus recalculates each share of the final cost. |
-| By exact amount | A one-off split with a specific amount per participant | The revised shares must add up to the final cost. |
+| One payer | The designated payer | The payer automatically covers the full revised charge before refunds. |
+| Multiple payers | Each payer’s exact contribution | The revised contributions must add up to the revised charge. |
+| *Equal*, *By shares* or *By percentage* | The participants and their proportions | Tabacus recalculates each share of the final cost. |
+| *By exact amount* | A [one-off split](splits.md#agreements) with a specific amount per participant | The revised shares must add up to the final cost. |
 
 For multiple payers, the revised charge alone gives no indication of which member paid the difference.
 The correction must account for it even when the [shares can be recalculated](splits.md#methods) automatically.
@@ -83,9 +94,8 @@ The correction can leave a previously settled member with [money to collect](bal
 
 ### Date
 
-The bill date defaults to the day the expense is entered.
+The [bill date](#recording) defaults to the day the expense is entered.
 Members may [choose a different date](ledger.md#dates).
-The bill date determines [which split definitions apply](splits.md#dates).
 
 ### Default
 

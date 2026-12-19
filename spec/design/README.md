@@ -20,7 +20,7 @@ Keep related decisions, their rationale and their consequences together.
 | Content | Convention |
 | --- | --- |
 | **Concepts and mechanisms** | Explain the vocabulary, conceptual models and underlying mechanisms needed to understand the product. |
-| **Rules** | Specify invariants and behavior belonging in [`tabacus_rules`](../tabacus_rules/__init__.py), including those yet to be implemented. Use **Rules** or **Rules for …** headings at any depth. |
+| **Rules** | Specify invariants and behavior belonging in [`tabacus_rules`](../tabacus_rules/__init__.py), including those yet to be implemented. Use `Rules` or `Rules for …` headings at any depth. |
 | **Member experience** | Describe presentation, interaction, terminology and navigation under descriptive headings. |
 | **Expected usage** | Document revisable assumptions about typical member behavior and the decisions they inform. Use `[!abstract] Expected usage` callouts. |
 | **Design priorities** | Explain which situations Tabacus deliberately optimizes for and why. |
@@ -38,12 +38,28 @@ Write a precise, human-readable specification using the language of the product.
 - Prefer declarative prose.
   Identify actors, conditions, effects and preserved state where relevant.
 - Explain meaningful tradeoffs and keep rationale inline with each decision.
-- Favor local reasoning.
-  Repeat context where helpful and link generously across topics.
+- Give readers enough context to understand each section on its own and link generously across topics.
 - Keep individual explanations concise.
   Let the documentation grow with the product.
 - Use concrete, realistic examples.
   The specification must remain complete with every example collapsed.
+
+### Terminology
+
+When a term has a specific meaning in Tabacus, define it in the topic that explains the concept.
+Use precise, natural language in prose, lists or tables.
+
+- Bold the term where you define it, preferably in the singular.
+  Define related terms together when the distinction matters.
+- Use one term consistently for each concept.
+  Distinguish concepts that everyday language can blur, such as a participant’s relative [weight](splits.md#methods) and their monetary [share](expenses.md).
+- When introducing a term from another topic, link to the section that defines it.
+  Restate its meaning where helpful for local reasoning.
+- Keep behavioral constraints and invariants under Rules.
+
+Reserve inline bold for definitions.
+You may bold a complete sentence to highlight an important consequence.
+Use italics for interface labels.
 
 ### Formatting
 

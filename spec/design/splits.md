@@ -1,24 +1,26 @@
 ---
-scope: Participants, proportions, rounding and dated agreements
+scope: Participants, weights, rounding and dated agreements
 ---
 
 # Splits
 
-A **split** defines which members share the [final cost of an expense](expenses.md#recording) and how much each member bears.
+A **split** is an agreement specifying which [group members](groups.md#membership) share the [final cost of an expense](expenses.md#recording) and how they divide it.
+Each member included in the split is a **participant**.
+
 An agreement can apply to a single bill or to many bills over time.
 
 ## Rules for sharing a bill
 
 ### Agreements
 
-Each expense uses the split saved on it.
+Each [expense](expenses.md) uses the split saved on it.
 
 - A **one-off split** records the agreement on that expense alone.
 - A **named split** is a reusable agreement in one group.
-  Each dated **definition** specifies the participants and their proportions.
-  The [bill date](#dates) selects the applicable definition.
+  A **named split definition** specifies its participants and their proportions from a particular [effective date](#dates).
+  The [bill date](expenses.md#recording) selects the applicable definition.
 
-A group may designate a named split as the [default for new expenses](expenses.md#default).
+A group may choose a **default named split**, the agreement the expense form [preselects when it applies](expenses.md#default).
 Saving a one-off split preserves that particular agreement even if it initially assigns the same shares as the group’s default.
 
 > [!example]- Two bills start with the same shares
@@ -32,16 +34,22 @@ Saving a one-off split preserves that particular agreement even if it initially 
 A split may include the entire group or a subset of its members.
 A named split requires [at least one participant](../scenarios/splits/test_participants.py).
 
-| Method | Share of the final cost |
-| --- | --- |
-| **Equal** | Each participant has one share. |
-| **By shares** | Each participant has a positive whole number of shares. Two shares carry twice the weight of one. |
-| **By percentage** | Each participant covers the agreed percentage. |
-| **By exact amount** | Each participant covers a specified amount. Available only for one-off splits. |
+A **proportional split** assigns each participant a proportion of the final cost.
+When the final cost changes, Tabacus recalculates each [share](expenses.md) using the agreed proportions.
 
-The first three methods are **proportional**.
-When the final cost changes, Tabacus recalculates the shares using the agreed proportions.
-An exact split requires [amounts that sum to the revised final cost](expenses.md#corrections).
+A **weight** expresses a participant’s proportion relative to the other participants.
+Before rounding, a participant with a weight of two takes twice the share of a participant with a weight of one.
+
+| Method | Agreement |
+| --- | --- |
+| *Equal* | All participants have the same weight. |
+| *By shares* | Each participant has a positive whole-number weight. |
+| *By percentage* | Each participant covers the agreed percentage of the final cost. |
+| *By exact amount* | Each participant covers a specified monetary amount. Available only for one-off splits. |
+
+The first three methods are proportional.
+An **exact split** fixes each participant’s share as a monetary amount.
+If the final cost changes, the revised shares must [add up to the new final cost](expenses.md#corrections).
 
 ### Everyone
 
@@ -66,8 +74,9 @@ Tabacus rounds proportional shares independently for each expense.
    Resolve ties by [member order](groups.md#identity).
 
 The rounded shares sum to the final cost, even when the agreed proportions cannot be represented exactly in whole cents.
+A participant whose [share rounds to zero](../scenarios/expenses/test_rounding.py) remains a participant in the split.
 
-> [!example]- Three equal shares of $10
+> [!example]- Dividing $10 equally among three participants
 > Maya (ID 2), Leo (ID 5) and Jo (ID 8) each receive a share of $3.33 after rounding down.
 > The remainders tie.
 > Maya has the lowest ID, so the extra cent brings her share to $3.34.
@@ -78,8 +87,9 @@ The rounded shares sum to the final cost, even when the agreed proportions canno
 
 ### Dates
 
-For an expense with a named split, Tabacus selects the latest definition of **that split** effective on or before the bill date.
-A definition applies from the [start of its effective day](ledger.md#dates), including to bills already entered for that day.
+The **effective date** is the first day a named split definition applies.
+For an expense with a named split, Tabacus selects that split’s latest definition with an effective date on or before the [bill date](expenses.md#recording).
+A definition applies from the [start of its effective date](ledger.md#dates), including to bills already entered for that day.
 
 Each named split has at most one definition per date.
 A correction to that day’s terms edits the existing definition.
@@ -95,8 +105,8 @@ If no definition applies on the bill date, Tabacus [rejects the expense](../scen
 
 ### Changes
 
-Any group member may add, correct or move a definition to another date, including the initial definition.
-Members may also [delete a mistaken definition](ledger.md#deletions).
+Any [group member with a linked account](groups.md#membership) may add, correct or move a definition to another date, including the initial definition.
+They may also [delete a mistaken definition](ledger.md#deletions).
 
 Adding, editing, moving or deleting a definition recalculates every affected expense.
 Each uses the latest remaining definition of its chosen split effective on or before its bill date.
@@ -106,7 +116,7 @@ An earlier definition can therefore take effect again when a later one is remove
 Every bill must still have an agreement from which to calculate its shares.
 
 A change can [reopen a settled balance](balances.md#corrections).
-Recorded payments retain their amounts.
+Recorded payments retain their [applied amounts](payments.md#recording).
 
 ## Showing affected bills
 

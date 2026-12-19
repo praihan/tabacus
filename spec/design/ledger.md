@@ -3,21 +3,21 @@ scope: Entries, dates, corrections and history
 ---
 # The group ledger
 
-The **ledger** is a [group’s](groups.md) record of expenses, payments and split definitions.
-Current entries determine the members’ balances.
-The edit history explains how the entries changed.
+The **ledger** is a [group’s](groups.md) record of expenses, payments and named split definitions.
+An **entry** records one of these items and its calendar date.
+
+Current entries determine the members’ [balances](balances.md).
+The [edit history](#history) explains how the entries changed.
 
 ## Rules for ledger entries
 
-The ledger contains three kinds of dated entries.
-
 | Entry | What it records | Date |
 | --- | --- | --- |
-| [Expense](expenses.md) | A merchant charge, contributions, refunds and the agreed split | Bill date |
-| [Payment](payments.md) | Money transferred between members and the amount applied to the group | Payment date |
-| [Named split definition](splits.md#dates) | The participants and proportions of a reusable agreement | Effective date |
+| [Expense](expenses.md) | A merchant charge, contributions, refunds and the agreed split | [Bill date](expenses.md#recording) |
+| [Payment](payments.md) | The sender, recipient and applied amount of a transfer | [Payment date](payments.md#recording) |
+| [Named split definition](splits.md#agreements) | The participants and proportions of a reusable agreement | [Effective date](splits.md#dates) |
 
-Only [members of a Circle](../scenarios/groups/test_scope.py) can add entries to its ledger.
+A Circle accepts entries only from [its own members](../scenarios/groups/test_scope.py).
 Edits and deletions belong to the history of the entry they affect.
 
 > [!example]+ Three entries settle September’s rent
@@ -26,7 +26,7 @@ Edits and deletions belong to the history of the entry they affect.
 >
 > | Date | Entry | Details |
 > | --- | --- | --- |
-> | Sep 1 | Split definition | *Rent* assigns 60% to Maya and 40% to Jo. |
+> | Sep 1 | Named split definition | *Rent* assigns 60% to Maya and 40% to Jo. |
 > | Sep 28 | Expense | Maya pays $1,000 using *Rent*. |
 > | Sep 29 | Payment | Jo sends Maya $400. |
 >
@@ -34,22 +34,22 @@ Edits and deletions belong to the history of the entry they affect.
 > If they later correct the agreement to 50/50, Jo’s share becomes $500.
 > Her $400 payment still counts, [leaving $100 due](balances.md#corrections).
 
-The bill date selects the applicable terms of a named split.
-Both the resulting expense shares and the members’ contributions enter the [balance calculation](balances.md#calculation).
-Payments affect balances directly.
-The group’s balances determine the debts and credits in a [settlement plan](settlement.md#plans).
+The bill date selects the applicable definition of a [named split](splits.md#agreements).
+The resulting [shares](expenses.md) and the members’ [net contributions](expenses.md#recording) enter the [balance calculation](balances.md#calculation).
+Each payment affects balances by its [applied amount](payments.md#recording).
+Tabacus uses the resulting debts and credits to build a [settlement plan](settlement.md).
 
 ```mermaid
 flowchart TD
-    accTitle: How ledger entries determine settlement suggestions
-    accDescr: An expense determines contributions and shares, using a dated definition for a named split. Contributions, shares and payments determine balances. Member IDs break ties in rounding and settlement.
+    accTitle: How ledger entries determine a settlement plan
+    accDescr: An expense determines net contributions and shares, using a dated definition for a named split. Net contributions, shares and the applied amounts of payments determine balances. Group-member IDs break ties in rounding and settlement.
     expense[Expense] --> contributions[Net contributions]
     expense -->|Saved split| shares[Expense shares]
     terms[Named split definition] -->|If applicable| shares
     contributions --> balances[Member balances]
     shares --> balances
-    payment[Payment] --> balances
-    balances --> plan[Settlement suggestions]
+    payment[Payment] -->|Applied amount| balances
+    balances --> plan[Settlement plan]
     ids[Group-member IDs] -.->|Rounding ties| shares
     ids -.->|Plan ties| plan
 ```
@@ -57,10 +57,11 @@ flowchart TD
 ### Dates
 
 Each entry date identifies a calendar day.
-A member may choose a [bill date](expenses.md#date) that differs from the date of entry.
+A member may [choose a bill date](expenses.md#date) that differs from the day the expense is entered.
 
-Entries on the same date follow entry order, with one exception.
-**Named split definitions take effect at the start of their effective day**, including for expenses already entered for that day using the [named split](splits.md#dates).
+Entries on the same date follow the order in which they were added, with one exception.
+**A named split definition takes effect at the start of its effective date.**
+It applies even to expenses already entered for that day using the [named split](splits.md#dates).
 
 > [!example]- An evening change affects breakfast
 > Maya records Saturday’s breakfast using *Meals* and lunch using a one-off split.
@@ -74,16 +75,16 @@ Entries on the same date follow entry order, with one exception.
 
 ### Edits
 
-Any member of a Circle or Trip may enter or edit an expense or payment, including one between other members.
-Any member may also [change a named split definition](splits.md#changes).
+Any [group member with a linked account](groups.md#membership) may enter or edit an expense or payment, including one between other members.
+They may also [change a named split definition](splits.md#changes).
 
 **A saved edit takes effect immediately.**
 An expense or split correction can [reopen a settled balance](balances.md#corrections).
-Recorded payments retain the amounts applied to the group.
+Recorded payments retain their applied amounts.
 
 ### Deletions
 
-Any member may delete an expense, payment or named split definition entered by mistake.
+Any group member with a linked account may delete an expense, payment or named split definition entered by mistake.
 Tabacus excludes the deleted entry from calculations and retains it in the edit history along with the identity of the member who deleted it.
 
 Deleting a definition can affect several expenses.
@@ -91,8 +92,11 @@ The [rules for changing a definition](splits.md#changes) govern whether the dele
 
 ### History
 
-The edit history records who made each change, what changed and the instant the group accepted it.
-Edits appear in **acceptance order**, including when [two edits share a timestamp](../scenarios/groups/test_history.py).
+The **edit history** records every change the group accepts, including additions, corrections and deletions.
+For each change, it identifies the member who made it, what changed and the instant the group accepted it.
+
+Changes appear in **acceptance order**, the sequence in which the group accepted them.
+This order holds even when [two changes share a timestamp](../scenarios/groups/test_history.py).
 The date of acceptance can differ from the bill date, payment date or effective date recorded on the entry.
 
 > [!example]- A September payment recorded in October
@@ -102,5 +106,5 @@ The date of acceptance can differ from the bill date, payment date or effective 
 
 ## Deleting an entry
 
-The **Delete** action applies to the selected entry.
+The *Delete* action applies to the selected entry.
 When two members [record the same transfer](payments.md#duplicates), either copy can be removed.

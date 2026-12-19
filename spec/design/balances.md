@@ -12,7 +12,8 @@ The [settlement plan](settlement.md) suggests who could pay whom.
 ### Calculation
 
 Each member starts with a zero balance.
-Tabacus adds the member’s [net contributions](expenses.md#recording) to expenses, subtracts their [shares](splits.md#methods), adds [payments](payments.md#recording) they sent and subtracts payments they received.
+For each expense, Tabacus adds the member’s [net contribution](expenses.md#recording) and subtracts their [share](expenses.md).
+For each [payment](payments.md), Tabacus adds the [applied amount](payments.md#recording) to the sender’s balance and subtracts it from the recipient’s balance.
 All four totals come from the group’s [current ledger entries](ledger.md).
 
 $$
@@ -24,17 +25,17 @@ $$
 
 | Balance | Meaning |
 | --- | --- |
-| Positive | The member can collect that amount. |
+| Positive | The member’s **credit** is the amount they can collect in this group. |
 | Zero | The member is **settled** in this group. |
-| Negative | The member owes the absolute value of the balance. |
+| Negative | The member’s **debt** is the amount they owe in this group, equal to the absolute value of the balance. |
 
-A payment increases the sender’s balance and decreases the recipient’s balance by the amount applied to the group.
-Either balance can cross zero, as it does with an [overpayment](payments.md#amounts).
+An [overpayment](payments.md#amounts) turns the sender’s debt into a credit.
+The recipient’s credit can turn into a debt even when the sender still owes money.
 
 ### Corrections
 
 Correcting an expense or split can reopen a settled balance.
-Tabacus recalculates the affected contributions and shares while preserving the amounts of all payments already applied to the group.
+Tabacus recalculates the affected net contributions and shares while preserving the applied amounts of all recorded payments.
 A correction can leave a member with money to pay or [money to collect](expenses.md#refunds).
 
 > [!example]- Correcting settled rent leaves $100 due
@@ -47,7 +48,7 @@ A correction can leave a member with money to pay or [money to collect](expenses
 > | Net contribution | $0 | $0 |
 > | Less share of rent | −$400 | −$500 |
 > | Plus payment sent | +$400 | +$400 |
-> | **Balance** | **$0** | **−$100** |
+> | Balance | $0 | −$100 |
 >
 > Jo now owes $100.
 > The [accepted rent story](../scenarios/splits/test_corrections.py) checks both the revised shares and the original payment.

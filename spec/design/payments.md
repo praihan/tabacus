@@ -1,49 +1,68 @@
 ---
-scope: Transfers between members
+scope: Transfers, applied amounts and overpayments
 ---
 # Payments
 
-A **payment** records money transferred between members of a group.
+In a **transfer**, money changes hands between two [group members](groups.md#membership).
+A **payment** is a [ledger entry](ledger.md) recording how much of a transfer counts toward one group.
+
 A merchant charge belongs on an [expense](expenses.md).
-A reimbursement between members is a payment and can cover several expenses in that group.
+Members can record a reimbursement covering several expenses in the group as a single payment.
 
 ## Rules for payments
 
 ### Recording
 
 Members record a payment once money changes hands.
-The payment date is the day of the transfer.
-The entry records the actual sender, recipient and amount intended for [this group](groups.md#membership), even when they differ from a [settlement suggestion](settlement.md).
+The **payment date** is the calendar day the money changed hands.
+The **applied amount** is the portion of the transfer the members intend to count toward this group.
+The entry records the actual sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
 
-Any member may record a payment, including a transfer between two other members or [NPCs](groups.md#identity).
+Any group member with a linked account may record a payment, including one between two other members.
 The [edit history](ledger.md#history) identifies the member who recorded it.
 
 The sender and recipient must be distinct members of the group.
-The amount must be a positive number of whole cents.
+Either or both can be [NPCs](groups.md#membership).
+The applied amount must be a positive number of whole cents.
 A [rejected payment](../scenarios/payments/test_rejections.py) leaves balances and edit history unchanged.
 
-A correction to an expense or split preserves the amount of each recorded payment.
+A correction to an expense or split preserves the applied amount of each recorded payment.
 The transfer has already taken place, so the revised obligation appears in the [balance](balances.md#corrections).
 
 ### Amounts
 
-Only the amount intended for the group counts toward its balances.
-A partial payment leaves the remainder due.
-An intentional overpayment leaves the sender with a credit in the same group.
+Only the applied amount affects the members’ [balances](balances.md#calculation).
+For a member paying toward a debt, Tabacus compares the applied amount with the sender’s total outstanding debt in this group immediately before the payment.
+
+- A **partial payment** covers less than the outstanding debt and leaves the sender owing the difference.
+- A payment equal to the outstanding debt settles the sender in this group.
+- An **overpayment** exceeds the outstanding debt and leaves the sender with a credit for the excess.
+
+A [settlement plan](settlement.md) may suggest that the sender pay several recipients.
+**A payment can exceed the suggestion for one recipient and still be a partial payment.**
+
+> [!example]- Jo sends more than Maya was due
+> Jo owes $50 in the group.
+> Tabacus suggests that Jo pay Maya $30 and Leo $20.
+> Jo sends Maya $35 and records the full amount.
+>
+> Jo has made a partial payment and still owes $15.
+> Maya’s $30 credit has become a $5 debt.
+> Leo still has $20 to collect.
 
 > [!example]- A $20 transfer against an $18 balance
 > Jo owes Maya $18 in a two-person Circle.
 > Jo sends $20.
 >
-> - If the entire transfer counts toward the Circle, Jo has $2 to collect.
-> - If Jo meant “keep the change,” the amount applied to the Circle is $18.
+> - If the entire transfer counts toward the Circle, Jo has made an overpayment and has $2 to collect.
+> - If Jo meant “keep the change,” the applied amount is $18.
 >   Both members are settled.
 >
 > See the [partial payment and overpayment scenarios](../scenarios/payments/test_amounts.py).
 
 ### Duplicates
 
-Each payment has a unique ID within its group.
+Each payment has a **payment ID** that uniquely identifies it within its group.
 Tabacus rejects a retry with the same payment ID.
 Matching dates, parties and amounts alone cannot establish that two entries describe the same transfer.
 
@@ -53,8 +72,8 @@ The history preserves the correction.
 
 > [!example]- One transfer recorded twice
 > Jo sends Maya $20 once.
-> Both record the payment under separate IDs.
+> Both record the transfer under separate payment IDs.
 > Deleting either copy leaves one $20 payment in the ledger.
 >
 > In the [two-transfer story](../scenarios/payments/test_recording.py), Jo sends Maya $20 twice on the same day.
-> Both entries count toward the $40 due.
+> Both payments count toward the $40 due.
