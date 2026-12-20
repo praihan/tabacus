@@ -25,8 +25,13 @@ Bo sends Cy part of what he owes. What happens to Ana's suggestion?
 | $9 | $10 | Dev |
 | $10 | $10 | Cy |
 
-At $10, either pairing settles the Circle in two payments. Member IDs
-break the tie.
+When Bo pays $9, he still owes $11. Only the original pairing settles
+everyone in two payments.
+
+When Bo pays $10, Ana and Bo each owe exactly $10. Either pairing
+settles everyone in two payments. In our example, Ana has the lower
+sender ID and Cy has the lower recipient ID, so the
+[tie-breaking rule](../design/settlement.md#ties) pairs Ana with Cy.
 
 A check of Ana's balance alone would miss the change.
 
@@ -47,8 +52,8 @@ it a nonempty ID.
 The first line of its docstring becomes the story title. Use subsequent
 paragraphs to explain consequential or unintuitive choices.
 
-The next four code blocks build on one another. Place them together in
-a single Python file to run the example and control.
+The next four Python blocks build on one another. Place them together
+in a single file to declare the example and control.
 
 ## Establish the starting history
 
@@ -103,8 +108,8 @@ opening = expect(group.suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy
 
 ## Record actions and check consequences
 
-An action describes what happened. `recorded_by()` supplies the member
-who entered it and when.
+An action describes what a member wants to record. `recorded_by()`
+supplies the member who entered it and when.
 
 An expectation describes a fact that should hold at that moment.
 
@@ -155,6 +160,36 @@ Each then checks the complete suggested plan.
 The [accepted settlement scenarios](../scenarios/settlement/test_plans.py)
 demonstrate the same distinction.
 
+## Inspect the result
+
+Run the story and inspect the consequence from Ana's perspective.
+
+```python
+from casebook.execution import run
+from casebook.reporting import render_failure, render_summary
+
+result = run(case_half)
+assert result.passed, render_failure(result)
+print(render_summary(result))
+```
+
+The summary includes the following comparison at the marked focus.
+
+```text
+Before · Ana owes $10.00 · Suggested payments: Ana to Dev $10.00
+After · Ana owes $10.00 · Suggested payments: Ana to Cy $10.00
+```
+
+Ana owes the same amount before and after Bo's payment. Her suggested
+recipient changes.
+
+Run `case_below_half` to inspect the control. Ana's suggested recipient
+remains Dev.
+
+Use `render_trace(result)` from `casebook.reporting` to inspect every
+attempt and check. See [Inspecting a recorded moment](README.md#inspecting-a-recorded-moment)
+for direct access to the recorded evidence.
+
 ## Choose the right expectation
 
 Choose a check that would fail if the consequence you care about changed.
@@ -164,11 +199,13 @@ Choose a check that would fail if the consequence you care about changed.
 | Ana owes $10 | `ana.owes(dollars(10))` |
 | Ana is settled | `ana.is_settled()` |
 | Everyone is settled | `group.everyone_is_settled()` |
-| Tabacus suggests particular transfers | `group.suggests(...)` |
-| An expense was allocated correctly | `expense("coffee").has_shares(...)` |
-| A recorded payment retained its amount | `payment("lunch-payment").has_amount(...)` |
-| A member made a particular number of payments | `group.has_payment_count(...)` |
-| A member sent a particular total | `group.has_payment_total(...)` |
+| Tabacus suggests particular payments | `group.suggests(...)` |
+| Ana bears the entire cost of coffee | `expense("coffee").has_shares({ana: dollars(10)})` |
+| Bo's payment applied $10 to the Circle | `payment("lunch-payment").has_amount(dollars(10))` |
+| Bo made one recorded payment | `group.has_payment_count(1, sender=bo)` |
+| Bo's payments applied $10 in total | `group.has_payment_total(dollars(10), sender=bo)` |
+
+Import `expense` and `payment` from `casebook` to refer to existing entries.
 
 Place expectations immediately after the actions they explain.
 
@@ -177,23 +214,30 @@ verdict against the same snapshot.
 
 ### Counting recorded payments
 
-A balance tells you what remains outstanding. A payment history tells you
-how much work members have already done.
+A balance tells you what remains outstanding. Payment counts and totals
+describe the settlement activity already recorded.
 
-Suppose someone sends $60 and the recipient returns it. Their balances
-end where they started, but two payments moved a total of $120.
-
-Use the following checks to distinguish these questions.
+Suppose one member pays another $60 and the recipient returns $60.
+Both payments are applied in full. Their balances return to where
+they started.
 
 ```python
 yield expect(
-    group.has_payment_count(2),  # Two recorded transfers.
-    group.has_payment_total(dollars(120)),  # Gross amount moved.
+    group.has_payment_count(2),  # Two recorded payments.
+    group.has_payment_total(dollars(120)),  # Gross applied amount.
 )
 ```
 
-Use `sender` and `recipient` to follow a particular member or direction.
-Use `after` to measure activity following an earlier recorded payment.
+A payment's [applied amount](../design/payments.md#recording) is the
+portion of the transfer that counts toward the Circle. If someone
+hands over $20 and only $18 counts, declare and check a payment of $18.
+
+Use `sender` and `recipient` to restrict the selection. Use `after`
+to consider payments accepted after a particular payment, regardless
+of their payment dates.
+
+A valid selection with no payments totals zero. An unknown member
+or payment reference fails the check.
 
 For outstanding suggestions, use `group.suggests(...)`.
 
@@ -202,21 +246,32 @@ filtering, acceptance order and boundary cases.
 
 ### Expected rejections
 
-Call `.expect_rejection()` on a recorded action to check the exact reason
-Tabacus refuses it.
+Call `.expect_rejection()` on a recorded action to check the exact
+reason Tabacus refuses it.
+
+Suppose Bo tries to record a payment to himself before paying Cy.
 
 ```python
-refusal = self_payment.expect_rejection(because="A payment needs two distinct members.")
-yield refusal.expect(jo.owes(dollars(400)))
+@scenario(id="lunch.self_payment", start=bills)
+def case_self_payment() -> Steps:
+    """Bo cannot pay himself and still owes $20."""
+    self_payment = bo.pays(bo, dollars(10), on=saturday, id="self").recorded_by(
+        bo, at=instant("2026-10-10 13:00Z")
+    )
+    refusal = self_payment.expect_rejection(because="A payment needs two distinct members.")
+    yield refusal.expect(bo.owes(dollars(20)))
 ```
 
-The runner checks Jo's balance only after a matching rejection. Use
-`yield refusal` when the rejection itself is all you need to check.
-The ledger stays unchanged even if the action unexpectedly succeeds
-and the story fails.
+The runner checks Bo's balance after the matching rejection. He still
+owes the full $20.
+
+Use `yield refusal` when the rejection itself is all you need to check.
+
+If the rules unexpectedly accept the action, the trial fails and its
+effects are discarded. The ledger stays unchanged.
 
 See the [payment rejection scenarios](../scenarios/payments/test_rejections.py)
-for complete examples.
+for more examples.
 
 ## Choose the simplest form
 
@@ -237,10 +292,14 @@ Keep straightforward actions inline.
 Extract a step when its name helps readers understand the story or
 several scenarios share the same checks.
 
-Calling `.expect(...)` again appends checks and preserves any focus or note.
-The runner executes the attempt once, then each check in order. The first
-failure stops the story. To share checks between standalone and attached
-uses, keep them in a tuple and use `expect(*checks)` or `action.expect(*checks)`.
+Calling `.expect(...)` again appends checks and preserves any focus
+or note. The runner executes the attempt once, then each check in order.
+
+The first failure stops the story. A failed attached check leaves
+the preceding committed action in the ledger.
+
+To share checks between standalone and attached uses, keep them in
+a tuple and use `expect(*checks)` or `action.expect(*checks)`.
 
 See [actions](declaration/actions.py) and [standalone expectations and Circle
 selection](declaration/steps.py) for the precise contracts.
@@ -249,8 +308,8 @@ selection](declaration/steps.py) for the precise contracts.
 
 The ending of a story can hide its most interesting consequence.
 
-Use `.focus_on(member)` to select the action and perspective where the
-replay should open.
+Use `.focus_on(member)` to select the attempt and perspective where
+a passing replay should open.
 
 ```python
 yield pay_toward_lunch(dollars(10)).focus_on(ana)
@@ -269,6 +328,12 @@ yield pay_toward_lunch(dollars(10)).focus_on(
 
 Use `.with_note()` to explain another attempt without moving the focus.
 
+An attempt can carry one note. Calling `.focus_on()` preserves an
+existing note when no new note is supplied.
+
+A failed execution opens at the discrepancy, even if it reached an
+earlier focus.
+
 Casebook notes belong to the authored story. Keep factual context and
 enduring rationale there. AI interpretations can explain the significance
 of an event during a particular review.
@@ -277,8 +342,9 @@ of an event during a particular review.
 
 Each Circle maintains its own history and balances.
 
-Use `GroupedSteps` when the starting point is a mapping. Select a Circle
-for every declaration with `in_group()`.
+Use `GroupedSteps` when the starting point is a mapping, even when
+it contains only one key. Select a Circle for every declaration
+with `in_group()`.
 
 ```python
 from casebook import GroupedSteps, in_group
@@ -292,8 +358,8 @@ def case_independent() -> GroupedSteps:
     yield studio(opening)
 ```
 
-The action and its associated checks run in Home. Studio keeps its original
-suggestions.
+The action and its associated checks run in Home. Studio keeps its
+original suggestions.
 
 The group selection belongs at the call site, allowing a reusable step
 to work in different Circles.

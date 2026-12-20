@@ -90,7 +90,7 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
             assert_never(chapter.kind)
 
     return h.div("#chapter-content")[
-        h.div(".chapter-copy")[
+        h.div[
             h.div(".chapter-label.caps")[label, " · ", name(member)],
             h.h2(".story-heading")[plain(chapter.title)],
             h.p(".reason")[plain(chapter.narration)],
@@ -100,7 +100,7 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
                 h.div("#chapter-event.together")[
                     h.span[f"Event {stop.position}"], h.strong[event_title(stop, name)]
                 ],
-                h.div("#chapter-view")[visual],
+                visual,
             ]
         ],
         h.aside(".chapter-caption", aria_label=plain(chapter.caption_label or "Story note"))[

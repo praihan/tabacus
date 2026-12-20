@@ -1,14 +1,11 @@
 # Casebook
 
-Casebook is the framework for describing, executing and inspecting Tabacus
-stories.
+Casebook describes, executes and checks stories about Tabacus.
 
-It supports two collections of stories.
-
-- [Accepted scenarios](../scenarios/README.md) demonstrate behavior we intend to preserve.
+- [Accepted scenarios](../scenarios/README.md) protect agreed behavior.
 - [Research examples](../exploration/README.md) investigate consequences of the current rules.
 
-Both use the same language and execution machinery.
+Both use the same declaration language, reference model and recorded results.
 
 ## How it works
 
@@ -32,33 +29,26 @@ flowchart TD
 | [Results](results.py) | Preserve what happened throughout the story |
 | [Reporting](reporting/) | Explain the recorded outcomes |
 
-## Declaring a story
-
 A story begins with a Circle or a reusable starting history called a
-**fixture**. It can also involve multiple independent Circles.
+**fixture**. A story can involve several independent Circles.
 
-The author describes actions and expectations in order. A story may
-mark one attempt as its **focus**, identifying the member and moment
-that best illustrate its consequence.
+The author declares actions and expectations in order. An optional
+**focus** identifies the attempt and member whose perspective best
+illustrates the consequence.
 
-Import story helpers and their types from [`casebook`](__init__.py).
-[Writing Casebook stories](writing-stories.md) shows how to combine them.
+The [runner](execution/runner.py) applies actions through a
+[Circle adapter](execution/adapter.py) and records two kinds of results.
 
-## Executing a story
+- An `AttemptResult` captures the Circle's response to an action and
+  the state before and after.
+- A `CheckResult` compares an expectation with a recorded observation.
 
-The [runner](execution/runner.py) asks the reference model to apply each
-action through a [Circle adapter](execution/adapter.py). The adapter
-translates declarations into model changes and exposes the resulting
-state as a snapshot for Casebook to check.
+Execution stops at the first failed verdict. The resulting
+[`RunResult`](results.py) preserves every executed step and its
+snapshots, including the failure.
 
-Two kinds of results make up the execution history.
-
-- An `AttemptResult` records an attempted action, its acceptance or
-  rejection, and the state before and after.
-- A `CheckResult` records an expected value and the corresponding observation.
-
-Execution stops at the first failed expectation. The result preserves
-everything that ran, including the failure.
+Import declaration helpers from [`casebook`](__init__.py).
+[Writing Casebook stories](writing-stories.md) explains how to use them.
 
 ## Inspecting a recorded moment
 
@@ -71,16 +61,16 @@ demonstrates that the two Circles remain independent.
 ```python
 from casebook import expense
 from casebook.execution import run
-from casebook.reporting import render_summary, render_trace
+from casebook.reporting import render_failure, render_summary, render_trace
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 
 result = run(case_two_receipts_named_paint)  # Execute the story once.
-assert result.passed  # Check the verdict before interpreting the ending.
+assert result.passed, render_failure(result)  # Explain any failed expectation.
 
 print(render_summary(result))  # See each Circle's ending and any marked focus.
 print(render_trace(result))  # Examine every attempted action and check.
 
-original = result.recorded_step(expense("paint"), group="home")  # Find Home's first charge.
+original = result.recorded_step(expense("paint"), group="home")  # Find Home's original charge.
 home = result.final["home"]  # Read Home's last snapshot.
 studio = result.final["studio"]  # Read Studio's last snapshot.
 
@@ -89,19 +79,21 @@ print(home.expenses["paint"].charge.cents)  # 1200
 print(studio.expenses["paint"].charge.cents)  # 5000
 ```
 
-The same `RunResult` also lets you inspect earlier moments.
+Each snapshot preserves the facts recorded at that moment. The correction
+changes Home's current charge while the original receipt remains available
+for inspection.
 
 | Question | Where to look |
 | --- | --- |
 | Where did each Circle begin? | `result.initial` |
+| What attempts and checks ran? | `result.steps` |
 | Which actions were attempted? | `result.attempts` |
 | Which moment did the author mark? | `result.focus` |
 | Where did every Circle stand at that moment? | `result.at_focus()` |
 | Where did each Circle finish? | `result.final` |
 
-Text reports make a run easy to inspect. Research and visualization
-work directly with the same `RunResult`, preserving the original
-attempts, snapshots and checks throughout.
+Reporting, research and visualization reuse the same `RunResult`
+without executing the story again.
 
 ## Further reading
 

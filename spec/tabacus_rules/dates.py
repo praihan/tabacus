@@ -1,5 +1,10 @@
 """CalendarDate describes when a financial entry takes effect. Instant describes
 when an edit was recorded.
+
+Related design
+
+- [Ledger dates](../design/ledger.md#dates)
+- [Edit history](../design/ledger.md#history)
 """
 
 from dataclasses import dataclass

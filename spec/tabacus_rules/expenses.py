@@ -2,6 +2,12 @@
 
 Contributions say who covered the charge. Shares say who bears the cost.
 A Circle member can pay for an expense without taking a share of it.
+
+Related design
+
+- [Recording expenses](../design/expenses.md#recording)
+- [Correcting charges](../design/expenses.md#corrections)
+- [Rounding proportional shares](../design/splits.md#rounding)
 """
 
 from collections.abc import Mapping, Sequence

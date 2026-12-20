@@ -1,9 +1,11 @@
-"""Inspect recorded Casebook runs without executing their stories again.
+"""Inspect recorded Casebook results without executing their stories again.
 
-Use render_summary() to compare outcomes across runs and render_trace()
-to examine individual actions and checks.
+    render_summary()    Verdict, marked focus and final Circle states
+    render_trace()      Every attempted action and check in execution order
+    render_failure()    Complete trace of a failed run
+    failure_details()   Subject, expectation and observation of a failed step
 
-Both produce text for inspection. Use the original RunResult for
+Reports are intended for human inspection. Use the original RunResult for
 programmatic analysis, comparisons and visualization.
 """
 

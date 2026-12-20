@@ -24,7 +24,7 @@ from casebook.results import PaymentFacts
 
 from .._formatting import day_label, money, recorded_at
 from .._timeline import Stop
-from .common import payment_route, person, plain, token
+from .common import field, payment_route, person, plain, token, tokens
 from .expenses import expenses
 from .members import account_versions, member_row
 from .splits import splits
@@ -48,7 +48,7 @@ def payment_row(
     """Pass the payment's first visible event as position in replay. Omit it for chapters."""
     sender, recipient = payment.sender, payment.recipient
     recording = payment.recording
-    return h.details(data_from=position, data_members=f"{token(sender)} {token(recipient)}")[
+    return h.details(data_from=position, data_members=tokens((sender, recipient)))[
         h.summary[
             h.span[
                 h.strong[f"{name(sender)} paid {name(recipient)}"],
@@ -60,11 +60,8 @@ def payment_row(
         ],
         h.div(".item-detail")[
             payment_route(sender, recipient, name),
-            h.div(".across")[h.span["Payment"], h.span[plain(key)]],
-            h.div(".across")[
-                h.span[f"Recorded by {name(recording.member)}"],
-                h.span[recorded_at(recording.at)],
-            ],
+            field("Payment", key),
+            field(f"Recorded by {name(recording.member)}", recorded_at(recording.at)),
         ],
     ]
 

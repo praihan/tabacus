@@ -10,7 +10,7 @@ to reuse a row across consecutive events.
 See versions() and assets/viewer.js for range selection.
 """
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from itertools import groupby
 
 import htpy as h
@@ -72,6 +72,11 @@ def plain(value: str) -> str:
 def token(member: Member | None) -> str:
     """Use 'group' or a prefixed ID string to avoid JavaScript rounding large member IDs."""
     return f"m{member.id}" if member else "group"
+
+
+def tokens(members: Iterable[Member]) -> str:
+    """Encode a member list for the browser's space-separated data attributes."""
+    return " ".join(map(token, members))
 
 
 def person(member: Member, name: Names) -> h.Element:

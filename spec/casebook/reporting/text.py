@@ -1,4 +1,17 @@
-"""Summaries, traces and failure details from recorded Casebook results."""
+"""Format recorded Casebook evidence as human-readable text.
+
+Resolve member names within the Circle being inspected. Show monetary
+amounts in dollars and express signed balances from the member's
+perspective.
+
+    Recorded balance      Description
+    -2500 cents           Jo owes $25.00
+        0 cents           Jo is settled
+     2500 cents           Jo can collect $25.00
+
+Reports use the recorded snapshots, observations and verdicts.
+Formatting a report leaves the execution unchanged.
+"""
 
 from collections import Counter
 from collections.abc import Mapping
@@ -25,7 +38,12 @@ from ..results import (
 
 
 class Names:
-    """Use Circle-local names, identifying duplicates and retaining declared outsiders."""
+    """Resolve display names against one Circle's recorded membership.
+
+    Members with the same name receive an ID suffix, such as Alex (ID 2).
+    References to known IDs use the Circle's own names. Unknown IDs
+    retain their declared names so rejected attempts remain intelligible.
+    """
 
     def __init__(self, state: Snapshot) -> None:
         counts = Counter(m.name for m in state.balances)
@@ -170,10 +188,13 @@ def _label(step: s.Check, name: Names) -> str:
 
 
 def failure_details(result: StepResult) -> tuple[str, str, str]:
-    """Return the subject, expected outcome and observation of a single failed step.
+    """Return (subject, expected, observed) for one failed step.
 
-    Preserve the recorded order and local member identities. Rejection trials
-    never commit an edit, even when unexpectedly accepted. Reject passing steps.
+    Failed checks compare recorded values. Failed attempts compare
+    the expected and observed acceptance or rejection.
+
+    An unexpectedly accepted rejection trial is identified as
+    uncommitted. A passing step raises ValueError.
     """
     if result.passed:
         raise ValueError("Failure details require a failed step.")
@@ -257,6 +278,7 @@ def _describe_balance(result: CheckResult, member: v.Member, amount: Money, name
         return f"Expected '{expected}', observed '{_value(actual, name)}'."
     message = f"Expected '{expected}', observed '{name(member)} {_position(actual)}'."
     state = result.before
+    # A single expense can explain the entire balance before any payments.
     if len(state.expenses) != 1 or state.payments:
         return message
     expense_id, expense = next(iter(state.expenses.items()))
@@ -290,17 +312,13 @@ def _location(step: StepResult) -> str:
 
 
 def render_summary(result: RunResult) -> str:
-    """Show the verdict, marked attempt and ending of a recorded run.
+    """Show the verdict, marked focus and final state of every Circle.
 
-    When the run reaches a focus, show the marked member's balance and
-    suggested incoming and outgoing payments before and after the attempt.
+    When the run reaches a focus, compare the member's balance and
+    suggested payments immediately before and after the attempt.
 
-    Each Circle's ending lists open balances and the count and gross total
-    of recorded payments. Totals include fixture payments and exclude
-    suggestions and rejected attempts.
-
-    A failed run ends at its first failed step. Use render_trace() to
-    examine the actions and checks leading to that outcome.
+    Each Circle's ending includes open balances, the recorded payment
+    count and the gross total of applied amounts, including setup.
     """
     verdict = "Passed" if result.passed else f"Failed at {_location(result.steps[-1])}"
     lines = [f"{result.story_id} · {verdict}"]
@@ -331,14 +349,11 @@ def render_summary(result: RunResult) -> str:
 
 
 def render_trace(result: RunResult) -> str:
-    """Render every recorded attempt and check in execution order, including setup.
+    """Show every executed attempt and check, including fixture setup.
 
-    Each step identifies its Circle, location and verdict. Step numbers
-    count both attempts and checks, starting at one for each fixture or
-    scenario execution.
-
-    Passing and failed runs use the same format. Failed comparisons show
-    the expected and observed values.
+    Each step identifies its Circle, step number and verdict. Numbering
+    restarts for each fixture or scenario. A failed trace ends at the
+    first discrepancy.
     """
     lines = [f"{result.story_id} · {result.title}"]
     names = {key: Names(state) for key, state in result.initial.items()}

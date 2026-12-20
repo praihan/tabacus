@@ -1,6 +1,7 @@
 # Writing a finding
 
-A finding is a self-contained observation about the current Tabacus rules.
+Check [what belongs in the inbox](README.md#what-belongs-in-the-inbox)
+before writing a finding. Make the evidence self-contained.
 
 Organize findings by consequence. Extend an existing finding when new
 evidence explains the same outcome or establishes its limits. If two

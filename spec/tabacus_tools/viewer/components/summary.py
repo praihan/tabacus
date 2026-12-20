@@ -12,22 +12,15 @@ the event. Individual bill changes travel with the event because
 member accounts contain only the total share.
 """
 
-from collections.abc import Iterable
-
 import htpy as h
 
-from casebook import Member
 from casebook.reporting import Names
 from casebook.results import Rejected
 
 from .._changes import changed_transfers, share_changes, suggested_senders
 from .._formatting import event_title, money, record_label, unchanged_reason
 from .._timeline import Stop, Timeline
-from .common import plain, token
-
-
-def _tokens(members: Iterable[Member]) -> str:
-    return " ".join(map(token, members))
+from .common import plain, tokens
 
 
 def _evidence(stop: Stop) -> h.Element:
@@ -45,10 +38,10 @@ def _evidence(stop: Stop) -> h.Element:
         ".member-change",
         aria_live="polite",
         aria_atomic="true",
-        data_senders=_tokens(senders),
-        data_changed_balances=_tokens(balances),
-        data_changed_plans=_tokens(m for m in new.balances if m in changed_plans),
-        data_changed_senders=_tokens(m for m in senders if m in changed_senders),
+        data_senders=tokens(senders),
+        data_changed_balances=tokens(balances),
+        data_changed_plans=tokens(m for m in new.balances if m in changed_plans),
+        data_changed_senders=tokens(m for m in senders if m in changed_senders),
     )[
         h.span(".event-reference")[f"Event {stop.position}"],
         h.h3(".proof-heading"),
@@ -56,7 +49,7 @@ def _evidence(stop: Stop) -> h.Element:
         h.template[
             [
                 h.span(
-                    data_members=_tokens(members),
+                    data_members=tokens(members),
                     data_before=money(before.cents) if before is not None else "—",
                     data_now=money(now.cents) if now is not None else "—",
                 )[f"{record_label(key)} share"]
@@ -76,6 +69,12 @@ def _summary(
         status = h.p(".reject")[
             f"{label}. The ledger is unchanged. {unchanged_reason(stop.attempt)}"
         ]
+    links = []
+    if note:
+        links.append(h.details[h.summary[f"About {subject} · AI note"], h.p[plain(note)]])
+    if comparison is not None:
+        links.append(comparison)
+
     return h.section(
         ".change", data_at=stop.position, data_subject=subject, aria_label=f"Event {stop.position}"
     )[
@@ -83,15 +82,8 @@ def _summary(
             h.div(".caps.event-label")["Recorded event"],
             h.h2(".story-heading")[event_title(stop, name)],
             status,
-            h.p(".casebook")[h.strong["Casebook · "], plain(stop.commentary)]
-            if stop.commentary
-            else None,
-            h.div(".story-links")[
-                h.details(".direct-note")[h.summary[f"About {subject} · AI note"], h.p[plain(note)]]
-                if note
-                else None,
-                comparison,
-            ],
+            h.p[h.strong["Casebook · "], plain(stop.commentary)] if stop.commentary else None,
+            h.div(".story-links")[links] if links else None,
         ],
         _evidence(stop),
     ]

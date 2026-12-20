@@ -4,11 +4,17 @@ Explore investigates what the current Tabacus rules mean for members.
 Explain shows what happened and how much it matters. Review brings that
 evidence into a discussion about whether anything should change.
 
-We look for three things.
+## What belongs in the inbox
 
-- **Member surprises** — Outcomes someone might reasonably find unexpected.
-- **Rule discrepancies** — Contradictions or ambiguities in the specification.
-- **Casebook gaps** — Important behavior that our accepted scenarios leave unprotected.
+`findings/` is an inbox of actionable research. Keep evidence that could
+prompt a product decision, an implementation fix or a new accepted check.
+
+- **Member surprises** — Weigh the consequence against
+  [expected usage and design priorities](../design/README.md#reading-the-specification).
+- **Rule discrepancies** — Investigate ambiguities, contradictions and
+  departures from the rules even in rare situations.
+- **Casebook gaps** — Keep a gap only if an error that accepted scenarios
+  miss could materially affect correctness or mislead members about their finances.
 
 ## Quick start
 
@@ -23,6 +29,7 @@ Open the Tabacus repository in Codex and choose a prompt.
 | Inspect a finding's ledger directly | `$tabacus-explain Replay <finding-name>` |
 | Replay an accepted scenario | `$tabacus-explain Replay payments.partial_rent` |
 | Catch up on open product questions | `$tabacus-review` |
+| Review the inbox for cleanup | `$tabacus-review Which findings can we remove?` |
 | Review a topic | `$tabacus-review What have we learned about changing payment suggestions?` |
 | Discuss a particular finding | `$tabacus-review <finding-name>` |
 
@@ -71,25 +78,27 @@ grouped by theme, or bring your own. The reviewer compares the evidence
 with the [design documents](../design/README.md), accepted scenarios
 and reasonable member expectations.
 
-After the walkthrough, discuss alternatives and tradeoffs in the same
-conversation. The reviewer summarizes the proposed changes, their impact
-on members and the findings they would resolve.
+| Outcome | When | What happens |
+| --- | --- | --- |
+| Resolve | A verified change fully addresses the finding. | Remove it. |
+| Dismiss | The evidence warrants no further action. | Remove it without claiming a fix. |
+| Defer | The question still matters but can wait. | Keep it open. |
 
-**Applying a proposal requires your explicit approval.**
+**Applying a change or removing a finding requires your explicit approval.**
 
 ```mermaid
 flowchart TD
     accTitle: From a finding to a decision
-    accDescr: Explore a question, review the evidence, then investigate further, defer or approve a change. Verification precedes retirement.
+    accDescr: Review can lead to more research, deferral, dismissal or a change. Verify the change before resolving the finding.
 
     explore[Explore] -->|Findings| review[Review together]
-    review --> choice{Next step?}
-    choice -->|Investigate| explore
-    choice -->|Defer| keep([Keep open])
-    choice -->|Approve| update[Update the specification]
-    update --> verify{Checks pass?}
+    review -->|Investigate further| explore
+    review -->|Defer| keep([Keep open])
+    review -->|Approve dismissal| remove([Remove finding])
+    review -->|Approve change| update[Apply and verify]
+    update --> verify{Fully addressed?}
     verify -->|No| keep
-    verify -->|Yes| retire([Retire covered findings])
+    verify -->|Yes, resolve| remove
 ```
 
 Record approved decisions and their rationale in the relevant design
@@ -98,9 +107,6 @@ document. Open questions and tentative answers stay in conversation.
 A principle or a decision about the member experience may need only a
 documentation change. When a decision changes a modeled rule, update the
 rule, reference model and accepted scenarios together.
-
-A finding is retired only when the approved changes fully address it and
-verification confirms the result.
 
 ## Further reading
 

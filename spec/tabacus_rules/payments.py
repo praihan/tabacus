@@ -2,6 +2,12 @@
 
 It counts toward their balances in that Circle. One payment can cover the cost
 of several expenses.
+
+Related design
+
+- [Recording payments](../design/payments.md#recording)
+- [Payment amounts](../design/payments.md#amounts)
+- [Duplicate payments](../design/payments.md#duplicates)
 """
 
 from dataclasses import dataclass

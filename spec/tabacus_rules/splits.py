@@ -3,6 +3,13 @@
 Each definition sets a complete set of participants and relative weights.
 An expense's date selects which definition applies, including when someone
 enters the expense later.
+
+Related design
+
+- [Named and one-off agreements](../design/splits.md#agreements)
+- [Participants and weights](../design/splits.md#methods)
+- [Effective dates](../design/splits.md#dates)
+- [Changing a named split](../design/splits.md#changes)
 """
 
 from collections.abc import Iterator, Mapping, Sequence

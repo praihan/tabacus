@@ -76,6 +76,16 @@ Separate observed outcomes from predictions about what members would see
 or understand. The research viewer alone cannot establish how Tabacus
 presents an outcome to members.
 
+## Decide what to keep
+
+Apply the [inbox criteria](../../../spec/exploration/README.md#what-belongs-in-the-inbox).
+What action could this evidence justify? For a coverage gap, explain
+why the undetected error would matter. Extend an existing finding when
+the same decision would address both consequences.
+
+Report interesting observations that warrant no action in the digest only.
+A useful investigation can end without a new finding.
+
 ## Preserve the finding
 
 Keep scripts and raw results in `exploration/scratch/`. Investigate there
@@ -83,8 +93,7 @@ before `folder = research.reopen(name)`. For new or interrupted work use
 `folder = research.start(name)`.
 
 Follow [Writing a finding](../../../spec/exploration/writing-findings.md).
-Separate findings for independent product decisions. When extending a
-finding, reassess the title, summary, example and control.
+When extending a finding, reassess the title, summary, example and control.
 
 Check central claims on both sides. Use [recorded counts and totals](../../../spec/casebook/writing-stories.md#counting-recorded-payments)
 for workload and cash moved, and `group.suggests(...)` for unpaid plans.
@@ -106,8 +115,8 @@ Lead with failures, blockers and unchecked work. Distinguish new issues
 from existing ones. For unstable replays, name the story and first differing
 step or field. List unfinished folders.
 
-Rank up to three discoveries by member impact. Give the insight, link
-the finding and state the strongest limit. Link directly to the story
+Rank up to three discoveries by member impact. Give the insight and
+strongest limit. Link any saved finding and link directly to the story
 when it differs from the default example.
 Report standalone negative results and tested limits only in the digest.
 

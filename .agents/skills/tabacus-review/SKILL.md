@@ -23,6 +23,9 @@ to the named finding or accepted scenarios. Leave `WIP-` folders to exploration.
   list of questions ranked by member impact and risk. Give the consequence
   and link the supporting findings by name. Recommend a starting point and
   let the owner choose. Say when the inbox is empty.
+- **Inbox cleanup** — Use the [inbox criteria](../../../spec/exploration/README.md#what-belongs-in-the-inbox)
+  to recommend dismissal of stale, redundant or low-value findings.
+  Explain what each removal would lose, including any distinct coverage gap.
 - **Topic, finding or follow-up** — Go straight to it. From an exploration
   digest, start with failed checks or the recommended question. Rank related
   examples by relevance. Names can be reused, so match older references by
@@ -72,13 +75,14 @@ Separate observations, approved design decisions and predicted reactions.
 Compare plausible choices, including keeping today's behavior. Explain affected
 examples, costs, counterexamples and limits. Recommend an answer when
 intent is unclear. Ask one consequential question at a time and let the
-owner respond. Leave unresolved evidence in place.
+owner respond.
 
 ## Agree on scope before editing
 
 Respect discussion-only requests. Summarize the proposed decision, its
-rationale and where it belongs. Identify any affected rules, model behavior,
-accepted examples, findings to retire and what stays open.
+rationale and where it belongs. Identify affected rules, model behavior
+and accepted examples. Name the findings to
+[resolve, dismiss or defer](../../../spec/exploration/README.md#decide-what-to-change).
 Get **explicit permission to apply that scope**. Agreement with an idea,
 a viewer selection or permission to investigate alone never authorizes
 edits. Leave tracked files and findings alone until authorized. Reuse
@@ -86,7 +90,7 @@ existing approval unless the scope changes materially.
 
 ## Apply the approved answer
 
-1. Preserve unrelated edits. Record the approved decision and rationale
+1. Preserve unrelated edits. Record approved product decisions and rationale
    following the [writing guidelines](../../../spec/design/meta/writing.md).
 2. For a change to modeled behavior, align the rule, model and
    [accepted story](../../../spec/casebook/writing-stories.md). For existing
@@ -97,10 +101,11 @@ existing approval unless the scope changes materially.
    Run applicable scenarios and [spec checks](../../../spec/README.md#development).
    Check related findings for regressions. On a discrepancy, show the
    evidence and keep the research.
-4. Retire only fully addressed, approved folders. Keep remaining consequences
-   and evidence under the same name. Repair references and inspect the findings
-   check after retirement. Run `research.verify_all()` if that check hasn't
-   run since the changes. Leave staging and commits to the owner.
+4. Remove a finding only with explicit approval, after verifying its
+   resolution or confirming the owner chose dismissal. Keep any open
+   consequences under the same name. Repair references and run
+   `research.verify_all()` if the findings check hasn't run since removal.
+   Leave staging and commits to the owner.
 
 Close with what changed, where the answer lives, what passed and what
 remains open or unchecked.

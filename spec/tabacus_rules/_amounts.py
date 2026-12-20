@@ -1,4 +1,10 @@
-"""Whole-cent amounts distinguish expense charges and contributions from member payments."""
+"""Whole-cent amounts distinguish expense charges and contributions from member payments.
+
+Related design
+
+- [Expense amounts](../design/expenses.md#recording)
+- [Payment requirements](../design/payments.md#recording)
+"""
 
 from typing import Self, final
 

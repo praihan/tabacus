@@ -3,6 +3,12 @@
 explore derives expense shares, balances, and a settlement plan from the
 current records. A suggestion describes a possible payment. Recording a
 transfer is a separate change to the Circle.
+
+Related design
+
+- [Balance calculation](../design/balances.md#calculation)
+- [Settlement plans](../design/settlement.md#plans)
+- [Breaking ties](../design/settlement.md#ties)
 """
 
 from collections.abc import Mapping

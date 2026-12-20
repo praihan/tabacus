@@ -2,6 +2,11 @@
 
 Records keep their IDs through corrections. Distinct Circles and different
 kinds of entry can reuse the same underlying value.
+
+Related design
+
+- [Member identity and order](../design/groups.md#identity)
+- [Payment identity](../design/payments.md#duplicates)
 """
 
 from typing import NewType

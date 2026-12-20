@@ -3,6 +3,13 @@
 An expense's date selects its split terms. A payment's date records when money
 changed hands. Edits appear in the order the Circle accepted them, including
 when a member records an earlier expense or payment today.
+
+Related design
+
+- [Circle membership](../design/groups.md#membership)
+- [Ledger entries](../design/ledger.md#rules-for-ledger-entries)
+- [Edits](../design/ledger.md#edits)
+- [Edit history](../design/ledger.md#history)
 """
 
 from collections.abc import Hashable, Mapping, Sequence

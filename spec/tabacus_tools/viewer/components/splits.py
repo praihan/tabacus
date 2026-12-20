@@ -4,6 +4,8 @@ Follow the definition recorded on each bill. The list of bills can
 grow while the weights stay the same, so both affect row versions.
 """
 
+from collections.abc import Iterator
+
 import htpy as h
 
 from casebook import DatedDefinition, Member, ShareWeights
@@ -13,7 +15,7 @@ from casebook.results import Snapshot
 
 from .._formatting import day_label, percentage, record_label
 from .._timeline import Stop
-from .common import field, plain, proportions, token, versions
+from .common import field, plain, proportions, tokens, versions
 
 
 def agreement(weights: ShareWeights, name: Names) -> h.Element:
@@ -33,7 +35,7 @@ def _applies_to(state: Snapshot, definition: DatedDefinition) -> tuple[str, ...]
     return tuple(key for key, bill in state.expenses.items() if bill.definition == definition)
 
 
-def _rows(terms: DefineTerms, stops: list[Stop], name: Names) -> list[h.Element]:
+def _rows(terms: DefineTerms, stops: list[Stop], name: Names) -> Iterator[h.Element]:
     """Use the definition's members for visibility even before the first bill arrives."""
     definition = terms.definition
 
@@ -44,30 +46,22 @@ def _rows(terms: DefineTerms, stops: list[Stop], name: Names) -> list[h.Element]
         # Definition equality includes the weights, but ignores their display order.
         return current, tuple(current.weights), _applies_to(stop.state, definition)
 
-    rows = []
     for first, until, (current, _, bills) in versions(stops, inputs):
         weights = current.weights
-        rows.append(
-            h.details(
-                data_from=first.position,
-                data_until=until,
-                data_members=" ".join(map(token, weights)),
-            )[
-                h.summary[
-                    h.span[
-                        h.strong[record_label(definition.split_id)],
-                        h.span(".muted")[f"Effective {day_label(current.on)}"],
-                    ],
-                    h.strong[plain(definition.id)],
-                    h.span(".expense-row")[agreement(weights, name)],
+        yield h.details(data_from=first.position, data_until=until, data_members=tokens(weights))[
+            h.summary[
+                h.span[
+                    h.strong[record_label(definition.split_id)],
+                    h.span(".muted")[f"Effective {day_label(current.on)}"],
                 ],
-                h.div(".item-detail")[
-                    [field(f"{name(m)}’s weight", str(w)) for m, w in weights.items()],
-                    field("Applies to", ", ".join(map(record_label, bills)) or "No expenses yet"),
-                ],
-            ]
-        )
-    return rows
+                h.strong[plain(definition.id)],
+                h.span(".expense-row")[agreement(weights, name)],
+            ],
+            h.div(".item-detail")[
+                [field(f"{name(m)}’s weight", str(w)) for m, w in weights.items()],
+                field("Applies to", ", ".join(map(record_label, bills)) or "No expenses yet"),
+            ],
+        ]
 
 
 def splits(stops: list[Stop], name: Names) -> list[h.Element]:

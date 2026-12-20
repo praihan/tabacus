@@ -125,7 +125,7 @@
   .event-label { color: var(--gold); margin-bottom: 8px; }
   .story-heading { font-size: clamp(19px, 3cqw, 21px); text-wrap: pretty; }
   .authored p { margin-top: 6px; line-height: 1.5; }
-  .story-links:not(:empty) { margin-top: 12px; gap: 6px 16px; align-items: baseline; }
+  .story-links { margin-top: 12px; gap: 6px 16px; align-items: baseline; }
   #compare {
     color: var(--green);
     font-weight: 600;
@@ -542,7 +542,7 @@
     .body > section[aria-label="Member experience"] { order: -1; }
     .case-field { width: 100%; }
     .case-field select { flex: 1; max-width: 100%; }
-    .story-links:not(:empty) { margin-top: 8px; }
+    .story-links { margin-top: 8px; }
     .heading { min-height: 0; margin-bottom: 10px; }
     .event { min-height: 64px; padding-block: 10px; }
     .moment:not(:last-child) .event::after { top: 44px; height: calc(100% - 28px); }
