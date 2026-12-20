@@ -34,6 +34,11 @@ with only $60 for $120 of purchases.
 The [same Friday records](notes.md) can correctly represent two
 halves of one $120 transfer. Only the external evidence differs.
 
+Even the bank totals can leave the duplicate uncertain. In
+`receipts.four_entries`, Jo sends $120 and $60. The Circles count
+$240. [Two ways to account for the same $180](notes.md) reverse
+both $30 suggestions.
+
 ## Limit
 
 The model cannot move or delete a payment. Maya’s return is a new

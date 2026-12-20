@@ -199,3 +199,80 @@ def case_entire_amount_at_home() -> GroupedSteps:
             group.suggests(transfer(jo, maya, dollars(60))),
         )
     )
+
+
+# Friday’s bank receipts show $120 and $60. Jo logs both halves of the
+# first transfer. One of Maya’s entries repeats a half of that transfer.
+jo_entry = jo.pays(maya, dollars(60), on=friday, id="jo").recorded_by(
+    jo, at=instant("2026-12-11 18:00Z")
+)
+maya_entry = jo.pays(maya, dollars(60), on=friday, id="maya").recorded_by(
+    maya, at=instant("2026-12-11 18:10Z")
+)
+parts = maya.pays_for("bulbs", dollars(30), on=saturday, split={jo: 1}).recorded_by(
+    maya, at=instant("2026-12-12 13:00Z")
+)
+cable = maya.pays_for("cable", dollars(30), on=saturday, split={jo: 1}).recorded_by(
+    maya, at=instant("2026-12-12 13:01Z")
+)
+both_entries = expect(
+    group.has_payment_count(2),
+    group.has_payment_total(dollars(120), sender=jo, recipient=maya),
+    jo.can_collect(dollars(30)),
+    group.suggests(transfer(maya, jo, dollars(30))),
+)
+one_entry = expect(
+    group.has_payment_count(1),
+    group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+    jo.owes(dollars(30)),
+    group.suggests(transfer(jo, maya, dollars(30))),
+)
+
+
+def shared_receipt() -> GroupedSteps:
+    yield from purchases()
+    for select in (home, studio):
+        yield select(jo_entry)
+        yield select(expect(group.everyone_is_settled(), group.suggests()))
+
+
+@scenario(id="receipts.four_entries", start=accounts)
+def case_four_entries() -> GroupedSteps:
+    """The bank moved $180. Two $60 entries in each Circle give Jo $240 of credit for payments."""
+    yield from shared_receipt()
+    yield home(maya_entry)
+    yield studio(
+        maya_entry.focus_on(
+            jo, note="Only one of Maya’s two entries represents the separate $60 transfer."
+        )
+    )
+    for select, purchase, extra in ((home, lamp, parts), (studio, mic, cable)):
+        yield select(extra)
+        yield select(expect(group.has_history(purchase, jo_entry, maya_entry, extra)))
+        yield select(both_entries)
+
+
+@scenario(id="receipts.extra_at_home", start=accounts)
+def case_extra_at_home() -> GroupedSteps:
+    """The separate $60 advance is for Home. Jo collects $30 there and owes $30 in Studio."""
+    yield from shared_receipt()
+    yield home(maya_entry)
+    yield home(parts.focus_on(jo))
+    yield studio(cable)
+    yield home(expect(group.has_history(lamp, jo_entry, maya_entry, parts)))
+    yield home(both_entries)
+    yield studio(expect(group.has_history(mic, jo_entry, cable)))
+    yield studio(one_entry)
+
+
+@scenario(id="receipts.extra_at_studio", start=accounts)
+def case_extra_at_studio() -> GroupedSteps:
+    """The separate $60 advance is for Studio. Both $30 payments reverse."""
+    yield from shared_receipt()
+    yield studio(maya_entry)
+    yield home(parts.focus_on(jo))
+    yield studio(cable)
+    yield home(expect(group.has_history(lamp, jo_entry, parts)))
+    yield home(one_entry)
+    yield studio(expect(group.has_history(mic, jo_entry, maya_entry, cable)))
+    yield studio(both_entries)

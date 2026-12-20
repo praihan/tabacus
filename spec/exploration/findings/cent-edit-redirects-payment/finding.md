@@ -35,6 +35,12 @@ prices and shares unchanged. Three buyers each see Dev as their
 recipient. Dev receives $300 and must forward $199.99. Using the
 [final list together](notes.md) settles everyone in three payments.
 
+In `prints.flo_last` only Flo uses a screenshot. The other five
+buyers check as they pay, and everyone records each transfer
+immediately. A $1 correction between Gus and Hal leaves Ivy
+forwarding $119. Moving Flo to the front in `prints.flo_first` drops
+the [total from $569 to $450](notes.md). Both take seven transfers.
+
 ## Limit
 
 The ledger records the payments. It cannot establish which plan anyone

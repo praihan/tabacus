@@ -386,3 +386,94 @@ def case_both_pay_dev() -> Steps:
         group.has_payment_total(cents(11999)),
         group.has_payment_total(cents(3999), sender=dev),
     )
+
+
+# Four teams order 61 tote bags at $10 each.
+shop = circle("Supplies", members=(ana, bo, cy, dev, eli, ivy, dee, jay))
+totes = expense("totes")
+by_card = {eli: dollars(125), ivy: dollars(255), dee: cents(4499), jay: cents(18501)}
+by_team = {ana: dollars(160), bo: dollars(140), cy: dollars(180), dev: dollars(130)}
+tiny = transfer(ana, eli, cents(1))
+listed = transfer(cy, eli, cents(12499))
+bo_ivy = transfer(bo, ivy, dollars(140))
+ana_dee = transfer(ana, dee, cents(4499))
+dev_jay = transfer(dev, jay, dollars(130))
+ana_ivy = transfer(ana, ivy, dollars(115))
+cy_jay = transfer(cy, jay, cents(5501))
+
+
+def tote_order(amount: Money) -> Steps:
+    yield totes.charge(
+        dollars(610), on=saturday, paid_by=by_card, split={ana: 16, bo: 14, cy: 18, dev: 13}
+    ).recorded_by(ivy, at=instant("2026-12-12 12:15Z"))
+    yield expect(
+        totes.has_contributions(by_card),
+        totes.has_shares(by_team),
+        group.suggests(tiny, ana_ivy, ana_dee, bo_ivy, listed, cy_jay, dev_jay),
+    )
+    yield (
+        cy.pays(eli, amount, on=saturday, id="cy")
+        .recorded_by(cy, at=instant("2026-12-12 13:00Z"))
+        .focus_on(ana)
+    )
+
+
+def same_workload() -> Steps:
+    yield expect(
+        group.has_payment_count(7),
+        group.has_payment_total(dollars(610)),
+        group.everyone_is_settled(),
+        group.suggests(),
+        *(group.has_payment_total(a, sender=buyer) for buyer, a in by_team.items()),
+        *(group.has_payment_total(a, recipient=person) for person, a in by_card.items()),
+        *(
+            group.has_payment_count(n, sender=buyer)
+            for buyer, n in ((ana, 3), (bo, 1), (cy, 2), (dev, 1))
+        ),
+        *(
+            group.has_payment_count(n, recipient=person)
+            for person, n in ((eli, 2), (ivy, 2), (dee, 1), (jay, 2))
+        ),
+    )
+
+
+@scenario(id="totes.listed", start=shop)
+def case_totes_listed() -> Steps:
+    """Cy sends Eli $124.99. Ana needs another way to send the last penny."""
+    yield from tote_order(cents(12499))
+    yield expect(eli.can_collect(cents(1)))
+    rest = (ana_ivy, ana_dee, bo_ivy, cy_jay, dev_jay)
+    for i, row in enumerate(rest):
+        yield expect(group.suggests(tiny, *rest[i:]))
+        yield row.sender.pays(row.recipient, row.amount, on=saturday, id=f"tote-{i}").recorded_by(
+            row.sender, at=instant(f"2026-12-12 13:0{i + 1}Z")
+        )
+    yield expect(
+        group.has_payment_count(6),
+        group.has_payment_total(cents(60999)),
+        ana.owes(cents(1)),
+        eli.can_collect(cents(1)),
+        group.suggests(tiny),
+    )
+    yield (
+        ana.pays(eli, cents(1), on=saturday, id="coin")
+        .recorded_by(ana, at=instant("2026-12-12 13:15Z"))
+        .with_note("The service has a dollar minimum. Ana hands Eli a penny in person.")
+    )
+    yield from same_workload()
+
+
+@scenario(id="totes.sixty_five", start=shop)
+def case_totes_sixty_five() -> Steps:
+    """Cy sends Eli $65 first. The smallest payment is $44.99 and nobody makes an extra transfer."""
+    yield from tote_order(dollars(65))
+    yield expect(eli.can_collect(dollars(60)))
+    yield from finish(
+        transfer(ana, eli, dollars(60)),
+        ana_dee,
+        transfer(ana, jay, cents(5501)),
+        bo_ivy,
+        transfer(cy, ivy, dollars(115)),
+        dev_jay,
+    )
+    yield from same_workload()

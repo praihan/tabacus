@@ -210,3 +210,45 @@ set has only two or three people. Each has a single buyer or a
 single cardholder. Every transfer clears at least one full starting
 balance, which must meet the minimum if any direct plan is usable.
 Thus the complete separation in the table needs at least eight.
+
+## 2026-12-20 · Research · A penny on a $610 order
+
+Four teams order 16, 14, 18 and 13 bags at $10 each. Every buyer’s debt
+differs from every card by at least $5. Ana and Bo owe $300 together.
+Ivy and Dee can collect $299.99 between them. A penny from Ana to Eli
+lets both sides of that divide settle.
+
+In the [two replays](cases.py) Cy pays Eli first. The rest follow
+the current list. Only Ana’s penny requires another means of payment.
+
+| Buyer | Cy starts with $124.99 | Cy starts with $65 |
+| --- | --- | --- |
+| Ana | Eli 1¢, Ivy $115, Dee $44.99 | Eli $60, Dee $44.99, Jay $55.01 |
+| Bo | Ivy $140 | Ivy $140 |
+| Cy | Eli $124.99, Jay $55.01 | Eli $65, Ivy $115 |
+| Dev | Jay $130 | Jay $130 |
+
+Seven transfers are necessary. A smaller plan on eight people needs
+a proper subset of buyers and cards that balances. The whole-dollar
+cards are Eli’s $125 and Ivy’s $255. Only their sum is a multiple
+of $10 and no buyers total $380. The other two cards have to occur
+together to reach whole dollars, so consider the complementary set
+without them.
+
+Both columns therefore use the fewest transfers. The first wins the
+[tie](../../../design/settlement.md#ties) on the amount from Ana to
+Eli. The other column reaches the largest possible minimum payment
+because Dee can collect only $44.99 in total. Each person sends or
+receives exactly as many transfers as in the first column.
+
+### Can the friends just adjust the amounts?
+
+With fixed balances, keeping all the same pairs in any shortest list
+fixes every amount. Take the first payment in its construction order.
+At least one person settles, so that person has only that one contact.
+The amount is forced. Remove the payment and repeat on what remains.
+
+Thus getting rid of the penny requires changing contacts. To keep
+each person’s payment count, at least two pairs must change. Replacing
+only one pair would change somebody’s count. The second column meets
+this bound by exchanging Ana’s and Cy’s payments to Ivy and Jay.

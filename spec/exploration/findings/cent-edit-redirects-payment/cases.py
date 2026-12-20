@@ -3,6 +3,7 @@
 from casebook import (
     Member,
     Steps,
+    Transfer,
     cents,
     circle,
     day,
@@ -235,4 +236,130 @@ def case_final_list() -> Steps:
         group.has_payment_total(dollars(100), recipient=flo),
         group.everyone_is_settled(),
         group.suggests(),
+    )
+
+
+# Only Flo relies on the screenshot. Everyone records each transfer at once.
+gus, hal, ivy = member("Gus", id=7), member("Hal", id=8), member("Ivy", id=9)
+buyers = (ana, bo, cy, dev, eli, flo)
+market = circle("Craft market", members=(*buyers, gus, hal, ivy))
+prints = expense("prints")
+quantities = dict(zip(buyers, (40, 80, 70, 90, 51, 119), strict=True))
+screenshot = transfer(flo, ivy, dollars(119))
+current = (
+    transfer(ana, hal, dollars(40)),
+    transfer(bo, ivy, dollars(80)),
+    transfer(cy, gus, dollars(70)),
+    transfer(dev, ivy, dollars(90)),
+    transfer(eli, gus, dollars(51)),
+    transfer(flo, hal, dollars(119)),
+)
+
+
+def change_cards() -> Steps:
+    """Gus covered a dollar initially attributed to Hal. Prints cost $1 each."""
+    cards = {gus: dollars(120), hal: dollars(160), ivy: dollars(170)}
+    fixed = {gus: dollars(121), hal: dollars(159), ivy: dollars(170)}
+    shares = {buyer: dollars(n) for buyer, n in quantities.items()}
+    yield prints.charge(dollars(450), on=saturday, paid_by=cards, split=quantities).recorded_by(
+        gus, at=instant("2026-10-10 12:00Z")
+    )
+    yield expect(
+        prints.has_shares(shares),
+        prints.has_contributions(cards),
+        group.suggests(
+            transfer(ana, gus, dollars(40)),
+            transfer(bo, gus, dollars(80)),
+            transfer(cy, hal, dollars(70)),
+            transfer(dev, hal, dollars(90)),
+            transfer(eli, ivy, dollars(51)),
+            screenshot,
+        ),
+    )
+    yield prints.correct_charge(dollars(450), paid_by=fixed).recorded_by(
+        hal, at=instant("2026-10-10 12:05Z")
+    )
+    yield expect(
+        prints.has_shares(shares),
+        prints.has_contributions(fixed),
+        group.suggests(*current),
+        group.has_payment_count(0),
+    )
+
+
+def follow_list(rows: tuple[Transfer, ...], *unpaid: Transfer) -> Steps:
+    for i, row in enumerate(rows):
+        minute = 10 + i
+        yield expect(group.suggests(*rows[i:], *unpaid))
+        yield row.sender.pays(
+            row.recipient, row.amount, on=saturday, id=f"pay-{minute}"
+        ).recorded_by(row.sender, at=instant(f"2026-10-10 12:{minute:02d}Z"))
+
+
+def flo_uses_screenshot(minute: int) -> Steps:
+    yield (
+        flo.pays(ivy, dollars(119), on=saturday, id="flo")
+        .recorded_by(flo, at=instant(f"2026-10-10 12:{minute:02d}Z"))
+        .focus_on(
+            ivy, note="Flo pays the $119 on her screenshot. Ivy’s card covered $170 throughout."
+        )
+    )
+
+
+def all_paid() -> Steps:
+    yield expect(
+        group.everyone_is_settled(),
+        group.suggests(),
+        group.has_payment_count(7),
+        *(group.has_payment_total(dollars(n), sender=buyer) for buyer, n in quantities.items()),
+    )
+
+
+@scenario(id="prints.flo_last", start=market)
+def case_flo_last() -> Steps:
+    """Five buyers check as they pay. Flo pays last and Ivy must forward $119."""
+    yield from change_cards()
+    yield from follow_list(current[:-1], current[-1])
+    yield expect(ivy.is_settled(), group.suggests(current[-1]))
+    yield from flo_uses_screenshot(15)
+    yield expect(
+        group.has_payment_count(6),
+        group.has_payment_total(dollars(450)),
+        group.has_payment_total(dollars(289), recipient=ivy),
+        *(buyer.is_settled() for buyer in buyers),
+        ivy.owes(dollars(119)),
+        hal.can_collect(dollars(119)),
+        group.suggests(transfer(ivy, hal, dollars(119))),
+    )
+    yield ivy.pays(hal, dollars(119), on=saturday, id="forward").recorded_by(
+        ivy, at=instant("2026-10-10 12:16Z")
+    )
+    yield from all_paid()
+    yield expect(
+        group.has_payment_total(dollars(569)), group.has_payment_total(dollars(119), sender=ivy)
+    )
+
+
+@scenario(id="prints.flo_first", start=market)
+def case_flo_first() -> Steps:
+    """Flo pays first. Ana splits her $40 and Ivy keeps exactly $170."""
+    yield from change_cards()
+    yield from flo_uses_screenshot(9)
+    yield expect(ivy.can_collect(dollars(51)), flo.is_settled())
+    yield from follow_list(
+        (
+            transfer(ana, gus, dollars(31)),
+            transfer(ana, hal, dollars(9)),
+            transfer(bo, hal, dollars(80)),
+            transfer(cy, hal, dollars(70)),
+            transfer(dev, gus, dollars(90)),
+            transfer(eli, ivy, dollars(51)),
+        )
+    )
+    yield from all_paid()
+    yield expect(
+        group.has_payment_total(dollars(450)),
+        group.has_payment_count(2, sender=ana),
+        group.has_payment_total(dollars(170), recipient=ivy),
+        group.has_payment_count(0, sender=ivy),
     )

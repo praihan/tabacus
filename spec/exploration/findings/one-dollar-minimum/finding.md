@@ -49,6 +49,11 @@ may not help.
   amount. Six transfers between [entirely different pairs](notes.md)
   work.
 
+In `totes.listed` Cy sends Eli $124.99. Ana hands Eli the
+last penny in person to finish that list. In `totes.sixty_five`
+Cy sends Eli $65 first. Now every transfer is at least $44.99
+and [nobody needs an extra payment](notes.md).
+
 ## Limit
 
 The minimum belongs to the payment app. Only `kits.forward` allows

@@ -294,3 +294,158 @@ def case_keep_list() -> Steps:
         group.has_payment_count(1, sender=bo, recipient=dev),
         group.has_payment_total(ten, sender=bo, recipient=dev),
     )
+
+
+dinner = expense("dinner")
+early = instant("2026-12-12 18:00Z")
+late = instant("2026-12-12 19:00Z")
+
+
+def forgotten_dinner() -> Steps:
+    """Eli remembers a separate meal for Dev and Eli between Ana's two payments."""
+    yield (
+        eli.pays_for(dinner.id, twenty, on=saturday, split={dev: 1, eli: 1})
+        .recorded_by(eli, at=late)
+        .focus_on(ana, note="Neither Ana nor Cy took part in dinner.")
+    )
+    yield expect(
+        dinner.has_contributions({eli: twenty}),
+        dinner.has_shares({dev: ten, eli: ten}),
+        expense("tickets").has_shares({ana: dollars(60), bo: dollars(40)}),
+        group.has_payment_count(1),
+        bo.owes(dollars(40)),
+        eli.can_collect(dollars(40)),
+    )
+
+
+@scenario(id="tickets.cy_before_dinner", start=club)
+def case_cy_before_dinner() -> Steps:
+    """Ana pays Cy $10. A late dinner makes that exact transfer necessary again."""
+    yield tickets()
+    yield ana.pays(cy, ten, on=saturday, id="first").recorded_by(ana, at=early)
+    yield expect(
+        ana.owes(dollars(50)),
+        cy.can_collect(ten),
+        group.suggests(
+            transfer(ana, dev, dollars(50)), transfer(bo, cy, ten), transfer(bo, eli, thirty)
+        ),
+    )
+    yield from forgotten_dinner()
+    yield expect(
+        group.has_payment_total(ten, sender=ana, recipient=cy),
+        ana.owes(dollars(50)),
+        cy.can_collect(ten),
+        dev.can_collect(dollars(40)),
+    )
+    yield from close_out(
+        (to_cy, transfer(ana, dev, dollars(40)), transfer(bo, eli, dollars(40))), 4, dollars(100)
+    )
+    yield expect(
+        group.has_payment_count(2, sender=ana, recipient=cy),
+        group.has_payment_total(twenty, sender=ana, recipient=cy),
+        group.has_payment_total(dollars(60), sender=ana),
+    )
+
+
+@scenario(id="tickets.dev_before_dinner", start=club)
+def case_dev_before_dinner() -> Steps:
+    """Ana pays Dev first. After dinner Dev sends Cy $10 alongside Ana's $10."""
+    yield tickets()
+    yield ana.pays(dev, dollars(50), on=saturday, id="first").recorded_by(ana, at=early)
+    yield expect(
+        ana.owes(ten),
+        cy.can_collect(twenty),
+        dev.is_settled(),
+        group.suggests(to_cy, transfer(bo, cy, ten), transfer(bo, eli, thirty)),
+    )
+    yield from forgotten_dinner()
+    yield expect(
+        group.has_payment_total(dollars(50), sender=ana, recipient=dev),
+        ana.owes(ten),
+        cy.can_collect(twenty),
+        dev.owes(ten),
+    )
+    yield from close_out(
+        (to_cy, transfer(bo, eli, dollars(40)), transfer(dev, cy, ten)), 4, dollars(110)
+    )
+    yield expect(
+        group.has_payment_count(1, sender=ana, recipient=cy),
+        group.has_payment_total(ten, sender=ana, recipient=cy),
+        group.has_payment_total(ten, sender=dev, recipient=cy),
+        group.has_payment_total(dollars(60), sender=ana),
+    )
+
+
+def tickets_and_drink() -> Steps:
+    cards = {cy: thirty, dev: ten, eli: ten}
+    yield (
+        expense("passes")
+        .charge(dollars(50), on=saturday, paid_by=cards, split={ana: 3, bo: 2})
+        .recorded_by(cy, at=early)
+    )
+    yield expect(
+        group.suggests(transfer(ana, cy, thirty), transfer(bo, dev, ten), transfer(bo, eli, ten))
+    )
+    yield (
+        cy.pays_for("drink", dollars(5), on=saturday, split={bo: 1})
+        .recorded_by(cy, at=late)
+        .with_note("Bo has already sent Dev and Eli $10 each. Neither payment is on record.")
+    )
+    yield expect(
+        group.has_payment_count(0),
+        ana.owes(thirty),
+        bo.owes(dollars(25)),
+        group.suggests(
+            to_cy, transfer(ana, dev, ten), transfer(ana, eli, ten), transfer(bo, cy, dollars(25))
+        ),
+    )
+
+
+bo_dev = bo.pays(dev, ten, on=saturday, id="dev").recorded_by(bo, at=evening)
+bo_eli = bo.pays(eli, ten, on=saturday, id="eli").recorded_by(bo, at=evening)
+drink = transfer(bo, cy, dollars(5))
+
+
+@scenario(id="drink.taking_turns", start=club)
+def case_taking_turns() -> Steps:
+    """Ana records $10 to Cy and gets the same instruction back twice."""
+    yield from tickets_and_drink()
+    yield bo_dev.with_note("Ana sent Cy $10 before Bo entered his first payment.")
+    yield expect(
+        group.suggests(
+            transfer(ana, cy, twenty), transfer(ana, eli, ten), transfer(bo, cy, dollars(15))
+        )
+    )
+    yield (
+        ana.pays(cy, ten, on=saturday, id="first")
+        .recorded_by(ana, at=evening)
+        .focus_on(ana, note="Ana records the $10 she sent. The next $10 is still due.")
+    )
+    yield expect(
+        group.has_payment_total(ten, sender=ana, recipient=cy),
+        ana.owes(twenty),
+        group.suggests(to_cy, transfer(ana, eli, ten), transfer(bo, cy, dollars(15))),
+    )
+    yield bo_eli.with_note("Ana sent Cy a second $10 before Bo entered his other payment.")
+    yield expect(group.suggests(transfer(ana, cy, twenty), drink))
+    yield ana.pays(cy, ten, on=saturday, id="second").recorded_by(ana, at=evening)
+    yield expect(group.has_payment_total(twenty, sender=ana, recipient=cy), ana.owes(ten))
+    yield from close_out((to_cy, drink), 6, dollars(55))
+    yield expect(
+        group.has_payment_count(3, sender=ana, recipient=cy),
+        group.has_payment_total(thirty, sender=ana, recipient=cy),
+    )
+
+
+@scenario(id="drink.wait", start=club)
+def case_wait() -> Steps:
+    """Ana checks after both entries and sends Cy the $30 all at once."""
+    yield from tickets_and_drink()
+    yield bo_dev
+    yield bo_eli.focus_on(ana, note="Ana waits for Bo to record both payments before checking.")
+    yield expect(group.has_payment_total(twenty, sender=bo), ana.owes(thirty))
+    yield from close_out((transfer(ana, cy, thirty), drink), 4, dollars(55))
+    yield expect(
+        group.has_payment_count(1, sender=ana, recipient=cy),
+        group.has_payment_total(thirty, sender=ana, recipient=cy),
+    )

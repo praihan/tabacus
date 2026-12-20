@@ -159,3 +159,104 @@ the other four). That leaves at most two transfers, a contradiction.
 The bound concerns the first reappearance being forced. If a tie
 already restored the pair in the $60 order, Bo paying Dev $20 after
 sending Eli $10 leaves only Ana owing Cy and Eli $10 each.
+
+## 2026-12-20 · Research · A forgotten dinner between full payments
+
+In `tickets.cy_before_dinner` the first $10 settles neither person.
+In `tickets.dev_before_dinner` the first $50 settles Dev. After the
+$20 dinner Dev has to pay $10 because he already received the full
+$50. Every transfer in both replays was a complete current suggestion.
+Neither Ana nor Cy paid for dinner or took a share.
+
+The dinner is what permits a forced repeat here with five people.
+The seven-person bound above assumes fixed bills and two installments.
+If Ana finishes both payments before dinner is recorded, she stays
+settled. In that public API control Bo pays Eli $40 and Dev pays
+Cy $10 after dinner.
+
+### Which mistake would the new check catch?
+
+In an isolated process we hid any suggestion whose sender, recipient
+and amount already appeared together in the Circle’s payment records.
+We left the balance calculation unchanged. All 40 accepted stories
+passed, including the [two identical payments](../../../scenarios/payments/test_recording.py).
+That story checks recording both transfers. It does not ask for the
+second suggestion.
+
+Step 18 in `tickets.cy_before_dinner` caught the missing $10. The
+remaining two instructions totaled only $80 against $90 still owed.
+The Dev-first control passed. The same mistake failed `seats.ten`
+at step 15, `seats.three_times` at step 8 and `finale.forty` at step 16.
+
+### Why an exact match cannot always go first
+
+At step 6 of `finale.forty` and `finale.short`, Bo owes exactly
+the $50 Eli can collect. Yet the current list gives Eli all $50 from
+Ana. In a separate isolated test we first paired amounts that had
+exactly one matching sender and one matching recipient. We then used
+the regular search on the remaining balances and sorted the combined
+list. All 40 accepted stories passed. Both finale stories caught the
+change at step 6, immediately after Bo followed the $10 suggestion
+in full. The shortcut changed Ana’s instructions with no intervening
+bill or installment.
+
+## 2026-12-20 · Research · Another $10 as soon as Ana records the last one
+
+Ana and Bo owe $30 and $20 for passes. Cy covered $30. Dev and
+Eli each covered $10. Bo sends both $10 payments as suggested.
+Before he records either, Cy adds $5 for Bo’s drink.
+
+| Moment in `drink.taking_turns` | Ana’s current instructions |
+| --- | --- |
+| Ana sends Cy $10 | Cy $10, Dev $10 and Eli $10 |
+| Bo records Dev’s payment | Cy $20 and Eli $10 |
+| Ana records her first $10 and sends Cy another $10 | Cy $10 and Eli $10 |
+| Bo records Eli’s payment | Cy $20 |
+| Ana records her second $10 | Cy $10 |
+
+The send times come from the story. Only the recording order is
+visible in the ledger. Every transfer follows a full suggestion
+when sent. The three cardholders collect exactly what they advanced.
+With Bo’s entries interleaved the group makes six transfers.
+Waiting for both in `drink.wait` takes four.
+
+For a separate public API control, Ana sent each of Cy, Dev and
+Eli $10 before Bo recorded either payment. Dev and Eli each had
+to forward $10 to Cy. Bo sent Cy the last $5. That took eight
+transfers totaling $75.
+
+### Which check catches an immediate repeat?
+
+We simulated hiding a suggestion if the last accepted change was
+a payment with the same sender, recipient and amount. The first
+ten stories here and all 40 accepted stories passed. Five of the
+188 existing research stories caught it in other situations.
+Step 13 of `drink.taking_turns` catches the missing $10 as soon as
+Ana records her first transfer. The waiting control passes.
+
+### Why the number of people can be smaller
+
+The seven-person bound for three repeats above assumes that each
+payment still matches a suggestion in full or in part at entry.
+Here Bo records payments to people missing from his current list.
+
+For *k* copies of the $10 instruction, use two buyers and *k* cards.
+Ana owes $10 times *k*. Cy is due that sum. Bo owes $10 for each
+other card, and each is due $10. Bo pays all of them before the
+drink goes in. Put Ana first among buyers and Cy first among cards.
+
+Once Cy adds the drink, he needs more than either buyer owes.
+He needs two payments and each other open card needs one.
+Bo paying Cy his entire debt leaves Ana exactly $10 to send Cy
+and $10 per remaining card. That meets the minimum count and gives
+Ana the smallest possible payment to Cy, so it wins the tie.
+
+Each time Ana sends Cy $10, Bo records one more of his earlier
+payments just before she records hers. This removes one card and
+restores the same $10 difference between Cy’s credit and Bo’s debt.
+The last time, only Cy is left. Ana pays him $10 and Bo pays for
+his drink. This needs increasingly many delays as the group grows.
+
+The public API gave these lists and final settlement in 56 trials
+with two through eight cards, drink prices of 1¢, $5, $10 or $15.20
+and Bo’s entries in either increasing or decreasing card ID order.

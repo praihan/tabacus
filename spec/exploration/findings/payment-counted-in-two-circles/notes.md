@@ -14,3 +14,32 @@ and $60 in the other.
 
 Recording all $120 at Home instead leaves Maya owing Jo $60 in Home
 and Jo owing Maya $60 in Studio. The model has no joint posting action.
+
+## 2026-12-20 · Research · When the bank amounts also match
+
+This time both alternatives have the same two bank transfers on
+Friday. Jo and Maya know that Jo’s $120 covered the lamp and the
+microphone, $60 each. The second $60 was an advance in just one
+Circle. Neither receipt names the purchases.
+
+In `receipts.four_entries` Jo enters $60 in each Circle for the
+first transfer. Maya also enters $60 in each. She records the
+advance once and repeats Jo’s share of the first transfer in the
+other Circle. On Saturday she buys $30 bulbs and a $30 cable for Jo.
+The two ledgers now show Jo can collect $30 in each.
+
+| Which of Maya’s entries records the advance? | Home | Studio |
+| --- | --- | --- |
+| Home · `receipts.extra_at_home` | Jo collects $30 | Jo owes $30 |
+| Studio · `receipts.extra_at_studio` | Jo owes $30 | Jo collects $30 |
+
+Both [reconstructions](cases.py) have three $60 entries. They keep
+Jo’s two entries and omit Maya’s duplicate. The bank total, payment
+dates, senders, recipients and recorders in the original ledgers
+all agree with either reconstruction. So does the overall net of
+zero after the purchases.
+
+The [duplicate rule](../../../design/payments.md#duplicates) allows
+removing either copy **once the duplicate pair is known**. Here each
+Circle has a matching pair and just one is a duplicate. Identifying
+which depends on what the friends intended for the advance.
