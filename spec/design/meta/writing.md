@@ -9,7 +9,13 @@ A reader should be able to understand how Tabacus behaves, why it behaves that w
 The [design documents](../README.md) capture agreed product decisions and the reasoning behind them.
 Include concepts, underlying mechanisms, rules, member experience, expected usage and design priorities.
 
-Keep implementation details, [research findings](../../exploration/README.md) and unresolved proposals outside the design documents.
+**Keep the design specification self-contained.**
+Readers should be able to understand the product without consulting the rest of the repository.
+
+Link freely between documents within `spec/design/`.
+Keep examples self-contained and references to implementation files, executable scenarios and test coverage outside this directory.
+
+Keep implementation details, research findings and unresolved proposals outside the design documents.
 
 ## Organizing topics
 
@@ -35,7 +41,7 @@ Describe enough of the reasoning that someone revisiting a decision can understa
 
 ### Rules
 
-Reserve `Rules` and `Rules for …` headings for behavior and invariants belonging in [`tabacus_rules`](../../tabacus_rules/__init__.py), including those yet to be implemented.
+Reserve `Rules` and `Rules for …` headings for behavior and invariants belonging in `tabacus_rules`, including those yet to be implemented.
 
 Use these headings at any depth and as often as necessary.
 A Rules section includes all its subsections.
@@ -152,7 +158,7 @@ Accompany diagrams and equations with enough prose to explain their significance
 
 ## Obsidian
 
-Open `spec/design/` as an Obsidian vault.
+Open `spec/design/` in Obsidian.
 
 Give each topic a `scope` property containing a short list of subjects.
 

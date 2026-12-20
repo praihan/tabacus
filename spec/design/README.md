@@ -39,12 +39,10 @@ Some decisions are yet to be implemented.
 | Design priorities | Which situations Tabacus deliberately optimizes for and why. |
 
 Rules appear under *Rules* or *Rules for …* headings, including their subsections.
-They belong in [`tabacus_rules`](../tabacus_rules/__init__.py).
+They belong in `tabacus_rules`.
 
 **Rules apply across their entire scope.**
 Expected usage and design priorities guide tradeoffs.
 Usage assumptions may change as we learn.
-
-Approved design decisions and [accepted Casebook scenarios](../scenarios/README.md) are equally authoritative for the behavior they cover.
 
 See [Writing the design specification](meta/writing.md) for editorial conventions.

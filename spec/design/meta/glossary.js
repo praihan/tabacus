@@ -1,8 +1,8 @@
 /**
  * DataviewJS view for ../glossary.md. See writing.md#terminology.
  *
- * Obsidian identifies the Markdown blocks. Within each block, the vault's
- * one-sentence-per-line convention lets us quote a definition by line.
+ * Obsidian identifies the Markdown blocks. Within each block, writing
+ * one sentence per line lets us quote a definition by line.
  * Tables use the whole row so the excerpt keeps its context.
  */
 function capitalize(text) {

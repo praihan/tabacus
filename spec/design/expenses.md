@@ -21,9 +21,9 @@ It determines [which definition of a named split applies](splits.md#dates).
 
 A **payer** is a member designated to cover all or part of the merchant charge.
 The payers’ contributions must add up to the charge.
-A payer may [cover the expense for other members](../scenarios/expenses/test_rounding.py) without participating in the split.
+A payer may cover the expense for other members without participating in the split.
 
-A payer’s contribution can be zero, as on a [zero-cost expense](../scenarios/expenses/test_totals.py).
+A payer’s contribution can be zero, as on a zero-cost expense.
 If the expense has a sole payer, that member automatically covers any [later increase in the charge](#corrections).
 
 A refund is money the merchant returns to a member.
@@ -74,8 +74,6 @@ The correction must account for it even when the [shares can be recalculated](sp
 >
 > At $90, Maya’s and Leo’s shares rise to $45 each.
 > The editor must still assign the extra $10 to the payer or payers who covered it.
->
-> See the [accepted charge corrections](../scenarios/expenses/test_charge_corrections.py).
 
 ### Refunds
 

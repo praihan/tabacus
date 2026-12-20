@@ -115,14 +115,34 @@ Report what passed, what failed and what remains unchecked.
 | Product decisions and rationale | [Design documents](spec/design/README.md) |
 | Executable examples of agreed behavior | [Accepted Casebook scenarios](spec/scenarios/README.md) |
 
-Document public types and functions where defined. Explain guarantees, when
-changes take effect and what operations preserve. Use terminology consistent
-with the relevant [design topics](spec/design/README.md#topics).
-
-Keep docstring examples short and deterministic. Use Casebook for multi-step stories.
-
 Name dedicated guides after their subject or task using lowercase, hyphenated
 filenames such as `writing-findings.md`.
+
+### Docstrings and comments
+
+**Document what a reader would otherwise have to infer by tracing the code.**
+Match the depth of explanation to the complexity of the concept.
+
+- **Module docstrings** establish the mental model needed to understand
+  the implementation. Explain important relationships, mechanisms and
+  assumptions.
+- **Type and function docstrings** describe contracts, guarantees and
+  edge cases. Explain when changes take effect and what operations
+  preserve. Document public APIs where defined.
+- **Inline comments** explain non-obvious implementation choices close
+  to the relevant code.
+
+Keep explanations concise. One sentence often suffices. Self-explanatory
+private helpers may omit documentation. Avoid restating the implementation
+or repeating explanations without a clear benefit to local understanding.
+
+Use diagrams to clarify relationships and processes. Use short,
+deterministic examples to illustrate subtle behavior. Reserve multi-step
+stories for Casebook.
+
+Use consistent terminology throughout. For product concepts, consult
+the relevant Markdown files in `spec/design/`. Their `scope` properties
+describe the subjects they cover.
 
 ### READMEs
 

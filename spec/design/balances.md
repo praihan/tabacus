@@ -51,7 +51,6 @@ A correction can leave a member with money to pay or [money to collect](expenses
 > | Balance | $0 | −$100 |
 >
 > Jo now owes $100.
-> The [accepted rent story](../scenarios/splits/test_corrections.py) checks both the revised shares and the original payment.
 
 ## Breakdown
 

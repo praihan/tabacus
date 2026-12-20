@@ -33,7 +33,7 @@ Saving a one-off split preserves that particular agreement even if it initially 
 ### Methods
 
 A split may include the entire group or a subset of its members.
-A named split requires [at least one participant](../scenarios/splits/test_participants.py).
+A named split requires at least one participant.
 
 A proportional split preserves the agreed proportions when the final cost changes, allowing Tabacus to recalculate each participant’s monetary [share](expenses.md).
 
@@ -74,14 +74,12 @@ Tabacus rounds proportional shares independently for each expense.
    Resolve ties by [member order](groups.md#identity).
 
 The rounded shares sum to the final cost, even when the agreed proportions cannot be represented exactly in whole cents.
-A participant whose [share rounds to zero](../scenarios/expenses/test_rounding.py) remains a participant in the split.
+A participant whose share rounds to zero remains a participant in the split.
 
 > [!example]- Dividing $10 equally among three participants
 > Maya (ID 2), Leo (ID 5) and Jo (ID 8) each receive a share of $3.33 after rounding down.
 > The remainders tie.
 > Maya has the lowest ID, so the extra cent brings her share to $3.34.
->
-> See the [accepted rounding scenarios](../scenarios/expenses/test_rounding.py).
 
 ## Rules for dated agreements
 
@@ -93,7 +91,7 @@ A definition applies from the [start of its effective date](ledger.md#dates), in
 
 Each named split has at most one definition per date.
 A correction to that day’s terms edits the existing definition.
-If no definition applies on the expense date, Tabacus [rejects the expense](../scenarios/splits/test_bill_dates.py) and identifies the expense, split and date.
+If no definition applies on the expense date, Tabacus rejects the expense and identifies the expense, split and date.
 
 > [!example]- September rent entered in October
 > *Rent* is 60/40 from September 1 and 50/50 from October 1.
@@ -130,5 +128,3 @@ When Tabacus blocks a change, it identifies the expenses that would lose their a
 >   Its shares become $600 and $400.
 > - Deleting the September definition instead would leave the September expense without terms.
 >   Tabacus blocks the deletion and identifies the September 15 expense.
-
-See the accepted stories about [expense dates](../scenarios/splits/test_bill_dates.py) and [correcting settled rent](../scenarios/splits/test_corrections.py).

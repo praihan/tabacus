@@ -44,7 +44,7 @@ The [edit history](ledger.md#history) identifies the member who recorded it.
 The sender and recipient must be distinct members of the group.
 Either or both can be [NPCs](groups.md#membership).
 The applied amount must be a positive number of whole cents.
-A [rejected payment](../scenarios/payments/test_rejections.py) leaves balances and edit history unchanged.
+A rejected payment leaves balances and edit history unchanged.
 
 A correction to an expense or split preserves the applied amount of each recorded payment.
 The transfer has already taken place, so the revised obligation appears in the [balance](balances.md#corrections).
@@ -79,8 +79,6 @@ A [settlement plan](settlement.md) may suggest that the sender pay several recip
 > - If the entire transfer counts toward the Circle, Jo has made an overpayment and has $2 to collect.
 > - If Jo meant “keep the change,” the applied amount is $18.
 >   This is a payment in full and both members are settled.
->
-> See the [partial payment and overpayment scenarios](../scenarios/payments/test_amounts.py).
 
 ### Duplicates
 
@@ -92,10 +90,13 @@ Two entries with distinct IDs both count.
 If they describe a single transfer, either entry can be [deleted](ledger.md#deletions).
 The history preserves the correction.
 
-> [!example]- One transfer recorded twice
+> [!example]- One transfer or two?
+> Jo owes Maya $40.
+>
 > Jo sends Maya $20 once.
 > Both record the transfer under separate payment IDs.
 > Deleting either copy leaves one $20 payment in the ledger.
+> Jo still owes Maya $20.
 >
-> In the [two-transfer story](../scenarios/payments/test_recording.py), Jo sends Maya $20 twice on the same day.
-> Both payments count toward the $40 due.
+> If Jo sends Maya $20 twice on the same day, both payments count.
+> Jo has paid the full $40.

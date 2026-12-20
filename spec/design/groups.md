@@ -29,8 +29,6 @@ These rules use one currency throughout.
 > Maya owes Jo $20 in *Household*.
 > Jo’s $30 payment to Maya settles *Camping*.
 > Jo still has $20 to collect in *Household*.
->
-> See the [accepted stories about opposite debts](../scenarios/groups/test_opposite_debts.py).
 
 ### Identity
 

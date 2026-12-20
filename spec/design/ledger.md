@@ -17,7 +17,7 @@ The [edit history](#history) explains how the entries changed.
 | [Payment](payments.md) | The sender, recipient and applied amount of a transfer | [Payment date](payments.md#recording) |
 | [Named split definition](splits.md#agreements) | The participants and proportions of a reusable agreement | [Effective date](splits.md#dates) |
 
-A Circle accepts entries only from [its own members](../scenarios/groups/test_scope.py).
+A Circle accepts entries only from its own members.
 Edits and deletions belong to the history of the entry they affect.
 
 > [!example]+ Three entries settle September’s rent
@@ -68,8 +68,6 @@ It applies even to expenses already entered for that day using the [named split]
 > Both expenses are divided equally.
 > That evening Jo changes *Meals* effective Saturday.
 > Only breakfast is recalculated.
->
-> See the [breakfast and lunch story](../scenarios/splits/test_bill_dates.py).
 
 ## Rules for corrections
 
@@ -96,7 +94,7 @@ The **edit history** records every change the group accepts, including additions
 For each change, it identifies the member who made it, what changed and the instant the group accepted it.
 
 Changes appear in acceptance order, the sequence in which the group accepted them.
-This order holds even when [two changes share a timestamp](../scenarios/groups/test_history.py).
+This order holds even when two changes share a timestamp.
 The date of acceptance can differ from the expense date, payment date or effective date recorded on the entry.
 
 > [!example]- A September payment recorded in October

@@ -73,7 +73,7 @@ A member whose balance starts at zero has no suggested payments to send or recei
 > A plan that pairs them first suggests that Jo pay Maya $20.
 > That settles Maya and leaves Jo with $10 to pay another member.
 
-Members may make the suggested payments in [any order](../scenarios/settlement/test_payment_order.py).
+Members may make the suggested payments in any order.
 The [payment](payments.md) records the actual sender, recipient and [applied amount](payments.md#recording), even when they differ from the suggestion.
 
 > [!example]- One payment settles a chain of debts
@@ -116,5 +116,14 @@ Giving an earlier suggested payment priority in a tie would make the result depe
 
 > [!note] A suggested recipient can change while the debt stays the same
 > Another member’s [partial payment](payments.md#amounts) can change which plans tie for the fewest payments.
-> In the [coffee and lunch story](../scenarios/settlement/test_plans.py), Bo’s payment changes Ana’s suggested recipient from Dev to Cy.
+>
+> Dev covers Ana’s $10 coffee and Cy covers Bo’s $20 lunch.
+> Tabacus suggests that Ana pay Dev $10 and Bo pay Cy $20.
+>
+> Bo pays Cy $10.
+> Both senders now owe $10 and both recipients can collect $10.
+> Either pairing settles the group in two payments.
+>
+> Ana has the lower sender ID and Cy has the lower recipient ID.
+> The [tie-break](#ties) now pairs Ana with Cy.
 > Ana still owes $10.
