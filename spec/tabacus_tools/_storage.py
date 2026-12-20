@@ -1,11 +1,37 @@
-"""Read finding records and manage their folders without executing Casebook stories."""
+"""Store research findings as self-contained directories.
+
+    exploration/findings/
+    ├── scheduled-payment/
+    │   ├── finding.md     Observation and metadata
+    │   ├── cases.py       Executable Casebook stories
+    │   └── notes.md       Optional investigation history
+    └── WIP-rent/
+        └── ...
+
+The filesystem is the source of truth. Each finding can be moved
+or removed independently.
+
+read_record() extracts the TOML metadata, title and opening paragraph
+from finding.md so research.brief() can summarize findings without
+executing their stories.
+
+                 complete()
+    WIP-rent/ ───────────────► rent/
+              ◄───────────────
+                  reopen()
+
+start() creates or resumes unfinished work. Collection-wide checks
+skip WIP folders. Only one of the two locations may exist at a time.
+
+research.py verifies the evidence before complete() removes the prefix.
+"""
 
 import re
 import tomllib
 from pathlib import Path
 
 WIP = "WIP-"
-_FILES = ("finding.md", "cases.py", "notes.md")
+_ALLOWED_FILES = ("finding.md", "cases.py", "notes.md")
 
 
 def _validate_name(name: str) -> None:
@@ -20,54 +46,77 @@ def _check_folder(folder: Path) -> None:
         raise ValueError(f"{folder}: expected a local finding directory.")
 
 
+def _read_header(path: Path) -> tuple[dict[str, object], str]:
+    """Parse the TOML between +++ lines and return it with the remaining Markdown."""
+    text = path.read_text(encoding="utf-8-sig")
+    opening, _, rest = text.partition("\n")
+    header, closing, body = rest.partition("\n+++\n")
+    if opening != "+++" or not closing:
+        raise ValueError(f"{path}: expected TOML between +++ lines.")
+
+    try:
+        return tomllib.loads(header), body
+    except tomllib.TOMLDecodeError as error:
+        raise ValueError(f"{path}: {error}") from error
+
+
+def _title_and_summary(path: Path, body: str) -> tuple[str, str]:
+    """Use the first heading and the paragraph below it for the research brief."""
+    heading, _, contents = body.strip().partition("\n")
+    marker, _, title = heading.partition(" ")
+    title = title.strip()
+    if marker != "#" or not title:
+        raise ValueError(f"{path}: expected a title starting with '# '.")
+
+    words = []
+    for line in contents.lstrip().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            break
+        words.extend(line.split())
+    if not words:
+        raise ValueError(f"{path}: expected an opening summary below the title.")
+    return title, " ".join(words)
+
+
 def read_record(path: Path) -> tuple[dict[str, object], str, str]:
-    """Read a finding's TOML fields, title and summary. Leave the body and cases untouched."""
+    """Read a finding's TOML fields, title and summary without executing its stories."""
     folder = path.parent
     _check_folder(folder)
     _validate_name(folder.name.removeprefix(WIP))
     if not path.is_file() or not (folder / "cases.py").is_file():
         raise ValueError(f"{folder}: expected finding.md and cases.py.")
-    text = path.read_text(encoding="utf-8-sig")
-    header, end, body = text.removeprefix("+++\n").partition("\n+++\n")
-    if not text.startswith("+++\n") or not end:
-        raise ValueError(f"{path}: expected TOML between +++ lines.")
-    try:
-        fields = tomllib.loads(header)
-    except tomllib.TOMLDecodeError as error:
-        raise ValueError(f"{path}: {error}") from error
 
-    heading, _, contents = body.strip().partition("\n")
-    if not heading.startswith("# ") or not heading[2:].strip():
-        raise ValueError(f"{path}: expected a title starting with '# '.")
-    paragraph = []
-    for line in contents.strip().splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
-            break
-        paragraph.extend(line.split())
-    if not paragraph:
-        raise ValueError(f"{path}: expected an opening summary below the title.")
-    return fields, heading[2:].strip(), " ".join(paragraph)
+    fields, body = _read_header(path)
+    title, summary = _title_and_summary(path, body)
+    return fields, title, summary
 
 
 def _paths(root: Path, name: str, *, expect_completed: bool) -> tuple[Path, Path]:
-    """Resolve the ready and WIP paths. Only reads and reopening require a completed finding."""
+    """Return the completed and WIP paths, rejecting conflicting folders.
+
+    Lookup and reopening require the completed path to exist. Starting
+    and completing work require that path to be free.
+    """
     _validate_name(name)
-    ready = root / "findings" / name
-    working = ready.with_name(WIP + name)
-    match ready.exists(follow_symlinks=False), working.exists(follow_symlinks=False):
-        case True, True:
-            raise ValueError(f"Conflicting finding folders: {ready} and {working}.")
-        case True, False if not expect_completed:
-            raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
-        case False, True if expect_completed:
+    completed = root / "findings" / name
+    working = completed.with_name(WIP + name)
+    has_completed = completed.exists(follow_symlinks=False)
+    has_working = working.exists(follow_symlinks=False)
+
+    if has_completed and has_working:
+        raise ValueError(f"Conflicting finding folders: {completed} and {working}.")
+    if has_completed and not expect_completed:
+        raise ValueError(f"Finding {name!r} already exists. Use research.reopen({name!r}).")
+    if expect_completed and not has_completed:
+        if has_working:
             raise ValueError(f"Finding {name!r} is in progress at {working}.")
-        case False, False if expect_completed:
-            raise ValueError(f"Unknown finding {name!r}.")
-    return ready, working
+        raise ValueError(f"Unknown finding {name!r}.")
+    return completed, working
 
 
 def completed_names(root: Path) -> list[str]:
-    """List names in review order, retaining malformed entries for verification."""
+    """List completed names alphabetically, including malformed entries for verification."""
     return sorted(
         path.name
         for path in (root / "findings").glob("*")
@@ -85,9 +134,9 @@ def unfinished(root: Path) -> list[Path]:
 
 
 def completed_folder(root: Path, name: str) -> Path:
-    """Resolve one completed finding and reject conflicting or incomplete folders."""
-    ready, _ = _paths(root, name, expect_completed=True)
-    return ready
+    """Require a completed finding with no conflicting WIP folder."""
+    completed, _ = _paths(root, name, expect_completed=True)
+    return completed
 
 
 def start(root: Path, name: str) -> Path:
@@ -102,23 +151,25 @@ def start(root: Path, name: str) -> Path:
 
 def reopen(root: Path, name: str) -> Path:
     """Rename an existing completed folder to its WIP name."""
-    ready, working = _paths(root, name, expect_completed=True)
-    _check_folder(ready)
-    return ready.rename(working)
+    completed, working = _paths(root, name, expect_completed=True)
+    _check_folder(completed)
+    return completed.rename(working)
 
 
 def prepare_completion(root: Path, folder: Path) -> Path:
-    """Require a local WIP folder with an available name and only regular finding files."""
+    """Validate the WIP location and reject links or unexpected files before verification."""
     if folder.parent.resolve() != root / "findings" or not folder.name.startswith(WIP):
         raise ValueError("Complete a WIP folder returned by research.start() or research.reopen().")
-    _, working = _paths(root, folder.name.removeprefix(WIP), expect_completed=False)
+    name = folder.name.removeprefix(WIP)
+    _, working = _paths(root, name, expect_completed=False)
     _check_folder(working)
     for path in working.iterdir():
-        if path.name not in _FILES or path.is_symlink() or not path.is_file():
+        if path.name not in _ALLOWED_FILES or path.is_symlink() or not path.is_file():
             raise ValueError(f"Unexpected file in finding: {path}")
     return working
 
 
 def complete(folder: Path) -> Path:
     """Remove the WIP prefix from a verified folder and return its new path."""
-    return folder.rename(folder.with_name(folder.name.removeprefix(WIP)))
+    name = folder.name.removeprefix(WIP)
+    return folder.rename(folder.with_name(name))

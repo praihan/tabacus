@@ -1,4 +1,16 @@
-"""Member accounts shared by the ledger, before-and-after tables and chapters."""
+"""Render member accounts for the ledger, replay summary and chapter reader.
+
+A new suggestion can require a new account version even when the
+balance stays the same. In examples/settlement.py, Bo pays Cy at event 3.
+
+    Event    Ana's balance    Suggested payment
+      2        Owes $10          Pay Dev $10
+      3        Owes $10          Pay Cy $10
+
+assets/evidence.js finds each member by data-account and reads the
+balance and details for the selected event. Keep their ranges aligned.
+Chapter illustrations use fixed snapshots.
+"""
 
 from collections.abc import Iterator
 
@@ -18,7 +30,6 @@ type AccountVersion = tuple[MemberAccount, dict[str, int | None]]
 
 
 def _totals(account: MemberAccount, *, include_share: bool) -> dict[str, int]:
-    """The comparison already lists shares bill by bill."""
     totals = {"Paid for expenses": account.paid}
     if include_share:
         totals["Share of expenses"] = account.share
@@ -28,7 +39,7 @@ def _totals(account: MemberAccount, *, include_share: bool) -> dict[str, int]:
 
 
 def account_versions(stops: list[Stop], member: Member) -> Iterator[AccountVersion]:
-    """Start with the initial account and emit a version whenever its facts change."""
+    """Yield the initial account and each subsequent version with its event range."""
     for first, until, account in versions(stops, lambda s: member_account(s.state, member)):
         if until == first.position + 1 or first is stops[-1]:
             yield account, {"data-at": first.position}
@@ -37,6 +48,7 @@ def account_versions(stops: list[Stop], member: Member) -> Iterator[AccountVersi
 
 
 def _suggestion(transfer: Transfer, member: Member, name: Names) -> h.Element:
+    """Group comparisons read only .pay lines to count each transfer once."""
     amount = money(transfer.amount.cents)
     if transfer.sender == member:
         return h.dd(".pay")[f"Pay {name(transfer.recipient)} {amount}"]
@@ -44,6 +56,7 @@ def _suggestion(transfer: Transfer, member: Member, name: Names) -> h.Element:
 
 
 def _details(version: AccountVersion, name: Names) -> h.Element:
+    """Supply the personal header's balance label and absolute amount for replay rows."""
     account, visibility = version
     totals = _totals(account, include_share=True)
     cents = account.balance.cents
@@ -62,7 +75,7 @@ def _details(version: AccountVersion, name: Names) -> h.Element:
 def member_row(
     accounts: list[AccountVersion], name: Names, *, selected: Member | None = None
 ) -> h.Element:
-    """Render one identity with a balance and details for each version of that account."""
+    """Render one member's account versions. Set selected to fix a chapter's “You” label."""
     first, _ = accounts[0]
     member = first.member
     personal = None
@@ -78,7 +91,7 @@ def member_row(
 
 
 def members(state: Snapshot, name: Names, *, selected: Member) -> list[h.Element]:
-    """A chapter fixes the perspective and shows one unconditional version per member."""
+    """Show one snapshot for all members from the chapter's selected perspective."""
     return [
         member_row([(member_account(state, m), {})], name, selected=selected)
         for m in state.balances
@@ -86,7 +99,11 @@ def members(state: Snapshot, name: Names, *, selected: Member) -> list[h.Element
 
 
 def account_comparison(stop: Stop, member: Member, name: Names) -> h.Element:
-    """Show the full account at a chapter's event, including unchanged shares."""
+    """Compare a member's account before and after a chapter event.
+
+    Include shares present on either side, totals nonzero on either
+    side and the balance even when unchanged.
+    """
     old, new = stop.before, stop.state
 
     def row(label: str, before: str, after: str) -> h.Element:

@@ -1,4 +1,32 @@
-"""Assemble recorded Casebook results into one self-contained HTML walkthrough."""
+"""Assemble recorded Casebook results into one offline HTML walkthrough.
+
+    Verification                  Recorded runs
+         │                              │
+    render_finding() ──► render() ◄─────┘
+                            │
+                       timelines()
+                  ┌─────────┴─────────┐
+                  ▼                   ▼
+           Chapter reader        Case replays
+             (optional)           by Circle
+                  └─────────┬─────────┘
+                            ▼
+                       _document()
+
+Python prepares the chapter and Circle templates. The browser mounts
+the selection and filters ledger rows by event, member and tab.
+
+A narrative opens at its first chapter if every case passed. A failure
+in any case suppresses the chapter reader for the entire walkthrough.
+Without chapters, replay opens the first case.
+
+    Case             Opening destination
+    Failed           Failed step's Circle and latest event
+    Focused          Marked event and member
+    Unmarked         First Circle's final event in group view
+
+The fragment bundles all markup, styles and scripts for offline use.
+"""
 
 from pathlib import Path
 from typing import assert_never
@@ -39,6 +67,12 @@ def _failure(step: StepResult, stop: Stop) -> h.Element:
 
 
 def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None) -> h.Element:
+    """Build one Circle's template. Show a failed check at its latest event, even event zero.
+
+    The final snapshot determines the opening tab. Choose Expenses if
+    any bills exist there, otherwise Payments. The opening event or
+    member may have no visible rows in that tab.
+    """
     failure = timeline.failure
     if failure and failure.location.group_key != stops[0].group:
         failure = None
@@ -68,6 +102,7 @@ def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None)
 
 
 def _replay(timeline: Timeline, selected: dict[int, Timeline], title: str | None) -> h.Element:
+    """Select the opening Circle and link comparisons by case index since story IDs can repeat."""
     case = timeline.case
     run = case.run
     comparison = None
@@ -115,19 +150,18 @@ def render(
 ) -> str:
     """Return a self-contained HTML fragment in the supplied case order.
 
-    Pass runs directly to preserve their focus. Use Case to add a label,
-    temporary focus, note or comparison. Each run can appear once.
-    Runs from different findings may share local story IDs. Optional chapters
-    refer to those exact runs. Failed runs bypass the chapter reader.
+    Supply each run once, optionally wrapped in a Case for a label,
+    focus, note or comparison. Chapters must refer to those exact runs.
+    Any failed run suppresses the chapter reader.
 
     >>> from tabacus_tools import replay
     >>> runs = replay.run_scenarios("payments.partial_rent")
     >>> html = render(*runs)
 
-    Optional source identifies the walkthrough for follow-up questions.
-    Use finding/ for the name shown in a finding walkthrough. Selection is
-    local to the open viewer. Unmarked runs open on the group at the end.
-    A fragment over the host's 1,000,000-byte UTF-8 limit raises ValueError.
+    The title defaults to the story title. The optional source identifies
+    the walkthrough for follow-up questions. A source of "finding/name"
+    also displays the finding name. Exceeding 1,000,000 UTF-8 bytes
+    raises ValueError.
     """
     if source is not None and not source.strip():
         raise ValueError("Supply a nonempty source or omit it.")
@@ -174,16 +208,12 @@ def render_finding(
     control_note: str | None = None,
     narrative: Narrative | None = None,
 ) -> str:
-    """Present a verified finding without rerunning its stories.
+    """Present a verified finding using the runs from checked.for_review().runs.
 
-    Use example_note and control_note to explain the selected runs. Both
-    notes are optional. The viewer always labels and links a pair both ways.
-    A single example has no comparison link. The finding name identifies
-    the walkthrough to Codex for follow-up questions.
-
-    Blockers raise ValueError. Reproducible failures appear on their own
-    without interpretations or chapters. Use checked.for_review().runs
-    for any narrative destinations.
+    Blockers raise ValueError. Reproducible failures appear on their
+    own without notes or chapters. For passing findings, an example
+    and control link to each other and accept optional notes. A control
+    note requires a control.
     """
     item = checked.finding
     return render(
@@ -197,7 +227,7 @@ def render_finding(
 def _finding_cases(
     checked: Verification, example_note: str | None, control_note: str | None
 ) -> list[Case]:
-    """Select the verified examples, or just the failed executions."""
+    """Preserve run identity so comparisons and chapters point to the verified evidence."""
     selected = checked.for_review()
     match selected:
         case FailedCases(runs):
@@ -218,7 +248,7 @@ def _asset(name: str) -> str:
 
 
 def _document(content: h.Fragment, source: str | None, *, guided: bool) -> str:
-    """Bundle the reader and replay in one self-contained fragment."""
+    """Bundle scripts in dependency order and check the serialized fragment's UTF-8 size."""
     styles = _asset("viewer.css")
     if guided:
         styles += "\n" + _asset("chapters.css")

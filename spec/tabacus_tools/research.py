@@ -1,11 +1,31 @@
-"""Manage research findings from the first observation through review.
+"""Read, verify and review research findings.
 
-Each folder holds one finding and its Casebook stories. A WIP- prefix
-keeps a finding out of review. The folder name without that prefix
-identifies the finding throughout editing and review.
+    finding.md ──► Finding
+                      │ verify()
+    cases.py ─────────┤
+                      ▼
+                 Verification
+                      │ for_review()
+                      ▼
+                 ReviewSelection ──► Viewer
 
-Reading a finding does not run its stories. Verify only trusted files
-because verification executes cases.py twice.
+Reading a finding loads only the written record. Verification executes
+the Python in cases.py, so only verify trusted files. It compares two
+fresh executions and keeps the first set of results for review.
+
+A reproducible failed expectation can be the discovery worth reviewing.
+An invalid story or an inconsistent replay makes the evidence unreliable.
+
+    Issue        Meaning                         Blocks review?
+    failure      Unmet expectation                     No
+    authoring    Invalid record or story               Yes
+    unstable     Executions differed                   Yes
+
+Any blocker prevents completion and review. Otherwise, failed stories
+take priority over the author's chosen example and optional control.
+
+Use brief() to survey completed findings and finding(name) to read one.
+See _storage.py for the directory layout and WIP convention.
 """
 
 from collections.abc import Iterator
@@ -27,6 +47,7 @@ type FindingKind = Literal["surprise", "ambiguity", "contradiction", "coverage"]
 
 
 def _has_evidence(run: RunResult) -> bool:
+    """A successful edit alone leaves its effect untested."""
     for step in run.steps:
         match step:
             case CheckResult() | AttemptResult(observation=Rejected()):
@@ -36,11 +57,7 @@ def _has_evidence(run: RunResult) -> bool:
 
 @dataclass(frozen=True)
 class Finding:
-    """The written record of one consequence of the Tabacus rules.
-
-    The record reflects finding.md at the time it was read. Read it again
-    after editing the text. Verification loads the current cases.py.
-    """
+    """The written record at the time of reading. Reread finding.md after edits."""
 
     path: Path
     """Path to finding.md when read. After a folder rename, use the updated record."""
@@ -68,7 +85,7 @@ class Finding:
         return self.path.with_name("cases.py")
 
     def _run_cases(self) -> tuple[RunResult, ...] | Issue:
-        """Keep the exception handler around the authored code and preserve Casebook notes."""
+        """Isolate story errors here so errors in verification itself propagate."""
         try:
             runs = replay.run_file(self.cases)
         except Exception as error:  # noqa: BLE001 - isolate errors in authored stories
@@ -77,7 +94,6 @@ class Finding:
         return tuple(runs)
 
     def _check_evidence(self, runs: tuple[RunResult, ...]) -> Iterator[Issue]:
-        """A passing story must check a fact or demonstrate an expected rejection."""
         for run in runs:
             if not run.passed:
                 yield Issue(self.name, "failure", render_failure(run))
@@ -86,12 +102,32 @@ class Finding:
                     self.name, "authoring", f"{run.story_id} has no assertion or rejection."
                 )
 
+    def _check_replay(self, first: tuple[RunResult, ...], issues: list[Issue]) -> None:
+        """Report the first replay difference and any failures unique to the second run."""
+        second = self._run_cases()
+        if isinstance(second, Issue):
+            issues.append(second)
+            return
+
+        difference = replay.first_difference(first, second)
+        if difference is None:
+            return
+
+        issues.append(Issue(self.name, "unstable", difference))
+        for run in second:
+            if run.passed:
+                continue
+
+            failure = Issue(self.name, "failure", render_failure(run))
+            if failure not in issues:
+                issues.append(failure)
+
     @property
     def _review_ids(self) -> tuple[str, ...]:
         return (self.example,) if self.control is None else (self.example, self.control)
 
     def _check_references(self, runs: tuple[RunResult, ...]) -> Iterator[Issue]:
-        """Check both references even when another story failed."""
+        """Validate both review references even when another story failed."""
         by_id = {run.story_id: run for run in runs}
         for story_id in self._review_ids:
             run = by_id.get(story_id)
@@ -103,51 +139,35 @@ class Finding:
                 )
 
     def verify(self) -> Verification:
-        """Check whether this finding can be reproduced and reviewed.
+        """Run the current cases.py and check whether its evidence is reviewable.
 
-        Run the stories twice from fresh declarations and report the first
-        difference. Each passing story needs an assertion or an expected
-        rejection. A passing example or control also needs a focus.
-
-        Keep the first execution even if the second fails. Errors while
-        loading or running a story become authoring issues with any
-        Casebook step details. Errors in the checks themselves propagate.
-
-        A reproducible failed expectation is evidence for review.
-        Verification leaves the finding in its current folder.
+        Passing stories need an assertion or expected rejection. A passing
+        example or control also needs a focus. If the first run cannot
+        finish, stop there. Otherwise preserve it for inspection even if
+        the second run fails. Verification leaves the folder in place.
         """
-        runs = self._run_cases()
-        if isinstance(runs, Issue):
-            return Verification(self, (), (runs,))
+        first = self._run_cases()
+        if isinstance(first, Issue):
+            return Verification(self, (), (first,))
 
-        issues = list(self._check_evidence(runs))
-        repeated = self._run_cases()
-        if isinstance(repeated, Issue):
-            issues.append(repeated)
-        elif change := replay.first_difference(runs, repeated):
-            issues.append(Issue(self.name, "unstable", change))
-            for run in repeated:
-                if run.passed:
-                    continue
-                failure = Issue(self.name, "failure", render_failure(run))
-                if failure not in issues:
-                    issues.append(failure)
+        issues = list(self._check_evidence(first))
+        self._check_replay(first, issues)
+        issues.extend(self._check_references(first))
 
-        issues.extend(self._check_references(runs))
-        return Verification(self, runs, tuple(issues))
+        return Verification(self, first, tuple(issues))
 
 
 @dataclass(frozen=True)
 class Issue:
-    """One problem observed while reading or verifying a finding."""
+    """One problem found while reading or verifying a finding."""
 
     name: str
     """The finding name, or the offending folder name if discovery failed."""
 
     kind: Literal["failure", "authoring", "unstable"]
     """A failure records an unmet expectation. An authoring issue identifies
-    a problem with the record or stories. An unstable replay means the
-    two executions differed.
+    a problem with the record or stories. An unstable replay means the two
+    executions differed.
     """
 
     message: str
@@ -184,11 +204,10 @@ type ReviewSelection = ReviewCases | FailedCases
 
 @dataclass(frozen=True)
 class Verification:
-    """The outcome of checking one finding, including unsuccessful checks.
+    """The finding, its first recorded runs and issues from both executions.
 
-    Story IDs are local to a finding. Keeping the record and its runs
-    together lets review and rendering use the same evidence without
-    reopening files or matching IDs across findings.
+    Story IDs are local to the finding. Keep the record and runs
+    together so review can reuse the exact evidence.
     """
 
     finding: Finding
@@ -215,21 +234,25 @@ class Verification:
             raise ValueError("\n".join(f"{issue.kind} · {issue.message}" for issue in blockers))
 
     def for_review(self) -> ReviewSelection:
-        """Select original results from this verification without rerunning them.
+        """Select original runs for review. Raise ValueError on any blocker.
 
-        Blockers raise ValueError and leave the original runs available for
-        diagnosis. Any reproducible failure selects FailedCases, including
-        failures outside the example and control. When every story passes,
-        ReviewCases identifies the example and optional control by name.
-        Use selection.runs to iterate over either selection.
+        Return all failed stories in declaration order. If all passed,
+        return the example followed by the optional control.
         """
         self._require_reviewable()
-        match [run for run in self.runs if not run.passed]:
+
+        failed = [run for run in self.runs if not run.passed]
+        match failed:
             case [first, *others]:
                 return FailedCases((first, *others))
+
         by_id = {run.story_id: run for run in self.runs}
-        control = self.finding.control
-        return ReviewCases(by_id[self.finding.example], by_id[control] if control else None)
+        example = by_id[self.finding.example]
+        if not self.finding.control:
+            return ReviewCases(example)
+
+        control = by_id[self.finding.control]
+        return ReviewCases(example, control)
 
 
 def _finding_kind(path: Path, value: object) -> FindingKind:
@@ -250,59 +273,48 @@ def _story_id(path: Path, key: str, value: object) -> str:
 
 
 def read_finding(folder: Path) -> Finding:
-    """Read a completed or unfinished finding directly from its folder.
+    """Read a completed or WIP folder, even outside the collection.
 
-    The folder may be outside the collection. Both finding.md and
-    cases.py must exist. Only the written record is read. The header
-    requires a kind and an example ID. An optional control must name a
-    different story. Unknown fields raise ValueError. The folder supplies
-    the finding name, even while work is in progress.
+    Require finding.md and cases.py without executing the stories.
+    The header requires kind and example. An optional control must
+    name a different story. Unknown fields raise ValueError.
     """
     path = folder / "finding.md"
     fields, title, summary = _storage.read_record(path)
+
     if extra := fields.keys() - {"kind", "example", "control"}:
         raise ValueError(f"{path}: unknown fields {sorted(extra)}.")
     kind = _finding_kind(path, fields.get("kind"))
     example = _story_id(path, "example", fields.get("example"))
-    control = _story_id(path, "control", fields["control"]) if "control" in fields else None
-    if control == example:
-        raise ValueError(f"{path}: control must name a different case.")
+
+    control = None
+    if "control" in fields:
+        control = _story_id(path, "control", fields["control"])
+        if control == example:
+            raise ValueError(f"{path}: control must name a different case.")
+
     return Finding(path, title, summary, kind, example, control)
 
 
 def unfinished() -> list[Path]:
-    """Return WIP folders in name order without reading their contents.
-
-    Even an empty folder or a partially written record can be found
-    and resumed after an interruption.
-    """
+    """List WIP folders by name, including empty or partially written findings."""
     return _storage.unfinished(ROOT)
 
 
 def finding(name: str) -> Finding:
-    """Read one completed finding by name without running any stories.
-
-    Raise ValueError for an unknown or unfinished finding. Other
-    findings do not need to be readable.
-    """
+    """Read one completed record. Unknown or unfinished names raise ValueError."""
     return read_finding(_storage.completed_folder(ROOT, name))
 
 
 def list_findings() -> list[Finding]:
-    """Read completed records in alphabetical order by name without executing stories.
-
-    Skip work in progress. An invalid completed record raises an error
-    so it cannot silently disappear from review.
-    """
+    """Read completed records in name order, raising on any invalid record."""
     return [finding(name) for name in _storage.completed_names(ROOT)]
 
 
 def brief() -> str:
-    """Summarize completed findings in alphabetical order by name.
+    """List each completed finding's name, kind, title and opening paragraph.
 
-    Each entry gives the name, kind, title and opening paragraph.
-    Exploration and review share this overview. An empty collection
-    produces an empty string.
+    Sort by name and return an empty string for an empty collection.
     """
     return "\n\n".join(
         f"{item.name} · {item.kind.title()}\n{item.title}\n{item.summary}"
@@ -311,12 +323,10 @@ def brief() -> str:
 
 
 def verify_all() -> list[Issue]:
-    """Check completed findings in alphabetical order by name and return their issues.
+    """Verify completed findings in name order and collect their issues.
 
-    Verify each finding independently. A broken record or story is
-    reported alongside issues from the other findings. Skip WIP folders,
-    whose contents may still be incomplete. Unexpected errors in the
-    verification checks propagate so callers know the scan did not finish.
+    Report unreadable records and continue. Unexpected errors during
+    verification propagate.
     """
     issues = []
     for name in _storage.completed_names(ROOT):
@@ -330,59 +340,57 @@ def verify_all() -> list[Issue]:
 
 
 def start(name: str) -> Path:
-    """Create or resume a WIP folder, preserving any existing work.
+    """Create or resume a WIP folder, preserving existing work.
 
-    Use a short name such as "rent-correction". Begin with a lowercase
-    letter and use lowercase letters, digits and single hyphens.
-    The wip- prefix is reserved so that a completed finding cannot
-    match a WIP folder on case-insensitive filesystems.
+    Use a name such as "rent-correction". Start with a lowercase letter
+    and use lowercase letters, digits and single hyphens between words.
+    The wip- prefix is reserved. Use one writer per checkout.
 
-    Names are unique among current findings. Retiring a finding frees
-    its name. Use one writer per checkout.
-
-    A completed finding stays in review until explicitly reopened.
+    Reopen completed findings explicitly. Retiring a finding frees its name.
     """
     return _storage.start(ROOT, name)
 
 
 def reopen(name: str) -> Path:
-    """Withdraw a completed finding for editing and return its WIP folder.
+    """Move a completed finding to WIP, preserving its contents and name.
 
-    Renaming the folder preserves the finding name, stories and notes.
-    An unknown or unfinished name raises ValueError. Use start(name)
-    to resume work already in progress.
+    Unknown or unfinished names raise ValueError. Use start() to resume WIP.
     """
     return _storage.reopen(ROOT, name)
 
 
 def complete(folder: Path) -> Verification:
-    """Verify one WIP folder and make the finding available for review.
+    """Verify the folder from start() or reopen() and remove its WIP prefix.
 
-    Use the folder returned by start or reopen. It must contain finding.md
-    and cases.py and may also contain notes.md. Completion removes WIP-
-    from the folder name. Use the returned finding.path after the rename.
-
-    An authoring problem or inconsistent replay raises ValueError and
-    leaves the work in place. A reproducible failed expectation goes to
-    review with its evidence intact. Inspect the returned failures.
+    Include finding.md, cases.py and optionally notes.md. A blocker raises
+    ValueError and leaves the folder in place. Reproducible failed expectations
+    remain reviewable. Use the returned Verification for the new finding.path
+    and the original runs.
     """
     folder = _storage.prepare_completion(ROOT, folder)
     item = read_finding(folder)
+
     checked = item.verify()
     checked._require_reviewable()
+
+    # Renaming changes the record's location. Keep the verified runs intact.
     destination = _storage.complete(folder)
-    return replace(checked, finding=replace(item, path=destination / "finding.md"))
+    completed = replace(item, path=destination / "finding.md")
+    return replace(checked, finding=completed)
 
 
 def _check_findings() -> int:
-    """Show all issues and fail verification only when review is blocked."""
+    """Print every issue. Return a nonzero exit status only for review blockers."""
     issues = verify_all()
     if not issues:
         print("Completed findings verified.")
+        return 0
+
     for issue in issues:
         label = f"Blocked ({issue.kind})" if issue.blocks_review else "Unmet expectation"
         print(f"{label} in {issue.name}\n{issue.message}")
-    return int(any(issue.blocks_review for issue in issues))
+
+    return 1 if any(issue.blocks_review for issue in issues) else 0
 
 
 if __name__ == "__main__":

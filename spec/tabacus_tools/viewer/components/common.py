@@ -1,4 +1,14 @@
-"""Small pieces shared by the ledger, explanation and chapter illustrations."""
+"""Shared components and event ranges for the offline replay.
+
+Each component chooses which inputs must stay equal for the browser
+to reuse a row across consecutive events.
+
+    Event          0    1    2    3    4    5    6
+    Jo's share     —    —   $30  $30  $30  $30  $45
+    Row versions             └──── [2, 6) ───┘  [6, …)
+
+See versions() and assets/viewer.js for range selection.
+"""
 
 from collections.abc import Callable, Iterator
 from itertools import groupby
@@ -16,9 +26,11 @@ from .._timeline import Stop
 def versions[T](
     stops: list[Stop], row_inputs: Callable[[Stop], T | None]
 ) -> Iterator[tuple[Stop, int | None, T]]:
-    """Yield the first stop, exclusive end and shared inputs of each consecutive version.
+    """Yield (first stop, exclusive end, inputs) for each row version.
 
-    A missing row ends the previous version. The last version can stay open-ended.
+    Supply one Circle's stops in event order. A None result from
+    row_inputs marks an absent row and ends the previous version.
+    A None end includes the final event.
     """
     for inputs, group in groupby(stops, key=row_inputs):
         if inputs is None:
@@ -35,7 +47,10 @@ def field(label: str, value: str) -> h.Element:
 
 
 def proportions(parts: list[tuple[Member, int, str]], name: Names) -> h.Element:
-    """Keep exact labels when a zero total or invalid proposed split precludes a bar."""
+    """Show (member, size, label) entries in recorded order.
+
+    Zero sizes keep their labels. Any negative size hides the entire bar.
+    """
     drawable = all(value >= 0 for _, value, _ in parts)
     bars, labels = [], []
     for member, value, label in parts:
@@ -50,12 +65,12 @@ def proportions(parts: list[tuple[Member, int, str]], name: Names) -> h.Element:
 
 
 def plain(value: str) -> str:
-    """Strip any HTML trust marker a caller's string subclass might carry."""
+    """Return ordinary text so htpy escapes even a string marked as trusted HTML."""
     return str(value)
 
 
 def token(member: Member | None) -> str:
-    """Produce an opaque selection token. Member IDs never pass through JS numbers."""
+    """Use 'group' or a prefixed ID string to avoid JavaScript rounding large member IDs."""
     return f"m{member.id}" if member else "group"
 
 
@@ -88,7 +103,7 @@ def payment_route(sender: Member, recipient: Member, name: Names) -> h.Element:
 
 
 def suggested_routes(state: Snapshot, name: Names, heading: str) -> h.Element:
-    """List every recorded transfer in plan order."""
+    """List suggested transfers in plan order, including an explicit empty plan."""
     return h.div(".pairing")[
         h.h3[heading],
         [route(t, name) for t in state.suggestions] or h.div(".muted")["No payments suggested"],

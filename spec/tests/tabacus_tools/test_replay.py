@@ -6,11 +6,24 @@ from unittest.mock import patch
 
 import pytest
 
-from casebook import Steps, day, dollars, instant, member
+from casebook import (
+    Member,
+    Steps,
+    circle,
+    day,
+    dollars,
+    equal_shares,
+    expect,
+    expense,
+    group,
+    instant,
+    member,
+    scenario,
+)
 from casebook.declaration.actions import CorrectTerms
 from casebook.declaration.expectations import Rejects
 from casebook.execution import run
-from casebook.results import CheckResult, Rejected
+from casebook.results import CheckResult, Rejected, RunResult
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from scenarios.splits.test_corrections import (
@@ -90,6 +103,62 @@ def test_replay_checks_circle_order_and_names_the_changed_circle() -> None:
     assert difference == (
         f"{result.story_id} · scenario step {location.number} in {location.group_key}"
         " — commentary changed."
+    )
+
+
+def _dinner(
+    *,
+    members: tuple[Member, ...] = (maya, jo),
+    payers: tuple[Member, ...] = (maya, jo),
+    expected: tuple[Member, ...] = (maya, jo),
+) -> RunResult:
+    """Vary one mapping at a time while keeping the dinner settled."""
+
+    @scenario(id="dinner", start=circle("Home", members=members))
+    def story() -> Steps:
+        """Maya and Jo each pay their half of dinner."""
+        dinner = expense("dinner").charge(
+            dollars(4),
+            on=day("2026-09-29"),
+            paid_by=dict.fromkeys(payers, dollars(2)),
+            split=equal_shares(maya, jo),
+        )
+        yield dinner.recorded_by(maya, at=instant("2026-09-29 18:00Z"))
+        yield expect(group.has_balances(dict.fromkeys(expected, dollars(0))))
+
+    result = run(story)
+    assert result.passed
+    return result
+
+
+def test_replay_distinguishes_reordered_members_from_different_members() -> None:
+    first = _dinner()
+    reordered = _dinner(members=(jo, maya))
+    assert first == reordered
+    assert replay.first_difference([first], [reordered]) == (
+        "dinner · initial.balances key order changed."
+    )
+
+    expanded = (maya, jo, member("Lee", id=3))
+    with_lee = _dinner(members=expanded, expected=expanded)
+    assert replay.first_difference([first], [with_lee]) == "dinner · initial.balances keys changed."
+
+
+def test_replay_checks_payer_order_even_when_contributions_match() -> None:
+    first = _dinner()
+    reordered = _dinner(payers=(jo, maya))
+    assert first == reordered
+    assert replay.first_difference([first], [reordered]) == (
+        "dinner · scenario step 1 — step.action.paid_by key order changed."
+    )
+
+
+def test_replay_checks_order_in_a_passing_expectation() -> None:
+    first = _dinner()
+    reordered = _dinner(expected=(jo, maya))
+    assert first == reordered
+    assert replay.first_difference([first], [reordered]) == (
+        "dinner · scenario step 2 — step.amounts key order changed."
     )
 
 

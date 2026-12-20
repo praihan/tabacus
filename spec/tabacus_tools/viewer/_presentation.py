@@ -1,4 +1,23 @@
-"""Author-facing choices for presenting an execution independently of rendering."""
+"""Describe how a walkthrough presents recorded Casebook executions.
+
+    Walkthrough
+    ├── Cases         Executions available in replay
+    │   └── Case      One run, optional focus, note and comparison
+    └── Narrative     Optional guided story
+        └── Chapters  Authored narration and illustrations from those runs
+
+The author chooses the reading order independently of the case menu.
+Several chapters can revisit one execution or inspect the same event
+from different perspectives.
+
+    Casebook focus    Event and member marked by the scenario author
+    Case.at           Opening focus for an unmarked execution
+    Chapter.at        Inspection destination for one chapter only
+
+A chapter defaults to the case's focus. Choosing a different event for
+that chapter leaves the case's opening destination and evidence intact.
+See _timeline.py for how the viewer resolves each focus.
+"""
 
 from dataclasses import KW_ONLY, dataclass
 from typing import Literal, get_args
@@ -14,17 +33,20 @@ def _optional_text(value: str | None, field: str) -> None:
 
 @dataclass(frozen=True)
 class Focus:
-    """Choose a recorded attempt and member for an unmarked case or a chapter.
+    """Select an original attempt from run.attempts and a member of its Circle.
 
-    Choose an attempt from run.attempts. The viewer derives the
-    Circle and timeline position, including setup and rejected attempts.
-    A comparison attaches to an attempt and cannot itself be selected.
+    Fixture actions and rejected edits qualify. Checks have no event.
+    The member can be anyone in the Circle, including someone whose
+    suggested payment changed because of another member's action.
     """
 
     step: AttemptResult
+    """The exact attempt from the execution being presented."""
+
     _: KW_ONLY
+
     member: Member
-    """A member of the Circle where the attempt took place."""
+    """The member whose ledger should open at this event."""
 
     def __post_init__(self) -> None:
         if self.member not in self.step.before.balances:
@@ -33,25 +55,33 @@ class Focus:
 
 @dataclass(frozen=True)
 class Case:
-    """Customize the presentation of one recorded run.
+    """Configure one execution in the replay's case menu.
 
-    A passing story opens at the author's focus or, if unmarked, at the
-    ending. A failed story always opens at the failure without guidance.
+    A passing case needs a focus for a note or comparison link. Without
+    a focus it opens at the end in group view. A failed case opens at
+    the discrepancy and omits notes and comparison links.
     """
 
     run: RunResult
+    """Original execution. Each execution may appear once per walkthrough."""
+
     _: KW_ONLY
+
     label: str | None = None
-    """Menu text for this case. Defaults to the story title."""
+    """Case menu label. Defaults to the recorded story title."""
 
     at: Focus | None = None
-    """Choose the opening moment of an unmarked story. Rendering verifies the exact attempt."""
+    """Choose an opening destination when Casebook supplied no focus."""
 
     note: str | None = None
-    """Optional AI explanation at the review focus in a direct replay."""
+    """AI interpretation at the review focus, separate from Casebook commentary."""
 
     compare_to: RunResult | None = None
-    """Link the focus to this exact run in the walkthrough, even when story IDs match."""
+    """Link to another execution included in this walkthrough.
+
+    Supply the original RunResult. A story ID alone cannot distinguish
+    independent executions of the same story.
+    """
 
     def __post_init__(self) -> None:
         if not self.run.story_id.strip() or not self.run.initial:
@@ -75,19 +105,38 @@ type _ChapterKind = Literal["chapter", "comparison", "assessment"]
 
 @dataclass(frozen=True)
 class Chapter:
-    """Tell one part of a story from a member's perspective.
+    """Pair narration with an illustration of one recorded event.
 
-    Omit at to follow the case's review focus. A supporting Focus changes
-    only this chapter's destination, even in a case with an authored focus.
+    Inspect replay opens that event from the selected member's perspective.
     """
 
     run: RunResult
+    """Original execution containing the evidence for this chapter."""
+
     _: KW_ONLY
+
     title: str
+    """Heading displayed above the narration."""
+
     narration: str
+    """The author's explanation of what happened and why it matters."""
+
     at: Focus | None = None
+    """Override the inspection destination for this chapter only.
+
+    Omit to use the case's review focus. Supply a destination when
+    the case has no focus.
+    """
+
     kind: _ChapterKind = "chapter"
-    """Only regular chapters are numbered. All kinds appear in the supplied order."""
+    """Choose the chapter's role in the story.
+
+        chapter       Numbered part of the walkthrough.
+        comparison    An alternative outcome or variation.
+        assessment    The storyteller's interpretation.
+
+    All kinds appear in the order supplied by the author.
+    """
 
     label: str | None = None
     """Navigation label. Defaults to the chapter title, Compare or Assessment by kind."""
@@ -99,7 +148,17 @@ class Chapter:
     """Label for expanding the caption in replay. Defaults to Story note."""
 
     visual: _ReplayView = "account"
-    """Illustrate the chapter with facts from its recorded event."""
+    """Choose which recorded facts illustrate the chapter.
+
+        account       Member's account before and after the event.
+        plan          Current suggested payments across the Circle.
+        plan-change   Suggested payments before and after, by sender.
+        members       Balances and account details for every member.
+        payments      Recorded payments and current member balances.
+
+    The visual affects the chapter illustration. The inspection
+    destination remains the same.
+    """
 
     def __post_init__(self) -> None:
         if not self.title.strip() or not self.narration.strip():
@@ -118,9 +177,13 @@ class Chapter:
 
 @dataclass(frozen=True, kw_only=True)
 class Narrative:
-    """Read chapters, comparisons and assessments in the supplied order."""
+    """A guided story with at least one chapter in the author's reading order.
+
+    The viewer omits the chapter reader if any selected execution failed.
+    """
 
     chapters: tuple[Chapter, ...]
+
     headline: str | None = None
     """Override the replay title in the chapter reader. If neither is set, use the first story."""
 

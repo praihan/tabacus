@@ -1,4 +1,8 @@
-"""Named agreements and the recorded expenses to which each definition applies."""
+"""Show each dated split definition and the bills that use it.
+
+Follow the definition recorded on each bill. The list of bills can
+grow while the weights stay the same, so both affect row versions.
+"""
 
 import htpy as h
 
@@ -13,7 +17,10 @@ from .common import field, plain, proportions, token, versions
 
 
 def agreement(weights: ShareWeights, name: Names) -> h.Element:
-    """Show relative weights, retaining the numbers on invalid trial proposals."""
+    """Show percentages for nonnegative weights with a positive total.
+
+    Use raw weights otherwise so receipts can show invalid proposals.
+    """
     total = sum(weights.values())
     drawable = total > 0 and min(weights.values()) >= 0
     return proportions(
@@ -27,6 +34,7 @@ def _applies_to(state: Snapshot, definition: DatedDefinition) -> tuple[str, ...]
 
 
 def _rows(terms: DefineTerms, stops: list[Stop], name: Names) -> list[h.Element]:
+    """Use the definition's members for visibility even before the first bill arrives."""
     definition = terms.definition
 
     def inputs(stop: Stop) -> tuple[DefineTerms, tuple[Member, ...], tuple[str, ...]] | None:

@@ -1,4 +1,16 @@
-"""An event's narration is independent of the account the reader is inspecting."""
+"""Pair each event's explanation with evidence for the selected perspective.
+
+Switching members changes the evidence while preserving the author's
+narration and Casebook commentary.
+
+    _evidence()   Changes by member and bill        ──┐
+                                                     ├─► evidence.js
+    Members tab   Balances and suggested payments  ──┘
+
+The browser combines both sources to compare values before and after
+the event. Individual bill changes travel with the event because
+member accounts contain only the total share.
+"""
 
 from collections.abc import Iterable
 
@@ -19,7 +31,10 @@ def _tokens(members: Iterable[Member]) -> str:
 
 
 def _evidence(stop: Stop) -> h.Element:
-    """Select account versions from the ledger. Only bill changes need their own values."""
+    """Track changed senders for group view and both parties for personal view.
+
+    Include senders from both plans so removed suggestions remain visible.
+    """
     old, new = stop.before, stop.state
     senders = suggested_senders(old.suggestions, new.suggestions)
     balances = (m for m, v in new.balances.items() if old.balances[m] != v)
@@ -54,6 +69,7 @@ def _evidence(stop: Stop) -> h.Element:
 def _summary(
     stop: Stop, name: Names, subject: str | None, note: str | None, comparison: h.Element | None
 ) -> h.Element:
+    """Keep Casebook commentary separate when chapter narration replaces a direct note."""
     status = None
     if stop.attempt and not stop.attempt.committed:
         label = "Edit rejected" if isinstance(stop.attempt.observation, Rejected) else "Trial only"
@@ -86,7 +102,11 @@ def _summary(
 def summaries(
     timeline: Timeline, stops: list[Stop], name: Names, comparison: h.Element | None
 ) -> list[h.Element]:
-    """Attach direct AI notes and comparison links only to the exact review focus."""
+    """Build a field template and a summary per event in this Circle.
+
+    Only the focused event receives the note and comparison link, even
+    when other attempts share its snapshot.
+    """
     focus = timeline.focus
     result = [
         h.template("#field")[

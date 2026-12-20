@@ -1,4 +1,14 @@
-"""Events in recording order. Receipts always describe the event that created them."""
+"""Preserve each attempt's receipt as it appeared at entry.
+
+In examples/expenses.py, correcting the split changes Jo's electricity
+share in the ledger. The original receipt still shows $30.
+
+    Event                   Event 2 receipt    Current ledger
+    2  Record electricity         $30                $30
+    6  Correct the split          $30                $45
+
+Opening a receipt leaves the replay at the selected event.
+"""
 
 from typing import assert_never
 
@@ -25,6 +35,7 @@ from .splits import agreement
 
 
 def _expense(attempt: AttemptResult, action: Charge | CorrectCharge, name: Names) -> h.Fragment:
+    """Show the allocation at entry or the proposed fields for an uncommitted edit."""
     key = action.expense.id
     previous = attempt.before.expenses.get(key)
     rows = [field(record_label(key), money(action.amount.cents))]
@@ -49,6 +60,7 @@ def _expense(attempt: AttemptResult, action: Charge | CorrectCharge, name: Names
 
 
 def _terms(attempt: AttemptResult, action: DefineTerms | CorrectTerms, name: Names) -> h.Fragment:
+    """Recover a correction's effective date from the preceding snapshot when available."""
     earlier = next(
         (d for d in attempt.before.definitions if d.definition == action.definition), None
     )
@@ -72,6 +84,7 @@ def _terms(attempt: AttemptResult, action: DefineTerms | CorrectTerms, name: Nam
 
 
 def _receipt(attempt: AttemptResult, name: Names, identifier: str) -> h.Element:
+    """Show who entered the edit and when. Explain any uncommitted attempt."""
     edit = attempt.edit
     committed = attempt.committed
     match edit.action:
@@ -156,7 +169,11 @@ def _moment(stop: Stop, focus: Stop | None, name: Names, failed: bool) -> h.Elem
 
 
 def history(stops: list[Stop], focus: Stop | None, name: Names, *, failed: bool) -> h.Element:
-    """Give each attempt a local position and a separate disclosure control."""
+    """List one Circle's events in recording order, starting at event zero.
+
+    Set failed=True to mark the final event. A failed check has no event
+    of its own and can occur before the first edit.
+    """
     return h.section(aria_label="Story in recording order")[
         h.div(".across.heading")[
             h.h2[plain(stops[0].state.name)], h.span(".muted")["Recording order"]

@@ -1,4 +1,12 @@
-"""Chapter illustrations and the narration shared with replay."""
+"""Build the chapter reader and link each page to its replay destination.
+
+A page's destination supplies both its illustration and the starting
+point for Inspect replay. The browser reads the destination from
+data-anchor, encoded as case index/Circle index/event/member token.
+
+Several pages can share an anchor. The page index tells the browser
+which narration to keep and where to return after exploring replay.
+"""
 
 from typing import assert_never
 
@@ -28,7 +36,7 @@ def _payments(state: Snapshot, name: Names) -> h.Element:
 
 
 def _change(stop: Stop, name: Names) -> h.Element:
-    """Align by sender while preserving the order and amounts of all their transfers."""
+    """Align plans by sender, keeping senders who appear on only one side."""
     senders = suggested_senders(stop.before.suggestions, stop.state.suggestions)
     if not senders:
         return suggested_routes(stop.state, name, "Before and now")
@@ -58,6 +66,7 @@ def _change(stop: Stop, name: Names) -> h.Element:
 
 
 def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
+    """Keep narration and caption separate so replay can reuse them with its own evidence."""
     chapter = page.chapter
     stop, member = page.at.stop, page.at.member
     match chapter.visual:
@@ -113,7 +122,10 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
 
 
 def reader(title: str, source: str, pages: list[Page]) -> h.Element:
-    """Build the reader once. Inspect links use only validated destinations."""
+    """Build a tab and template for each page in narrative order.
+
+    Only regular chapters count toward the displayed chapter number.
+    """
     count = sum(page.chapter.kind == "chapter" for page in pages)
     number = 0
     tabs, content = [], []

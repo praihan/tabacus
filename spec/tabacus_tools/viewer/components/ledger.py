@@ -1,4 +1,20 @@
-"""Share member accounts and ledger rows across consecutive events."""
+"""Build one ledger per Circle with rows for every event and perspective.
+
+The browser filters the group records for a member's personal view.
+
+    Expenses    Bills they paid for or received a share of
+    Payments    Transfers they sent or received, regardless of recorder
+    Splits      Definitions that include them in the weights
+    Members     Every member's account
+
+assets/viewer.js selects rows using these attributes.
+
+    data-section           Ledger tab
+    data-from, data-until  First included event and optional exclusive end
+    data-at                Single event
+    data-members           Members who see the row in personal view
+    data-for               One perspective's text within a shared row
+"""
 
 import htpy as h
 
@@ -15,6 +31,7 @@ from .splits import splits
 
 
 def _group_facts(stop: Stop, name: Names) -> h.Element:
+    """assets/evidence.js indexes group facts by event, including unchanged events."""
     state = stop.state
     total = sum(b.charge.cents for b in state.expenses.values())
     return h.dl(data_label="Group expenses", data_amount=money(total, fixed=True))[
@@ -28,7 +45,7 @@ def _group_facts(stop: Stop, name: Names) -> h.Element:
 def payment_row(
     key: str, payment: PaymentFacts, name: Names, *, position: int | None = None
 ) -> h.Element:
-    """A transfer appears for the sender and recipient from its acceptance onward."""
+    """Pass the payment's first visible event as position in replay. Omit it for chapters."""
     sender, recipient = payment.sender, payment.recipient
     recording = payment.recording
     return h.details(data_from=position, data_members=f"{token(sender)} {token(recipient)}")[
@@ -66,7 +83,11 @@ def _payments(stops: list[Stop], name: Names) -> list[h.Element]:
 
 
 def ledger(stops: list[Stop], name: Names) -> h.Element:
-    """Build one list per section with event ranges and eligible members on each row."""
+    """Build the selector, header and tabs from one Circle's stops in event order.
+
+    The header uses group facts or the selected member's account even
+    when the Members tab is closed.
+    """
     initial = stops[0].state
     members = [*initial.balances, None]
     return h.section(aria_label="Member experience")[

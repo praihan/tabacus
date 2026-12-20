@@ -1,4 +1,9 @@
-"""Render each expense once per consecutive range of unchanged displayed facts."""
+"""Show each bill's contributions, allocated shares and split at the selected event.
+
+Read the bill and its weights from the same snapshot. Corrections to
+a named split can change a bill's shares. History reuses allocation()
+with the snapshot from the original receipt.
+"""
 
 from collections.abc import Iterator
 
@@ -14,12 +19,15 @@ from .common import proportions, token, versions
 
 
 def _weights(bill: ExpenseFacts, state: Snapshot) -> ShareWeights:
+    """Follow a named definition in this snapshot or use the bill's one-off weights."""
     if isinstance(bill.split, DatedDefinition):
         return next(d.weights for d in state.definitions if d.definition == bill.split)
     return bill.split
 
 
 def _rows(key: str, stops: list[Stop], name: Names) -> Iterator[h.Element]:
+    """Yield a new row whenever the displayed breakdown changes."""
+
     def row_inputs(stop: Stop) -> tuple[object, ...] | None:
         bill = stop.state.expenses.get(key)
         if bill is None:
@@ -33,7 +41,6 @@ def _rows(key: str, stops: list[Stop], name: Names) -> Iterator[h.Element]:
 
 
 def _shares(shares: AmountsByMember, name: Names) -> h.Element:
-    """Use the posted shares for the exact labels and the decorative bar."""
     parts = [(m, a.cents, money(a.cents)) for m, a in shares.items()]
     return h.span(".expense-row")[proportions(parts, name)]
 
@@ -52,7 +59,7 @@ def _split(bill: ExpenseFacts, state: Snapshot, name: Names) -> h.Fragment:
 
 
 def allocation(key: str, bill: ExpenseFacts, name: Names) -> h.Element:
-    """Show each recorded payer and participant once, even when their amount is zero."""
+    """Show contributions and shares in share order, followed by payers without shares."""
     allocations = [
         h.tr[
             h.th(scope="row")[name(m)],
@@ -95,6 +102,6 @@ def _expense(key: str, first: Stop, until: int | None, name: Names) -> h.Element
 
 
 def expenses(stops: list[Stop], name: Names) -> list[h.Element]:
-    """Keep recording order across corrections by placing each bill's versions together."""
+    """Render each bill's versions together in final ledger order."""
     # Bills stay in the ledger at their original positions after a correction.
     return [row for key in stops[-1].state.expenses for row in _rows(key, stops, name)]

@@ -1,4 +1,9 @@
-"""Format recorded values without converting identifiers or cents to floating point."""
+"""Format recorded facts consistently throughout the walkthrough.
+
+Amounts and weights use integer arithmetic. Displayed percentages
+are rounded independently and may not sum to 100%. Calendar dates
+retain their stated day, while recording times are shown in UTC.
+"""
 
 from datetime import date
 from typing import assert_never
@@ -23,27 +28,31 @@ _MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 
 
 def money(cents: int, *, fixed: bool = False) -> str:
-    """Show whole dollars compactly unless the amount includes cents or needs two places."""
+    """Format integer cents as dollars.
+
+    >>> money(2500), money(2500, fixed=True), money(-1)
+    ('$25', '$25.00', '-$0.01')
+    """
     dollars, remainder = divmod(abs(cents), 100)
     fraction = f".{remainder:02}" if fixed or remainder else ""
     return f"{'-' if cents < 0 else ''}${dollars:,}{fraction}"
 
 
 def balance_label(cents: int) -> str:
-    """Describe a signed balance without losing the direction of the obligation."""
+    """Label a signed balance as Owes, Settled or Collects."""
     if not cents:
         return "Settled"
     return ("Owes " if cents < 0 else "Collects ") + money(abs(cents))
 
 
 def percentage(weight: int, total: int) -> str:
-    """Round a nonnegative fraction to the nearest tenth of a percent for display."""
+    """Format a nonnegative weight's share of a positive total to the nearest 0.1%."""
     whole, tenth = divmod((weight * 1000 + total // 2) // total, 10)
     return f"{whole}.{tenth}%" if tenth else f"{whole}%"
 
 
 def amount_for(amounts: AmountsByMember, member: Member) -> str:
-    """Distinguish an absent payer or share from a recorded zero."""
+    """Distinguish an absent allocation (—) from a recorded zero ($0)."""
     return money(amounts[member].cents) if member in amounts else "—"
 
 
@@ -52,12 +61,12 @@ def _date(value: date) -> str:
 
 
 def day_label(day: CalendarDate | Instant) -> str:
-    """A calendar date stays the same wherever the viewer is opened."""
+    """Show the stated calendar day or the UTC day of a recording instant."""
     return _date(day.value)
 
 
 def recorded_at(instant: Instant) -> str:
-    """Casebook normalizes recording times to UTC. Retain sub-minute precision."""
+    """Show the recording time in UTC, preserving sub-minute precision."""
     stamp = instant.value
     time = stamp.time()
     precision = "auto" if time.second or time.microsecond else "minutes"
@@ -65,7 +74,11 @@ def recorded_at(instant: Instant) -> str:
 
 
 def event_title(stop: Stop, name: Names) -> str:
-    """Describe the recorded action and distinguish an attempt from a committed edit."""
+    """Describe the event as recorded. Split corrections use the original effective date.
+
+    Committed payments name the sender and recipient. Uncommitted
+    attempts name the recorder and describe the proposed edit.
+    """
     if not stop.attempt:
         return "Starting balances"
     edit = stop.attempt.edit
@@ -100,7 +113,7 @@ def event_title(stop: Stop, name: Names) -> str:
 
 
 def record_label(key: str) -> str:
-    """Use the same readable expense and agreement names in history and the ledger."""
+    """Format an ID for display. Keep the original key for lookups since labels can coincide."""
     text = str(key).replace("-", " ").replace("_", " ")
     return text[:1].upper() + text[1:]
 
@@ -118,7 +131,7 @@ def _proposal(edit: RecordedAction, name: Names) -> str:
 
 
 def unchanged_reason(attempt: AttemptResult) -> str:
-    """Explain an uncommitted edit, including a trial that unexpectedly succeeded."""
+    """Give the rejection reason or explain why Casebook discarded an accepted trial."""
     if isinstance(attempt.observation, Rejected):
         return str(attempt.observation.reason)
     return "Casebook expected a rejection. The accepted trial was never committed."
@@ -132,7 +145,7 @@ def payer_label(paid: Member | AmountsByMember, name: Names) -> str:
 
 
 def split_label(split: NamedSplit | DatedDefinition | ShareWeights, name: Names) -> str:
-    """Describe a named agreement, an exact definition or the supplied raw weights."""
+    """Show the split name, dated definition or individual weights in recorded order."""
     match split:
         case NamedSplit():
             return record_label(split.id)

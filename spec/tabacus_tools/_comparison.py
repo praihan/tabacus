@@ -1,10 +1,39 @@
-"""Compare recorded Casebook facts without loading stories or rendering the viewer."""
+"""Compare two executions of the same Casebook stories in recording order.
+
+Ordinary Python equality can hide differences in the evidence.
+
+    First execution       Second execution       Difference
+    Ana (ID 1)            Ann (ID 1)             Member name
+    {Ana: 2, Bo: 2}       {Bo: 2, Ana: 2}        Key order
+    Shared snapshot       Equal snapshot copy    Reference reuse
+
+Check member names as well as IDs. Preserve the recorded order of
+mappings and sequences, even in the expected values of passing checks.
+
+Each execution creates its own snapshots. Both must reuse them at the
+same points within a story.
+
+    Step                  First    Second
+    Founding                A        X
+    Expense                 B        Y
+    Check                   B        Y
+    Rejected correction     B        Y
+
+Number snapshots locally on first encounter. When a snapshot recurs,
+compare its number with the corresponding number in the other execution.
+This detects a copied snapshot even when all its fields agree and avoids
+comparing shared contents repeatedly.
+"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import fields, is_dataclass
+from typing import TYPE_CHECKING
 
 from casebook import Member
 from casebook.results import AttemptResult, CheckResult, RunResult, Snapshot
+
+if TYPE_CHECKING:
+    from _typeshed import DataclassInstance
 
 
 def _step_label(value: object) -> str | None:
@@ -17,11 +46,7 @@ def _step_label(value: object) -> str | None:
 
 
 def _story_difference(first: RunResult, second: RunResult) -> str | None:
-    """Compare recorded facts, including names that Member equality ignores.
-
-    A check or rejected attempt reuses a snapshot. Match those references
-    within each execution and inspect the contents of each snapshot once.
-    """
+    """Compare one story, numbering snapshots independently in each execution."""
     left_states: dict[int, int] = {}
     right_states: dict[int, int] = {}
 
@@ -30,12 +55,19 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
             if label := _step_label(left):
                 return f"{label} — step changed."
             return f"{path} changed."
+
         if isinstance(left, Snapshot):
-            if id(left) in left_states or id(right) in right_states:
-                if left_states.get(id(left)) != right_states.get(id(right)):
-                    return f"{path} references a different snapshot."
+            left_number = left_states.get(id(left))
+            right_number = right_states.get(id(right))
+            if left_number != right_number:
+                return f"{path} references a different snapshot."
+            if left_number is not None:
                 return None
-            left_states[id(left)] = right_states[id(right)] = len(left_states)
+
+            # Both snapshots are new. Give them the same local number.
+            number = len(left_states)
+            left_states[id(left)] = number
+            right_states[id(right)] = number
 
         match left, right:
             case Mapping() as a, Mapping() as b:
@@ -43,75 +75,81 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
             case tuple() as a, tuple() as b:
                 return compare_sequences(a, b, path)
             case _ if is_dataclass(left) and not isinstance(left, type):
-                if label := _step_label(left):
-                    path = f"{label} — "
-                elif path:
-                    path += "."
-                for field in fields(left):
-                    a, b = getattr(left, field.name), getattr(right, field.name)
-                    if isinstance(left, CheckResult) and field.name == "checked":
-                        # Use the same paths as the viewer for the three recorded values.
-                        labels = ("step", "observation.expected", "observation.actual")
-                        parts = zip(labels, a, b, strict=True)
-                    else:
-                        parts = ((field.name, a, b),)
-                    for name, first_value, second_value in parts:
-                        if change := compare(first_value, second_value, path + name):
-                            return change
+                return compare_records(left, right, path)
             case _ if left != right:
                 return f"{path} changed."
+        return None
+
+    def compare_records(left: DataclassInstance, right: object, path: str) -> str | None:
+        """Visit fields in declaration order and identify steps by their Casebook location."""
+        if label := _step_label(left):
+            path = f"{label} — "
+        elif path:
+            path += "."
+
+        for field in fields(left):
+            a, b = getattr(left, field.name), getattr(right, field.name)
+            if isinstance(left, CheckResult) and field.name == "checked":
+                # Name the parts of the check so a diagnostic explains which value changed.
+                labels = ("step", "observation.expected", "observation.actual")
+                for name, left_part, right_part in zip(labels, a, b, strict=True):
+                    if change := compare(left_part, right_part, path + name):
+                        return change
+            elif change := compare(a, b, path + field.name):
+                return change
         return None
 
     def compare_mappings(
         left: Mapping[object, object], right: Mapping[object, object], path: str
     ) -> str | None:
+        """Check names even for nonmembers in rejected edits. Member equality uses IDs."""
         if left.keys() != right.keys():
             return f"{path} keys changed."
-        if path == "initial" and tuple(left) != tuple(right):
-            return f"{path} Circle order changed."
-        # Member keys can include guests in rejected edits, outside the Circle.
-        names = {key: key.name for key in right if isinstance(key, Member)}
-        for key, value in left.items():
-            match key:
-                case Member(id=member_id, name=name):
+        if tuple(left) != tuple(right):
+            if path == "initial":
+                return "initial Circle order changed."
+            return f"{path} key order changed."
+
+        for (key, a), (other, b) in zip(left.items(), right.items(), strict=True):
+            match key, other:
+                case Member(id=member_id, name=name), Member(name=other_name):
                     entry = f"{path}[member {member_id}]"
-                    if name != names[key]:
-                        return f"{entry} name changed from {name!r} to {names[key]!r}."
-                case None:
+                    if name != other_name:
+                        return f"{entry} name changed from {name!r} to {other_name!r}."
+                case None, None:
                     entry = path
                 case _:
                     entry = f"{path}[{key!r}]"
-            if change := compare(value, right[key], entry):
+            if change := compare(a, b, entry):
                 return change
         return None
 
     def compare_sequences(
         left: tuple[object, ...], right: tuple[object, ...], path: str
     ) -> str | None:
+        """Report a difference in the shared prefix before a missing or extra step."""
         for index, (a, b) in enumerate(zip(left, right, strict=False), 1):
             if change := compare(a, b, f"{path}[{index}]"):
                 return change
         if len(left) == len(right):
             return None
-        longer, which = (left, "first") if len(left) > len(right) else (right, "second")
-        extra = longer[min(len(left), len(right))]
+
+        if len(left) > len(right):
+            extra, replay = left[len(right)], "first"
+        else:
+            extra, replay = right[len(left)], "second"
         if label := _step_label(extra):
-            return f"{label} appeared only on the {which} replay."
+            return f"{label} appeared only on the {replay} replay."
         return f"{path} count changed from {len(left)} to {len(right)}."
 
     return compare(first, second, "")
 
 
 def first_difference(first: Sequence[RunResult], second: Sequence[RunResult]) -> str | None:
-    """Explain the first difference between two ordered replays.
+    """Describe the first difference between ordered replays, or return None.
 
-    Compare the supplied results without executing the stories again.
-    A changed step is identified by its fixture or scenario location.
-    Report a trailing story only if all earlier stories agree. Return None
-    when the recorded facts agree.
-
-    Casebook identifies members by ID. Reproducibility also checks names
-    because a changed name can alter the story a reviewer sees.
+    Identify changed steps by their fixture or scenario location.
+    Report a trailing story only when all earlier stories agree.
 
     >>> from dataclasses import replace
     >>> from tabacus_tools.replay import run_scenarios

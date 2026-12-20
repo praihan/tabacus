@@ -1,4 +1,23 @@
-"""Prepare member accounts and compare recorded facts without formatting them."""
+"""Summarize member activity and compare recorded snapshots across an event.
+
+Balances, expense shares and suggested payments can change independently.
+The viewer reads these facts from Casebook and totals the recorded activity
+for display. Settlement calculations stay in tabacus_rules.
+
+Keep suggestions in recorded order for display. To highlight changes,
+compare the transfers themselves.
+
+    Before                       After
+    Ana pays Dev $10             Bo pays Cy $20
+    Bo pays Cy $20               Ana pays Dev $10
+
+Reordering alone leaves everyone's suggested payments unchanged.
+A new recipient changes the sender's plan even if the amount stays
+the same.
+
+Research verification compares separate executions of the same story.
+There, even a difference in ordering matters for reproducibility.
+"""
 
 from collections import Counter
 from collections.abc import Iterator
@@ -12,30 +31,55 @@ from ._timeline import Stop
 
 @dataclass(frozen=True)
 class MemberAccount:
-    """One member's recorded balance, activity totals in cents and ordered suggestions."""
+    """One member's recorded balance, suggestions and four activity totals in cents."""
 
     member: Member
+    """The member whose account is being presented."""
+
     balance: Money
+    """Recorded balance. Positive means the member can collect, negative means they owe."""
+
     paid: int
+    """Total contributed towards expenses."""
+
     share: int
+    """Total allocated share of expenses."""
+
     sent: int
+    """Total recorded payments sent to other members."""
+
     received: int
+    """Total recorded payments received from other members."""
+
     suggestions: Suggestions
+    """Incoming and outgoing suggested payments in recorded order."""
 
 
 def suggested_senders(before: Suggestions, after: Suggestions) -> tuple[Member, ...]:
-    """List each sender once in the original order, appending new senders in plan order."""
+    """List each sender once, keeping the original order and appending new senders.
+
+    Keep senders who no longer have a suggested payment.
+    """
     return tuple(dict.fromkeys(t.sender for t in (*before, *after)))
 
 
 def changed_transfers(before: Suggestions, after: Suggestions) -> set[Transfer]:
-    """Identify suggestions added or removed, ignoring changes in display order."""
+    """Return each transfer whose occurrence count changed, including removals.
+
+    A new sender, recipient or amount replaces the old transfer. Reordering
+    alone leaves the set empty.
+    """
     old, new = Counter(before), Counter(after)
     return set(old - new) | set(new - old)
 
 
 def share_changes(stop: Stop) -> Iterator[tuple[str, Money | None, Money | None, list[Member]]]:
-    """Group identical transitions on each bill. Missing shares differ from posted zeros."""
+    """Group members with the same change of share on a bill.
+
+    Yield (expense ID, previous share, current share, members) in expense
+    order, preserving Circle order within each group. None means absent.
+    Adding or removing a zero-cent share still counts as a change.
+    """
     for key, bill in stop.state.expenses.items():
         previous = stop.before.expenses.get(key)
         if previous and previous.shares == bill.shares:
@@ -51,7 +95,11 @@ def share_changes(stop: Stop) -> Iterator[tuple[str, Money | None, Money | None,
 
 
 def member_account(state: Snapshot, member: Member) -> MemberAccount:
-    """Sum recorded lines for display. Keep the snapshot's balance and suggestion order."""
+    """Total contributions, shares and payments in the selected snapshot.
+
+    A correction can change expense totals while recorded payments
+    retain their original amounts.
+    """
     bills = state.expenses.values()
     payments = state.payments.values()
     return MemberAccount(
