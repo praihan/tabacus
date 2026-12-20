@@ -45,8 +45,9 @@ discrepancy. Give expected and observed values without interpretation or chapter
 
 ## Tell the member's story
 
-Start with one person's concrete consequence. Prefer an ordinary household
-example. A small difference can matter if it redirects a large payment.
+Start with one person's concrete consequence. Prefer an example that reflects
+how members typically use Tabacus in that setting. A small difference can
+matter if it redirects a large payment.
 
 1. Trace the few events that explain the outcome. The cause and the moment
    someone feels it may differ. The ending can hide both.

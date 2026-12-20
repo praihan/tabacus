@@ -39,8 +39,8 @@ full scope of the rule, even in unusual situations.
 | Casebook gap | Name a mistake the nearest accepted story would miss. |
 
 When useful and permitted, ask one fresh agent without inherited context
-or tools to predict from the household story alone. Otherwise predict it
-yourself. Treat predictions as hypotheses.
+or tools to predict from the story alone. Otherwise predict it yourself.
+Treat predictions as hypotheses.
 
 ### Know when to move on
 
@@ -69,8 +69,8 @@ Test `amount.cents` because `Money(0)` is truthy.
 
 Before reporting a model discrepancy, check the rule, declaration, adapter
 and public API. Label assumptions, unsupported actions and workarounds.
-Zero eligible trials are inconclusive. Never infer household frequency
-from a search.
+Zero eligible trials are inconclusive. Never infer how often a situation
+arises in practice from a search.
 
 Separate observed outcomes from predictions about what members would see
 or understand. The research viewer alone cannot establish how Tabacus
