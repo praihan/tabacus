@@ -1,4 +1,28 @@
-"""Translate declarations and project actual ledger records at the Tabacus boundary."""
+"""Translate between Casebook declarations and the Tabacus reference model.
+
+    Casebook                                  tabacus_rules
+
+    RecordedAction.action ── _to_change() ──► Change
+                                                │
+                                        Circle.with_change()
+                                                │
+    Accepted.edit ◄──── _recorded_edit() ───────┤
+    Snapshot ◄───────── ledger and explore() ───┘
+
+The reference model validates changes, calculates financial outcomes
+and normalizes accepted edits. Casebook translates those results back
+into its own vocabulary.
+
+Normalization can change how an action is represented. For example,
+consider a $10 expense with a single payer.
+
+    Declaration       paid_by={jo: dollars(10)}
+    Accepted edit     paid_by=jo
+    Expense facts     paid_by={jo: dollars(10)}
+
+Expected history entries undergo the same normalization so equivalent
+declarations compare consistently with recorded edits.
+"""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -20,7 +44,6 @@ from ..results import (
 
 
 def _to_split_weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
-    """Build Tabacus split weights from the counts supplied in a declaration."""
     return model.SplitWeights(
         {model.MemberId(m.id): model.ShareWeight(w) for m, w in weights.items()}
     )
@@ -76,10 +99,10 @@ def _to_change(action: actions.Action) -> model.Change:
 
 @dataclass(frozen=True)
 class CircleAdapter:
-    """Translate between Casebook declarations and one immutable Tabacus Circle.
+    """Expose one immutable Tabacus Circle in Casebook's vocabulary.
 
-    An accepted action supplies an adapter for the next Circle. A rejection
-    preserves this one. Each adapter exposes its Circle as a read-only snapshot.
+    Each adapter owns one Circle state and its corresponding snapshot.
+    Advancing the ledger creates a new adapter, preserving earlier ones.
     """
 
     _circle: model.Circle
@@ -92,11 +115,12 @@ class CircleAdapter:
         )
 
     def attempt(self, action: actions.RecordedAction) -> tuple[CircleAdapter, Accepted | Rejected]:
-        """Return the candidate adapter and the outcome of attempting this action.
+        """Attempt an action and return the candidate adapter and observation.
 
-        Acceptance supplies the successor and its recorded edit. A rule violation
-        preserves this adapter and supplies the reason. The runner decides whether
-        to commit the candidate.
+        Acceptance returns a new adapter and the normalized edit.
+        A rule violation returns this adapter and the rejection reason.
+
+        The runner decides whether to commit the candidate.
         """
         try:
             successor = self._circle.with_change(
@@ -115,11 +139,9 @@ class CircleAdapter:
         return v.Member(id, self._circle.members.get(id, str(id)))
 
     def _weights(self, weights: model.SplitWeights) -> v.ShareWeights:
-        """Read the agreed weight for each participant using Casebook member references."""
         return frozendict((self._member(m), int(w)) for m, w in weights.items())
 
     def _amounts(self, amounts: Mapping[model.MemberId, int]) -> v.AmountsByMember:
-        """Read each member's amount in cents as Money, preserving its sign."""
         return frozendict((self._member(m), cents(a)) for m, a in amounts.items())
 
     def _paid_by(self, value: model.ExpensePayers) -> v.Payers:
@@ -181,11 +203,15 @@ class CircleAdapter:
     def canonical_edit(
         self, edit: actions.RecordedAction
     ) -> actions.RecordedAction | UnrecordableEdit:
-        """Prepare an expected edit for comparison with the recorded history.
+        """Normalize an expected edit for comparison with recorded history.
 
-        Valid actions use the same amounts and split terms as recorded edits. If the
-        rules reject the action during conversion, keep the original edit and reason
-        for the failure trace.
+        Convert the action through the reference model's change types
+        without applying it to the Circle.
+
+        A rule violation during conversion produces UnrecordableEdit,
+        preserving the declaration and reason for the failure trace.
+        Successful conversion does not guarantee that the Circle would
+        accept the edit.
         """
         try:
             change = _to_change(edit.action)
@@ -195,9 +221,14 @@ class CircleAdapter:
 
     @cached_property
     def snapshot(self) -> Snapshot:
-        """Read the current Circle's financial facts as an immutable Casebook snapshot.
-        The projection is computed once per adapter and reused by later checks on that
-        state.
+        """Present the current Circle as an immutable Casebook snapshot.
+
+        Read accepted edits from the ledger and calculated balances,
+        shares and suggestions from the reference model's explore().
+
+        Repeated reads return the same snapshot object. AttemptResult.committed
+        relies on this identity to distinguish committed edits from
+        attempts that leave the ledger unchanged.
         """
         circle = self._circle
         view = model.explore(circle)

@@ -1,4 +1,9 @@
-"""A partial payment reduces the debt. Paying more than is owed gives the sender a credit."""
+"""A partial payment reduces the debt. Paying more than is owed gives the sender a credit.
+
+Related design
+
+- [Partial payments and overpayments](../../design/payments.md#amounts)
+"""
 
 from casebook import Steps, day, dollars, expect, group, instant, scenario, transfer
 from scenarios.fixtures.maya_and_jo import jo, maya

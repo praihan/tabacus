@@ -81,6 +81,9 @@ The walkthrough opens at the correction from Jo's perspective. See the
 
 ## Working with findings
 
+Keep each finding independently removable. Other findings must remain
+verifiable when its folder is removed.
+
 A `WIP-` folder identifies unfinished research. Completing a finding verifies
 its evidence and makes it available for review. Reopening it preserves its
 name and temporarily removes it from review.

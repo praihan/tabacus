@@ -1,6 +1,11 @@
 """A sole payer covers the revised charge automatically.
 
 When several people paid the merchant, their amounts must add up to the new charge.
+
+Related design
+
+- [Expense corrections](../../design/expenses.md#corrections)
+- [Reopening settled balances](../../design/balances.md#corrections)
 """
 
 from casebook import (

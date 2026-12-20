@@ -1,6 +1,11 @@
 """An expense with a named split uses the definition in effect on its date.
 
 If no definition applies, the error identifies the expense, the split, and the expense date.
+
+Related design
+
+- [Effective dates](../../design/splits.md#dates)
+- [Named and one-off agreements](../../design/splits.md#agreements)
 """
 
 from casebook import (

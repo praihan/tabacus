@@ -1,4 +1,9 @@
-"""Payments require a positive amount and two distinct members. Rejected payments leave no edit."""
+"""Payments require a positive amount and two distinct members. Rejected payments leave no edit.
+
+Related design
+
+- [Payment requirements](../../design/payments.md#recording)
+"""
 
 from casebook import Steps, cents, circle, day, dollars, expect, group, instant, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya

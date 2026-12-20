@@ -1,4 +1,19 @@
-"""Scenario and fixture declarations, including their starting points."""
+"""Declare reusable starting histories and executable scenarios.
+
+    CircleSpec ──► Fixture ──► Fixture ──► Scenario
+                      │
+                      └──────────────────► Another scenario
+
+A fixture supplies an ordered history for one Circle. Fixtures can
+build on earlier fixtures and be shared across stories.
+
+At declaration, @scenario captures the story's metadata, starting
+points and generator function.
+
+At execution, the runner creates fresh Circles, applies their fixture
+histories and opens a new generator. Reusing a fixture or scenario
+never carries ledger state between runs.
+"""
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -12,11 +27,10 @@ from .vocabulary import CircleSpec
 
 @dataclass(frozen=True)
 class Fixture:
-    """A reusable starting history for one group.
+    """A reusable sequence of recorded actions for one Circle.
 
-    Setup starts with the declared Circle or its parent fixture, then applies these
-    recorded actions in order. Each use builds its own group state. If a fixture
-    action fails, the run ends at that fixture step.
+    Setup begins with a founding Circle or a parent fixture.
+    A failed setup action ends the run before the scenario begins.
     """
 
     id: str
@@ -26,31 +40,22 @@ class Fixture:
 
 
 type CircleStart = CircleSpec | Fixture
-"""The starting point for one group: its founding members or a fixture that supplies earlier
-actions.
-"""
+"""A founding Circle or a reusable starting history."""
 
 type GroupStarts = Mapping[str, CircleStart]
-"""Starting points keyed by the local group names used with in_group(). Each key gets its own
-state.
-"""
+"""Independent starting points identified by local group keys."""
 
 type Start = CircleStart | GroupStarts
-"""A story starts with one group or a mapping of local keys to groups. A mapping selects scoped
-steps even when it has a single key.
-"""
+"""A single starting point or a mapping requiring scoped steps."""
 
 
 @dataclass(frozen=True)
 class Scenario:
-    """A named story with a starting point and a generator function.
+    """A named story with starting points and a generator function.
 
-    The ID must contain a non-whitespace character. Each collection enforces
-    uniqueness within its own scope. The first docstring line is the title.
-    The remaining paragraphs form an optional description.
-
-    Each run builds the starting groups and opens a fresh generator after fixture
-    setup succeeds. Each yielded step sees the state produced by the steps before it.
+    Scenario requires a nonblank ID. Each collection enforces uniqueness
+    within its own scope. The runner requests each declaration only after
+    the preceding declaration passes.
     """
 
     id: str
@@ -76,16 +81,17 @@ def scenario(*, id: str, start: GroupStarts) -> _Decorator[GroupedSteps]: ...
 
 
 def scenario(*, id: str, start: Start) -> _Decorator[Steps] | _Decorator[GroupedSteps]:
-    """Declare a story for collection and later execution.
+    """Declare a generator function as a Casebook scenario.
 
-    Pytest uses the nonempty ID to collect and select the story. Give the
-    generator a one-line title in its docstring. After a blank line, add a
-    description when the example needs context. The decorator reads both at
-    collection time. The runner opens a fresh iterator for each execution.
+    The first line of its docstring becomes the title. Subsequent
+    paragraphs supply an optional description.
 
-    Use Steps for one Circle or fixture. A starting-group mapping is copied at
-    declaration and requires GroupedSteps. Select a key with in_group(key) for
-    every step, even when the mapping contains just one Circle.
+    Use Steps for a single Circle or fixture. A mapping of starting
+    points is copied at declaration and requires GroupedSteps,
+    even when it contains only one key.
+
+    A missing title or blank ID raises ValueError. Decorating a
+    non-generator function raises TypeError.
 
     >>> from casebook import GroupedSteps, circle, expect, group, in_group, member
     >>> from casebook.execution import run

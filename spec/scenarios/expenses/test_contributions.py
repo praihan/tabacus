@@ -1,4 +1,9 @@
-"""A payer's contribution and their share of an expense determine their balance."""
+"""A payer's contribution and their share of an expense determine their balance.
+
+Related design
+
+- [Balance calculation](../../design/balances.md#calculation)
+"""
 
 from casebook import (
     Steps,

@@ -1,4 +1,10 @@
-"""Give leftover cents to the largest fractional remainders. Lower member IDs break ties."""
+"""Give leftover cents to the largest fractional remainders. Lower member IDs break ties.
+
+Related design
+
+- [Rounding proportional shares](../../design/splits.md#rounding)
+- [Member order](../../design/groups.md#identity)
+"""
 
 from casebook import (
     Steps,

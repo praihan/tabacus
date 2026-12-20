@@ -1,4 +1,9 @@
-"""The same people can share expenses in two Circles. Each Circle keeps its own entries and balances."""
+"""The same people can share expenses in two Circles. Each Circle keeps its own entries and balances.
+
+Related design
+
+- [Independent group balances](../../design/groups.md#membership)
+"""
 
 from casebook import (
     GroupedSteps,

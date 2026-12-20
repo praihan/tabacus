@@ -1,15 +1,104 @@
 # Design principles
 
-Design principles guide tradeoffs across Tabacus.
-The individual topics describe how those choices affect members.
+These principles guide decisions and tradeoffs across Tabacus.
+Departures should have a compelling justification.
 
-## Understandable and predictable shared finances
+When principles conflict, explain the compromise alongside the decision.
 
-Tabacus aims to make shared finances understandable and predictable, even when circumstances change.
+## Simplicity
 
-A member should be able to explain a change in [balance](balances.md) from the group’s [ledger](ledger.md).
-When a correction changes a member’s [share of an expense](expenses.md), an earlier payment retains its [applied amount](payments.md#recording).
-The [balance breakdown](balances.md#breakdown) lets the member trace the difference to the corrected expense.
+Tabacus should accommodate many ways of sharing expenses through a small set of familiar concepts.
+
+### Prefer composition over specialization
+
+Favor existing mechanisms, even when uncommon arrangements require a little extra effort.
+
+Consider introducing a new mechanism when members would otherwise have to misrepresent what happened, keep separate records or repeatedly perform substantial manual work.
+
+> [!example]- Accounting for a favor
+> Maya agrees to cover a larger share of dinner because Jo drove her home last week.
+>
+> They can record the amounts they agreed to pay.
+> Tabacus need not understand the nature or value of the favor.
+
+### Specialize interactions before specializing behavior
+
+Adapt interactions to the circumstances while keeping the underlying financial model consistent.
+
+A couple may benefit from a simpler [expense form](expenses.md#form) than a group of twelve.
+Both should be able to reason about expenses in the same way.
+
+### Make product decisions on behalf of members
+
+Prefer a consistent product decision over another setting.
+
+Give members a choice when it reflects a meaningful agreement or accommodates a substantially different need.
+Would they have reason to make this choice independently of Tabacus?
+
+> [!example]- Dividing rent
+> Roommates decide how to divide their rent.
+> Tabacus decides how to distribute any remaining cents after rounding.
+
+### Keep optional complexity local
+
+Members should be able to adopt sophisticated features without requiring everyone else to understand them.
+
+Be particularly selective about introducing concepts that affect how other members interpret their own finances.
+
+> [!example]- Scanning a receipt
+> An organizer uses a receipt scanner to assign individual items to participants.
+> Everyone else can understand the resulting expense through ordinary contributions and shares.
+
+## Explainability
+
+Members should be able to understand their finances without specialist knowledge of accounting or algorithms.
+
+### Make individual balances independently verifiable
+
+Members should be able to calculate their own [balances](balances.md) from the information Tabacus provides, down to the last cent.
+
+Be reluctant to sacrifice this ability for convenience.
+
+### Make complex calculations understandable through their consequences
+
+A calculation can be difficult to perform and still produce an outcome that is easy to understand.
+
+Accept computational complexity where it delivers a meaningful benefit and members can understand the result.
+
+> [!example]- Finding the fewest payments
+> Members should be able to understand why the suggested payments settle the group's balances.
+> They need not be able to prove that no shorter settlement plan exists.
+
+### Preserve the information needed to investigate changes
+
+Prioritize making the current financial position understandable.
+
+Where practical, retain enough information for curious members to reconstruct earlier balances and investigate [what changed](ledger.md#history).
+
+> [!example]- A balance reopens after settlement
+> Maya pays $100 for a cabin she shares equally with Jo.
+> Jo reimburses Maya $50.
+> The host subsequently refunds Maya $20.
+>
+> Jo's revised share is $40, and her recorded payment is $50.
+> She now has $10 to collect.
+>
+> The [balance breakdown](balances.md#breakdown) establishes what Jo is owed.
+> The expense history explains why that changed.
+
+### Make explanations easy to share
+
+Members should be able to explain financial outcomes to people who don't use Tabacus.
+
+Favor explanations that travel well through conversation, messages and screenshots.
+
+### Let members choose how deeply to investigate
+
+Keep everyday interactions focused on what members need to know.
+
+Make supporting calculations, explanations and history easy to find without requiring everyone to work through them.
+
+## Predictability
 
 Predictability can mean two different things when the group settles up.
 Keeping a familiar recipient would make a [suggested payment](settlement.md) more stable.

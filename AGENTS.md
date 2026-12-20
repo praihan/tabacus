@@ -16,6 +16,7 @@ Research findings describe observed behavior. They do not establish intended beh
 | Correct behavior may surprise members | Preserve it. Consider a clarification in the rules or a change to the member experience for review. |
 
 **New or revised product decisions require explicit approval.**
+Keep proposals in discussion until approved.
 
 Record each approved decision and its rationale in the relevant design
 document. Follow the [writing guidelines](spec/design/meta/writing.md).
@@ -23,7 +24,6 @@ document. Follow the [writing guidelines](spec/design/meta/writing.md).
 When a decision changes modeled behavior, update the rules, reference
 model and accepted scenarios together and verify that they agree.
 A principle or presentation decision alone may need only documentation.
-Keep proposals in discussion until approved.
 
 ## Architectural boundaries
 
@@ -35,32 +35,47 @@ Keep proposals in discussion until approved.
 | Viewer | Present and explain recorded outcomes |
 | Skills | Investigation, judgment, interpretation and workflow orchestration |
 
-Other components may aggregate and compare recorded facts. Keep product
-calculations in `tabacus_rules`.
+Keep product calculations in `tabacus_rules`. Other components may
+aggregate and compare recorded facts.
 
-Reuse Casebook's `RunResult` across reporting, research and visualization.
-Introduce additional representations only where necessary.
-
-Keep findings self-contained and independently removable. Distinguish
-recorded facts, authored Casebook commentary and AI interpretations.
-
-Implement deterministic operations and validation in code. Design Python
-tooling so agents can compose operations independently.
+Implement deterministic operations and validation in code. Expose
+composable operations that agents can use independently. Leave decisions
+about when and why to use them to the skills.
 
 ## Engineering philosophy
 
 **Optimize for the simplicity of the resulting system.** Consider how much
 a new contributor needs to understand to make a change confidently.
 
-- Favor readable, straightforward implementations that address current requirements.
-- Introduce abstractions when they capture a meaningful concept or substantially
-  simplify code. Some duplication is acceptable.
-- Evolve internal APIs freely. Migrate callers and remove obsolete implementations
-  together. Preserve established external contracts.
-- Simplify closely related code proactively. Surface larger, unrelated cleanup
-  opportunities separately.
-- Validate at meaningful boundaries, trust internal invariants and fail clearly.
-  Avoid speculative fallbacks and redundant validation.
+### Abstractions and dependencies
+
+- Introduce abstractions when they capture a meaningful concept or
+  substantially simplify the implementation. Some duplication is preferable
+  to coupling otherwise independent concerns.
+- Solve current requirements directly. Avoid extension points, configuration
+  options and general-purpose infrastructure for hypothetical requirements.
+- Prefer the standard library for straightforward solutions. Introduce
+  dependencies when they substantially reduce implementation complexity
+  or correctness risks.
+
+### Compatibility and refactoring
+
+- Evolve internal APIs freely. Migrate callers and remove obsolete
+  implementations together. Avoid compatibility shims and transitional
+  APIs when all callers are under our control.
+- Preserve established external contracts.
+- Simplify closely related code proactively, even when a smaller patch
+  would technically suffice. Surface larger, unrelated cleanup opportunities
+  separately.
+
+### Validation and error handling
+
+- Validate at meaningful boundaries. Once an invariant is established,
+  let downstream code rely on it.
+- Fail clearly when an invariant is violated. Avoid speculative fallbacks,
+  silent recovery and defensive checks for states the system cannot produce.
+- Handle errors where the caller can meaningfully respond. Let unexpected
+  failures propagate with enough context to diagnose them.
 
 ### Python conventions
 
@@ -90,15 +105,16 @@ finishing. Use `just check` for comprehensive verification. See the
 Keep verification proportionate. Documentation changes may warrant checking
 links, examples and consistency alone.
 
-- Test meaningful behavior, invariants, boundaries and failure modes.
-  Strengthen existing coverage where possible.
 - Use accepted scenarios to protect product behavior and Python tests to
   verify implementation and tooling.
+- Prefer tests that survive internal refactoring. Avoid testing incidental
+  implementation details or duplicating coverage across layers without
+  a specific reason.
 - Verify affected research findings. Preserve legitimate evidence, including
   reproducible failed expectations.
 
-Never weaken expectations, suppress failures or change accepted scenarios
-solely to make checks pass. Investigate discrepancies and establish the
+**Never weaken expectations, suppress failures or change accepted scenarios
+solely to make checks pass.** Investigate discrepancies and establish the
 intended behavior.
 
 Report what passed, what failed and what remains unchecked.
@@ -117,6 +133,10 @@ Report what passed, what failed and what remains unchecked.
 
 Name dedicated guides after their subject or task using lowercase, hyphenated
 filenames such as `writing-findings.md`.
+
+Use consistent terminology throughout. For product concepts, consult
+the [glossary](spec/design/glossary.md) and relevant design documents.
+Their `scope` properties describe the subjects they cover.
 
 ### Docstrings and comments
 
@@ -139,10 +159,6 @@ or repeating explanations without a clear benefit to local understanding.
 Use diagrams to clarify relationships and processes. Use short,
 deterministic examples to illustrate subtle behavior. Reserve multi-step
 stories for Casebook.
-
-Use consistent terminology throughout. For product concepts, consult
-the relevant Markdown files in `spec/design/`. Their `scope` properties
-describe the subjects they cover.
 
 ### READMEs
 

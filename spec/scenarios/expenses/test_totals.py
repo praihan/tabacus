@@ -1,4 +1,9 @@
-"""An expense can cost zero cents. A negative charge is rejected before it enters history."""
+"""An expense can cost zero cents. A negative charge is rejected before it enters history.
+
+Related design
+
+- [Recording expenses](../../design/expenses.md#recording)
+"""
 
 from casebook import (
     Steps,

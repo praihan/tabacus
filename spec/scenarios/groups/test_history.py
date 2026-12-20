@@ -1,4 +1,9 @@
-"""Edits appear in acceptance order, even when their recording instants are identical."""
+"""Edits appear in acceptance order, even when their recording instants are identical.
+
+Related design
+
+- [Edit history](../../design/ledger.md#history)
+"""
 
 from casebook import Steps, cents, circle, day, expect, group, instant, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya

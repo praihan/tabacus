@@ -2,6 +2,12 @@
 
 For equally short plans, compare the sorted transfers by sender ID, recipient ID, then cents.
 The lower value at the first difference wins.
+
+Related design
+
+- [Constructing settlement plans](../../design/settlement.md#plans)
+- [Breaking ties](../../design/settlement.md#ties)
+- [Changes to suggested recipients](../../design/settlement.md#recipients)
 """
 
 from casebook import (

@@ -1,4 +1,10 @@
-"""A Circle starts settled. Only its members can add entries to its ledger."""
+"""A Circle starts settled. Only its members can add entries to its ledger.
+
+Related design
+
+- [Membership](../../design/groups.md#membership)
+- [Ledger entries](../../design/ledger.md#rules-for-ledger-entries)
+"""
 
 from casebook import (
     GroupedSteps,

@@ -73,6 +73,16 @@ deliberate design choices and previously discovered failure modes.
 Before adding one, ask **what plausible mistake would this catch?**
 Strengthen an existing scenario when it already covers the same behavior.
 
+### Related design
+
+Use relative Markdown links under *Related design* in the module docstring
+to point to design decisions that explain the behavior the scenarios protect.
+
+Prefer specific sections and omit incidental dependencies.
+Keep the scenarios understandable independently of these references.
+
+Omit references where the design documents do not yet describe the behavior.
+
 ### Accepted scenarios and research
 
 Both use Casebook, but their expectations serve different purposes.

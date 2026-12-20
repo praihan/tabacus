@@ -1,4 +1,16 @@
-"""Read expected and actual values for a check at a single snapshot."""
+"""Resolve declared checks against a single Circle snapshot.
+
+Each observation preserves the original check alongside its expected
+and actual values. CheckResult determines the verdict.
+
+    Actual value       Meaning
+    Missing("lunch")   The referenced expense does not exist.
+    None               The expense exists and uses a one-off split.
+    cents(0)           A recorded or calculated amount is zero.
+
+A missing subject always fails a check. A valid selection containing
+no payments has a count and total of zero.
+"""
 
 from collections.abc import Iterator
 from typing import Never
@@ -44,10 +56,10 @@ def _invalid_check(check: Never) -> Never:
 
 
 def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
-    """Return the check, its expected value and the value in the current snapshot.
+    """Return (check, expected, actual) without changing the Circle.
 
-    A missing subject gives an actual value of Missing. Expected edits are
-    normalized for comparison. The original check and Circle are unchanged.
+    Normalize expected history entries through canonical_edit().
+    Preserve the original declaration for reporting.
 
     >>> from casebook import circle, member, payment
     >>> jo = member("Jo", id=1)

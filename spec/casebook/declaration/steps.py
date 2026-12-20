@@ -1,4 +1,13 @@
-"""Group standalone checks and select the Circle for a declaration."""
+"""Combine checks and select the Circle for a declaration.
+
+    Declaration                  Meaning
+    entry                        Attempt an action
+    entry.expect(a, b)           Attempt once, then check a and b
+    expect(a, b)                 Check the current snapshot
+
+A grouped story wraps the entire declaration with in_group(key).
+The action and all attached checks then belong to that Circle.
+"""
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -15,9 +24,9 @@ class Expectations:
 
 
 def expect(first: Check, /, *others: Check) -> Expectations:
-    """Check one or more facts against the current Circle without changing it.
+    """Check one or more facts against the same unchanged snapshot.
 
-    Each check has its own verdict. The first failure stops the story.
+    Each check receives its own verdict. The first failure stops the story.
     """
     return Expectations((first, *others))
 
@@ -28,20 +37,21 @@ type DeclaredStep = RecordedAction | ActionStep | Expectations
 
 @dataclass(frozen=True)
 class ScopedStep:
-    """A step paired with a local group key. The key selects which group the action
-    changes or the expectation checks.
-    """
+    """A declaration paired with the local key of its selected Circle."""
 
     key: str
     step: DeclaredStep
 
 
 def in_group(key: str) -> Callable[[DeclaredStep], ScopedStep]:
-    """Bind a local group key to an action or expectation.
+    """Bind a declaration to one Circle in a grouped story.
 
-    Use this in a story whose start is a mapping. Every story step must select a
-    declared key, including when the mapping has only one group. Stories with a
-    single unkeyed start yield their steps directly.
+    Each declaration selects its own Circle. The selection applies
+    to the entire declaration, including attached checks, and has
+    no effect on subsequent declarations.
+
+    A mapping of starting points requires explicit selection even
+    when it contains only one Circle.
 
     >>> from casebook import expect, group, in_group
     >>> home = in_group("home")
@@ -58,10 +68,7 @@ def in_group(key: str) -> Callable[[DeclaredStep], ScopedStep]:
 
 
 type Steps = Iterator[DeclaredStep]
-"""Steps for a single Circle. Yield actions and expectations directly."""
+"""Yield declarations directly for a single Circle or fixture."""
 
 type GroupedSteps = Iterator[ScopedStep]
-"""Steps for a scenario whose start is a mapping, even with only one key.
-Select the Circle for each declaration with in_group(key). The runner requests
-the next step only after the preceding one passes.
-"""
+"""Select a Circle for each declaration using in_group(key)."""

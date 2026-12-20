@@ -1,6 +1,11 @@
 """Correcting a dated split recalculates shares only for expenses that use that definition.
 
 Recorded payments keep their amounts, even when a correction reopens a settled balance.
+
+Related design
+
+- [Changing a named split](../../design/splits.md#changes)
+- [Reopening settled balances](../../design/balances.md#corrections)
 """
 
 from casebook import (

@@ -1,4 +1,23 @@
-"""Describe a proposed change, its recorder and the checks following one attempt."""
+"""Build declarations for actions that a Casebook story can attempt.
+
+    jo.pays(...) ──► Draft
+                       │ recorded_by(...)
+                       ▼
+                 RecordedAction
+                       ├── expect(...) ────────────┐
+                       ├── expect_rejection(...) ──┤
+                       ├── focus_on(...) ──────────┤
+                       └── with_note(...) ─────────┤
+                                                   ▼
+                                               ActionStep
+
+A scenario can yield a RecordedAction directly or use an ActionStep
+to attach checks, an expected rejection, a focus or commentary.
+
+Each operation returns a new declaration. Reusing an earlier
+declaration preserves its original checks and annotations.
+The runner attempts the action when the scenario yields it.
+"""
 
 from dataclasses import dataclass, replace
 
@@ -18,8 +37,9 @@ lazy from .vocabulary import (
 
 @dataclass(frozen=True)
 class Pay:
-    """A declared transfer between two group members. sender and recipient describe the
-    money exchanged, and on is the payment date.
+    """A payment between members. The amount is the portion of the
+    transfer applied to this Circle. The payment date is when the
+    money changed hands.
     """
 
     id: str
@@ -31,9 +51,7 @@ class Pay:
 
 @dataclass(frozen=True)
 class DefineTerms:
-    """A new dated definition of a named split. Its weights identify all participating
-    members from the start of its effective date.
-    """
+    """A named split's participants and weights from an effective date."""
 
     definition: DatedDefinition
     on: CalendarDate
@@ -42,9 +60,7 @@ class DefineTerms:
 
 @dataclass(frozen=True)
 class CorrectTerms:
-    """A correction to the weights of one existing definition. The definition keeps its
-    ID and effective date.
-    """
+    """Replace a definition's weights while preserving its ID and effective date."""
 
     definition: DatedDefinition
     weights: ShareWeights
@@ -52,8 +68,9 @@ class CorrectTerms:
 
 @dataclass(frozen=True)
 class Charge:
-    """A new expense with its charge, date, payer contributions, and split
-    agreement. A named split is resolved using the expense date.
+    """A new expense with payer contributions and a split agreement.
+
+    The expense date determines which definition of a named split applies.
     """
 
     expense: ExpenseRef
@@ -65,8 +82,9 @@ class Charge:
 
 @dataclass(frozen=True)
 class CorrectCharge:
-    """A correction to the charge on an existing expense. paid_by supplies replacement
-    payer information when given. The expense keeps its ID, date, and split.
+    """Revise an expense's charge while preserving its ID, date and split.
+
+    Supply paid_by to replace the existing payer arrangement.
     """
 
     expense: ExpenseRef
@@ -82,9 +100,7 @@ recorder and recording instant.
 
 @dataclass(frozen=True)
 class Draft:
-    """An action awaiting a recorder and recording instant. Call recorded_by() to make
-    it a step that a story can yield.
-    """
+    """A proposed action awaiting a recorder and recording instant."""
 
     action: Action
 
@@ -100,20 +116,16 @@ class Draft:
         >>> entry = payment.recorded_by(maya, at=instant("2026-09-13 09:00Z"))
         >>> entry.recorder == maya
         True
-
-        Supply the recording instant. The runner attempts the action when
-        the story yields it.
         """
         return RecordedAction(self.action, editor, at)
 
 
 @dataclass(frozen=True)
 class RecordedAction:
-    """An action paired with the person who recorded it and the recording instant.
+    """An action paired with its recorder and recording instant.
 
-    In a story, yielding this declaration asks the runner to attempt it. In a
-    snapshot's history, it describes an edit already accepted by the group. History
-    uses UTC for the recording instant.
+    In a story, this describes an action to attempt. In a snapshot's
+    history, it represents a normalized edit committed to the Circle.
     """
 
     action: Action
@@ -153,7 +165,19 @@ class RecordedAction:
 
 @dataclass(frozen=True)
 class ActionStep:
-    """One attempted edit, optionally followed by checks on the resulting state."""
+    """One attempt with optional checks, focus and commentary.
+
+    Chaining expect() appends checks to the same attempt.
+
+        entry.expect(a).expect(b)
+        entry.expect(a, b)
+
+    Both forms declare one attempt. If it passes, the runner checks a before b.
+    After a matching rejection, the checks observe the original snapshot.
+
+    Focus and commentary describe the attempt and have no effect
+    on the ledger or verdict.
+    """
 
     attempt: RecordedAction | Rejects
     checks: tuple[Check, ...] = ()
@@ -161,23 +185,25 @@ class ActionStep:
     commentary: str | None = None
 
     def expect(self, first: Check, /, *others: Check) -> ActionStep:
-        """Append checks to this attempt, keeping its focus, note and earlier checks.
-
-        The runner tries the action once. If the attempt passes, each check
-        runs in order in the same Circle until the first failure. An expected
-        rejection checks the preserved state.
-        """
+        """Append checks, preserving earlier checks, focus and commentary."""
         return replace(self, checks=(*self.checks, first, *others))
 
     def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
-        """Select the member and attempt a replay opens on, keeping any existing note."""
+        """Mark this attempt for review from the member's perspective.
+
+        Preserve an existing note when note is omitted. A second focus
+        or a replacement note raises ValueError.
+        """
         if self.focus_member is not None:
             raise ValueError("A step may have only one focus.")
         focused = replace(self, focus_member=member)
         return focused if note is None else focused.with_note(note)
 
     def with_note(self, text: str) -> ActionStep:
-        """Explain the attempt without changing its checks or focus."""
+        """Attach commentary while preserving the focus and checks.
+
+        Blank text or a second note raises ValueError.
+        """
         if not text.strip():
             raise ValueError("Supply a nonempty note.")
         if self.commentary is not None:

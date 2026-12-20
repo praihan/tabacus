@@ -1,4 +1,9 @@
-"""A named split needs at least one participant, each with a positive whole-number weight."""
+"""A named split needs at least one participant, each with a positive whole-number weight.
+
+Related design
+
+- [Participants and weights](../../design/splits.md#methods)
+"""
 
 from casebook import Steps, circle, day, expect, group, instant, named_split, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya

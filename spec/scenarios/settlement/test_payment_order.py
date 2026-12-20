@@ -1,4 +1,9 @@
-"""Members can make suggested payments in any order."""
+"""Members can make suggested payments in any order.
+
+Related design
+
+- [Payment order](../../design/settlement.md#plans)
+"""
 
 from casebook import Steps, circle, day, dollars, expect, group, instant, member, scenario, transfer
 from scenarios.fixtures.maya_and_jo import jo, maya

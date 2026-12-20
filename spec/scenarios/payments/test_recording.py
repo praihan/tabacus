@@ -1,4 +1,10 @@
-"""Any member can record a transfer. Each payment has its own ID in the group."""
+"""Any member can record a transfer. Each payment has its own ID in the group.
+
+Related design
+
+- [Recording payments](../../design/payments.md#recording)
+- [Duplicates](../../design/payments.md#duplicates)
+"""
 
 from casebook import Steps, circle, day, dollars, expect, group, instant, member, payment, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya

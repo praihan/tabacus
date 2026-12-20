@@ -1,4 +1,24 @@
-"""Read-only facts shared by execution and reporting. Amounts are in the group's currency."""
+"""Preserve the evidence from one execution of a Casebook story.
+
+    RunResult
+    ├── initial                 Founding snapshots by Circle
+    ├── steps                   Fixture and scenario steps
+    │   ├── AttemptResult       Action, response and resulting state
+    │   └── CheckResult         Expected and observed values
+    ├── attempts                Original attempts in execution order
+    ├── focus                   Optional marked attempt
+    └── final                   Last snapshot of each Circle
+
+RunResult.steps records every attempt and check the runner reached.
+Snapshot.history contains only edits committed to that Circle.
+
+Snapshots are immutable and shared across steps. A committed edit
+produces a new snapshot. Checks, rejections and discarded trials
+reuse the previous one.
+
+Reporting, research and visualization inspect the same recorded
+objects without executing the story again.
+"""
 
 from dataclasses import dataclass
 from functools import cached_property
@@ -80,10 +100,13 @@ type History = tuple[RecordedAction, ...]
 
 @dataclass(frozen=True)
 class Snapshot:
-    """The state of one group at one point in a run. Later steps preserve this snapshot.
+    """One Circle's ledger at a particular moment in a run.
 
-    Expense and payment IDs are local to this group. Settlement suggestions
-    use the balances at this point in the run.
+    Expenses and split definitions reflect corrections accepted by
+    this point. History preserves the sequence of edits that produced
+    them. Later edits leave this snapshot unchanged.
+
+    Member, expense and payment IDs are local to the Circle.
     """
 
     name: str
@@ -93,7 +116,11 @@ class Snapshot:
     """
 
     definitions: tuple[DefineTerms, ...]
+    """Current terms of every dated definition, including corrections."""
+
     expenses: frozendict[str, ExpenseFacts]
+    """Current charges and allocations, keyed by expense ID."""
+
     suggestions: Suggestions
     history: History
 
@@ -194,12 +221,17 @@ class Location:
 
 @dataclass(frozen=True)
 class AttemptResult:
-    """An attempted action and the Circle's response.
+    """An attempted action, the Circle's response and the resulting ledger.
 
-    Only an ordinary action that the Circle accepts advances the ledger.
-    An expected rejection preserves the previous snapshot even if the
-    action would succeed. In that case the observation is Accepted and
-    the attempt fails its expectation.
+        Attempt                         Accepted   Committed   Passed
+        Ordinary success                   Yes        Yes        Yes
+        Unexpected rejection               No         No         No
+        Expected rejection                 No         No         Yes
+        Wrong rejection reason             No         No         No
+        Unexpected trial acceptance        Yes        No         No
+
+    An expected rejection is a trial. Even when the Circle accepts
+    the proposed edit, the runner discards its effects.
     """
 
     location: Location
@@ -215,19 +247,15 @@ class AttemptResult:
 
     @property
     def committed(self) -> bool:
-        """Whether the attempt advanced the ledger.
-
-        Rejections and rejection trials reuse the prior snapshot, even when
-        the Circle accepted the proposed edit during a trial.
-        """
+        """Whether the attempt advanced the ledger to a new snapshot."""
         return self.after is not self.before
 
     @property
     def edit(self) -> RecordedAction:
         """Return the normalized edit on acceptance or the original proposal on rejection.
 
-        An accepted trial also has a normalized edit. Check committed to see
-        whether the edit entered the ledger.
+        An accepted trial also has a normalized edit. Check committed
+        to determine whether it entered the ledger.
         """
         if isinstance(self.observation, Accepted):
             return self.observation.edit
@@ -235,7 +263,7 @@ class AttemptResult:
 
     @property
     def passed(self) -> bool:
-        """An ordinary action must succeed. An expected rejection must match the exact reason."""
+        """An ordinary action must succeed. A rejection must match the exact expected reason."""
         match self.step, self.observation:
             case RecordedAction(), Accepted():
                 return True
@@ -270,8 +298,10 @@ empty. Only expected history can include an edit the Circle could never record.
 
 @dataclass(frozen=True)
 class CheckResult:
-    """A check against one snapshot. Reading the result reuses the recorded values
-    and leaves the Circle unchanged.
+    """One comparison against an unchanged snapshot.
+
+    The declared check, expected value and observation travel together.
+    A missing subject always fails the comparison.
     """
 
     location: Location
@@ -290,8 +320,10 @@ class CheckResult:
 
     @property
     def actual(self) -> Fact | Missing:
-        """The observed value. A one-off expense has no named definition (None).
-        An unknown expense, member, or payment yields Missing.
+        """Return the observed value, distinguishing absence from a valid None.
+
+        A one-off expense has no named definition (None).
+        An unknown expense, member or payment yields Missing.
         """
         return self.checked[2]
 
@@ -318,16 +350,11 @@ key None.
 
 @dataclass(frozen=True)
 class RunResult:
-    """Everything observed during one execution, in the order it happened.
+    """One execution, including fixture setup and the first failed step, if any.
 
-    initial contains the founding groups before any fixture actions ran. steps
-    includes fixture setup and scenario steps through the first failed verdict. final
-    contains each group's last committed state, including any setup completed before
-    a failure.
-
-    Use each step's location to distinguish fixture history from story steps.
-    A renderer can read the title, the optional scenario description, and the
-    step outcomes directly from the result.
+    initial captures every Circle before fixture setup. final and
+    at_focus() reconstruct their respective states from the recorded
+    attempts, preserving the original snapshot objects.
     """
 
     story_id: str
@@ -416,8 +443,5 @@ class RunResult:
 
     @property
     def passed(self) -> bool:
-        """True when every executed step passed, including fixture steps. An empty run
-        passes. Execution stops at the first failed verdict, so any failure is the
-        final recorded step.
-        """
+        """An empty run passes. Any failure is necessarily the last recorded step."""
         return not self.steps or self.steps[-1].passed

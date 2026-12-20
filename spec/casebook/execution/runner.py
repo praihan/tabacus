@@ -1,4 +1,27 @@
-"""Execute each yielded step once against its selected group."""
+"""Execute a Casebook story in declaration order.
+
+A single yield can produce several numbered results.
+
+    yield payment.expect(check_a, check_b)
+              │
+              ├── Step 1   AttemptResult
+              ├── Step 2   CheckResult
+              └── Step 3   CheckResult
+
+The runner attempts the action once. If the attempt passes, each
+attached check sees the resulting snapshot. Standalone expectations
+produce only check results.
+
+Execution stops at the first failed verdict. Earlier committed edits
+remain in the ledger, even when a check attached to the same action
+fails. The generator never resumes after a failure.
+
+Each Circle has independent state. Step numbers follow execution order
+across Circles and restart for each fixture or scenario.
+
+See AttemptResult in results.py for the distinction between acceptance,
+commitment and passing an expectation.
+"""
 
 from collections.abc import Mapping
 from typing import assert_never
@@ -14,6 +37,7 @@ from .observations import observe
 
 
 def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
+    """Unwind a fixture chain into its founding Circle and oldest-first setup order."""
     fixtures: list[Fixture] = []
     while isinstance(start, Fixture):
         fixtures.append(start)
@@ -22,6 +46,13 @@ def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
 
 
 class _Run:
+    """Mutable execution state shared by fixture setup and the scenario.
+
+    Each group holds its latest immutable CircleAdapter. Replacing an
+    adapter advances that Circle while preserving earlier snapshots.
+    The step history and focus constraint span the entire run.
+    """
+
     def __init__(self) -> None:
         self.groups: dict[str | None, CircleAdapter] = {}
         self.steps: list[StepResult] = []
@@ -31,7 +62,11 @@ class _Run:
         return frozendict((key, adapter.snapshot) for key, adapter in self.groups.items())
 
     def attempt(self, step: ActionStep, location: Location) -> AttemptResult:
-        """Commit ordinary actions and discard the candidate for an expected rejection."""
+        """Attempt an edit and decide whether to retain the candidate Circle.
+
+        A rejection trial always preserves the current adapter.
+        Focus and commentary belong to the attempt alone.
+        """
         key = location.group_key
         adapter = self.groups[key]
         before = adapter.snapshot
@@ -47,6 +82,7 @@ class _Run:
             case RecordedAction() as action:
                 self.groups[key], observation = adapter.attempt(action)
             case Rejects(action):
+                # A rejection trial must leave the ledger unchanged, even on acceptance.
                 _, observation = adapter.attempt(action)
             case _:
                 assert_never(step.attempt)
@@ -61,6 +97,15 @@ class _Run:
         )
 
     def play(self, story: Fixture | Scenario, *, fixture_key: str | None = None) -> bool:
+        """Execute one fixture or scenario, returning whether every step passed.
+
+        A fixture inherits the Circle selected by its caller. A grouped
+        scenario selects a Circle explicitly for each declaration.
+
+        Record each result before checking its verdict so the first
+        failure remains available for inspection. Authoring errors
+        propagate with their execution location.
+        """
         number = 1
         key = fixture_key
         scoped = isinstance(story.start, Mapping)
@@ -86,6 +131,7 @@ class _Run:
                             raise TypeError("Choose a group with in_group(key)(step).")
                         key = fixture_key
 
+                # A declaration contains at most one attempt followed by zero or more checks.
                 match item:
                     case RecordedAction():
                         step, checks = ActionStep(item), ()
@@ -122,16 +168,15 @@ class _Run:
 
 
 def run(story: Fixture | Scenario) -> RunResult:
-    """Run a fixture or scenario and return its group states and executed steps.
+    """Execute a fixture or scenario once and return its recorded results.
 
-    A run creates independent groups, applies their fixtures in order from oldest to
-    newest within each group, then opens a fresh story iterator. The runner applies
-    one yielded step before requesting the next. A failed verdict ends the run and is
-    included in the result.
+    Create every founding Circle before applying fixture actions.
+    Run fixtures in group declaration order, oldest first within
+    each group. Open a fresh scenario generator only after setup passes.
 
-    A Tabacus rejection is a step outcome. Checks only observe the current
-    snapshot. An action in a check position raises TypeError. Authoring errors
-    propagate with the step location.
+    A failed expectation returns a partial RunResult containing the
+    failure. Authoring and programming errors propagate as exceptions.
+    An action in a check position raises TypeError.
 
     >>> from casebook import Steps, circle, expect, group, member, scenario
     >>> from casebook.execution import run
