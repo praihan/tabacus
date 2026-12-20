@@ -1,62 +1,49 @@
 const root = document.getElementById("tabacus-replay");
 const find = selector => root.querySelector(selector);
 const all = selector => Array.from(root.querySelectorAll(selector));
-const reader = find("#reader");
 const menu = find("#variation");
 const replay = find("#replay");
-const cases = all("template[data-replay]").map(readCase);
+const cases = all("template[data-replay]");
 const chapters = all("#chapter-page template").map((template, index) => {
+  const { case: id, circle, position, member } = template.dataset;
   const tab = find(`#chapters [data-page="${index}"]`);
-  const anchor = template.dataset.anchor;
-  return { index, template, tab, anchor, at: chapterSelection(cases, anchor) };
+  const at = startAt(Number(id), Number(circle));
+  return { index, template, tab, at: { ...at, position: Number(position), member } };
 });
 
-// Read the template metadata and available controls once. IDs stay strings.
-function readCase(template, index) {
-  const option = menu.options[index];
-  return {
-    index, template, initial: Number(template.dataset.circle),
-    failed: template.hasAttribute("data-failed"),
-    id: option.dataset.story, label: option.textContent,
-    circles: Array.from(template.content.querySelectorAll("template[data-end]"), readCircle),
-  };
-}
-
-function readCircle(node, circle) {
-  const data = node.dataset;
-  return {
-    node, circle, group: data.group ?? null, name: data.name, end: Number(data.end),
-    focus: data.focus == null ? null : Number(data.focus),
-    position: Number(data.position), member: data.member, section: data.section,
-    people: Array.from(node.content.querySelectorAll(".people [data-id]"), button => ({
-      token: button.dataset.member, id: button.dataset.id, name: button.dataset.name,
-    })),
-  };
-}
-
-// Inspect keeps the originating chapter even when the replay moves elsewhere.
+// The reader keeps its page while the replay explores an independent selection.
 let chapter = null;
 let selection = null;
 
-function origin(page) {
-  return page && page.anchor === page.template.dataset.anchor ? page.at : null;
+// Python chooses the opening Circle and each Circle's focus, failure or ending.
+function startAt(index, circle = Number(cases[index].dataset.circle)) {
+  const node = cases[index].content.querySelectorAll("template[data-position]")[circle];
+  const { position, member, section } = node.dataset;
+  return { index, circle, node, position: Number(position), member, section };
 }
 
-function brokenChapter() {
-  chapter = null;
-  find("#chapter-error").hidden = false;
-  open(startAt(cases[0]));
+// Member tokens encode the full ID as text, even for IDs beyond JS integer precision.
+function person(at, member = at.member) {
+  return at.node.content.querySelector(`.people [data-member="${member}"]`)?.dataset;
+}
+
+function compareWith(index) {
+  const next = startAt(index);
+  const from = selection.node.dataset;
+  const to = next.node.dataset;
+  if (cases[index].hasAttribute("data-failed") || from.group !== to.group || from.name !== to.name) {
+    return next;
+  }
+  const member = selection.member;
+  if (member === "group" || person(next, member)?.name === person(selection).name) {
+    next.member = member;
+  }
+  return next;
 }
 
 function turn(page) {
-  if (!origin(page)) return brokenChapter();
-  // Returning from Inspect reveals the same chapter, including open rows.
-  if (chapter !== page) {
-    find("#stage").replaceChildren(page.template.content.cloneNode(true));
-    find("#stage .chapter-caption")?.setAttribute("open", "");
-  }
   chapter = page;
-  selection = null;
+  find("#stage").replaceChildren(page.template.content.cloneNode(true));
   for (const { tab, index } of chapters) {
     if (index === page.index) tab.setAttribute("aria-current", "step");
     else tab.removeAttribute("aria-current");
@@ -64,10 +51,12 @@ function turn(page) {
   }
   find("#back").disabled = page.index === 0;
   find("#next").textContent = page.template.dataset.next;
-  find("#chapter-error").hidden = true;
-  find("#chapter-page").hidden = false;
-  find("#inspecting").hidden = true;
-  find(".shell").hidden = true;
+}
+
+function inspecting(active) {
+  find("#chapter-page").hidden = active;
+  find("#inspecting").hidden = !active;
+  find(".shell").hidden = !active;
 }
 
 function isVisible(data, { position, member, section }) {
@@ -116,69 +105,36 @@ function showSelection(next, updateEvidence = true) {
   if (empty) empty.hidden = !!entries.querySelector("details:not([hidden])");
 }
 
-// The inspection origin wins when several chapters share a destination.
-// A chapter's subject belongs to its copy, independent of the member being viewed.
-function bindStory(at) {
-  for (const page of [chapter, ...chapters]) {
-    const to = origin(page);
-    if (!to || to.index !== at.index || to.circle !== at.circle) continue;
-    const panel = replay.querySelector(`.change[data-at="${to.position}"]`);
-    if (panel.dataset.narration) continue;
-
-    const { content, dataset } = page.template;
-    panel.dataset.narration = page.tab.dataset.label;
-    panel.dataset.subject = dataset.subject;
-    const recorded = panel.querySelector(".recorded");
-    panel.querySelector(".event-reference").append(" · ", recorded.querySelector("h2").textContent);
-    recorded.replaceWith(content.querySelector(".chapter-copy").cloneNode(true));
-    panel.querySelector(".direct-note")?.remove();
-    const caption = content.querySelector(".chapter-caption");
-    if (caption) panel.querySelector(".story-links").prepend(caption.cloneNode(true));
-  }
-}
-
 function open(at) {
-  const { index, circle } = at;
-  const story = cases[index];
-  const body = story.template.content;
-  menu.selectedIndex = index;
-  find("#title").textContent = story.template.dataset.title;
-  find("#circle-field").replaceWith(body.querySelector("#circle-field").cloneNode(true));
-  find("#circle").selectedIndex = circle;
-  replay.replaceChildren(story.circles[circle].node.content.cloneNode(true));
-  if (reader) {
-    find("#chapter-page").hidden = true;
-    find("#inspecting").hidden = chapter === null;
-    if (chapter !== null) {
-      find("#origin").textContent =
-        `From “${chapter.tab.dataset.label}” · ${chapter.template.dataset.subject}’s story`;
-      bindStory(at);
-    }
-  }
-  find(".shell").hidden = false;
+  const story = cases[at.index];
+  menu.selectedIndex = at.index;
+  find("#title").textContent = story.dataset.title;
+  find("#circle-field").replaceWith(story.content.querySelector("#circle-field").cloneNode(true));
+  find("#circle").selectedIndex = at.circle;
+  replay.replaceChildren(at.node.content.cloneNode(true));
   showSelection(at);
 }
 
-// Report only the current selection for follow-ups. Opening a walkthrough
-// always uses its intended starting point, even if the host has old state.
+// Only the current mode supplies the evidence for a follow-up. During inspection
+// the chapter label identifies the return point, even after switching cases.
 async function report() {
   if (!window.openai?.setWidgetState) return;
-  const at = selection ?? origin(chapter);
-  const story = cases[at.index];
-  const circle = story.circles[at.circle];
-  const person = circle.people.find(p => p.token === at.member);
-  const panel = selection && find("#replay .change:not([hidden])");
+  const at = selection ?? chapter.at;
+  const option = menu.options[at.index];
+  const circle = at.node.dataset;
+  const member = person(at);
   const label = chapter?.tab.dataset.label ?? null;
   const modelContent = {
-    source: root.dataset.source, story: story.id, case: story.label, caseIndex: at.index,
-    chapter: label, mode: selection ? "Replay" : "Story",
-    circle: circle.name, group: circle.group, event: at.position,
+    source: root.dataset.source, story: option.dataset.story, case: option.textContent,
+    caseIndex: at.index, chapter: label, mode: selection ? "Replay" : "Story",
+    circle: circle.name, group: circle.group ?? null, event: at.position,
     action: selection ? find('.event[aria-pressed="true"] .action').textContent
       : find("#chapter-event strong").textContent,
-    member: person?.name ?? "Group", memberId: person?.id ?? null,
+    member: member.name ?? "Group", memberId: member.id ?? null,
     section: selection?.section ?? null,
-    narration: panel ? panel.dataset.narration ?? null : label,
-    subject: panel ? panel.dataset.subject ?? null : chapter.template.dataset.subject,
+    narration: selection ? null : label,
+    subject: selection ? find("#replay .change:not([hidden])").dataset.subject ?? null
+      : chapter.template.dataset.subject,
   };
   const message = { modelContent };
   if (new TextEncoder().encode(JSON.stringify(message)).length >= 16 * 1024) return;
@@ -189,17 +145,19 @@ async function report() {
   }
 }
 
-if (reader) turn(chapters[0]);
-else open(startAt(cases[0]));
+if (chapters.length) turn(chapters[0]);
+else {
+  open(startAt(0));
+  find(".shell").hidden = false;
+}
 
 menu.addEventListener("change", () => {
-  open(switchCase(cases, selection, menu.selectedIndex));
+  open(startAt(menu.selectedIndex));
   report();
 });
 root.addEventListener("change", event => {
   if (event.target.id !== "circle") return;
-  const story = cases[selection.index];
-  open(startAt(story, story.circles[event.target.selectedIndex], selection.section));
+  open(startAt(selection.index, event.target.selectedIndex));
   find("#circle").focus({ preventScroll: true });
   report();
 });
@@ -216,17 +174,17 @@ root.addEventListener("click", event => {
   else if (button.id === "back") turn(chapters[chapter.index - 1]);
   else if (button.id === "next") turn(chapters[(chapter.index + 1) % chapters.length]);
   else if (button.id === "inspect") {
-    const at = origin(chapter);
-    if (!at) brokenChapter();
-    else {
-      open(at);
-      find("#return").focus();
-    }
+    open(chapter.at);
+    find("#origin").textContent =
+      `From “${chapter.tab.dataset.label}” · ${chapter.template.dataset.subject}’s story`;
+    inspecting(true);
+    find("#return").focus();
   } else if (button.id === "return") {
-    turn(chapter);
+    selection = null;
+    inspecting(false);
     find("#inspect").focus();
   } else if (data.target != null) {
-    open(switchCase(cases, selection, Number(data.target), true));
+    open(compareWith(Number(data.target)));
     (find(".change:not([hidden]) #compare") ?? menu).focus({ preventScroll: true });
   } else if (data.position != null) select({ ...selection, position: Number(data.position) });
   else if (data.member != null) select({ ...selection, member: data.member });

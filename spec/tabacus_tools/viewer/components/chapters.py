@@ -1,11 +1,8 @@
 """Build the chapter reader and link each page to its replay destination.
 
-A page's destination supplies both its illustration and the starting
-point for Inspect replay. The browser reads the destination from
-data-anchor, encoded as case index/Circle index/event/member token.
-
-Several pages can share an anchor. The page index tells the browser
-which narration to keep and where to return after exploring replay.
+A page's destination supplies its illustration and the starting point
+for Inspect replay. Several pages can inspect the same event. The reader
+keeps the original page open while the replay is visible.
 """
 
 from typing import assert_never
@@ -66,7 +63,7 @@ def _change(stop: Stop, name: Names) -> h.Element:
 
 
 def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
-    """Keep narration and caption separate so replay can reuse them with its own evidence."""
+    """Illustrate the chapter with the recorded facts at its destination."""
     chapter = page.chapter
     stop, member = page.at.stop, page.at.member
     match chapter.visual:
@@ -95,12 +92,6 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
     return h.div("#chapter-content")[
         h.div(".chapter-copy")[
             h.div(".chapter-label.caps")[label, " · ", name(member)],
-            h.div(".caps.story-credit")[
-                h.span(".byline")[name(member), "’s story"],
-                h.span(".credit")[
-                    "AI assessment" if chapter.kind == "assessment" else "AI narration"
-                ],
-            ],
             h.h2(".story-heading")[plain(chapter.title)],
             h.p(".reason")[plain(chapter.narration)],
         ],
@@ -112,9 +103,8 @@ def _chapter(page: Page, number: int, count: int, name: Names) -> h.Element:
                 h.div("#chapter-view")[visual],
             ]
         ],
-        h.details(".chapter-caption")[
-            h.summary[plain(chapter.caption_label or "Story note")],
-            h.p[plain(chapter.caption)],
+        h.aside(".chapter-caption", aria_label=plain(chapter.caption_label or "Story note"))[
+            plain(chapter.caption)
         ]
         if chapter.caption
         else None,
@@ -132,9 +122,7 @@ def reader(title: str, source: str, pages: list[Page]) -> h.Element:
     for i, page in enumerate(pages):
         at = page.at
         circle = list(at.run.initial).index(at.stop.group)
-        member = token(at.member)
         name = Names(at.stop.state)
-        subject = name(at.member)
         label = plain(page.label)
         numbered = page.chapter.kind == "chapter"
         if numbered:
@@ -154,8 +142,11 @@ def reader(title: str, source: str, pages: list[Page]) -> h.Element:
             next_label = "Next →" if following.chapter.kind == "chapter" else f"{following.label} →"
         content.append(
             h.template(
-                data_anchor=f"{page.case_index}/{circle}/{at.stop.position}/{member}",
-                data_subject=subject,
+                data_case=page.case_index,
+                data_circle=circle,
+                data_position=at.stop.position,
+                data_member=token(at.member),
+                data_subject=name(at.member),
                 data_next=next_label,
             )[_chapter(page, number, count, name)]
         )
@@ -178,8 +169,5 @@ def reader(title: str, source: str, pages: list[Page]) -> h.Element:
         h.div("#inspecting.chapter-actions.across", hidden=True)[
             h.button("#return", type="button")["← Return to story"],
             h.span("#origin"),
-        ],
-        h.p("#chapter-error", role="alert", hidden=True)[
-            "This chapter no longer matches the recorded event. Showing the full replay."
         ],
     ]

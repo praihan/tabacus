@@ -1,5 +1,3 @@
-/* Narration is shared. Only replay shows the author credit and collapsible note. */
-#tabacus-replay .authored .chapter-label { display: none; }
 #tabacus-replay #reader {
   background: var(--paper);
   border: var(--border);
@@ -52,7 +50,6 @@
     gap: 18px 4%;
     align-items: center;
   }
-  .story-credit, .chapter-caption summary { display: none; }
   .chapter-label { color: var(--green); }
   .story-heading {
     margin: 10px 0 12px;
@@ -163,7 +160,6 @@
   #next:hover { filter: brightness(1.15); }
   #inspecting { margin: 0; border: 0; }
   &:has(#chapter-page[hidden]) { margin-bottom: 10px; }
-  #chapter-error { color: var(--gold); padding-block: 14px; }
   @container (max-width: 750px) {
     #chapter-content { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     #chapters {

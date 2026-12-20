@@ -1,4 +1,17 @@
-"""Members, Circles, expenses, splits and payments used to declare actions and checks."""
+"""Declare actions and checks using the vocabulary of a Circle.
+
+    Expression                   Meaning
+    jo.pays_for(...)             Jo covers a merchant charge in full.
+    jo.pays(maya, ...)           Jo makes a payment to Maya.
+    transfer(jo, maya, ...)      A suggested payment for group.suggests().
+    payment("rent")              A reference to a payment for checks.
+
+The first two expressions return drafts. Add the recorder and recording
+instant with recorded_by() before yielding them.
+
+The selected Circle gives member and entry IDs their meaning. A story
+can reuse the same references across Circles with independent ledgers.
+"""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -22,69 +35,56 @@ def _positive(amount: Money) -> int:
 
 @dataclass(frozen=True)
 class Member:
-    """A reference to a member by group-member ID.
+    """A member reference whose equality and hash depend only on the ID.
 
-    Equality and hashing use the ID. The name is for display, and the selected group
-    determines whose balance or entry the ID refers to.
+    The name is for display. The selected Circle determines whose
+    balance or entry the ID refers to.
     """
 
     id: int
     name: str = field(compare=False)
 
     def pays(self, recipient: Member, amount: Money, *, on: CalendarDate, id: str) -> Draft:
-        """Describe money this member sent to another member in the selected group.
+        """Declare a payment for the portion of a transfer applied to this Circle.
 
-        on is the day the payment took place. Add the recorder and the time of entry
-        with recorded_by(). Execution validates the payment.
+        If Jo hands Maya $20 and only $18 counts toward the Circle,
+        pass dollars(18). Use on for the day money changed hands.
+        Supply the recorder and entry time with recorded_by().
         """
         return Draft(Pay(id, self, recipient, amount, on))
 
     def pays_for(self, id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit) -> Draft:
-        """Describe an expense this member paid in full. The supplied split
-        determines who shares the cost.
-        """
+        """Declare an expense paid in full by this member, who may have no share."""
         return expense(id).charge(amount, on=on, paid_by=self, split=split)
 
     def owes(self, amount: Money) -> checks.BalanceEquals:
-        """Require this member to owe exactly amount. Supply a positive amount. Use
-        is_settled() for zero.
-        """
+        """Check the exact debt using a positive amount. Use is_settled() for zero."""
         return checks.BalanceEquals(self, cents(-_positive(amount)))
 
     def can_collect(self, amount: Money) -> checks.BalanceEquals:
-        """Require this member to be owed exactly amount. Supply a positive amount. Use
-        is_settled() for zero.
-        """
+        """Check the exact credit using a positive amount. Use is_settled() for zero."""
         return checks.BalanceEquals(self, cents(_positive(amount)))
 
     def is_settled(self) -> checks.BalanceEquals:
-        """Require this member's net balance to be zero. Other members of the group can
-        still have outstanding balances.
-        """
+        """Require this member's balance to be zero, regardless of other members' balances."""
         return checks.BalanceEquals(self, cents(0))
 
 
 def member(name: str, *, id: int) -> Member:
-    """Refer to a group member by ID and supply their display name. Reusing an ID in
-    another group resolves it in that group's ledger.
-    """
+    """Refer to a member by group-member ID and supply their display name."""
     return Member(id, name)
 
 
 @dataclass(frozen=True)
 class CircleSpec:
-    """A Circle's name and founding members. Execution uses this declaration to create
-    the group's initial empty ledger.
-    """
+    """A Circle's name and founding members before any fixture actions."""
 
     name: str
     members: tuple[Member, ...]
 
 
 def circle(name: str, *, members: Sequence[Member]) -> CircleSpec:
-    """Declare a Circle with fixed founding members. The member list is copied, and
-    duplicate group-member IDs raise ValueError.
-    """
+    """Copy the founding members into a Circle declaration. Duplicate IDs raise ValueError."""
     if len(set(members)) != len(members):
         raise ValueError("Each founding member needs a distinct group-member ID.")
     return CircleSpec(name, tuple(members))
@@ -94,39 +94,32 @@ class CurrentGroup:
     """Check the Circle selected by the story or by in_group(key)."""
 
     def has_balances(self, balances: Mapping[Member, Money]) -> checks.BalancesEqual:
-        """Require the complete balance for every member in the selected group. Positive
-        amounts mean the member can collect, negative amounts mean they owe, and zero
-        means they are settled.
+        """Check every member's signed balance, including settled members.
+
+        Positive means the member can collect, negative means they owe
+        and zero means they are settled.
         """
         return checks.BalancesEqual(frozendict(balances))
 
     def everyone_is_settled(self) -> checks.EveryoneSettled:
-        """Require each member's individual balance to equal zero. Two opposite
-        outstanding balances still fail this check.
-        """
+        """Require every balance to be zero. Offsetting balances still fail this check."""
         return checks.EveryoneSettled()
 
     def suggests(self, *payments: Transfer) -> checks.SuggestionsEqual:
-        """Require the complete settlement plan to match these transfers in order. With
-        no arguments, require an empty plan.
-        """
+        """Check the complete settlement plan in order. Pass no transfers for an empty plan."""
         return checks.SuggestionsEqual(payments)
 
     def has_history(self, *edits: RecordedAction) -> checks.HistoryEquals:
-        """Require these exact edits, in acceptance order, to make up the group's entire
-        history.
+        """Check the entire edit history in acceptance order, including fixture edits.
 
-        Each comparison includes the action, recorder, and recording instant.
-        Equivalent instants are compared in UTC. An invalid expected amount or share
-        weight fails the check and appears in the trace with its reason. With no
-        arguments, require an empty history.
+        Compare each normalized action, recorder and UTC recording instant.
+        An invalid expected amount or weight fails the check with its reason
+        in the trace. Pass no edits to require an empty history.
         """
         return checks.HistoryEquals(edits)
 
     def has_edit_count(self, count: int) -> checks.EditCountEquals:
-        """Require the group's history to contain exactly count accepted edits,
-        including edits recorded during fixture setup. Supply a nonnegative whole number.
-        """
+        """Check the number of committed edits, including setup. Supply a nonnegative integer."""
         return checks.EditCountEquals(count)
 
     def has_payment_count(
@@ -137,19 +130,18 @@ class CurrentGroup:
         recipient: Member | None = None,
         after: Payment | None = None,
     ) -> checks.PaymentCountEquals:
-        """Require exactly count accepted payments in the selected Circle so far.
+        """Check the number of recorded payments, including fixture payments.
 
-        Include fixture payments. Expenses, suggestions and rejected attempts
-        contribute nothing. Apply sender and recipient together when given.
-        With after, start just past that payment in acceptance order, regardless
-        of its date or who sent it. An unknown payment or member fails the check
-        even when expecting zero.
+        Supply a nonnegative integer. With after, start just past the
+        named payment in acceptance order, regardless of payment dates.
+        Then apply any sender and recipient filters together. An unknown
+        member or boundary payment fails the check even when expecting zero.
 
         >>> from casebook import member, payment
         >>> jo = member("Jo", id=2)
         >>> check = group.has_payment_count(2, sender=jo, after=payment("deposit"))
-        >>> check.count
-        2
+        >>> check.count, check.sender == jo, check.after.id
+        (2, True, 'deposit')
         """
         return checks.PaymentCountEquals(count, sender, recipient, after)
 
@@ -161,15 +153,19 @@ class CurrentGroup:
         recipient: Member | None = None,
         after: Payment | None = None,
     ) -> checks.PaymentTotalEquals:
-        """Require the gross amount of accepted payments in the selected Circle.
+        """Check the gross total of applied amounts for the selected payments.
 
-        Use the same filters and acceptance order as has_payment_count().
-        A $60 payment and its $60 return total $120. An empty selection
-        totals zero. An unknown payment or member fails the check.
+        A $60 payment and its $60 return total $120. Use the same filters
+        as has_payment_count(). An empty selection totals zero. An unknown
+        member or boundary payment fails the check.
 
         >>> from casebook import dollars
         >>> group.has_payment_total(dollars(120)).amount.cents
         12000
+        >>> group.has_payment_total(dollars(-60))
+        Traceback (most recent call last):
+        ...
+        ValueError: A gross payment total cannot be negative.
         """
         if amount.cents < 0:
             raise ValueError("A gross payment total cannot be negative.")
@@ -182,9 +178,7 @@ group = CurrentGroup()
 
 @dataclass(frozen=True)
 class Transfer:
-    """One proposed settlement payment, identified by sender, recipient, and amount. A
-    suggestion has no effect on the ledger.
-    """
+    """One suggested settlement payment. A suggestion leaves the ledger unchanged."""
 
     sender: Member
     recipient: Member
@@ -192,26 +186,19 @@ class Transfer:
 
 
 def transfer(sender: Member, recipient: Member, amount: Money) -> Transfer:
-    """Describe one transfer to compare with a settlement suggestion. Pass transfers to
-    expect(group.suggests(...)) in the expected order.
-    """
+    """Describe one expected payment in the ordered plan passed to group.suggests()."""
     return Transfer(sender, recipient, amount)
 
 
 type ShareWeights = frozendict[Member, int]
-"""Each participant's relative weight in a split. A weight of 2 gives that member twice
-the share of a member with weight 1, before rounding.
-"""
+"""Relative weights before rounding. Weight 2 gives twice the share of weight 1."""
 
 type AmountsByMember = frozendict[Member, Money]
-"""An immutable mapping from members to money. The field identifies the amounts as payer
-contributions, allocated shares, or signed balances.
-"""
+"""Contributions, allocated shares or signed balances keyed by member."""
 
 
 def equal_shares(*people: Member) -> ShareWeights:
-    """Give each listed member one share. The returned weights capture those
-    participants when the agreement is declared.
+    """Give each listed member weight 1. Rounding can still produce unequal cent amounts.
 
     >>> from casebook import equal_shares, member
     >>> jo, maya = member("Jo", id=1), member("Maya", id=2)
@@ -223,44 +210,36 @@ def equal_shares(*people: Member) -> ShareWeights:
 
 @dataclass(frozen=True)
 class NamedSplit:
-    """A reference to a named split in the selected group. An expense's date determines
-    which dated definition supplies its weights.
-    """
+    """A reusable split whose applicable definition depends on the expense date."""
 
     id: SplitId
 
     def definition(self, id: str) -> DatedDefinition:
-        """Refer to one dated definition of this split by its own ID. Use starts_on() to
-        enter its terms or correct_to() to edit them.
-        """
+        """Select a definition by ID for starts_on(), correct_to() or uses_definition()."""
         return DatedDefinition(split_id=self.id, id=DefinitionId(id))
 
 
 def named_split(id: str) -> NamedSplit:
-    """Refer to a named split by ID in the selected group. Its dated definitions can be
-    shared by multiple expenses.
-    """
+    """Refer to a named split by ID in the selected Circle."""
     return NamedSplit(id=SplitId(id))
 
 
 @dataclass(frozen=True)
 class DatedDefinition:
-    """A reference to a particular version of a named split. A correction must match both
-    this split and the dated definition.
-    """
+    """A definition identified by both the named split ID and the definition ID."""
 
     split_id: SplitId
     id: DefinitionId
 
     def starts_on(self, day: CalendarDate, *, weights: Mapping[Member, int]) -> Draft:
-        """Describe the terms that take effect at the start of day. The supplied mapping
-        gives the complete set of participants and their relative weights.
-        """
+        """Declare all participants and weights effective from the start of the given day."""
         return Draft(DefineTerms(definition=self, on=day, weights=frozendict(weights)))
 
     def correct_to(self, weights: Mapping[Member, int]) -> Draft:
-        """Replace the participants and weights of this definition. When accepted, the
-        edit affects expenses that use this definition, including expenses already entered.
+        """Replace the participants and weights while preserving the effective date.
+
+        Once accepted, the correction also affects existing expenses
+        that use this definition.
         """
         return Draft(CorrectTerms(definition=self, weights=frozendict(weights)))
 
@@ -269,17 +248,13 @@ type ExpenseSplit = NamedSplit | Mapping[Member, int]
 """An expense can use a named split or one-off weights keyed by member."""
 
 type SplitAgreement = NamedSplit | ShareWeights
-"""The agreement kept on an expense. A named split uses the definition in effect on
-the expense date. A one-off split keeps the weights supplied at entry.
-"""
+"""The named split reference or one-off weights captured when declaring an expense."""
 
 type ExpensePayers = Member | Mapping[Member, Money]
 """An expense can specify one member who paid in full or the exact amount each payer contributed."""
 
 type Payers = Member | AmountsByMember
-"""Payer information captured in an action: one member or an immutable mapping of members to
-amounts.
-"""
+"""The sole payer or immutable contribution amounts captured in an action."""
 
 
 def _payers(paid_by: ExpensePayers) -> Payers:
@@ -288,43 +263,37 @@ def _payers(paid_by: ExpensePayers) -> Payers:
 
 @dataclass(frozen=True)
 class ExpenseRef:
-    """A reference to one expense in the selected group. Use the same reference to enter,
-    correct, and check the expense.
-    """
+    """Use the same expense reference to declare a charge, correct it and check its allocation."""
 
     id: str
 
     def charge(
         self, amount: Money, *, on: CalendarDate, paid_by: ExpensePayers, split: ExpenseSplit
     ) -> Draft:
-        """Describe a new expense. paid_by gives the money paid to the merchant.
-        split gives the agreement for sharing the expense.
+        """Declare who paid the merchant and how participants share the cost.
 
-        on is the expense date. Payer amounts and one-off weights are copied when the
-        action is declared. Execution checks whether the selected group can accept
-        the expense.
+        Casebook copies payer amounts and one-off weights at declaration.
+        For a named split, the expense date (on) selects the definition
+        at execution.
         """
         agreement = split if isinstance(split, NamedSplit) else frozendict(split)
         return Draft(Charge(self, amount, on, _payers(paid_by), agreement))
 
     def correct_charge(self, amount: Money, *, paid_by: ExpensePayers | None = None) -> Draft:
-        """Describe a change to this expense's total, preserving its date and split
-        agreement.
+        """Revise the charge while preserving the expense date and split.
 
-        With paid_by omitted, a sole payer covers the new charge. Existing exact
-        contributions from multiple payers must still add up to the new charge.
-        Supply revised payer amounts when the total changes.
+        Omit paid_by to keep the payer arrangement. A sole payer covers
+        the revised charge automatically. With multiple payers, supply
+        revised contributions when the total changes.
         """
         return Draft(CorrectCharge(self, amount, None if paid_by is None else _payers(paid_by)))
 
     def has_shares(self, shares: Mapping[Member, Money]) -> checks.SharesEqual:
-        """Require the expense's full breakdown to match these amounts. Include every
-        participant, even one whose share rounds to zero.
-        """
+        """Check all participants' shares, including any that round to zero cents."""
         return checks.SharesEqual(self, frozendict(shares))
 
     def has_contributions(self, amounts: Mapping[Member, Money]) -> checks.ContributionsEqual:
-        """Require the exact amount each payer paid the merchant for this expense."""
+        """Check each payer's contribution to the merchant charge, including zero amounts."""
         return checks.ContributionsEqual(self, frozendict(amounts))
 
     def uses_definition(self, definition: DatedDefinition) -> checks.UsesDefinition:
@@ -333,31 +302,22 @@ class ExpenseRef:
 
 
 def expense(id: str) -> ExpenseRef:
-    """Refer to an expense by its ID in the selected group. The same reference works in
-    actions and in expect().
-    """
+    """Refer to an expense by ID in the selected Circle."""
     return ExpenseRef(id)
 
 
 @dataclass(frozen=True)
 class Payment:
-    """A reference to one recorded transfer in the selected group. Use expect() to check
-    its amount, payment date, or recorder. A recorder check can include the recording
-    instant.
-    """
+    """A reference to a payment for checking its applied amount, date or recording details."""
 
     id: str
 
     def has_amount(self, amount: Money) -> checks.PaymentAmount:
-        """Require this payment to have the stated amount. The check reads the recorded
-        transfer independently of the group's current balance.
-        """
+        """Check the recorded applied amount, independent of the current balance."""
         return checks.PaymentAmount(self, amount)
 
     def was_paid_on(self, day: CalendarDate) -> checks.PaymentDate:
-        """Require the payment to have taken place on the given calendar date. The
-        day comes from the payment entry.
-        """
+        """Check the calendar day money changed hands, even if recorded later."""
         return checks.PaymentDate(self, day)
 
     @overload
@@ -389,7 +349,5 @@ class Payment:
 
 
 def payment(id: str) -> Payment:
-    """Refer to a payment by its ID in the selected group. Execution looks up the
-    payment when a check uses the reference.
-    """
+    """Refer to a payment by ID. The check looks it up in the selected Circle at execution."""
     return Payment(id)

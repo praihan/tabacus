@@ -142,10 +142,10 @@ class Chapter:
     """Navigation label. Defaults to the chapter title, Compare or Assessment by kind."""
 
     caption: str | None = None
-    """Optional takeaway shown in the story and expandable in replay."""
+    """Optional takeaway shown below the illustration in the story."""
 
     caption_label: str | None = None
-    """Label for expanding the caption in replay. Defaults to Story note."""
+    """Accessible label for the story caption. Defaults to Story note."""
 
     visual: _ReplayView = "account"
     """Choose which recorded facts illustrate the chapter.

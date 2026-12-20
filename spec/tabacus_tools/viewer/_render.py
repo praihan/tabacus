@@ -86,8 +86,6 @@ def _circle(timeline: Timeline, stops: list[Stop], comparison: h.Element | None)
     return h.template(
         data_group=plain(start.group) if start.group is not None else None,
         data_name=plain(start.state.name),
-        data_end=stops[-1].position,
-        data_focus=start.position if focus and focus.stop is start else None,
         data_position=start.position,
         data_member=token(member),
         data_section="expenses" if stops[-1].state.expenses else "payments",
@@ -253,7 +251,7 @@ def _document(content: h.Fragment, source: str | None, *, guided: bool) -> str:
     if guided:
         styles += "\n" + _asset("chapters.css")
     # Only repository assets bypass htpy's escaping.
-    scripts = "\n\n".join(_asset(name) for name in ("navigation.js", "evidence.js", "viewer.js"))
+    scripts = _asset("evidence.js") + "\n\n" + _asset("viewer.js")
     fragment = h.div(
         "#tabacus-replay",
         role="region",

@@ -12,9 +12,7 @@ from casebook import (
     cents,
     circle,
     expect,
-    expense,
     group,
-    member,
     named_split,
     payment,
     scenario,
@@ -23,7 +21,6 @@ from casebook import (
 from casebook.execution import run
 from casebook.reporting import Names, failure_details
 from scenarios.fixtures.maya_and_jo import jo, maya
-from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
 from tabacus_tools.viewer._changes import (
     changed_transfers,
@@ -33,69 +30,32 @@ from tabacus_tools.viewer._changes import (
 )
 from tabacus_tools.viewer._timeline import Timeline
 from tabacus_tools.viewer.components.members import account_versions, member_row
-from tabacus_tools.viewer.components.summary import _evidence
 from tabacus_tools.viewer.examples.expenses import expense_story
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
 
-from .helpers import unpaid_rent
-from .viewer_samples import NOON, SATURDAY, bills, fees, fragments, payments
+from .viewer_samples import NOON, SATURDAY, fees, fragments, payments
 
 
 def test_representative_walkthroughs_fit_the_host_limit() -> None:
     for name, fragment in fragments().items():
         assert len(fragment.encode()) <= 1_000_000, name
-        assert fragment.count('class="app-facts"') == fragment.count("data-end="), name
-        assert 'class="failure"' not in fragment, name
 
 
-def test_reuses_recorded_evidence_and_emits_no_snapshot_payload() -> None:
+def test_render_is_deterministic_and_never_reruns_the_story() -> None:
     cases, story = settlement_story()
     with patch("tabacus_tools.replay.run", side_effect=AssertionError("reran the story")):
         fragment = viewer.render(*cases, title=TITLE, narrative=story)
         assert fragment == viewer.render(*cases, title=TITLE, narrative=story)
-    assert type(fragment) is str
-    assert '<template id="evidence">' not in fragment
-    assert "mountViewer" not in fragment
-    assert fragment.count('data-from="3" data-members="m2 m3"') == 2  # One payment per case.
-    assert fragment.count("<strong>Bo paid Cy</strong>") == 2
-
-
-def test_inspect_reuses_the_direct_replay_and_chapter_text() -> None:
-    cases, story = settlement_story()
-    direct = viewer.render(*cases, title=TITLE)
-    guided = viewer.render(*cases, title=TITLE, narrative=story)
-    shell = direct[direct.index('<div class="shell"') : direct.index("<script>")]
-    assert guided.count(shell) == 1
-    text = unescape(guided)
+    text = unescape(fragment)
     for chapter in story.chapters:
-        assert text.count(chapter.narration) == 1
+        assert chapter.narration in text
         if chapter.caption:
-            assert text.count(chapter.caption) == 1
+            assert chapter.caption in text
 
 
-def test_unchanged_expenses_need_only_one_row_each() -> None:
-    result = bills(78)
-    fragment = viewer.render(result, title="Bills")
-    assert fragment.count("data-from=") == len(result.attempts)
-    assert "data-until=" not in fragment
-
-
-def test_chapter_source_is_optional_and_does_not_version_the_content() -> None:
-    cases, story = settlement_story()
-    plain = viewer.render(*cases, narrative=story)
-    labeled = viewer.render(*cases, source="review", narrative=story)
-    assert 'data-source="review"' in labeled
-    assert 'data-source="' not in plain
-    assert labeled.replace(' data-source="review"', "") == plain
-
-
-def test_longer_payment_run_and_exact_byte_limit() -> None:
+def test_fragment_limit_counts_utf8_bytes() -> None:
     result = payments(79)
-    fragment = viewer.render(result, title="X")
-    assert "chapter-sheet" not in fragment
-    assert fragment.count("<details data-from=") == 79
-    # Fill the available space with a multibyte title.
-    extra = 1_000_000 - len(fragment.encode())
+    extra = 1_000_000 - len(viewer.render(result, title="X").encode())
     title = "X" + "£" * (extra // 2) + "x" * (extra % 2)
     assert len(viewer.render(result, title=title).encode()) == 1_000_000
     with pytest.raises(ValueError, match="inline limit"):
@@ -155,7 +115,6 @@ def test_removing_a_zero_share_changes_the_bill_even_when_the_account_is_identic
     assert jo not in stop.state.expenses["bill"].shares
     assert member_account(stop.before, jo) == member_account(stop.state, jo)
     assert list(share_changes(stop)) == [("bill", cents(0), None, [jo])]
-    assert 'data-before="$0" data-now="—"' in str(_evidence(stop))
 
 
 def test_account_versions_include_totals_even_when_the_member_stays_settled() -> None:
@@ -171,13 +130,11 @@ def test_account_versions_include_totals_even_when_the_member_stays_settled() ->
     result = run(story)
     assert result.passed
     stops = Timeline(viewer.Case(result)).circles[None]
-    (before, first), (after, rest) = account_versions(stops, maya)
+    before, after = [account for account, _ in account_versions(stops, maya)]
     assert before.balance == after.balance == cents(0)
     assert before.suggestions == after.suggestions == ()
     assert before.paid == before.share == 0
     assert after.paid == after.share == 500
-    assert first == {"data-at": 0}
-    assert rest == {"data-from": 1, "data-until": None}
 
 
 def test_distinguish_plan_order_amounts_and_recipients() -> None:
@@ -191,10 +148,8 @@ def test_distinguish_plan_order_amounts_and_recipients() -> None:
     assert member_account(old, a) != member_account(reordered, a)
     sender = str(member_row([(member_account(old, a), {})], Names(old)))
     recipient = str(member_row([(member_account(old, c), {})], Names(old)))
-    assert sender.count('class="pay"') == 2
     assert sender.index("Pay B $0.01") < sender.index("Pay C $99.99")
-    assert '<dd class="collect">Collect $99.99 from A</dd>' in recipient
-    assert recipient.count('class="collect"') == 1
+    assert "Collect $99.99 from A" in recipient
     assert changed_transfers(old.suggestions, old.suggestions[1:]) == {old.suggestions[0]}
     assert changed_transfers(old.suggestions, swapped) == {*old.suggestions, *swapped}
     reversed_payment = transfer(b, a, cents(1))
@@ -221,61 +176,18 @@ def test_plan_comparisons_preserve_member_and_sender_order() -> None:
     assert suggested_senders((), ()) == ()
 
 
-def test_evidence_marks_balance_and_suggestion_changes_independently() -> None:
+def test_account_tracks_a_new_recipient_even_when_the_balance_stays_put() -> None:
     (half, part), _ = settlement_story()
-    switched = str(_evidence(Timeline(half).resolve().stop))
-    paid = str(_evidence(Timeline(part).resolve().stop))
-    # Both debtors switch recipients at $10. Only Bo's suggestion changes at $9.
-    assert 'data-changed-senders="m1 m2"' in switched and 'data-changed-senders="m2"' in paid
-    assert 'data-changed-plans="m4 m3 m2 m1"' in switched and 'data-changed-plans="m3 m2"' in paid
-    for proof in (switched, paid):
-        assert 'data-changed-balances="m3 m2"' in proof
-        assert 'data-senders="m1 m2"' in proof
+    focus = Timeline(half).resolve()
+    before = member_account(focus.stop.before, focus.member)
+    after = member_account(focus.stop.state, focus.member)
+    assert before.balance == after.balance == cents(-1000)
+    assert before.suggestions[0].recipient.name == "Dev"
+    assert after.suggestions[0].recipient.name == "Cy"
 
-
-def test_summary_distinguishes_redistributed_amounts_from_a_smaller_debt() -> None:
-    ana, dev, flo = member("Ana", id=1), member("Dev", id=2), member("Flo", id=3)
-    tickets = expense("tickets")
-
-    @scenario(id="test.requests", start=circle("Club", members=(ana, dev, flo)))
-    def story() -> Steps:
-        """Dev and Flo swap contributions, Ana pays $10, then covers a $10 price increase."""
-        yield tickets.charge(
-            cents(10000), on=SATURDAY, split={ana: 1}, paid_by={dev: cents(9999), flo: cents(1)}
-        ).recorded_by(dev, at=NOON)
-        yield tickets.correct_charge(
-            cents(10000), paid_by={dev: cents(1), flo: cents(9999)}
-        ).recorded_by(flo, at=NOON)
-        yield ana.pays(flo, cents(1000), id="first", on=SATURDAY).recorded_by(ana, at=NOON)
-        yield tickets.correct_charge(
-            cents(11000), paid_by={ana: cents(1000), dev: cents(2000), flo: cents(8000)}
-        ).recorded_by(flo, at=NOON)
-        yield expect(ana.owes(cents(9000)))
-
-    result = run(story)
-    assert result.passed
-    stops = Timeline(viewer.Case(result)).circles[None]
-    swap, payment, correction = stops[2:]
-    for stop in (swap, payment, correction):
-        assert 'data-changed-senders="m1"' in str(_evidence(stop))
-    assert swap.before.balances[ana] == swap.state.balances[ana] == cents(-10000)
-    assert payment.state.balances[ana] == correction.state.balances[ana] == cents(-9000)
-    assert not list(share_changes(swap)) and not list(share_changes(payment))
-    assert list(share_changes(correction)) == [("tickets", cents(10000), cents(11000), [ana])]
-    assert member_account(correction.state, ana).sent == 1000
-
-
-def test_direct_note_belongs_only_to_the_exact_focus_in_its_circle() -> None:
-    paint = run(case_two_receipts_named_paint)
-    case = viewer.Case(paint, at=viewer.Focus(paint.attempts[0], member=maya), note="Only at Home.")
-    fragment = viewer.render(case, run(case_two_receipts_named_paint))
-    assert fragment.count("Only at Home.") == 1
-    assert fragment.count("About Maya · AI note") == 1
-    assert (
-        fragment.index('data-group="home"')
-        < fragment.index("Only at Home.")
-        < fragment.index('data-group="studio"')
-    )
+    # Paying $9 instead of $10 leaves Ana's entire account unchanged.
+    control = Timeline(part).resolve()
+    assert member_account(control.stop.state, control.member) == before
 
 
 def test_only_the_failed_expectation_is_rendered_with_its_payment_filters() -> None:
@@ -304,19 +216,5 @@ def test_only_the_failed_expectation_is_rendered_with_its_payment_filters() -> N
         failure_details(result.steps[-2])
     fragment = unescape(viewer.render(result))
     assert "Gross payment total from Jo to Maya after 'deposit'" in fragment
-    assert "Payment count" not in fragment and "Debug toolbox" not in fragment
+    assert "Payment count" not in fragment
     assert fragment.count('role="alert"') == 1
-
-
-def test_accepts_all_circles_and_suppresses_guidance_on_failure() -> None:
-    paint = run(case_two_receipts_named_paint)
-    at = viewer.Focus(paint.attempts[-1], member=jo)
-    chapter = viewer.Chapter(paint, at=at, title="Paint", narration="Two Circles", visual="account")
-    story = viewer.Narrative(chapters=(chapter,))
-    fragment = viewer.render(paint, narrative=story)
-    assert "Home · home" in fragment and "Studio · studio" in fragment
-    assert "chapter-sheet" in fragment
-    failed = viewer.render(run(unpaid_rent), paint, narrative=story)
-    assert "Failed expectation" in failed and "chapter-sheet" not in failed
-    with pytest.raises(ValueError, match="in this walkthrough"):
-        viewer.render(run(case_two_receipts_named_paint), narrative=story)

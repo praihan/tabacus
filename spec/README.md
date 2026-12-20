@@ -64,8 +64,7 @@ these disagreements, surprising consequences and gaps in coverage.
 
 ## Development
 
-Use Python 3.15+, [uv](https://docs.astral.sh/uv/),
-[just](https://just.systems/) and Node.js 20+.
+Use Python 3.15+, [uv](https://docs.astral.sh/uv/) and [just](https://just.systems/).
 
 Run `uv sync --locked` in `spec/` to set up the Python environment.
 
@@ -84,7 +83,6 @@ then `just viewer-browser`.
 | `just lint` | Ruff lint |
 | `just format-check` | Formatting without rewriting files |
 | `just typecheck` | Python types |
-| `just viewer` | Viewer JavaScript |
 | `just viewer-browser` | Generated walkthroughs in offline Chromium |
 | `just findings` | Reproducibility of completed findings |
 

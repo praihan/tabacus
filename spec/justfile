@@ -7,7 +7,7 @@ default:
     @just --list
 
 # Run all checks without rewriting source files.
-check: lint format-check typecheck test doctest viewer findings
+check: lint format-check typecheck test doctest findings
 
 # Lint the specification.
 lint:
@@ -25,13 +25,9 @@ test:
 doctest:
     ./{{bin}}/python -m pytest -q --doctest-modules tabacus_rules casebook tabacus_tools
 
-# Test the viewer's JavaScript.
-viewer:
-    node --test --test-reporter=dot tabacus_tools/viewer/tests/navigation.test.cjs
-
 # Mount generated walkthroughs in offline Chromium.
 viewer-browser:
-    ./{{bin}}/python -m pytest -q tabacus_tools/viewer/tests/browser.py tabacus_tools/viewer/tests/navigation.py
+    ./{{bin}}/python -m pytest -q tabacus_tools/viewer/tests/browser.py
 
 # Replay completed findings and report any issues.
 findings:

@@ -104,7 +104,7 @@
   .failure h2 { font-size: 18px; }
   .failure .muted { margin-top: 4px; }
 
-  /* Narration and evidence align with history and the member account below. */
+  /* Event and evidence align with history and the member account below. */
   .change, .body {
     display: grid;
     grid-template-columns: minmax(0, .95fr) minmax(0, 1.1fr);
@@ -116,22 +116,13 @@
     border-block: 1px solid color-mix(in srgb, var(--amber) 50%, transparent);
     align-items: center;
   }
-  .story-credit, .story-links, .proof-heading, .reading, .meta {
+  .story-links, .proof-heading, .reading, .meta {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 5px 9px;
   }
-  .story-credit { color: var(--gold); margin-bottom: 8px; }
-  .credit:not(:empty) {
-    border-left: 1px solid var(--amber);
-    padding-left: 9px;
-    letter-spacing: 0;
-    text-transform: none;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--sub);
-  }
+  .event-label { color: var(--gold); margin-bottom: 8px; }
   .story-heading { font-size: clamp(19px, 3cqw, 21px); text-wrap: pretty; }
   .authored p { margin-top: 6px; line-height: 1.5; }
   .story-links:not(:empty) { margin-top: 12px; gap: 6px 16px; align-items: baseline; }

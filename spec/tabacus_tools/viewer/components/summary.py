@@ -1,7 +1,7 @@
 """Pair each event's explanation with evidence for the selected perspective.
 
-Switching members changes the evidence while preserving the author's
-narration and Casebook commentary.
+Switching members changes the evidence while preserving Casebook
+commentary and any direct note at the review focus.
 
     _evidence()   Changes by member and bill        ──┐
                                                      ├─► evidence.js
@@ -69,7 +69,7 @@ def _evidence(stop: Stop) -> h.Element:
 def _summary(
     stop: Stop, name: Names, subject: str | None, note: str | None, comparison: h.Element | None
 ) -> h.Element:
-    """Keep Casebook commentary separate when chapter narration replaces a direct note."""
+    """Show the recorded event with any Casebook commentary and labeled AI note."""
     status = None
     if stop.attempt and not stop.attempt.committed:
         label = "Edit rejected" if isinstance(stop.attempt.observation, Rejected) else "Trial only"
@@ -80,10 +80,8 @@ def _summary(
         ".change", data_at=stop.position, data_subject=subject, aria_label=f"Event {stop.position}"
     )[
         h.div(".authored")[
-            h.div(".recorded")[
-                h.div(".caps.story-credit")[h.span(".byline")["Recorded event"]],
-                h.h2(".story-heading")[event_title(stop, name)],
-            ],
+            h.div(".caps.event-label")["Recorded event"],
+            h.h2(".story-heading")[event_title(stop, name)],
             status,
             h.p(".casebook")[h.strong["Casebook · "], plain(stop.commentary)]
             if stop.commentary

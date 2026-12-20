@@ -1,8 +1,8 @@
 # Tabacus viewer
 
 The viewer turns recorded [Casebook results](../../casebook/results.py) into
-one offline HTML fragment. Readers can explore the replay directly or follow
-a story, inspect the event behind a chapter and return to that chapter.
+one offline HTML fragment. Readers can follow a guided story, inspect the
+event behind a chapter and return to that chapter, or open a replay directly.
 
 Start with the [public API](__init__.py). Pass original runs or labeled
 [`Case` objects](_presentation.py) to `render()`. For a verified finding,
@@ -53,34 +53,31 @@ Python resolves each chapter to an exact run, Circle, attempt and member.
 | Attempts and chapter destinations | [Timeline](_timeline.py) and [chapters](_chapters.py) |
 | Account changes and suggested payments | [Comparisons](_changes.py) and [summary](components/summary.py) |
 | Replay and illustrations | [Components](components/) and [assembly](_render.py) |
-| Selections and interactions | [Navigation](assets/navigation.js) and [controller](assets/viewer.js) |
+| Selections and interactions | [Controller](assets/viewer.js) |
 | Presenting the selected account | [Evidence](assets/evidence.js) |
 | Layout, theme and narrow screens | [Replay CSS](assets/viewer.css) and [chapter CSS](assets/chapters.css) |
 
-## Inspecting a chapter
+## Story and replay
 
+**Inspect replay** opens the standard replay at the chapter's destination.
+Narration and captions stay in the story. Replay shows recorded events,
+Casebook commentary and any labeled AI note at the review focus.
 In [Settlement](examples/settlement.py), the payment chapter and assessment
-inspect the same event. The browser uses the originating chapter's title,
-narration and optional caption there. At other events it uses the first
-matching chapter, if any. Switching from Ana to Cy keeps Ana's story in
-place while the evidence and personal ledger follow Cy. Casebook comments
-remain separate from AI narration and optional direct replay notes.
+inspect the same event. **Return to story** resumes the original chapter
+even after switching members or cases.
 
-In [Utilities](examples/expenses.py), a split correction at event 6 changes
-Jo's electricity share from $30 to $45 and internet from $20 to $30.
-Python marks changed shares, balances and suggestions. The header and
-evidence reuse the [account versions](components/members.py) already
-in the [ledger](components/ledger.py). Each [receipt](components/history.py)
-retains its original figures. Only bundled assets supply code.
+Selecting a case or Circle opens its focus, failure or final event.
+**Compare** opens the target case at its own destination and keeps the
+member perspective when the Circle and member match. Reloading starts over.
+When available, Codex receives the current selection via `modelContent`.
+Reports of 16 KiB or more are skipped. Navigation works offline.
 
-## What to protect
+## Testing
 
-- Navigation lives in the open viewer. Reloading opens the first chapter,
-  the focused event or the ending in group view. Failures open at the discrepancy.
-- After a selection, report the current perspective and the narration's
-  subject to Codex via `modelContent` when available. Skip reports of 16 KiB
-  or more. Navigation works offline and never reads saved state.
-- Run [the development checks](../../README.md#development) including
-  `just viewer-browser`. From `spec/`, `python -m tests.tabacus_tools.viewer_samples`
-  measures complete fragments. A replay over 1,000,000 UTF-8 bytes raises an
-  error. Never truncate recorded evidence to fit.
+This internal tool prioritizes faithful evidence and reliable primary workflows.
+Use focused Python tests for evidence preparation and a few [browser tests](tests/browser.py)
+for representative walkthroughs. Leave minor presentation details to manual review.
+
+Run [the development checks](../../README.md#development) and `just viewer-browser`.
+From `spec/`, `python -m tests.tabacus_tools.viewer_samples` measures complete
+fragments. Rendering fails above 1,000,000 UTF-8 bytes to avoid truncating evidence.

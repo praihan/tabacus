@@ -1,4 +1,15 @@
-"""Immutable comparisons and expected rejections declared by Casebook subjects."""
+"""Describe the outcomes a story expects from the selected Circle.
+
+    Check     Compare a value with the current snapshot.
+    Rejects   Try an edit and compare the rejection reason.
+
+Balance, share and contribution mappings must match by member and
+amount, including zero entries. Mapping order is immaterial. The order
+of suggested payments and the order of edits in history both matter.
+
+A missing subject fails the check, even when the expected value is
+zero. See execution/observations.py for how each check is resolved.
+"""
 
 from dataclasses import dataclass
 
@@ -18,9 +29,7 @@ lazy from .vocabulary import (
 
 @dataclass(frozen=True)
 class BalanceEquals:
-    """Check one member's signed net balance. A debt is negative, money to collect is
-    positive, and a settled balance is zero.
-    """
+    """Check a signed balance. Debt is negative, credit is positive and zero means settled."""
 
     member: Member
     amount: Money
@@ -28,32 +37,26 @@ class BalanceEquals:
 
 @dataclass(frozen=True)
 class BalancesEqual:
-    """Compare the full map of members and signed balances. An omitted member or an
-    extra member makes the check fail.
-    """
+    """Compare every member's signed balance. Missing or extra members fail the check."""
 
     amounts: AmountsByMember
 
 
 @dataclass(frozen=True)
 class EveryoneSettled:
-    """Check that each member of the selected group has a zero balance."""
+    """Require a zero balance for every member."""
 
 
 @dataclass(frozen=True)
 class SuggestionsEqual:
-    """Compare the entire ordered list of suggested transfers. An empty tuple expects a
-    settled plan with no payments to suggest.
-    """
+    """Compare the complete settlement plan in order. An empty tuple expects no suggestions."""
 
     transfers: tuple[Transfer, ...]
 
 
 @dataclass(frozen=True)
 class HistoryEquals:
-    """Compare all accepted edits in order, including recorder and instant. The
-    expectation's actions are normalized for comparison with the stored history.
-    """
+    """Compare normalized edits in acceptance order, including recorder and recording instant."""
 
     actions: tuple[RecordedAction, ...]
 
@@ -68,9 +71,7 @@ def _validate_count(count: int, subject: str) -> None:
 
 @dataclass(frozen=True)
 class EditCountEquals:
-    """Check the number of accepted edits in the selected group, counting its fixture
-    history.
-    """
+    """Count committed edits, including fixture history."""
 
     count: int
 
@@ -80,9 +81,7 @@ class EditCountEquals:
 
 @dataclass(frozen=True)
 class SharesEqual:
-    """Compare every participant's allocated amount for one expense. The amounts are the
-    result of applying the expense's split.
-    """
+    """Check the amount allocated to each participant in the expense split."""
 
     expense: ExpenseRef
     amounts: AmountsByMember
@@ -90,7 +89,7 @@ class SharesEqual:
 
 @dataclass(frozen=True)
 class ContributionsEqual:
-    """Compare the complete payer allocation for one expense, including zero contributions."""
+    """Check the amount each payer contributed to the merchant charge."""
 
     expense: ExpenseRef
     amounts: AmountsByMember
@@ -98,7 +97,7 @@ class ContributionsEqual:
 
 @dataclass(frozen=True)
 class UsesDefinition:
-    """Check the named split and dated definition that supplied the expense's weights."""
+    """Match the split and definition IDs. Equal weights alone cannot satisfy this check."""
 
     expense: ExpenseRef
     definition: DatedDefinition
@@ -106,7 +105,11 @@ class UsesDefinition:
 
 @dataclass(frozen=True)
 class PaymentCountEquals:
-    """Count accepted payments matching both member filters after an optional payment."""
+    """Count recorded payments matching all supplied filters.
+
+    With after, skip through that payment in acceptance order before
+    applying sender and recipient filters.
+    """
 
     count: int
     sender: Member | None
@@ -119,7 +122,7 @@ class PaymentCountEquals:
 
 @dataclass(frozen=True)
 class PaymentTotalEquals:
-    """Sum matching payments in whole cents, counting both directions positively."""
+    """Sum applied amounts using PaymentCountEquals filters. Both directions add to the total."""
 
     amount: Money
     sender: Member | None
@@ -129,7 +132,7 @@ class PaymentTotalEquals:
 
 @dataclass(frozen=True)
 class PaymentAmount:
-    """Check the amount that was recorded for the referenced payment."""
+    """Check the amount of the transfer applied to this Circle."""
 
     payment: Payment
     amount: Money
@@ -137,7 +140,7 @@ class PaymentAmount:
 
 @dataclass(frozen=True)
 class PaymentDate:
-    """Check the calendar date when the referenced payment took place."""
+    """Check the calendar day money changed hands."""
 
     payment: Payment
     day: CalendarDate
@@ -162,9 +165,10 @@ class PaymentRecording:
 
 @dataclass(frozen=True)
 class Rejects:
-    """Try an action as an expectation. The verdict passes only for a rule violation
-    with the exact reason in because. The group keeps the state it had before the
-    trial.
+    """Require a rule violation with the exact message in because.
+
+    The trial preserves the original snapshot even if the Circle
+    unexpectedly accepts the edit.
     """
 
     attempt: RecordedAction
@@ -188,4 +192,4 @@ type Check = (
     | PaymentRecorder
     | PaymentRecording
 )
-"""An expectation that reads a value in the current group and compares it with an expected value."""
+"""A read-only comparison for expect(). Rejection trials belong to the attempted action."""

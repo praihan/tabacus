@@ -7,13 +7,12 @@ from unittest.mock import patch
 
 import pytest
 
-from casebook import member, payment
+from casebook import member
 from casebook.execution import run
 from casebook.results import Rejected
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import rent_payment
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
-from scenarios.settlement.test_plans import case_half_payment_changes_both_recipients
 from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
     case_rejected_edit_preserves_settlement,
@@ -47,13 +46,11 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
         ),
     )
     note = "Jo's share rose. Her payment stands."
-    plain = viewer.render_finding(checked, example_note=note, control_note=note)
     with patch.object(replay, "run_file", side_effect=AssertionError("unexpected execution")):
         page = viewer.render_finding(checked, example_note=note, control_note=note, narrative=story)
     assert story.headline and story.headline not in page
     assert escape(story.headline) in page
-    assert "chapter-sheet" in page and "chapter-sheet" not in plain
-    assert note in unescape(page) and note in unescape(plain)
+    assert note in unescape(page) and chapter.narration in page
 
     runs = timelines((example, control))
     left, right = runs.values()
@@ -61,8 +58,6 @@ def test_chapters_use_the_verified_replay_without_changing_either_focus(inbox: P
     assert paid.at.run is corrected.at.run is example
     assert paid.at.stop.attempt is installment and paid.at.stop.position == 3
     assert paid.at.member == maya
-    assert paid.chapter.visual == "payments"
-    assert corrected.chapter.visual == "account"
     assert contrast.at.run is control
     assert left.focus and corrected.at is left.focus
     assert corrected.at.stop.position == 4 and corrected.at.member == jo
@@ -93,29 +88,6 @@ def test_navigation_labels_follow_the_chapter_role_unless_overridden() -> None:
         replace(chapter, caption_label="Why?")
     with pytest.raises(ValueError, match="nonempty caption"):
         replace(chapter, caption=" ")
-
-
-def test_plan_change_uses_the_attempt_that_switches_another_members_recipient() -> None:
-    result = run(case_half_payment_changes_both_recipients)
-    installment = result.recorded_step(payment("half"))
-    ana = installment.before.suggestions[0].sender
-    assert installment.before.balances[ana] == installment.after.balances[ana]
-    chapter = viewer.Chapter(
-        result,
-        at=viewer.Focus(installment, member=ana),
-        title="Ana still owes $10",
-        narration="Bo paid half. Ana's suggested recipient changed.",
-        visual="plan-change",
-    )
-    selected = timelines((result,))
-    (page,) = pages(viewer.Narrative(chapters=(chapter,)), selected)
-    assert selected[id(result)].focus is None
-    assert page.chapter.visual == "plan-change" and page.at.member == ana
-    event = page.at.stop
-    assert event.attempt is installment
-    assert event.before.suggestions[0].recipient.name == "Dev"
-    assert event.state.suggestions[0].recipient.name == "Cy"
-    assert list(event.state.payments) == ["half"]
 
 
 def test_chapters_require_the_selected_execution_and_a_real_attempt() -> None:

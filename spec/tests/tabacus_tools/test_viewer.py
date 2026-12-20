@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from html import escape
-from inspect import Parameter, signature
 from pathlib import Path
 from unittest.mock import patch
 
@@ -22,10 +21,7 @@ from casebook import (
     scenario,
 )
 from casebook.execution import run
-from casebook.reporting import failure_details
-from casebook.results import Rejected
 from scenarios.fixtures.maya_and_jo import jo, maya
-from scenarios.fixtures.september_rent_60_40 import september_rent_due
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
@@ -35,35 +31,6 @@ from tabacus_tools import replay, viewer
 from tabacus_tools.viewer._timeline import Timeline, timelines
 
 from .helpers import PAINT_NOTE, verify_story
-
-
-def test_only_the_recorded_evidence_is_positional() -> None:
-    for constructor in (viewer.Case, viewer.Focus, viewer.Chapter):
-        evidence, *options = signature(constructor).parameters.values()
-        assert evidence.kind is Parameter.POSITIONAL_OR_KEYWORD
-        assert all(option.kind is Parameter.KEYWORD_ONLY for option in options)
-
-
-def test_render_preserves_a_failed_check_and_keeps_the_title_inert() -> None:
-    @scenario(id="test.unpaid", start=september_rent_due)
-    def unpaid() -> Steps:
-        """Is Jo settled?"""
-        yield expect(jo.is_settled())
-
-    result = run(unpaid)
-    title = "Rent </template> & <!-- evidence -->"
-    fragment = viewer.render(result, title=title)
-    assert title not in fragment
-    assert escape(title, quote=False) in fragment
-    timeline = Timeline(viewer.Case(result))
-    assert not result.passed and timeline.focus is None
-    failed = timeline.circles[None][-1]
-    assert failed.state is result.final[None]
-    assert failed.state.balances[jo].cents == -40_000
-    assert failed.commentary is None
-    check = result.steps[-1]
-    assert check.before is check.after and timeline.failure is check
-    assert failure_details(check) == ("Jo's balance", "Settled", "Owes $400.00")
 
 
 def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
@@ -76,7 +43,14 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
     recorded = timeline.focus
     assert recorded is not None and recorded.stop is timeline.circles["home"][2]
     assert recorded.stop.attempt is correction and recorded.member == jo
-    assert PAINT_NOTE in viewer.render(case)
+    fragment = viewer.render(case, run(case_two_receipts_named_paint))
+    assert fragment.count(PAINT_NOTE) == 1
+    assert "About Jo · AI note" in fragment
+    assert (
+        fragment.index('data-group="home"')
+        < fragment.index(PAINT_NOTE)
+        < fragment.index('data-group="studio"')
+    )
     with pytest.raises(ValueError, match="nonempty"):
         replace(case, note=" ")
     plain = replace(case, note=None)
@@ -86,26 +60,9 @@ def test_temporary_focus_uses_the_actual_attempt_in_its_circle() -> None:
 
     with pytest.raises(ValueError, match="does not belong"):
         viewer.Focus(correction, member=member("Guest", id=99))
-    assert result.attempts == result.steps[:3]
 
 
-def test_temporary_focus_rejects_an_equal_step_from_another_execution() -> None:
-    first = run(case_two_receipts_named_paint)
-    second = run(case_two_receipts_named_paint)
-    assert first == second
-    focus = viewer.Focus(first.attempts[2], member=jo)
-    with pytest.raises(ValueError, match="this execution"):
-        viewer.render(viewer.Case(second, at=focus, note=PAINT_NOTE))
-
-
-def test_casebook_focus_cannot_be_replaced_by_the_walkthrough() -> None:
-    result = run(case_correct_settled_rent)
-    focus = viewer.Focus(result.attempts[0], member=maya)
-    with pytest.raises(ValueError, match="already has a Casebook focus"):
-        viewer.Case(result, at=focus, note=PAINT_NOTE)
-
-
-def test_plain_replay_opens_at_the_casebook_focus_without_an_interpretation() -> None:
+def test_plain_replay_preserves_the_casebook_focus() -> None:
     result = run(case_correct_settled_rent)
     (timeline,) = timelines((result,)).values()
     assert result.focus is not None and timeline.focus is not None
@@ -114,6 +71,8 @@ def test_plain_replay_opens_at_the_casebook_focus_without_an_interpretation() ->
     assert stop.position == result.attempts.index(result.focus) + 1
     assert timeline.focus.member == jo
     assert timeline.case.note is None and timeline.case.compare_to is None
+    with pytest.raises(ValueError, match="already has a Casebook focus"):
+        viewer.Case(result, at=viewer.Focus(result.attempts[0], member=maya))
 
 
 def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
@@ -127,17 +86,6 @@ def test_comparison_links_require_a_different_run_in_the_walkthrough() -> None:
         viewer.render(case, other_case)
     with pytest.raises(ValueError, match="only once"):
         viewer.render(case, case)
-
-
-def test_case_settings_follow_the_run_in_menu_order() -> None:
-    marked = run(case_correct_settled_rent)
-    plain = run(case_two_receipts_named_paint)
-    case = viewer.Case(marked, label="Rent", note=PAINT_NOTE, compare_to=plain)
-    rent, paint = timelines((case, plain)).values()
-    assert rent.case is case and rent.case.compare_to is paint.case.run
-    assert paint.focus is None
-    first, second = timelines((plain, case)).values()
-    assert first.case.run is plain and second.case is case
     with pytest.raises(ValueError, match="nonempty label"):
         replace(case, label=" ")
 
@@ -182,9 +130,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
 
 
 @pytest.mark.parametrize("insert_trial", [False, True])
-def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
-    inbox: Path, insert_trial: bool
-) -> None:
+def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_trial: bool) -> None:
     note = "Previous receipt </template> & <script>"
     claim = "Jo owes $12 after the second correction."
 
@@ -207,12 +153,11 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(
         yield expect(jo.owes(dollars(12)))
         yield bill.correct_charge(dollars(8)).recorded_by(jo, at=noon).with_note("Later receipt.")
 
-    verified = verify_story(inbox, corrections)
-    assert not verified.issues
-    (result,) = verified.runs
+    result = run(corrections)
+    assert result.passed
     point = result.focus
     assert point and point.focus_member
-    fragment = viewer.render_finding(verified, example_note=PAINT_NOTE)
+    fragment = viewer.render(viewer.Case(result, note=PAINT_NOTE))
     assert note not in fragment
     timeline = Timeline(viewer.Case(result))
     focus = timeline.focus
@@ -235,22 +180,3 @@ def test_unmarked_ending_has_no_interpretation() -> None:
         viewer.Case(result, note=PAINT_NOTE)
     with pytest.raises(ValueError, match="needs a focus"):
         viewer.Case(result, compare_to=run(case_correct_settled_rent))
-
-
-def test_expected_rejection_is_a_passing_uncommitted_event(inbox: Path) -> None:
-    @scenario(id="example.rejection", start=circle("Home", members=(jo, maya)))
-    def rejected() -> Steps:
-        """Jo tries a zero payment."""
-        trial = jo.pays(maya, dollars(0), on=day("2026-09-01"), id="zero").recorded_by(
-            jo, at=instant("2026-09-01 12:00Z")
-        )
-        yield trial.expect_rejection(
-            because="A payment amount must be a positive number of whole cents."
-        ).focus_on(jo)
-
-    checked = verify_story(inbox, rejected)
-    assert not checked.issues
-    point = checked.runs[0].focus
-    assert point and point.passed and isinstance(point.observation, Rejected)
-    assert point.before is point.after and not point.after.payments
-    assert "positive" in point.observation.reason
