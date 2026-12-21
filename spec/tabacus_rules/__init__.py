@@ -1,7 +1,7 @@
 """Tabacus calculates how members share expenses and settle their balances within a Circle.
 
 An expense records a merchant charge, who paid it, and how members agreed to
-share it. A payment records money a member sent another member. A named split
+share it. A payment records an amount two members count as paid. A named split
 defines weights that can apply to several expenses from a given date.
 
 Start with Circle.create(name, members). Submit each change through
@@ -23,7 +23,7 @@ from .dates import CalendarDate, Instant
 from .expenses import AddExpense, EditExpenseCharge, ExpensePayers, ExpenseView
 from .groups import Change, Circle, Edit
 from .ids import DefinitionId, ExpenseId, MemberId, PaymentId, SplitId
-from .payments import RecordPayment
+from .payments import PaymentKind, RecordPayment
 from .splits import DefineSplit, EditSplitDefinition, ShareWeight, SplitWeights
 
 __all__ = [
@@ -44,6 +44,7 @@ __all__ = [
     "MemberId",
     "NonNegativeCents",
     "PaymentId",
+    "PaymentKind",
     "PositiveCents",
     "RecordPayment",
     "RuleViolation",

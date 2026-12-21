@@ -32,6 +32,6 @@ current shares.
 """
 
 PaymentId = NewType("PaymentId", str)
-"""The ID of one recorded member transfer in its Circle. Two transfers with the same date,
+"""The ID of one recorded payment in its Circle. Two payments with the same date,
 parties, and amount still need distinct IDs.
 """

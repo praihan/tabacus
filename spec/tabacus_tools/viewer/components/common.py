@@ -15,9 +15,10 @@ from itertools import groupby
 
 import htpy as h
 
-from casebook import Member, Transfer
+from casebook import Member, PaymentKind, Transfer
+from casebook.declaration.actions import Pay
 from casebook.reporting import Names
-from casebook.results import Snapshot
+from casebook.results import PaymentFacts, Snapshot
 
 from .._formatting import money
 from .._timeline import Stop
@@ -98,12 +99,22 @@ def route(transfer: Transfer, name: Names) -> h.Element:
     ]
 
 
-def payment_route(sender: Member, recipient: Member, name: Names) -> h.Element:
-    """Keep the two parties distinct from the recorder."""
-    return h.div(".transfer")[
-        h.div(".transfer-party")[h.span(".muted")["From"], person(sender, name)],
-        h.span["→"],
-        h.div(".transfer-party")[h.span(".muted")["To"], person(recipient, name)],
+def payment_details(payment: Pay | PaymentFacts, name: Names) -> h.Fragment:
+    """Show the parties and the member's note in both the receipt and the ledger."""
+    if payment.kind is PaymentKind.FORGIVENESS:
+        parties = h.fragment[
+            field("Debt forgiven for", name(payment.sender)),
+            field("Forgiven by", name(payment.recipient)),
+        ]
+    else:
+        parties = h.div(".transfer")[
+            h.div(".transfer-party")[h.span(".muted")["From"], person(payment.sender, name)],
+            h.span["→"],
+            h.div(".transfer-party")[h.span(".muted")["To"], person(payment.recipient, name)],
+        ]
+    return h.fragment[
+        parties,
+        field("Payment note", payment.note) if payment.note is not None else None,
     ]
 
 

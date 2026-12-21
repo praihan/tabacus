@@ -1,16 +1,18 @@
-"""A payment records money that changed hands between two members in one Circle.
+"""A payment records what two members agree to count as paid in one Circle.
 
-It counts toward their balances in that Circle. One payment can cover the cost
-of several expenses.
+An ordinary payment can reflect a transfer or an agreement to settle debts
+across groups. Each Circle records its own amount and settles independently.
 
 Related design
 
 - [Recording payments](../design/payments.md#recording)
+- [Debt forgiveness](../design/payments.md#debt-forgiveness)
 - [Payment amounts](../design/payments.md#amounts)
 - [Duplicate payments](../design/payments.md#duplicates)
 """
 
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
+from enum import Enum, auto
 
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
@@ -18,14 +20,23 @@ from .dates import CalendarDate
 from .ids import MemberId, PaymentId
 
 
+class PaymentKind(Enum):
+    """Distinguish forgiveness in payment history and balance breakdowns."""
+
+    ORDINARY = auto()
+    FORGIVENESS = auto()
+
+
 @dataclass(frozen=True)
 class RecordPayment:
-    """Record how much of a transfer between distinct members counts toward this Circle.
+    """Record a fixed amount that counts as paid by the sender to the recipient.
 
-    Any Circle member can record the payment.
-    The positive amount increases the sender's balance and decreases the recipient's
-    balance by the same number of cents. The actual transfer can differ from a
-    suggestion. Later corrections to expenses or splits preserve the payment.
+    Any Circle member can record the payment. For forgiveness, the sender
+    is the member whose debt is forgiven and the recipient forgives it.
+    The app limits the amount when the member chooses Forgive debt.
+
+    Both kinds increase the sender's balance and decrease the recipient's
+    balance by the same amount. Expense and split corrections preserve it.
 
     If Jo owes Maya $18 and hands her $20, record $18 if the extra $2 was a gift.
     If all $20 counts toward the Circle, Jo has $2 to collect.
@@ -33,12 +44,17 @@ class RecordPayment:
 
     payment_id: PaymentId
     date: CalendarDate
-    """The calendar day the money changed hands."""
+    """The day the transfer took place or the agreement took effect."""
 
     sender: MemberId
     recipient: MemberId
     amount_cents: PositiveCents
-    """The portion of the transfer the members intend to count toward this Circle."""
+    """The amount the members agree to count toward this Circle."""
+
+    _: KW_ONLY
+    kind: PaymentKind = PaymentKind.ORDINARY
+    note: str | None = None
+    """An optional explanation supplied by the member recording the payment."""
 
     def __post_init__(self) -> None:
         if self.sender == self.recipient:

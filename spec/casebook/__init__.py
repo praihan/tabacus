@@ -1,6 +1,7 @@
 """Casebook's public vocabulary for declaring Tabacus scenarios."""
 
 from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.payments import PaymentKind
 
 from .declaration.actions import ActionStep, Draft, RecordedAction
 from .declaration.amounts import Money, cents, dollars
@@ -47,6 +48,7 @@ __all__ = [
     "Money",
     "NamedSplit",
     "Payment",
+    "PaymentKind",
     "RecordedAction",
     "Scenario",
     "ShareWeights",

@@ -8,6 +8,7 @@ from casebook import (
     Expectations,
     Fixture,
     GroupedSteps,
+    PaymentKind,
     Steps,
     cents,
     circle,
@@ -251,6 +252,18 @@ def test_each_recorder_check_produces_one_comparison() -> None:
             Missing(utilities_payment.id),
         ),
         (home_utilities_settled, expect(utilities_payment.has_amount(dollars(39))), dollars(40)),
+        (home_utilities_due, expect(utilities_payment.has_note(None)), Missing("utilities")),
+        (home_utilities_settled, expect(utilities_payment.has_note("cash")), None),
+        (
+            home_utilities_due,
+            expect(utilities_payment.has_kind(PaymentKind.ORDINARY)),
+            Missing("utilities"),
+        ),
+        (
+            home_utilities_settled,
+            expect(utilities_payment.has_kind(PaymentKind.FORGIVENESS)),
+            PaymentKind.ORDINARY,
+        ),
         (home_utilities_settled, expect(group.has_payment_count(0)), 1),
         (home_utilities_settled, expect(group.has_payment_total(dollars(0))), dollars(40)),
         (

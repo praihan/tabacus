@@ -2,13 +2,15 @@
 
 Related design
 
-- [Independent group balances](../../design/groups.md#membership)
+- [Independent group balances](../../design/groups.md#group-independence)
+- [Recording payments across groups](../../design/payments.md#recording)
 - [Member identity](../../design/groups.md#identity)
 - [Settlement ties](../../design/settlement.md#ties)
 """
 
 from casebook import (
     GroupedSteps,
+    PaymentKind,
     circle,
     day,
     dollars,
@@ -20,6 +22,7 @@ from casebook import (
     instant,
     member,
     named_split,
+    payment,
     scenario,
     transfer,
 )
@@ -84,6 +87,59 @@ def case_opposite_debts_settle_separately() -> GroupedSteps:
         )
     )
     yield home(expect(group.everyone_is_settled()))
+
+
+@scenario(
+    id="groups.offset_opposite_debts",
+    start={
+        "home": circle("Home", members=(maya, jo)),
+        "studio": circle("Studio", members=(maya, jo)),
+    },
+)
+def case_offset_opposite_debts() -> GroupedSteps:
+    """Jo sends Maya $20 and they agree to settle both purchases.
+
+    Jo owes Maya $80 for a desk. Maya owes Jo $60 for a keyboard.
+    Each Circle records the full amount they agree to count as paid.
+    """
+    home, studio = in_group("home"), in_group("studio")
+    friday, noon = day("2026-11-06"), instant("2026-11-06 12:00Z")
+    desk = maya.pays_for("desk", dollars(80), on=friday, split={jo: 1}).recorded_by(maya, at=noon)
+    keyboard = jo.pays_for("keyboard", dollars(60), on=friday, split={maya: 1}).recorded_by(
+        jo, at=noon
+    )
+    yield home(desk)
+    yield studio(keyboard)
+    yield home(expect(jo.owes(dollars(80))))
+    yield studio(expect(maya.owes(dollars(60))))
+
+    note = "Settled against the keyboard in Studio."
+    yield home(
+        jo.pays(maya, dollars(80), on=friday, id="desk-money", note=note).recorded_by(jo, at=noon)
+    )
+    yield home(
+        expect(
+            payment("desk-money").has_kind(PaymentKind.ORDINARY),
+            payment("desk-money").has_note(note),
+            group.has_payment_total(dollars(80), sender=jo, recipient=maya),
+            group.everyone_is_settled(),
+        )
+    )
+
+    # Recording the payment in Home leaves Studio unchanged.
+    yield studio(expect(maya.owes(dollars(60)), group.has_payment_count(0)))
+    yield studio(
+        maya.pays(jo, dollars(60), on=friday, id="keyboard-money").recorded_by(jo, at=noon)
+    )
+    yield studio(
+        expect(
+            payment("keyboard-money").has_kind(PaymentKind.ORDINARY),
+            payment("keyboard-money").has_note(None),
+            group.has_payment_total(dollars(60), sender=maya, recipient=jo),
+            group.everyone_is_settled(),
+        )
+    )
+    yield home(expect(group.everyone_is_settled(), group.has_payment_count(1)))
 
 
 @scenario(

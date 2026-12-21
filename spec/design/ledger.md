@@ -14,7 +14,7 @@ The [edit history](#history) explains how the entries changed.
 | Entry | What it records | Date |
 | --- | --- | --- |
 | [Expense](expenses.md) | A merchant charge, contributions, refunds and the agreed split | [Expense date](expenses.md#recording) |
-| [Payment](payments.md) | The sender, recipient and applied amount of a transfer | [Payment date](payments.md#recording) |
+| [Payment](payments.md) | The sender, recipient and applied amount | [Payment date](payments.md#recording) |
 | [Named split definition](splits.md#agreements) | The participants and proportions of a reusable agreement | [Effective date](splits.md#dates) |
 
 A Circle accepts entries only from its own members.
@@ -111,7 +111,19 @@ The date of acceptance can differ from the expense date, payment date or effecti
 > The payment date is September 29.
 > The history records the instant the group accepted the entry on October 1.
 
+## Conflicting edits
+
+If an entry changes while a member is editing it, Tabacus preserves their draft and asks them to review the latest version before saving.
+
+This applies even when the edits affect different fields.
+For example, correcting who paid an expense could otherwise undo someone else’s correction to the amount.
+
+Members must also review any changes to an entry before deleting it.
+If the entry has already been deleted, Tabacus informs the member and prevents further edits.
+
+Changes to other entries do not interrupt an edit.
+
 ## Deleting an entry
 
 The *Delete* action applies to the selected entry.
-When two members [record the same transfer](payments.md#duplicates), either copy can be removed.
+When two members [record the same payment](payments.md#duplicates), either copy can be removed.

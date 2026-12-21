@@ -22,8 +22,9 @@ There, even a difference in ordering matters for reproducibility.
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import assert_never
 
-from casebook import Member, Money, Transfer
+from casebook import Member, Money, PaymentKind, Transfer
 from casebook.results import Snapshot, Suggestions
 
 from ._timeline import Stop
@@ -31,7 +32,7 @@ from ._timeline import Stop
 
 @dataclass(frozen=True)
 class MemberAccount:
-    """One member's recorded balance, suggestions and four activity totals in cents."""
+    """One member's recorded balance, suggestions and activity totals in cents."""
 
     member: Member
     """The member whose account is being presented."""
@@ -46,10 +47,16 @@ class MemberAccount:
     """Total allocated share of expenses."""
 
     sent: int
-    """Total recorded payments sent to other members."""
+    """Ordinary payments made to other members."""
 
     received: int
-    """Total recorded payments received from other members."""
+    """Ordinary payments received from other members."""
+
+    debt_forgiven: int
+    """How much other members forgave this member."""
+
+    credit_forgiven: int
+    """How much this member forgave others."""
 
     suggestions: Suggestions
     """Incoming and outgoing suggested payments in recorded order."""
@@ -101,13 +108,30 @@ def member_account(state: Snapshot, member: Member) -> MemberAccount:
     retain their original amounts.
     """
     bills = state.expenses.values()
-    payments = state.payments.values()
+    sent = received = debt_forgiven = credit_forgiven = 0
+    for payment in state.payments.values():
+        amount = payment.amount.cents
+        match payment.kind:
+            case PaymentKind.ORDINARY:
+                if payment.sender == member:
+                    sent += amount
+                elif payment.recipient == member:
+                    received += amount
+            case PaymentKind.FORGIVENESS:
+                if payment.sender == member:
+                    debt_forgiven += amount
+                elif payment.recipient == member:
+                    credit_forgiven += amount
+            case _:
+                assert_never(payment.kind)
     return MemberAccount(
         member=member,
         balance=state.balances[member],
         paid=sum(b.paid_by[member].cents for b in bills if member in b.paid_by),
         share=sum(b.shares[member].cents for b in bills if member in b.shares),
-        sent=sum(p.amount.cents for p in payments if p.sender == member),
-        received=sum(p.amount.cents for p in payments if p.recipient == member),
+        sent=sent,
+        received=received,
+        debt_forgiven=debt_forgiven,
+        credit_forgiven=credit_forgiven,
         suggestions=state.suggestions_for(member),
     )

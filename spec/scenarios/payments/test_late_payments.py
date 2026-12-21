@@ -1,0 +1,173 @@
+"""A payment still counts when a later expense has settled the sender or recipient.
+
+Related design
+
+- [Recording payments](../../design/payments.md#recording)
+- [Current balances](../../design/balances.md#calculation)
+- [Late expenses](../../design/settlement.md#late-expenses-and-corrections)
+- [Settlement plans](../../design/settlement.md#plans)
+"""
+
+from casebook import (
+    Steps,
+    circle,
+    day,
+    dollars,
+    equal_shares,
+    expect,
+    expense,
+    group,
+    instant,
+    member,
+    payment,
+    scenario,
+    transfer,
+)
+from scenarios.fixtures.maya_and_jo import jo, maya
+
+lee = member("Lee", id=3)
+weekend = circle("Weekend", members=(maya, jo, lee))
+friday = day("2026-10-09")
+rooms = expense("rental")
+lunch = maya.pays_for(
+    "lunch", dollars(90), on=friday, split=equal_shares(maya, jo, lee)
+).recorded_by(maya, at=instant("2026-10-09 12:30Z"))
+from_jo = jo.pays(maya, dollars(30), on=friday, id="jo").recorded_by(
+    maya, at=instant("2026-10-09 20:00Z")
+)
+from_lee = lee.pays(maya, dollars(30), on=friday, id="lee").recorded_by(
+    maya, at=instant("2026-10-09 20:01Z")
+)
+two_payments = (
+    group.has_payment_count(2),
+    group.has_payment_total(dollars(60)),
+    group.has_payment_total(dollars(30), sender=jo, recipient=maya),
+    group.has_payment_total(dollars(30), sender=lee, recipient=maya),
+)
+
+
+def check_in(*, lee_nights: int) -> Steps:
+    """Both friends pay for lunch before check-in. Maya enters those payments at night."""
+    yield lunch
+    yield expect(group.suggests(transfer(jo, maya, dollars(30)), transfer(lee, maya, dollars(30))))
+    yield rooms.charge(
+        dollars(240),
+        on=friday,
+        paid_by={jo: dollars(110), lee: dollars(130)},
+        split={maya: 1, jo: 1, lee: lee_nights},
+    ).recorded_by(lee, at=instant("2026-10-09 16:00Z"))
+    yield expect(group.has_payment_count(0))
+
+
+@scenario(id="payments.lunch_after_check_in", start=weekend)
+def case_lunch_after_check_in() -> Steps:
+    """Jo is settled when Maya records her $30 lunch payment. Jo can now collect $30.
+
+    Jo and Lee paid Maya before check-in. They each stayed one night.
+    Maya records both transfers after Lee enters the rental.
+    """
+    yield from check_in(lee_nights=1)
+    yield expect(
+        rooms.has_shares({maya: dollars(80), jo: dollars(80), lee: dollars(80)}),
+        jo.is_settled(),
+        maya.owes(dollars(20)),
+        lee.can_collect(dollars(20)),
+        group.suggests(transfer(maya, lee, dollars(20))),
+    )
+    yield from_jo.focus_on(jo)
+    yield expect(
+        group.has_payment_total(dollars(30), sender=jo, recipient=maya),
+        maya.owes(dollars(50)),
+        jo.can_collect(dollars(30)),
+        lee.can_collect(dollars(20)),
+        group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, lee, dollars(20))),
+    )
+    yield from_lee
+    yield expect(
+        *two_payments,
+        maya.owes(dollars(80)),
+        jo.can_collect(dollars(30)),
+        lee.can_collect(dollars(50)),
+        group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, lee, dollars(50))),
+    )
+
+
+@scenario(id="payments.lee_stays_longer", start=weekend)
+def case_lee_stays_longer() -> Steps:
+    """Maya is settled when she records Jo's $30 lunch payment. She now owes Jo $30.
+
+    Lee stayed two nights. Jo and Lee each sent Maya $30 before
+    check-in, and Maya records both payments after the rental.
+    """
+    yield from check_in(lee_nights=2)
+    yield expect(
+        rooms.has_shares({maya: dollars(60), jo: dollars(60), lee: dollars(120)}),
+        maya.is_settled(),
+        jo.can_collect(dollars(20)),
+        lee.owes(dollars(20)),
+        group.suggests(transfer(lee, jo, dollars(20))),
+    )
+    yield from_jo.focus_on(maya)
+    yield expect(
+        group.has_payment_total(dollars(30), sender=jo, recipient=maya),
+        maya.owes(dollars(30)),
+        jo.can_collect(dollars(50)),
+        lee.owes(dollars(20)),
+        group.suggests(transfer(maya, jo, dollars(30)), transfer(lee, jo, dollars(20))),
+    )
+    yield from_lee
+    yield expect(
+        *two_payments,
+        maya.owes(dollars(60)),
+        jo.can_collect(dollars(50)),
+        lee.can_collect(dollars(10)),
+        group.suggests(transfer(maya, jo, dollars(50)), transfer(maya, lee, dollars(10))),
+    )
+
+
+ana, bo, cy = member("Ana", id=1), member("Bo", id=2), member("Cy", id=3)
+
+
+@scenario(id="payments.three_movie_nights", start=circle("Movies", members=(ana, bo, cy)))
+def case_three_movie_nights() -> Steps:
+    """The tickets balance until Ana records the $15 that Cy sent her a week earlier."""
+    yield ana.pays_for(
+        "comedy", dollars(30), on=day("2026-10-02"), split=equal_shares(ana, bo)
+    ).recorded_by(ana, at=instant("2026-10-02 18:00Z"))
+    yield expect(group.suggests(transfer(bo, ana, dollars(15))))
+
+    yield bo.pays_for(
+        "thriller", dollars(30), on=day("2026-10-09"), split=equal_shares(bo, cy)
+    ).recorded_by(bo, at=instant("2026-10-09 18:00Z"))
+    yield expect(
+        ana.can_collect(dollars(15)),
+        bo.is_settled(),
+        cy.owes(dollars(15)),
+        group.suggests(transfer(cy, ana, dollars(15))),
+    )
+
+    yield (
+        cy.pays_for("drama", dollars(30), on=day("2026-10-16"), split=equal_shares(cy, ana))
+        .recorded_by(cy, at=instant("2026-10-16 18:00Z"))
+        .focus_on(cy)
+    )
+    yield expect(
+        expense("drama").has_shares({cy: dollars(15), ana: dollars(15)}),
+        group.has_payment_count(0),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    # Cy followed the second week's suggestion. Ana enters that payment a week late.
+    yield cy.pays(ana, dollars(15), on=day("2026-10-09"), id="tickets").recorded_by(
+        ana, at=instant("2026-10-16 21:00Z")
+    )
+    yield expect(
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(15), sender=cy, recipient=ana),
+        payment("tickets").was_paid_on(day("2026-10-09")),
+        ana.owes(dollars(15)),
+        bo.is_settled(),
+        cy.can_collect(dollars(15)),
+        group.suggests(transfer(ana, cy, dollars(15))),
+    )

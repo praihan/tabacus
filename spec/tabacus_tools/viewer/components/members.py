@@ -33,8 +33,12 @@ def _totals(account: MemberAccount, *, include_share: bool) -> dict[str, int]:
     totals = {"Paid for expenses": account.paid}
     if include_share:
         totals["Share of expenses"] = account.share
-    totals["Sent to members"] = account.sent
-    totals["Received from members"] = account.received
+    totals["Payments made"] = account.sent
+    totals["Payments received"] = account.received
+    if account.debt_forgiven:
+        totals["Forgiven by others"] = account.debt_forgiven
+    if account.credit_forgiven:
+        totals["Forgiven for others"] = account.credit_forgiven
     return totals
 
 
@@ -122,8 +126,9 @@ def account_comparison(stop: Stop, member: Member, name: Names) -> h.Element:
             )
     before = _totals(member_account(old, member), include_share=False)
     for label, amount in _totals(member_account(new, member), include_share=False).items():
-        if before[label] or amount:
-            rows.append(row(label, money(before[label]), money(amount)))
+        previous_amount = before.get(label, 0)
+        if previous_amount or amount:
+            rows.append(row(label, money(previous_amount), money(amount)))
     rows.append(
         row(
             "Balance",

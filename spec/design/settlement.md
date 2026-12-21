@@ -1,5 +1,5 @@
 ---
-scope: Settlement behavior, suggested payments and tie-breaking
+scope: Settlement behavior, settlement reminders, suggested payments and tie-breaking
 ---
 
 # Settlement
@@ -40,7 +40,8 @@ The plan settles the group’s net debts, so a suggested recipient may have paid
 > Members typically record substantial late expenses when discovered, complete the transfers suggested by the original settlement plan and then settle any remaining balances.
 > They may resolve minor expenses informally outside Tabacus.
 >
-> Members may also agree to forgive insignificant outstanding amounts and find it frustrating when Tabacus continues to show them as unsettled.
+> Members may agree to forgive small outstanding amounts or simply let them carry forward.
+> They may find repeated reminders about these amounts frustrating.
 
 ### Design priorities
 
@@ -60,6 +61,32 @@ Forgotten expenses, [delays in recording transfers](payments.md) and corrections
 These situations can arise during ordinary use, even when members follow the suggested payments faithfully.
 
 Complicated interactions between simultaneous edits, deliberately partial payments and delayed external transfers warrant less weight in design tradeoffs given their expected infrequency.
+
+## Small balances
+
+Members may be comfortable leaving small balances outstanding.
+Roommates might carry a few dollars forward indefinitely, while friends finishing a Trip might prefer to settle every cent.
+
+Each group can set a *Reminder threshold*, which defaults to $0.50.
+Setting it to $0 allows reminders for any outstanding balance.
+
+Tabacus applies the threshold independently to each member’s [balance](balances.md).
+When the amount a member owes or can collect is at or below the threshold, Tabacus skips settlement reminders, badges and prompts for that member.
+
+**The threshold has no effect on balances or settlement plans.**
+Members can still see their full balances and all suggested payments, including those below the threshold.
+Small balances carry forward and may affect future settlement suggestions.
+
+Members may [forgive a small outstanding amount](payments.md#debt-forgiveness) to settle it.
+The reminder threshold alone leaves the amount outstanding.
+
+A group is settled only when every member’s balance is zero.
+
+> [!example]- Many small debts add up
+> Fifty members each owe 50¢ and Ana has $25 to collect.
+>
+> With the default threshold, none of the fifty members receives a settlement reminder.
+> Ana’s $25 balance remains above the threshold.
 
 ## Rules for settlement
 
@@ -114,7 +141,7 @@ Members with zero balances have no influence on the plan.
 > | 4 | Ana | Eli | $10 |
 
 Members may make the suggested payments in any order.
-The [payment](payments.md#recording) records the actual sender, recipient and applied amount, even when they differ from the suggestion.
+The [payment](payments.md#recording) records the sender, recipient and applied amount, even when they differ from the suggestion.
 
 > [!example]- One payment settles a chain of debts
 > Jo owes Maya $30 for a cabin.

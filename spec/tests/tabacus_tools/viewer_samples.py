@@ -15,6 +15,7 @@ from casebook import (
 )
 from casebook.execution import run
 from casebook.results import RunResult
+from scenarios.fixtures.maya_and_jo import jo, maya
 from tabacus_tools import replay, viewer
 from tabacus_tools.viewer.examples import rent
 from tabacus_tools.viewer.examples.expenses import TITLE as EXPENSE_TITLE
@@ -23,6 +24,27 @@ from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
 
 SATURDAY = day("2026-11-07")
 NOON = instant("2026-11-07 12:00Z")
+
+
+def forgiven_payment(note: str) -> RunResult:
+    """Jo records a payment and the amount Maya forgave."""
+
+    @scenario(id="test.forgiveness", start=circle("Home", members=(maya, jo)))
+    def story() -> Steps:
+        """Show the member's note separately from the story commentary."""
+        yield maya.pays_for("lunch", cents(450), on=SATURDAY, split={jo: 1}).recorded_by(
+            maya, at=NOON
+        )
+        yield jo.pays(maya, cents(400), on=SATURDAY, id="cash").recorded_by(jo, at=NOON)
+        yield (
+            maya.forgives(jo, cents(50), on=SATURDAY, id="rest", note=note)
+            .recorded_by(jo, at=NOON)
+            .focus_on(jo, note="Jo recorded both entries.")
+        )
+
+    result = run(story)
+    assert result.passed
+    return result
 
 
 def payments(count: int = 78) -> RunResult:

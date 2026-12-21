@@ -5,6 +5,8 @@ Related design
 - [Balance calculation](../../design/balances.md#calculation)
 - [Recording an expense](../../design/expenses.md#recording)
 - [Changing contributions](../../design/expenses.md#corrections)
+- [Circle membership](../../design/groups.md#membership)
+- [Split participants and weights](../../design/splits.md#methods)
 """
 
 from casebook import (
@@ -93,6 +95,58 @@ def case_two_cards_on_first_entry() -> Steps:
         maya.owes(cents(1_501)),
         jo.can_collect(cents(1_501)),
         group.suggests(transfer(maya, jo, cents(1_501))),
+    )
+
+
+@scenario(id="expenses.takeout_for_three", start=circle("Home", members=(maya, jo, leo)))
+def case_takeout_for_three() -> Steps:
+    """Jo has paid her share. Only Leo owes Maya $20 for takeout.
+
+    Leo can reuse the receipt ID after each rejected entry. Sam is
+    outside Home, and each of the three diners needs a positive share weight.
+    """
+    sam = member("Sam", id=4)
+    dinner = expense("takeout")
+    sunday = day("2026-10-11")
+    cards = {maya: dollars(40), jo: dollars(20)}
+    diners = equal_shares(maya, jo, leo)
+    empty = expect(group.has_history(), group.everyone_is_settled(), group.suggests())
+
+    yield (
+        dinner.charge(
+            dollars(60), on=sunday, paid_by={maya: dollars(40), sam: dollars(20)}, split=diners
+        )
+        .recorded_by(leo, at=instant("2026-10-11 19:00Z"))
+        .expect_rejection(because="The payer must belong to the circle.")
+    )
+    yield empty
+    yield (
+        dinner.charge(dollars(60), on=sunday, paid_by=cards, split=equal_shares(maya, jo, sam))
+        .recorded_by(leo, at=instant("2026-10-11 19:01Z"))
+        .expect_rejection(because="Every split participant must belong to the circle.")
+        .focus_on(jo, note="Dropping Sam would leave Jo owing another $10.")
+    )
+    yield empty
+    for count in (0, -2):
+        yield (
+            dinner.charge(dollars(60), on=sunday, paid_by=cards, split={maya: 1, jo: 1, leo: count})
+            .recorded_by(leo, at=instant("2026-10-11 19:02Z"))
+            .expect_rejection(because="A share weight must be a positive whole number.")
+        )
+        yield empty
+
+    receipt = dinner.charge(dollars(60), on=sunday, paid_by=cards, split=diners).recorded_by(
+        leo, at=instant("2026-10-11 19:03Z")
+    )
+    yield receipt
+    yield expect(
+        group.has_history(receipt),
+        dinner.has_contributions(cards),
+        dinner.has_shares({maya: dollars(20), jo: dollars(20), leo: dollars(20)}),
+        maya.can_collect(dollars(20)),
+        jo.is_settled(),
+        leo.owes(dollars(20)),
+        group.suggests(transfer(leo, maya, dollars(20))),
     )
 
 

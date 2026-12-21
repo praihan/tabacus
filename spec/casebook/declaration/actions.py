@@ -19,9 +19,10 @@ declaration preserves its original checks and annotations.
 The runner attempts the action when the scenario yields it.
 """
 
-from dataclasses import dataclass, replace
+from dataclasses import KW_ONLY, dataclass, replace
 
 from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.payments import PaymentKind
 
 from .amounts import Money
 from .expectations import Check, Rejects
@@ -37,9 +38,10 @@ lazy from .vocabulary import (
 
 @dataclass(frozen=True)
 class Pay:
-    """A payment between members. The amount is the portion of the
-    transfer applied to this Circle. The payment date is when the
-    money changed hands.
+    """A payment applied to this Circle on the transfer or agreement date.
+
+    The member's note belongs to the payment. ActionStep.commentary
+    belongs to the story that illustrates it.
     """
 
     id: str
@@ -47,6 +49,9 @@ class Pay:
     recipient: Member
     amount: Money
     on: CalendarDate
+    _: KW_ONLY
+    kind: PaymentKind = PaymentKind.ORDINARY
+    note: str | None = None
 
 
 @dataclass(frozen=True)

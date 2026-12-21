@@ -64,6 +64,8 @@ def _to_change(action: actions.Action) -> model.Change:
                 model.MemberId(action.sender.id),
                 model.MemberId(action.recipient.id),
                 model.PositiveCents(action.amount.cents),
+                kind=action.kind,
+                note=action.note,
             )
         case actions.DefineTerms():
             return model.DefineSplit(
@@ -170,6 +172,8 @@ class CircleAdapter:
                     self._member(change.recipient),
                     cents(change.amount_cents),
                     change.date,
+                    kind=change.kind,
+                    note=change.note,
                 )
             case model.DefineSplit():
                 return self._definition(change)

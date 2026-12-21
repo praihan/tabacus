@@ -105,6 +105,12 @@ def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
         case s.PaymentAmount(payment, amount):
             entry = state.payments.get(payment.id)
             return check, amount, Missing(payment.id) if entry is None else entry.amount
+        case s.PaymentKindEquals(payment, kind):
+            entry = state.payments.get(payment.id)
+            return check, kind, Missing(payment.id) if entry is None else entry.kind
+        case s.PaymentNote(payment, note):
+            entry = state.payments.get(payment.id)
+            return check, note, Missing(payment.id) if entry is None else entry.note
         case s.PaymentDate(payment, day):
             entry = state.payments.get(payment.id)
             return check, day, Missing(payment.id) if entry is None else entry.day

@@ -33,7 +33,7 @@ from tabacus_tools.viewer.components.members import account_versions, member_row
 from tabacus_tools.viewer.examples.expenses import expense_story
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
 
-from .viewer_samples import NOON, SATURDAY, fees, fragments, payments
+from .viewer_samples import NOON, SATURDAY, fees, forgiven_payment, fragments, payments
 
 
 def test_representative_walkthroughs_fit_the_host_limit() -> None:
@@ -73,6 +73,23 @@ def test_text_and_navigation_labels_stay_inert_even_with_a_trust_marker() -> Non
     assert fragment.count("<script>") == 1 and fragment.count("</script>") == 1
     assert "&lt;/template&gt;&lt;script&gt;" in fragment
     assert str(hostile) not in fragment
+
+
+def test_viewer_separates_forgiven_amounts_and_escapes_member_notes() -> None:
+    note = Markup("<b>My treat</b>")
+    result = forgiven_payment(note)
+    debtor = member_account(result.final[None], jo)
+    creditor = member_account(result.final[None], maya)
+    assert (debtor.sent, debtor.debt_forgiven) == (400, 50)
+    assert (creditor.received, creditor.credit_forgiven) == (400, 50)
+
+    chapter = viewer.Chapter(result, title="Lunch", narration="Maya forgives the rest.")
+    fragment = viewer.render(result, narrative=viewer.Narrative(chapters=(chapter,)))
+    assert "Maya forgave Jo $0.50" in fragment
+    assert "Forgiven by others" in fragment and "Forgiven for others" in fragment
+    assert "Jo recorded both entries." in fragment
+    assert "Payment note" in fragment and "&lt;b&gt;My treat&lt;/b&gt;" in fragment
+    assert str(note) not in fragment
 
 
 def test_new_shares_and_corrections_preserve_the_recorded_payment() -> None:

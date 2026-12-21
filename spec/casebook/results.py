@@ -25,6 +25,7 @@ from functools import cached_property
 from typing import Literal
 
 from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.payments import PaymentKind
 
 from .declaration import expectations as s
 from .declaration.actions import Charge, DefineTerms, Pay, RecordedAction
@@ -51,19 +52,21 @@ class Recording:
 
 @dataclass(frozen=True)
 class PaymentFacts:
-    """A recorded transfer as it appears in one snapshot.
+    """A recorded payment as it appears in one snapshot.
 
     The recorder can differ from both parties. Correcting an expense can change
-    their balances while the transfer keeps its recorded amount.
+    their balances while the payment keeps its recorded amount.
     """
 
     sender: Member
     recipient: Member
     amount: Money
     day: CalendarDate
-    """The calendar day the money changed hands."""
+    """The day the transfer took place or the agreement took effect."""
 
     recording: Recording
+    kind: PaymentKind
+    note: str | None
 
 
 @dataclass(frozen=True)
@@ -132,7 +135,7 @@ class Snapshot:
     def payments(self) -> frozendict[str, PaymentFacts]:
         """Look up accepted payments by ID, in the order the Circle recorded them.
 
-        Each transfer and its recording details come from the same history entry.
+        Each payment and its recording details come from the same history entry.
         Later expense corrections leave those entries intact.
         """
         payments = {}
@@ -145,6 +148,8 @@ class Snapshot:
                         payment.amount,
                         payment.on,
                         Recording(edit.recorder, edit.at),
+                        kind=payment.kind,
+                        note=payment.note,
                     )
         return frozendict(payments)
 
@@ -191,6 +196,8 @@ type ExpectedHistory = tuple[RecordedAction | UnrecordableEdit, ...]
 
 type Fact = (
     Money
+    | PaymentKind
+    | str
     | Member
     | Recording
     | DatedDefinition
@@ -201,7 +208,7 @@ type Fact = (
     | Suggestions
     | ExpectedHistory
 )
-"""A value a check can compare. A one-off expense has None for its named split definition."""
+"""A value a check can compare. A payment note or named split definition can be None."""
 
 
 @dataclass(frozen=True)
@@ -281,6 +288,8 @@ type Checked = (
     | _Lookup[s.SharesEqual | s.ContributionsEqual, AmountsByMember]
     | _Lookup[s.PaymentCountEquals, int]
     | _Lookup[s.PaymentDate, CalendarDate]
+    | _Lookup[s.PaymentKindEquals, PaymentKind]
+    | _Lookup[s.PaymentNote, str | None]
     | _Lookup[s.PaymentRecorder, Member]
     | _Lookup[s.PaymentRecording, Recording]
     | tuple[s.BalancesEqual | s.EveryoneSettled, AmountsByMember, AmountsByMember]

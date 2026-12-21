@@ -14,6 +14,7 @@ zero. See execution/observations.py for how each check is resolved.
 from dataclasses import dataclass
 
 from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.payments import PaymentKind
 
 from .amounts import Money
 lazy from .actions import RecordedAction
@@ -132,15 +133,31 @@ class PaymentTotalEquals:
 
 @dataclass(frozen=True)
 class PaymentAmount:
-    """Check the amount of the transfer applied to this Circle."""
+    """Check the amount of the payment applied to this Circle."""
 
     payment: Payment
     amount: Money
 
 
 @dataclass(frozen=True)
+class PaymentKindEquals:
+    """Check the kind recorded on a payment."""
+
+    payment: Payment
+    kind: PaymentKind
+
+
+@dataclass(frozen=True)
+class PaymentNote:
+    """Compare the member's note, including the absence of a note."""
+
+    payment: Payment
+    note: str | None
+
+
+@dataclass(frozen=True)
 class PaymentDate:
-    """Check the calendar day money changed hands."""
+    """Check the day of the transfer or agreement."""
 
     payment: Payment
     day: CalendarDate
@@ -188,6 +205,8 @@ type Check = (
     | PaymentCountEquals
     | PaymentTotalEquals
     | PaymentAmount
+    | PaymentKindEquals
+    | PaymentNote
     | PaymentDate
     | PaymentRecorder
     | PaymentRecording

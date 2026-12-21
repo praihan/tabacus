@@ -1,9 +1,13 @@
-"""CalendarDate describes when a financial entry takes effect. Instant describes
-when an edit was recorded.
+"""CalendarDate is the day assigned to a ledger entry. Instant marks when the
+group accepted a change.
+
+A payment's date is the day of the transfer or the day the agreement took
+effect. The payment counts toward balances as soon as it is recorded.
 
 Related design
 
 - [Ledger dates](../design/ledger.md#dates)
+- [Recording payments](../design/payments.md#recording)
 - [Edit history](../design/ledger.md#history)
 """
 

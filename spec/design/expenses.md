@@ -92,8 +92,20 @@ The correction can leave a previously settled member with [money to collect](bal
 
 ### Date
 
-The [expense date](#recording) defaults to the day the expense is entered.
+In both Circles and Trips, the [expense date](#recording) defaults to the local date of the member entering the expense.
+
 Members may [choose a different date](ledger.md#dates).
+The form shows the applicable split and each member’s share before saving.
+Changing the date updates the displayed shares if a different [split definition](splits.md#dates) applies.
+
+**Once saved, the expense date is the same for all members, regardless of their time zone.**
+
+> [!example]- Recording rent while travelling
+> Jo enters a rent expense on November 1 while travelling.
+> At home, it is still October 31.
+>
+> The expense date defaults to November 1.
+> If the rent belongs to October, Jo can select October 31 to apply October’s rent agreement.
 
 ### Default
 

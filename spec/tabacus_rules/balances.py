@@ -1,8 +1,8 @@
 """Balances describe one Circle at one snapshot, in whole cents.
 
 explore derives expense shares, balances, and a settlement plan from the
-current records. A suggestion describes a possible payment. Recording a
-transfer is a separate change to the Circle.
+current records. A suggestion describes a possible payment. Recording that
+payment is a separate change to the Circle.
 
 Related design
 
@@ -28,7 +28,7 @@ class Transfer:
 
     In a settlement plan the sender and recipient are distinct. They can settle
     directly, even when someone else covered the expense. A suggestion affects
-    the ledger only when a member records the transfer as a payment.
+    the ledger only when a member records a payment.
     """
 
     sender: MemberId

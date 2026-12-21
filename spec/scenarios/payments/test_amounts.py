@@ -3,9 +3,29 @@
 Related design
 
 - [Partial payments and overpayments](../../design/payments.md#amounts)
+- [Debt forgiveness](../../design/payments.md#debt-forgiveness)
+- [Recording payments](../../design/payments.md#recording)
+- [Current balances](../../design/balances.md#calculation)
 """
 
-from casebook import Steps, day, dollars, expect, group, instant, scenario, transfer
+from casebook import (
+    Fixture,
+    PaymentKind,
+    Steps,
+    cents,
+    circle,
+    day,
+    dollars,
+    equal_shares,
+    expect,
+    expense,
+    group,
+    instant,
+    member,
+    payment,
+    scenario,
+    transfer,
+)
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 
@@ -50,4 +70,136 @@ def case_overpayment() -> Steps:
         group.has_payment_total(dollars(420), sender=jo, recipient=maya),
         group.has_payment_total(dollars(20), sender=maya, recipient=jo),
         group.suggests(),
+    )
+
+
+ana, bo = member("Ana", id=1), member("Bo", id=2)
+
+
+@scenario(id="payments.forgiven_lunch", start=circle("Lunch", members=(ana, bo)))
+def case_forgiven_lunch() -> Steps:
+    """The 50¢ Ana forgave still counts after correcting the lunch bill."""
+    saturday = day("2026-11-07")
+    noon, evening = instant("2026-11-07 12:00Z"), instant("2026-11-07 18:00Z")
+    lunch = expense("lunch")
+    yield ana.pays_for(lunch.id, dollars(21), on=saturday, split=equal_shares(ana, bo)).recorded_by(
+        ana, at=noon
+    )
+    yield bo.pays(ana, dollars(10), on=saturday, id="cash").recorded_by(bo, at=noon)
+    yield expect(bo.owes(cents(50)), ana.can_collect(cents(50)))
+
+    rest = payment("remainder")
+    yield ana.forgives(bo, cents(50), on=saturday, id=rest.id).recorded_by(ana, at=noon)
+    yield expect(
+        payment("cash").has_kind(PaymentKind.ORDINARY),
+        rest.has_kind(PaymentKind.FORGIVENESS),
+        rest.was_recorded_by(ana),
+        group.has_payment_count(2),
+        group.has_payment_total(cents(1050), sender=bo, recipient=ana),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    yield lunch.correct_charge(dollars(20)).recorded_by(ana, at=evening).focus_on(bo)
+    yield expect(
+        rest.has_kind(PaymentKind.FORGIVENESS),
+        rest.has_amount(cents(50)),
+        ana.owes(cents(50)),
+        bo.can_collect(cents(50)),
+        group.suggests(transfer(ana, bo, cents(50))),
+    )
+
+
+lee = member("Lee", id=3)
+
+
+@scenario(id="payments.sixty_for_the_court", start=circle("Squash", members=(maya, jo, lee)))
+def case_sixty_for_the_court() -> Steps:
+    """Jo advances $20 beyond her own share. Lee still owes $40, now to two friends."""
+    saturday = day("2026-10-03")
+    yield maya.pays_for(
+        "court", dollars(120), on=saturday, split=equal_shares(maya, jo, lee)
+    ).recorded_by(maya, at=instant("2026-10-03 09:00Z"))
+    yield expect(
+        maya.can_collect(dollars(80)),
+        jo.owes(dollars(40)),
+        lee.owes(dollars(40)),
+        group.suggests(transfer(jo, maya, dollars(40)), transfer(lee, maya, dollars(40))),
+    )
+
+    yield (
+        jo.pays(maya, dollars(60), on=saturday, id="cash")
+        .recorded_by(maya, at=instant("2026-10-03 11:00Z"))
+        .focus_on(jo)
+    )
+    yield expect(
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+        group.has_payment_count(0, sender=lee),
+        maya.can_collect(dollars(20)),
+        jo.can_collect(dollars(20)),
+        lee.owes(dollars(40)),
+        group.suggests(transfer(lee, maya, dollars(20)), transfer(lee, jo, dollars(20))),
+    )
+
+
+thursday = day("2026-10-01")
+ticket = Fixture(
+    id="concert.ticket",
+    title="Maya buys Jo a $40 ticket.",
+    start=circle("Friends", members=(maya, jo, lee)),
+    steps=(
+        maya.pays_for("ticket", dollars(40), on=thursday, split={jo: 1}).recorded_by(
+            maya, at=instant("2026-10-01 09:00Z")
+        ),
+    ),
+)
+cash_time = instant("2026-10-01 12:00Z")
+parking = lee.pays_for(
+    "parking", dollars(30), on=day("2026-10-02"), split=equal_shares(maya, jo, lee)
+).recorded_by(lee, at=instant("2026-10-02 13:00Z"))
+parking_cost = (
+    expense("parking").has_shares({maya: dollars(10), jo: dollars(10), lee: dollars(10)}),
+    lee.can_collect(dollars(20)),
+    group.has_payment_count(1),
+)
+
+
+@scenario(id="payments.credit_covers_parking", start=ticket)
+def case_credit_covers_parking() -> Steps:
+    """Jo sends $50 for a $40 ticket. Her credit covers Friday's parking."""
+    yield jo.pays(maya, dollars(50), on=thursday, id="cash").recorded_by(jo, at=cash_time)
+    yield expect(
+        jo.can_collect(dollars(10)),
+        maya.owes(dollars(10)),
+        group.suggests(transfer(maya, jo, dollars(10))),
+    )
+
+    yield parking.focus_on(jo)
+    yield expect(
+        *parking_cost,
+        payment("cash").has_amount(dollars(50)),
+        jo.is_settled(),
+        maya.owes(dollars(20)),
+        group.suggests(transfer(maya, lee, dollars(20))),
+    )
+
+
+@scenario(id="payments.debt_carries_into_parking", start=ticket)
+def case_debt_carries_into_parking() -> Steps:
+    """Jo sends $30 for a $40 ticket. She owes Lee $20 after parking."""
+    yield jo.pays(maya, dollars(30), on=thursday, id="cash").recorded_by(jo, at=cash_time)
+    yield expect(
+        jo.owes(dollars(10)),
+        maya.can_collect(dollars(10)),
+        group.suggests(transfer(jo, maya, dollars(10))),
+    )
+
+    yield parking.focus_on(jo)
+    yield expect(
+        *parking_cost,
+        payment("cash").has_amount(dollars(30)),
+        maya.is_settled(),
+        jo.owes(dollars(20)),
+        group.suggests(transfer(jo, lee, dollars(20))),
     )

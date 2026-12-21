@@ -202,6 +202,8 @@ Choose a check that would fail if the consequence you care about changed.
 | Tabacus suggests particular payments | `group.suggests(...)` |
 | Ana bears the entire cost of coffee | `expense("coffee").has_shares({ana: dollars(10)})` |
 | Bo's payment applied $10 to the Circle | `payment("lunch-payment").has_amount(dollars(10))` |
+| The remainder was forgiven | `payment("remainder").has_kind(PaymentKind.FORGIVENESS)` |
+| A payment has no member note | `payment("lunch-payment").has_note(None)` |
 | Bo made one recorded payment | `group.has_payment_count(1, sender=bo)` |
 | Bo's payments applied $10 in total | `group.has_payment_total(dollars(10), sender=bo)` |
 
@@ -229,8 +231,26 @@ yield expect(
 ```
 
 A payment's [applied amount](../design/payments.md#recording) is the
-portion of the transfer that counts toward the Circle. If someone
+amount the members count as paid in that Circle. If someone
 hands over $20 and only $18 counts, declare and check a payment of $18.
+
+An agreement to [settle across Circles](../design/payments.md#recording)
+uses an ordinary `pays(...)` entry in each Circle. Use `note=` for a
+member's explanation on the payment. Use `.with_note(...)` for commentary
+that belongs only to the story.
+
+Forgiveness counts toward payment totals. If Ana forgives Bo 50¢,
+Bo is the sender and Ana is the recipient, whoever records it.
+
+```python
+from casebook import PaymentKind
+
+yield ana.forgives(bo, cents(50), on=saturday, id="remainder").recorded_by(ana, at=noon)
+yield expect(
+    payment("remainder").has_kind(PaymentKind.FORGIVENESS),
+    payment("remainder").has_amount(cents(50)),
+)
+```
 
 Use `sender` and `recipient` to restrict the selection. Use `after`
 to consider payments accepted after a particular payment, regardless
@@ -367,7 +387,7 @@ to work in different Circles.
 ## Keep stories reproducible
 
 - Supply explicit member IDs, dates and recording instants.
-- Distinguish when money changed hands from when someone recorded it.
+- Distinguish the transfer or agreement date from when someone recorded the payment.
 - Express monetary amounts with `dollars()` or `cents()`. Use integers for weights and counts.
 - Give each story one clear purpose and a stable identity.
 - Record the reasoning behind consequential choices in the scenario description.

@@ -121,7 +121,11 @@ def case_third_member_records_transfer() -> Steps:
 
 @scenario(id="payments.two_identical_amounts", start=circle("Home", members=(maya, jo)))
 def case_two_twenty_dollar_payments() -> Steps:
-    """Jo sends $20 twice. A retry of the first entry leaves the second $20 due."""
+    """Jo sends $20 twice. A retry of the first entry leaves the second $20 due.
+
+    The first ID stays in use even if Maya swaps the parties or
+    changes the amount or date. The second transfer needs its own ID.
+    """
     saturday = day("2026-11-07")
     noon = instant("2026-11-07 12:00Z")
     ticket = maya.pays_for("ticket", dollars(40), on=saturday, split={jo: 1}).recorded_by(
@@ -131,7 +135,14 @@ def case_two_twenty_dollar_payments() -> Steps:
 
     first = jo.pays(maya, dollars(20), on=saturday, id="first").recorded_by(jo, at=noon)
     yield first
-    yield first.expect_rejection(because="Duplicate payment ID in this circle.")
+    duplicate = "Duplicate payment ID in this circle."
+    yield first.expect_rejection(because=duplicate)
+    for retry in (
+        maya.pays(jo, dollars(20), on=saturday, id="first"),
+        jo.pays(maya, dollars(25), on=saturday, id="first"),
+        jo.pays(maya, dollars(20), on=day("2026-11-06"), id="first"),
+    ):
+        yield retry.recorded_by(maya, at=noon).expect_rejection(because=duplicate)
     yield expect(
         group.has_history(ticket, first),
         jo.owes(dollars(20)),
@@ -147,7 +158,7 @@ def case_two_twenty_dollar_payments() -> Steps:
     )
 
     # A delayed retry of the first payment arrives after the second one.
-    yield first.expect_rejection(because="Duplicate payment ID in this circle.")
+    yield first.expect_rejection(because=duplicate)
     yield expect(
         group.has_history(ticket, first, second),
         group.has_payment_count(2),

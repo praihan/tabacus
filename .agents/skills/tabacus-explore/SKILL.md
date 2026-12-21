@@ -17,10 +17,14 @@ Find [accepted stories](../../../spec/scenarios/) by ID and title in `replay.acc
 Read the relevant [design topics](../../../spec/design/README.md#topics),
 including any [usage assumptions and design priorities](../../../spec/design/README.md#reading-the-specification).
 
+Use a fresh subdirectory of `exploration/scratch/` for each run's scripts,
+raw results and temporary files.
+
 - **Untimed question or topic** — Investigate one concrete consequence.
 - **No topic** — Test one question per goal below.
 - **Timed run** — Work until the UTC deadline calculated from the actual
-  start. Check time between questions and reserve time for verification.
+  start. Check time between questions and reserve time for verification
+  and cleanup.
   Favor distinct questions across rule families, member perspectives
   and combinations of actions within scope.
 
@@ -88,8 +92,8 @@ A useful investigation can end without a new finding.
 
 ## Preserve the finding
 
-Keep scripts and raw results in `exploration/scratch/`. Investigate there
-before `folder = research.reopen(name)`. For new or interrupted work use
+Investigate in the run's scratch directory before
+`folder = research.reopen(name)`. For new or interrupted work use
 `folder = research.start(name)`.
 
 Follow [Writing a finding](../../../spec/exploration/writing-findings.md).
@@ -106,14 +110,26 @@ after the rename.
 Diagnose blocked completion with `research.read_finding(folder).verify()`.
 Preserve evidence after crashes and continue independent work.
 
-## Finish in chat
+## Verify and clean up
 
 Run the [applicable project checks](../../../spec/README.md#development).
 Compare the final findings check with the baseline. `just check` includes
 this step. Call `research.verify_all()` separately only if it didn't run.
+
+Once checks and background jobs finish, clean up only this run's scratch
+directory. Keep what pending reviews, unfinished work or failure diagnosis
+still need, including linked drafts, original replays and their inputs.
+If in doubt, keep the file. Remove other artifacts such as test copies,
+caches, duplicate snapshots and obsolete search results. Remove empty
+subdirectories and the run directory if empty. Verify that retained
+links still resolve.
+
+## Finish in chat
+
 Lead with failures, blockers and unchecked work. Distinguish new issues
 from existing ones. For unstable replays, name the story and first differing
-step or field. List unfinished folders.
+step or field. List unfinished folders and mention any retained scratch
+material, its location and why it is still needed.
 
 Rank up to three discoveries by member impact. Give the insight and
 strongest limit. Link any saved finding and link directly to the story

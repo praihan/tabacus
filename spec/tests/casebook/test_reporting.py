@@ -6,6 +6,7 @@ import pytest
 
 from casebook import (
     GroupedSteps,
+    PaymentKind,
     Steps,
     cents,
     circle,
@@ -243,6 +244,48 @@ def test_failure_keeps_history_order_and_identifies_invalid_expected_edits() -> 
     assert observed.startswith("1: Jo to Maya") and "2: Jo to Maya" in observed
     assert "recorder Maya, 2026-11-07T12:00:00Z" in observed
     assert "3: Jo to Jo" not in observed
+
+
+def test_payment_history_keeps_member_notes_and_forgiveness_separate_from_commentary() -> None:
+    ana, bo, cy = member("Ana", id=1), member("Bo", id=2), member("Cy", id=3)
+    on, at = day("2026-11-07"), instant("2026-11-07 12:00Z")
+    bill = ana.pays_for("bill", dollars(5), on=on, split={bo: 1}).recorded_by(ana, at=at)
+    part = bo.pays(ana, dollars(4), on=on, id="part", note="Cash").recorded_by(bo, at=at)
+    rest = ana.forgives(bo, dollars(1), on=on, id="rest", note="My treat").recorded_by(cy, at=at)
+
+    @scenario(id="test.payment_notes", start=circle("Club", members=(ana, bo, cy)))
+    def story() -> Steps:
+        """The recorder can differ from the member forgiving the debt."""
+        yield bill
+        yield part
+        yield rest.with_note("Cy enters it for Ana.")
+        yield expect(
+            group.has_history(bill, part, rest),
+            payment("part").has_kind(PaymentKind.ORDINARY),
+            payment("part").has_note("Cash"),
+            payment("rest").has_kind(PaymentKind.FORGIVENESS),
+            payment("rest").has_note("My treat"),
+            group.has_payment_total(dollars(5), sender=bo, recipient=ana),
+        )
+
+    result = run(story)
+    assert result.passed, render_failure(result)
+    assert result.attempts[-1].commentary == "Cy enters it for Ana."
+    assert result.final[None].history[-1] == rest
+    trace = render_trace(result)
+    assert "Ana forgave $1.00 of Bo’s debt" in trace
+    assert "Payment note: 'My treat' (recorder Cy" in trace
+    assert "rest payment kind: forgiveness" in trace
+
+
+def test_missing_payment_note_is_reported_separately_from_missing_payment() -> None:
+    @scenario(id="test.no_note", start=home_utilities_settled)
+    def story() -> Steps:
+        """The utilities payment has no note."""
+        yield expect(payment("utilities").has_note(None), payment("utilities").has_note("Cash"))
+
+    result = run(story)
+    assert failure_details(result.steps[-1]) == ("utilities payment note", "'Cash'", "No note")
 
 
 def test_failure_distinguishes_an_existing_one_off_split_from_a_missing_bill() -> None:

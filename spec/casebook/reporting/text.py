@@ -18,6 +18,7 @@ from collections.abc import Mapping
 from typing import assert_never
 
 from tabacus_rules.dates import CalendarDate, Instant
+from tabacus_rules.payments import PaymentKind
 
 from ..declaration import actions
 from ..declaration import expectations as s
@@ -81,10 +82,17 @@ def _action(edit: actions.RecordedAction, name: Names) -> str:
     action = edit.action
     match action:
         case actions.Pay():
-            detail = (
-                f"{action.id}: {name(action.sender)} to {name(action.recipient)}, "
-                f"{_money(action.amount)} on {_value(action.on, name)}"
-            )
+            sender, recipient = name(action.sender), name(action.recipient)
+            match action.kind:
+                case PaymentKind.ORDINARY:
+                    payment = f"{sender} to {recipient}, {_money(action.amount)}"
+                case PaymentKind.FORGIVENESS:
+                    payment = f"{recipient} forgave {_money(action.amount)} of {sender}’s debt"
+                case _:
+                    assert_never(action.kind)
+            detail = f"{action.id}: {payment} on {_value(action.on, name)}"
+            if action.note is not None:
+                detail += f" · Payment note: {action.note!r}"
         case actions.Charge():
             detail = (
                 f"{action.expense.id}: charge {_money(action.amount)} on {_value(action.on, name)}, "
@@ -114,6 +122,10 @@ def _value(value: object, name: Names) -> str:
             return value.value.isoformat().replace("+00:00", "Z")
         case Money():
             return _money(value)
+        case PaymentKind():
+            return value.name.lower()
+        case str():
+            return repr(value)
         case v.NamedSplit():
             return value.id
         case v.DatedDefinition():
@@ -123,7 +135,7 @@ def _value(value: object, name: Names) -> str:
         case Recording():
             return f"{name(value.member)} at {_value(value.at, name)}"
         case None:
-            return "One-off split"
+            return "No note"
         case Missing():
             return f"missing {value.subject!r}"
         case v.Transfer():
@@ -179,6 +191,10 @@ def _label(step: s.Check, name: Names) -> str:
             return _payment_label("Gross payment total", step, name)
         case s.PaymentAmount(payment, _):
             return f"{payment.id} amount"
+        case s.PaymentKindEquals(payment, _):
+            return f"{payment.id} payment kind"
+        case s.PaymentNote(payment, _):
+            return f"{payment.id} payment note"
         case s.PaymentDate(payment, _):
             return f"{payment.id} payment date"
         case s.PaymentRecorder(payment, _) | s.PaymentRecording(payment, _, _):
@@ -215,6 +231,8 @@ def failure_details(result: StepResult) -> tuple[str, str, str]:
     check, wanted, actual = result.checked
 
     def describe(value: object) -> str:
+        if isinstance(check, s.UsesDefinition) and value is None:
+            return "One-off split"
         if isinstance(check, s.BalanceEquals) and isinstance(value, Money):
             return "Settled" if not value.cents else _position(value).capitalize()
         if isinstance(check, (s.BalancesEqual, s.EveryoneSettled)) and isinstance(value, Mapping):

@@ -3,10 +3,11 @@
     Expression                   Meaning
     jo.pays_for(...)             Jo covers a merchant charge in full.
     jo.pays(maya, ...)           Jo makes a payment to Maya.
+    maya.forgives(jo, ...)       Maya forgives a fixed amount of Jo's debt.
     transfer(jo, maya, ...)      A suggested payment for group.suggests().
     payment("rent")              A reference to a payment for checks.
 
-The first two expressions return drafts. Add the recorder and recording
+The first three expressions return drafts. Add the recorder and recording
 instant with recorded_by() before yielding them.
 
 The selected Circle gives member and entry IDs their meaning. A story
@@ -19,6 +20,7 @@ from typing import overload
 
 from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
+from tabacus_rules.payments import PaymentKind
 
 from . import expectations as checks
 from .actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction
@@ -44,14 +46,38 @@ class Member:
     id: int
     name: str = field(compare=False)
 
-    def pays(self, recipient: Member, amount: Money, *, on: CalendarDate, id: str) -> Draft:
-        """Declare a payment for the portion of a transfer applied to this Circle.
+    def pays(
+        self,
+        recipient: Member,
+        amount: Money,
+        *,
+        on: CalendarDate,
+        id: str,
+        note: str | None = None,
+    ) -> Draft:
+        """Declare the amount these members count as paid in this Circle.
 
         If Jo hands Maya $20 and only $18 counts toward the Circle,
-        pass dollars(18). Use on for the day money changed hands.
-        Supply the recorder and entry time with recorded_by().
+        pass dollars(18). Use on for the transfer or agreement date
+        and note for the member's optional explanation.
         """
-        return Draft(Pay(id, self, recipient, amount, on))
+        return Draft(Pay(id, self, recipient, amount, on, note=note))
+
+    def forgives(
+        self,
+        debtor: Member,
+        amount: Money,
+        *,
+        on: CalendarDate,
+        id: str,
+        note: str | None = None,
+    ) -> Draft:
+        """Forgive a fixed amount of another member's debt on the agreement date.
+
+        The payment runs from the debtor to the member forgiving the debt.
+        Supply the recorder separately with recorded_by().
+        """
+        return Draft(Pay(id, debtor, self, amount, on, kind=PaymentKind.FORGIVENESS, note=note))
 
     def pays_for(self, id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit) -> Draft:
         """Declare an expense paid in full by this member, who may have no share."""
@@ -155,9 +181,9 @@ class CurrentGroup:
     ) -> checks.PaymentTotalEquals:
         """Check the gross total of applied amounts for the selected payments.
 
-        A $60 payment and its $60 return total $120. Use the same filters
-        as has_payment_count(). An empty selection totals zero. An unknown
-        member or boundary payment fails the check.
+        Include forgiven amounts. A $60 payment and its $60 return total $120.
+        Use the same filters as has_payment_count(). An empty selection
+        totals zero. An unknown member or boundary payment fails the check.
 
         >>> from casebook import dollars
         >>> group.has_payment_total(dollars(120)).amount.cents
@@ -308,7 +334,7 @@ def expense(id: str) -> ExpenseRef:
 
 @dataclass(frozen=True)
 class Payment:
-    """A reference to a payment for checking its applied amount, date or recording details."""
+    """A reference to a payment for checking its terms or recording details."""
 
     id: str
 
@@ -316,8 +342,16 @@ class Payment:
         """Check the recorded applied amount, independent of the current balance."""
         return checks.PaymentAmount(self, amount)
 
+    def has_kind(self, kind: PaymentKind) -> checks.PaymentKindEquals:
+        """Check whether the payment is ordinary or records forgiveness."""
+        return checks.PaymentKindEquals(self, kind)
+
+    def has_note(self, note: str | None) -> checks.PaymentNote:
+        """Check the member's exact payment note. Pass None to require no note."""
+        return checks.PaymentNote(self, note)
+
     def was_paid_on(self, day: CalendarDate) -> checks.PaymentDate:
-        """Check the calendar day money changed hands, even if recorded later."""
+        """Check the transfer or agreement date, even if recorded later."""
         return checks.PaymentDate(self, day)
 
     @overload

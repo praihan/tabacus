@@ -1,15 +1,17 @@
 ---
-scope: Transfers, recording payments, applied amounts and overpayments
+scope: Transfers, recording payments, debt forgiveness, settling across groups, applied amounts and overpayments
 ---
 # Payments
 
-In a **transfer**, money changes hands between two [group members](groups.md#membership).
-A **payment** is a [ledger entry](ledger.md) recording how much of a transfer counts toward one group.
+A **payment** is a [ledger entry](ledger.md) recording an amount that two [members](groups.md#membership) agree to count as paid by one member to the other within a group.
+
+Payments typically involve a **transfer**, where money changes hands between members.
+Members may also agree to settle an amount without exchanging money.
 
 A merchant charge belongs on an [expense](expenses.md).
 Members can record a reimbursement covering several expenses in the group as a single payment.
 
-## Recording transfers
+## Recording payments
 
 > [!abstract] Expected usage
 > Members typically consult their [suggested payments](settlement.md), transfer money through an external payment service and promptly record each transfer in Tabacus.
@@ -29,14 +31,51 @@ Recording a payment should be straightforward, including when the member recordi
 Members remain responsible for coordinating external transfers.
 Enforcing when members transfer money or record payments falls outside the intended scope of Tabacus.
 
+### Record payment
+
+Members use *Record payment* to record an amount they have settled between themselves.
+
+Members may include a note explaining the payment.
+This can be particularly useful when the agreed amount differs from the amount transferred or when no money changed hands.
+
+### Forgive debt
+
+Members use *Forgive debt* to give up all or part of an amount they can collect from another member.
+
+Tabacus limits the amount to the smaller of what the other member owes and what the forgiving member can collect in the group.
+This prevents either member’s balance from changing direction as a result of forgiveness.
+
+### Payment history
+
+The payment history and [balance breakdowns](balances.md#breakdown) distinguish ordinary payments from forgiven amounts.
+
+> [!example]- How a lunch was settled
+> Bo owes Ana $10.50.
+> He sends her $10, and Ana forgives the remaining 50¢.
+>
+> | Activity | Amount |
+> | --- | ---: |
+> | Bo paid Ana | $10.00 |
+> | Ana forgave Bo’s debt | $0.50 |
+>
+> Both members are settled.
+
+### Future payment dates
+
+If the payment date is later than the recording member’s local date, Tabacus warns them that the date is in the future.
+
+The member can still record the payment.
+A transfer may have already taken place in a time zone where it is the following day.
+
 ## Rules for payments
 
 ### Recording
 
-Members record a payment once money changes hands.
-The payment date is the calendar day the money changed hands.
-The **applied amount** is the portion of a transfer that members intend to count toward a particular group’s balances.
-The entry records the actual sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
+Members record a payment when money changes hands or when they agree to count an amount as paid.
+The payment date is the calendar day the transfer took place or the agreement took effect.
+
+The **applied amount** is the amount the members agree to count toward the group’s balances.
+The entry records the sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
 
 When members pay together, they may record separate payments according to how much they agree each member paid.
 
@@ -48,6 +87,32 @@ When members pay together, they may record separate payments according to how mu
 > Maya records two payments of $60, one from Jo and one from Sam.
 > All three members are settled.
 
+Members may also agree to settle obligations across groups.
+They record a separate payment in each group for the amount they agree to count toward that group.
+Each group continues to [settle independently](groups.md#group-independence).
+
+> [!example]- One transfer covers two Circles
+> Jo owes Maya $60 in *Home* and $40 in *Studio*.
+> Jo sends Maya $100.
+>
+> They record a $60 payment in *Home* and a $40 payment in *Studio*.
+> Both Circles are settled.
+
+> [!example]- Offsetting debts across Circles
+> Jo owes Maya $80 in *Home*.
+> Maya owes Jo $60 in *Studio*.
+>
+> They agree that Jo will send Maya the $20 difference to settle both debts.
+> Once Jo sends the money, they record the following payments.
+>
+> | Circle | Sender | Recipient | Applied amount |
+> | --- | --- | --- | ---: |
+> | Home | Jo | Maya | $80 |
+> | Studio | Maya | Jo | $60 |
+>
+> Both Circles are settled.
+> Correcting either payment leaves the other Circle unchanged.
+
 Any group member with a linked account may record a payment, including one between two other members.
 The [edit history](ledger.md#history) identifies who recorded the payment.
 
@@ -57,7 +122,25 @@ The applied amount must be a positive number of whole cents.
 A rejected payment leaves balances and edit history unchanged.
 
 A correction to an expense or split preserves the applied amount of each recorded payment.
-The transfer has already taken place, so the revised obligation appears in the [balance](balances.md#corrections).
+Any resulting difference appears in the members’ [balances](balances.md#corrections).
+
+### Debt forgiveness
+
+Forgiving a debt records a payment from the member who owes the amount to the member forgiving it.
+The payment is marked as forgiveness and affects balances in the same way as any other payment.
+
+**Forgiveness applies to a fixed amount.**
+A later correction to an expense or split can reopen either member’s balance.
+
+> [!example]- Correcting a bill after forgiving a debt
+> Ana pays $21 for lunch with Bo.
+> They split the bill equally.
+> Bo sends Ana $10, and Ana forgives the remaining 50¢.
+>
+> Ana later corrects the bill to $20.
+> Bo’s share falls to $10.
+> His $10 payment and the forgiven 50¢ still count.
+> Ana now owes Bo 50¢.
 
 ### Amounts
 
@@ -94,10 +177,10 @@ A [settlement plan](settlement.md) may suggest that the sender pay several recip
 
 Each payment has a payment ID that uniquely identifies it within its group.
 Tabacus rejects a retry with the same payment ID.
-Matching dates, parties and amounts alone cannot establish that two entries describe the same transfer.
+Matching dates, parties and amounts alone cannot establish that two entries describe the same payment.
 
 Two entries with distinct IDs both count.
-If they describe a single transfer, either entry can be [deleted](ledger.md#deletions).
+If they record the same payment twice, either entry can be [deleted](ledger.md#deletions).
 The history preserves the correction.
 
 > [!example]- One transfer or two?

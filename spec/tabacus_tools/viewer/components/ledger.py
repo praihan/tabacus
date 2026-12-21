@@ -3,7 +3,7 @@
 The browser filters the group records for a member's personal view.
 
     Expenses    Bills they paid for or received a share of
-    Payments    Transfers they sent or received, regardless of recorder
+    Payments    Payments involving them, including forgiveness, regardless of recorder
     Splits      Definitions that include them in the weights
     Members     Every member's account
 
@@ -22,9 +22,9 @@ from casebook.declaration.actions import Pay
 from casebook.reporting import Names
 from casebook.results import PaymentFacts
 
-from .._formatting import day_label, money, recorded_at
+from .._formatting import day_label, money, payment_day, payment_label, recorded_at
 from .._timeline import Stop
-from .common import field, payment_route, person, plain, token, tokens
+from .common import field, payment_details, person, plain, token, tokens
 from .expenses import expenses
 from .members import account_versions, member_row
 from .splits import splits
@@ -51,15 +51,15 @@ def payment_row(
     return h.details(data_from=position, data_members=tokens((sender, recipient)))[
         h.summary[
             h.span[
-                h.strong[f"{name(sender)} paid {name(recipient)}"],
+                h.strong[payment_label(payment, name)],
                 h.span(".muted")[
-                    f"Paid {day_label(payment.day)} · Entered {day_label(recording.at)}"
+                    f"{payment_day(payment.kind, payment.day)} · Entered {day_label(recording.at)}"
                 ],
             ],
             h.strong[money(payment.amount.cents)],
         ],
         h.div(".item-detail")[
-            payment_route(sender, recipient, name),
+            payment_details(payment, name),
             field("Payment", key),
             field(f"Recorded by {name(recording.member)}", recorded_at(recording.at)),
         ],

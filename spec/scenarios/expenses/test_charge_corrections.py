@@ -1,15 +1,18 @@
 """A sole payer covers the revised charge automatically.
 
 When several people paid the merchant, their amounts must add up to the new charge.
+Tabacus rounds the revised shares using the original proportions.
 
 Related design
 
 - [Expense corrections](../../design/expenses.md#corrections)
+- [Rounding proportional shares](../../design/splits.md#rounding)
 - [Reopening settled balances](../../design/balances.md#corrections)
 """
 
 from casebook import (
     Steps,
+    cents,
     circle,
     day,
     dollars,
@@ -115,6 +118,53 @@ def case_receipt_was_sixteen() -> Steps:
         lunch.has_shares({maya: dollars(8), jo: dollars(8)}),
         lunch_payment.has_amount(dollars(12)),
         group.suggests(transfer(maya, jo, dollars(4))),
+    )
+
+
+@scenario(
+    id="expenses.charge_corrections.higher_bill_smaller_share",
+    start=circle("Household", members=(maya, jo, leo)),
+)
+def case_higher_bill_smaller_share() -> Steps:
+    """Raising the grocery bill by one cent leaves Leo a penny to collect from Jo.
+
+    At $70.03 Leo has the largest fractional remainder and gets the one
+    leftover cent. At $70.04 Maya and Jo have the largest remainders
+    and get one cent each. Leo's original payment still counts.
+    """
+    friday = day("2026-12-11")
+    groceries = expense("groceries")
+    jo_paid = payment("jo-paid")
+    leo_paid = payment("leo-paid")
+    yield maya.pays_for(
+        groceries.id, cents(7_003), on=friday, split={maya: 3, jo: 3, leo: 1}
+    ).recorded_by(maya, at=instant("2026-12-11 14:00Z"))
+    yield jo.pays(maya, cents(3_001), on=friday, id=jo_paid.id).recorded_by(
+        jo, at=instant("2026-12-11 15:00Z")
+    )
+    yield leo.pays(maya, cents(1_001), on=friday, id=leo_paid.id).recorded_by(
+        leo, at=instant("2026-12-11 15:05Z")
+    )
+    yield expect(
+        groceries.has_shares({maya: cents(3_001), jo: cents(3_001), leo: cents(1_001)}),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    yield (
+        groceries.correct_charge(cents(7_004))
+        .recorded_by(maya, at=instant("2026-12-12 10:00Z"))
+        .focus_on(leo)
+    )
+    yield expect(
+        jo_paid.has_amount(cents(3_001)),
+        leo_paid.has_amount(cents(1_001)),
+        groceries.has_contributions({maya: cents(7_004)}),
+        groceries.has_shares({maya: cents(3_002), jo: cents(3_002), leo: cents(1_000)}),
+        maya.is_settled(),
+        jo.owes(cents(1)),
+        leo.can_collect(cents(1)),
+        group.suggests(transfer(jo, leo, cents(1))),
     )
 
 

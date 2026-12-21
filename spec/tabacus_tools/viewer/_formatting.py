@@ -15,12 +15,13 @@ from casebook import (
     Instant,
     Member,
     NamedSplit,
+    PaymentKind,
     RecordedAction,
     ShareWeights,
 )
 from casebook.declaration.actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Pay
 from casebook.reporting import Names
-from casebook.results import AttemptResult, Rejected
+from casebook.results import AttemptResult, PaymentFacts, Rejected
 
 from ._timeline import Stop
 
@@ -73,6 +74,28 @@ def recorded_at(instant: Instant) -> str:
     return f"{_date(stamp)} · {time.isoformat(timespec=precision)} UTC"
 
 
+def payment_label(payment: Pay | PaymentFacts, name: Names) -> str:
+    """Lead with the payer for an ordinary payment or the member forgiving the debt."""
+    match payment.kind:
+        case PaymentKind.ORDINARY:
+            return f"{name(payment.sender)} paid {name(payment.recipient)}"
+        case PaymentKind.FORGIVENESS:
+            return f"{name(payment.recipient)} forgave {name(payment.sender)}"
+        case _:
+            assert_never(payment.kind)
+
+
+def payment_day(kind: PaymentKind, day: CalendarDate) -> str:
+    """Label the payment date independently of when the entry was recorded."""
+    match kind:
+        case PaymentKind.ORDINARY:
+            return f"Paid {day_label(day)}"
+        case PaymentKind.FORGIVENESS:
+            return f"Forgiven {day_label(day)}"
+        case _:
+            assert_never(kind)
+
+
 def event_title(stop: Stop, name: Names) -> str:
     """Describe the event as recorded. Split corrections use the original effective date.
 
@@ -88,9 +111,7 @@ def event_title(stop: Stop, name: Names) -> str:
 
     match action:
         case Pay():
-            return (
-                f"{name(action.sender)} paid {name(action.recipient)} {money(action.amount.cents)}"
-            )
+            return f"{payment_label(action, name)} {money(action.amount.cents)}"
         case Charge():
             paid = action.paid_by
             payer = name(paid) if isinstance(paid, Member) else " and ".join(map(name, paid))
@@ -120,6 +141,8 @@ def record_label(key: str) -> str:
 
 def _proposal(edit: RecordedAction, name: Names) -> str:
     match edit.action:
+        case Pay(kind=PaymentKind.FORGIVENESS, sender=debtor, recipient=creditor, amount=amount):
+            return f"{name(creditor)} forgiving {money(amount.cents)} of {name(debtor)}’s debt"
         case Pay(sender=sender, recipient=recipient, amount=amount):
             return f"{money(amount.cents)} from {name(sender)} to {name(recipient)}"
         case Charge(expense=bill, amount=amount) | CorrectCharge(expense=bill, amount=amount):

@@ -10,6 +10,7 @@ from tabacus_tools import research, viewer
 from tabacus_tools.viewer.examples.rent import rent_replay
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
 from tests.tabacus_tools.helpers import unpaid_rent, verify_story
+from tests.tabacus_tools.viewer_samples import forgiven_payment
 
 
 def test_inspect_a_story_and_resume_the_same_chapter(page: Page) -> None:
@@ -74,6 +75,28 @@ def test_compare_rent_corrections_after_payment(page: Page) -> None:
     expect(page.get_by_role("button", name="Jo", exact=True, pressed=True)).to_be_visible()
     expect(page.get_by_text("Edit rejected. The ledger is unchanged.")).to_be_visible()
     expect(facts).to_contain_text("$0.00")
+
+
+def test_inspect_forgiveness_in_history_and_both_accounts(page: Page) -> None:
+    page.set_content(viewer.render(forgiven_payment("My treat")))
+    page.get_by_role("button", name="Details for Maya forgave Jo $0.50").click()
+    receipt = page.locator(".receipt:visible")
+    expect(receipt).to_contain_text(re.compile(r"Forgiven by\s*Maya"))
+    expect(receipt).to_contain_text("Recorded by Jo")
+    expect(receipt).to_contain_text("My treat")
+
+    page.get_by_role("button", name="Payments", exact=True).click()
+    page.locator("summary:visible").filter(has_text="Maya forgave Jo").click()
+    expect(page.locator(".entries details[open]")).to_contain_text("My treat")
+
+    page.get_by_role("button", name="Members", exact=True).click()
+    page.locator("summary:visible").filter(has_text="Jo").click()
+    account = page.locator("details[open] dl:visible")
+    expect(account).to_contain_text(re.compile(r"Payments made\s*\$4(?![\d.])"))
+    expect(account).to_contain_text(re.compile(r"Forgiven by others\s*\$0\.50"))
+    page.locator("summary:visible").filter(has_text="Jo").click()
+    page.locator("summary:visible").filter(has_text="Maya").click()
+    expect(account).to_contain_text(re.compile(r"Forgiven for others\s*\$0\.50"))
 
 
 def test_investigate_a_failed_finding(

@@ -6,6 +6,7 @@ recipient IDs. This can take an extra payment even when an exact match exists.
 Related design
 
 - [Constructing settlement plans](../../design/settlement.md#plans)
+- [Small balances](../../design/settlement.md#small-balances)
 - [Stability](../../design/settlement.md#stability)
 - [Changes to suggested recipients](../../design/settlement.md#recipients)
 """
@@ -14,9 +15,11 @@ from casebook import (
     ActionStep,
     Money,
     Steps,
+    cents,
     circle,
     day,
     dollars,
+    equal_shares,
     expect,
     expense,
     group,
@@ -180,6 +183,52 @@ def case_lowest_eligible_sender() -> Steps:
             transfer(bo, dev, dollars(10)),
         ),
     )
+
+
+@scenario(
+    id="settlement.plan_keeps_last_cent",
+    start=circle("Workshop", members=(ana, bo, cy, dev)),
+)
+def case_plan_keeps_last_cent() -> Steps:
+    """Tabacus suggests Bo pay Cy $39.99 and Dev one cent for his $40 tool kit.
+
+    Ana's $40 covers all but one cent of Dev's card payment. The plan
+    includes that cent even when it is the only amount left to settle.
+    """
+    saturday = day("2026-12-12")
+    yield (
+        expense("tool-kits")
+        .charge(
+            dollars(80),
+            on=saturday,
+            paid_by={cy: cents(3_999), dev: cents(4_001)},
+            split=equal_shares(ana, bo),
+        )
+        .recorded_by(cy, at=instant("2026-12-12 12:00Z"))
+        .focus_on(bo)
+    )
+    to_cy = transfer(bo, cy, cents(3_999))
+    last_cent = transfer(bo, dev, cents(1))
+    yield expect(
+        bo.owes(dollars(40)),
+        dev.can_collect(cents(4_001)),
+        group.suggests(transfer(ana, dev, dollars(40)), to_cy, last_cent),
+    )
+
+    yield ana.pays(dev, dollars(40), on=saturday, id="ana-dev").recorded_by(
+        ana, at=instant("2026-12-12 13:00Z")
+    )
+    yield expect(bo.owes(dollars(40)), dev.can_collect(cents(1)), group.suggests(to_cy, last_cent))
+
+    yield bo.pays(cy, cents(3_999), on=saturday, id="bo-cy").recorded_by(
+        bo, at=instant("2026-12-12 13:05Z")
+    )
+    yield expect(bo.owes(cents(1)), dev.can_collect(cents(1)), group.suggests(last_cent))
+
+    yield bo.pays(dev, cents(1), on=saturday, id="bo-dev").recorded_by(
+        bo, at=instant("2026-12-12 13:10Z")
+    )
+    yield expect(group.everyone_is_settled(), group.suggests())
 
 
 eli, flo = member("Eli", id=5), member("Flo", id=6)

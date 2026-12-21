@@ -1,8 +1,8 @@
 """A Circle keeps its current records and the history of how they changed.
 
-An expense's date selects its split terms. A payment's date records when money
-changed hands. Edits appear in the order the Circle accepted them, including
-when a member records an earlier expense or payment today.
+An expense's date selects its split terms. A payment's date records when the
+transfer took place or the agreement took effect. Edits appear in acceptance
+order, including when a member records an earlier expense or payment today.
 
 Related design
 
@@ -155,8 +155,8 @@ class Circle:
 
     @property
     def payments(self) -> tuple[RecordPayment, ...]:
-        """The transfers recorded in this Circle, in acceptance order. An expense or split
-        correction preserves each payment's recorded amount.
+        """Ordinary payments and forgiveness in acceptance order. An expense
+        or split correction preserves each payment's recorded amount.
         """
         return self._ledger.payments
 

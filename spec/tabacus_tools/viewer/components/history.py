@@ -23,13 +23,14 @@ from .._formatting import (
     event_title,
     money,
     payer_label,
+    payment_day,
     record_label,
     recorded_at,
     split_label,
     unchanged_reason,
 )
 from .._timeline import Stop
-from .common import field, payment_route, plain
+from .common import field, payment_details, plain
 from .expenses import allocation
 from .splits import agreement
 
@@ -91,8 +92,8 @@ def _receipt(attempt: AttemptResult, name: Names, identifier: str) -> h.Element:
         case Pay() as payment:
             body = h.fragment[
                 field("Payment", money(payment.amount.cents)),
-                payment_route(payment.sender, payment.recipient, name),
-                field("Money sent" if committed else "Payment date", day_label(payment.on)),
+                payment_details(payment, name),
+                field("Payment date", day_label(payment.on)),
             ]
         case Charge() | CorrectCharge():
             body = _expense(attempt, edit.action, name)
@@ -118,7 +119,7 @@ def _kind(attempt: AttemptResult) -> h.Element:
         case Charge():
             return h.span["Expense"]
         case Pay():
-            return h.span[f"Paid {day_label(action.on)}"]
+            return h.span[payment_day(action.kind, action.on)]
         case DefineTerms():
             return h.span["Agreement"]
         case CorrectCharge() | CorrectTerms():
