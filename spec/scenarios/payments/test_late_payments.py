@@ -1,4 +1,4 @@
-"""A payment still counts when a later expense has settled the sender or recipient.
+"""A payment still counts when a later expense changes the sender's or recipient's balance.
 
 Related design
 
@@ -122,6 +122,50 @@ def case_lee_stays_longer() -> Steps:
         jo.can_collect(dollars(50)),
         lee.can_collect(dollars(10)),
         group.suggests(transfer(maya, jo, dollars(50)), transfer(maya, lee, dollars(10))),
+    )
+
+
+@scenario(id="payments.lees_train_fare", start=circle("Theatre", members=(maya, jo, lee)))
+def case_lees_train_fare() -> Steps:
+    """Lee records Jo's $30 payment to Maya. The plan now directs all $90 to Jo.
+
+    Jo sends Maya $30 for a show on Thursday. On Friday Jo buys Lee a
+    train ticket before anyone records Thursday's payment. Both Jo and
+    Maya have money to collect when Lee enters it.
+    """
+    thursday = day("2026-11-05")
+    show = maya.pays_for("show", dollars(30), on=thursday, split={jo: 1}).recorded_by(
+        maya, at=instant("2026-11-05 10:00Z")
+    )
+    yield show
+    yield expect(group.suggests(transfer(jo, maya, dollars(30))))
+    train = jo.pays_for("train", dollars(90), on=day("2026-11-06"), split={lee: 1}).recorded_by(
+        jo, at=instant("2026-11-06 07:00Z")
+    )
+    yield train
+    yield expect(
+        group.has_payment_count(0),
+        maya.can_collect(dollars(30)),
+        jo.can_collect(dollars(60)),
+        lee.owes(dollars(90)),
+        group.suggests(transfer(lee, maya, dollars(30)), transfer(lee, jo, dollars(60))),
+    )
+
+    sent = payment("paid-show")
+    recorded = instant("2026-11-06 08:00Z")
+    entry = jo.pays(maya, dollars(30), on=thursday, id=sent.id).recorded_by(lee, at=recorded)
+    yield entry.focus_on(lee)
+    yield expect(
+        group.has_history(show, train, entry),
+        sent.was_paid_on(thursday),
+        sent.was_recorded_by(lee, at=recorded),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(30), sender=jo, recipient=maya),
+        group.has_payment_count(0, sender=lee),
+        lee.owes(dollars(90)),
+        maya.is_settled(),
+        jo.can_collect(dollars(90)),
+        group.suggests(transfer(lee, jo, dollars(90))),
     )
 
 

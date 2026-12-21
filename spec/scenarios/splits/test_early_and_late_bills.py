@@ -4,6 +4,7 @@ Related design
 
 - [Effective dates](../../design/splits.md#dates)
 - [Changing an agreement](../../design/splits.md#changes)
+- [Correcting a charge](../../design/expenses.md#corrections)
 - [When saved changes take effect](../../design/ledger.md#edits)
 - [Reopening settled balances](../../design/balances.md#corrections)
 """
@@ -63,7 +64,11 @@ def before_power() -> Steps:
 
 @scenario(id="splits.late_bill_before_new_terms", start=home)
 def case_late_bill_before_new_terms() -> Steps:
-    """Jo covers a quarter of the October 31 power bill and has $10 left to collect."""
+    """Jo keeps her quarter share of October's power bill when Maya fixes the price in November.
+
+    Maya pays Jo the $10 left after gas and power offset each other.
+    Correcting the power bill from $200 to $160 leaves Maya owing Jo another $10.
+    """
     yield from before_power()
     yield (
         maya.pays_for(power.id, dollars(200), on=day("2026-10-31"), split=utilities)
@@ -74,6 +79,24 @@ def case_late_bill_before_new_terms() -> Steps:
         gas.has_shares({maya: dollars(60), jo: dollars(20)}),
         power.uses_definition(october),
         power.has_shares({maya: dollars(150), jo: dollars(50)}),
+        jo.can_collect(dollars(10)),
+        maya.owes(dollars(10)),
+        group.suggests(transfer(maya, jo, dollars(10))),
+    )
+
+    yield maya.pays(jo, dollars(10), on=day("2026-11-02"), id="balance").recorded_by(
+        maya, at=instant("2026-11-02 13:00Z")
+    )
+    yield expect(group.everyone_is_settled(), group.suggests())
+
+    yield power.correct_charge(dollars(160)).recorded_by(maya, at=instant("2026-11-03 10:00Z"))
+    yield expect(
+        power.uses_definition(october),
+        power.has_contributions({maya: dollars(160)}),
+        power.has_shares({maya: dollars(120), jo: dollars(40)}),
+        gas.has_shares({maya: dollars(60), jo: dollars(20)}),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(10), sender=maya, recipient=jo),
         jo.can_collect(dollars(10)),
         maya.owes(dollars(10)),
         group.suggests(transfer(maya, jo, dollars(10))),

@@ -6,6 +6,7 @@ Tabacus rounds the revised shares using the original proportions.
 Related design
 
 - [Expense corrections](../../design/expenses.md#corrections)
+- [Changing a named split](../../design/splits.md#changes)
 - [Rounding proportional shares](../../design/splits.md#rounding)
 - [Reopening settled balances](../../design/balances.md#corrections)
 """
@@ -22,6 +23,7 @@ from casebook import (
     group,
     instant,
     member,
+    named_split,
     payment,
     scenario,
     transfer,
@@ -97,6 +99,59 @@ def case_multiple_payers_must_cover_increase() -> Steps:
         maya.owes(dollars(25)),
         leo.owes(dollars(45)),
         group.has_history(original, correction),
+    )
+
+
+@scenario(id="expenses.swimming_deposit", start=circle("Swimming", members=(maya, jo)))
+def case_swimming_deposit() -> Steps:
+    """The full invoice leaves both families settled until Maya counts the swimming places.
+
+    Each family pays a $100 deposit and another $200 to the school.
+    Jo records the full price before Maya corrects the agreement to
+    cover three places for her children and one for Jo's.
+    """
+    lessons = named_split("lessons")
+    autumn = lessons.definition("autumn")
+    fees = expense("swimming")
+    agreed = autumn.starts_on(day("2026-09-01"), weights=equal_shares(maya, jo)).recorded_by(
+        maya, at=instant("2026-09-01 09:00Z")
+    )
+    yield agreed
+    deposit = {maya: dollars(100), jo: dollars(100)}
+    reserved = fees.charge(
+        dollars(200), on=day("2026-09-15"), paid_by=deposit, split=lessons
+    ).recorded_by(jo, at=instant("2026-09-15 09:00Z"))
+    yield reserved
+    yield expect(
+        fees.has_contributions(deposit),
+        fees.has_shares(deposit),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    at_desk = instant("2026-09-22 12:00Z")
+    invoice = {maya: dollars(300), jo: dollars(300)}
+    price = fees.correct_charge(dollars(600), paid_by=invoice).recorded_by(jo, at=at_desk)
+    yield price.focus_on(jo)
+    yield expect(
+        fees.has_contributions(invoice),
+        fees.has_shares(invoice),
+        group.has_history(agreed, reserved, price),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    places = autumn.correct_to({maya: 3, jo: 1}).recorded_by(maya, at=at_desk)
+    yield places
+    yield expect(
+        group.has_history(agreed, reserved, price, places),
+        fees.uses_definition(autumn),
+        fees.has_contributions(invoice),
+        fees.has_shares({maya: dollars(450), jo: dollars(150)}),
+        group.has_payment_count(0),
+        jo.can_collect(dollars(150)),
+        maya.owes(dollars(150)),
+        group.suggests(transfer(maya, jo, dollars(150))),
     )
 
 

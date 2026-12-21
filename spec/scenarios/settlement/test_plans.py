@@ -7,13 +7,16 @@ Related design
 
 - [Constructing settlement plans](../../design/settlement.md#plans)
 - [Small balances](../../design/settlement.md#small-balances)
+- [Debt forgiveness](../../design/payments.md#debt-forgiveness)
 - [Stability](../../design/settlement.md#stability)
 - [Changes to suggested recipients](../../design/settlement.md#recipients)
 """
 
 from casebook import (
     ActionStep,
+    Fixture,
     Money,
+    PaymentKind,
     Steps,
     cents,
     circle,
@@ -25,6 +28,7 @@ from casebook import (
     group,
     instant,
     member,
+    payment,
     scenario,
     transfer,
 )
@@ -229,6 +233,94 @@ def case_plan_keeps_last_cent() -> Steps:
         bo, at=instant("2026-12-12 13:10Z")
     )
     yield expect(group.everyone_is_settled(), group.suggests())
+
+
+september = day("2026-09-01")
+balls = cy.pays_for("balls", cents(1_050), on=september, split={bo: 1}).recorded_by(
+    cy, at=instant("2026-09-01 17:00Z")
+)
+cash = bo.pays(cy, dollars(10), on=september, id="cash").recorded_by(
+    bo, at=instant("2026-09-01 18:00Z")
+)
+tennis = Fixture(
+    id="tennis.change",
+    title="Cy buys a $10.50 pack of tennis balls for Bo. Bo hands Cy $10.",
+    start=circle("Tennis", members=(ana, bo, cy, dev)),
+    steps=(balls, cash),
+)
+outstanding = expect(
+    expense("balls").has_shares({bo: cents(1_050)}),
+    group.has_payment_count(1),
+    group.has_payment_total(dollars(10), sender=bo, recipient=cy),
+    payment("cash").has_kind(PaymentKind.ORDINARY),
+    bo.owes(cents(50)),
+    cy.can_collect(cents(50)),
+    group.suggests(transfer(bo, cy, cents(50))),
+)
+courts = expense("courts")
+cards = {cy: dollars(100), dev: dollars(100)}
+booking = courts.charge(
+    dollars(200), on=day("2026-10-01"), paid_by=cards, split=equal_shares(ana, bo)
+).recorded_by(dev, at=instant("2026-10-01 09:00Z"))
+court_booking = booking.focus_on(
+    ana, note="Cy and Dev each pay $100 to book courts for Ana and Bo."
+)
+court_shares = expect(
+    courts.has_contributions(cards),
+    courts.has_shares({ana: dollars(100), bo: dollars(100)}),
+    ana.owes(dollars(100)),
+    dev.can_collect(dollars(100)),
+)
+
+
+@scenario(id="settlement.small_balance_carries_forward", start=tennis)
+def case_small_balance_carries_forward() -> Steps:
+    """Bo carries 50 cents into October. Ana's $100 goes to Dev.
+
+    Bo still owes Cy 50 cents for tennis balls. After the court booking,
+    only Bo can send $100.50 and only Cy can collect it. That leaves Ana
+    to pay Dev.
+    """
+    yield outstanding
+    yield court_booking
+    yield court_shares
+    yield expect(
+        group.has_history(balls, cash, booking),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(10), sender=bo, recipient=cy),
+        bo.owes(cents(10_050)),
+        cy.can_collect(cents(10_050)),
+        group.suggests(transfer(ana, dev, dollars(100)), transfer(bo, cy, cents(10_050))),
+    )
+
+
+@scenario(id="settlement.small_balance_forgiven", start=tennis)
+def case_small_balance_forgiven() -> Steps:
+    """Cy forgives Bo's 50 cents in September. Ana's $100 goes to Cy in October.
+
+    The court booking leaves both players owing $100 and both organizers
+    due $100. Ana and Cy have the lower IDs on their respective sides.
+    """
+    yield outstanding
+    change = payment("change")
+    waived = cy.forgives(bo, cents(50), on=september, id=change.id).recorded_by(
+        cy, at=instant("2026-09-01 18:01Z")
+    )
+    yield waived
+    yield expect(group.everyone_is_settled(), group.suggests())
+
+    yield court_booking
+    yield court_shares
+    yield expect(
+        group.has_history(balls, cash, waived, booking),
+        group.has_payment_count(2),
+        group.has_payment_total(cents(1_050), sender=bo, recipient=cy),
+        change.has_kind(PaymentKind.FORGIVENESS),
+        change.has_amount(cents(50)),
+        bo.owes(dollars(100)),
+        cy.can_collect(dollars(100)),
+        group.suggests(transfer(ana, cy, dollars(100)), transfer(bo, dev, dollars(100))),
+    )
 
 
 eli, flo = member("Eli", id=5), member("Flo", id=6)

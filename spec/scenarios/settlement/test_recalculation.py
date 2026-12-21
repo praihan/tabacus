@@ -3,6 +3,7 @@
 Related design
 
 - [Expense corrections](../../design/expenses.md#corrections)
+- [Acceptance order for edits with the same timestamp](../../design/ledger.md#history)
 - [Changing a named split](../../design/splits.md#changes)
 - [Rounding](../../design/splits.md#rounding)
 - [Settlement ties](../../design/settlement.md#ties)
@@ -38,7 +39,8 @@ def case_restored_pool_fee() -> Steps:
 
     Ana and Bo share the monthly pool fee. Cy and Dev advance $50
     each. Cy thinks his card was charged a penny less, then checks
-    his receipt and restores the original amount.
+    his receipt and restores the original amount. Both edits carry
+    the same timestamp. The second edit takes effect last.
     """
     fees = named_split("pool")
     terms = fees.definition("season")
@@ -70,10 +72,9 @@ def case_restored_pool_fee() -> Steps:
     yield expect(group.has_history(agreement, charge))
     yield original
 
+    recorded = instant("2026-10-10 10:10Z")
     lower = {cy: cents(4_999), dev: dollars(50)}
-    lower_charge = fee.correct_charge(cents(9_999), paid_by=lower).recorded_by(
-        cy, at=instant("2026-10-10 10:10Z")
-    )
+    lower_charge = fee.correct_charge(cents(9_999), paid_by=lower).recorded_by(cy, at=recorded)
     yield lower_charge
     yield expect(
         fee.uses_definition(terms),
@@ -82,9 +83,7 @@ def case_restored_pool_fee() -> Steps:
         group.suggests(transfer(ana, dev, dollars(50)), transfer(bo, cy, cents(4_999))),
     )
 
-    restore = fee.correct_charge(dollars(100), paid_by=cards).recorded_by(
-        cy, at=instant("2026-10-10 10:12Z")
-    )
+    restore = fee.correct_charge(dollars(100), paid_by=cards).recorded_by(cy, at=recorded)
     yield restore.focus_on(ana)
     yield original
     yield expect(

@@ -3,6 +3,7 @@
 Related design
 
 - [Rounding proportional shares](../../design/splits.md#rounding)
+- [Correcting a charge](../../design/expenses.md#corrections)
 - [Member order](../../design/groups.md#identity)
 """
 
@@ -52,6 +53,35 @@ def case_one_cent_split() -> Steps:
         one_cent_expense.has_shares({maya: cents(1), jo: cents(0)}),
         maya.owes(cents(1)),
         jo.can_collect(cents(1)),
+    )
+
+
+@scenario(id="expenses.tool_hire", start=circle("Workshop", members=(maya, jo)))
+def case_tool_hire() -> Steps:
+    """Jo's half rounds to zero on a one-cent typo and becomes $60 when Maya fixes the price."""
+    tools = expense("tools")
+    yield maya.pays_for(
+        tools.id, cents(1), on=day("2026-09-04"), split=equal_shares(jo, maya)
+    ).recorded_by(maya, at=instant("2026-09-04 10:00Z"))
+    yield expect(
+        tools.has_contributions({maya: cents(1)}),
+        tools.has_shares({maya: cents(1), jo: cents(0)}),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    yield (
+        tools.correct_charge(dollars(120))
+        .recorded_by(maya, at=instant("2026-09-04 10:03Z"))
+        .focus_on(jo)
+    )
+    yield expect(
+        tools.has_contributions({maya: dollars(120)}),
+        tools.has_shares({maya: dollars(60), jo: dollars(60)}),
+        group.has_payment_count(0),
+        jo.owes(dollars(60)),
+        maya.can_collect(dollars(60)),
+        group.suggests(transfer(jo, maya, dollars(60))),
     )
 
 

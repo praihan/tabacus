@@ -102,6 +102,64 @@ def case_same_name_reimbursement() -> Steps:
     )
 
 
+@scenario(id="groups.choir_envelope", start=circle("Choir", members=(alex3, alex2, maya)))
+def case_choir_envelope() -> Steps:
+    """Two singers named Alex each get credit for $60 from one envelope.
+
+    Maya buys a robe for each singer. They bring her $120 together.
+    The two entries share a note and a timestamp. Each needs its own
+    payment ID even though the senders are different members.
+    """
+    saturday = day("2026-09-05")
+    robes = expense("robes")
+    robe = dollars(60)
+    order = maya.pays_for(
+        robes.id, dollars(120), on=saturday, split=equal_shares(alex3, alex2)
+    ).recorded_by(maya, at=instant("2026-09-05 10:00Z"))
+    yield order
+    yield expect(
+        robes.has_shares({alex2: robe, alex3: robe}),
+        group.suggests(transfer(alex2, maya, robe), transfer(alex3, maya, robe)),
+    )
+
+    noon = instant("2026-09-05 12:00Z")
+    note = "Choir envelope"
+    first = alex2.pays(maya, robe, on=saturday, id="first", note=note).recorded_by(maya, at=noon)
+    yield first
+    half_counted = expect(
+        group.has_history(order, first),
+        payment("first").has_note(note),
+        group.has_payment_count(1),
+        group.has_payment_count(0, sender=alex3),
+        group.has_payment_total(robe, sender=alex2, recipient=maya),
+        maya.can_collect(robe),
+        alex2.is_settled(),
+        alex3.owes(robe),
+        group.suggests(transfer(alex3, maya, robe)),
+    )
+    yield half_counted
+    yield (
+        alex3.pays(maya, robe, on=saturday, id="first", note=note)
+        .recorded_by(maya, at=noon)
+        .expect_rejection(because="Duplicate payment ID in this circle.")
+    )
+    yield half_counted
+
+    second = alex3.pays(maya, robe, on=saturday, id="second", note=note).recorded_by(maya, at=noon)
+    yield second.focus_on(alex3)
+    yield expect(
+        group.has_history(order, first, second),
+        payment("first").has_note(note),
+        payment("second").has_note(note),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(120), recipient=maya),
+        group.has_payment_total(robe, sender=alex2, recipient=maya),
+        group.has_payment_total(robe, sender=alex3, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+
 sam = member("Sam", id=3)
 
 

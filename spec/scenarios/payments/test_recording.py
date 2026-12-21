@@ -3,6 +3,7 @@
 Related design
 
 - [Recording payments](../../design/payments.md#recording)
+- [Future payment dates](../../design/payments.md#future-payment-dates)
 - [Duplicates](../../design/payments.md#duplicates)
 - [Edit history](../../design/ledger.md#history)
 """
@@ -12,6 +13,7 @@ from casebook import (
     circle,
     day,
     dollars,
+    equal_shares,
     expect,
     group,
     instant,
@@ -42,6 +44,40 @@ def case_recipient_records_rent() -> Steps:
         group.suggests(),
         rent_payment.was_paid_on(paid_on),
         rent_payment.was_recorded_by(maya, at=recorded_at),
+    )
+
+
+@scenario(id="payments.rent_across_midnight", start=circle("Flat", members=(maya, jo)))
+def case_rent_across_midnight() -> Steps:
+    """Jo's October 1 payment clears $400 of rent while it is still September 30 for Maya.
+
+    Jo sends her half just after midnight at UTC+09. Maya records the
+    transfer at 08:15 at UTC−07, using Jo's payment date.
+    """
+    rent = maya.pays_for(
+        "rent", dollars(800), on=day("2026-09-28"), split=equal_shares(maya, jo)
+    ).recorded_by(maya, at=instant("2026-09-28 18:00Z"))
+    yield rent
+    yield expect(
+        jo.owes(dollars(400)),
+        maya.can_collect(dollars(400)),
+        group.suggests(transfer(jo, maya, dollars(400))),
+    )
+
+    receipt = payment("rent-paid")
+    paid_on = day("2026-10-01")
+    entry = jo.pays(maya, dollars(400), on=paid_on, id=receipt.id).recorded_by(
+        maya, at=instant("2026-09-30 08:15-07:00")
+    )
+    yield entry.focus_on(jo)
+    yield expect(
+        receipt.was_paid_on(paid_on),
+        receipt.was_recorded_by(maya, at=instant("2026-09-30 15:15Z")),
+        group.has_history(rent, entry),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(400), sender=jo, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
     )
 
 

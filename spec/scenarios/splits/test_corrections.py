@@ -5,6 +5,7 @@ Recorded payments keep their amounts, even when a correction reopens a settled b
 Related design
 
 - [Changing a named split](../../design/splits.md#changes)
+- [Paying for other members](../../design/expenses.md#recording)
 - [Reopening settled balances](../../design/balances.md#corrections)
 """
 
@@ -234,4 +235,70 @@ def case_replace_one_rider() -> Steps:
         jo.can_collect(dollars(60)),
         lee.owes(dollars(60)),
         group.suggests(transfer(lee, jo, dollars(60))),
+    )
+
+
+@scenario(id="splits.winter_garage", start=circle("House", members=(maya, jo, lee)))
+def case_winter_garage() -> Steps:
+    """Restoring the original garage split leaves Maya and Jo owing Lee $100 each.
+
+    Lee puts $100 on his card, thinking the $600 rental covers all three cars.
+    He adds himself to the split and sends Maya another $100 before she
+    confirms that his space is on a separate lease.
+    """
+    garage = named_split("garage")
+    winter = garage.definition("winter")
+    pair = equal_shares(maya, jo)
+    rental = expense("six-month-rental")
+    october = day("2026-10-01")
+    agreed = winter.starts_on(october, weights=pair).recorded_by(
+        maya, at=instant("2026-10-01 09:00Z")
+    )
+    yield agreed
+    cards = {maya: dollars(500), lee: dollars(100)}
+    charge = rental.charge(dollars(600), on=october, paid_by=cards, split=garage).recorded_by(
+        maya, at=instant("2026-10-01 10:00Z")
+    )
+    yield charge
+    original_shares = rental.has_shares({maya: dollars(300), jo: dollars(300)})
+    yield expect(
+        original_shares,
+        rental.has_contributions(cards),
+        group.suggests(transfer(jo, maya, dollars(200)), transfer(jo, lee, dollars(100))),
+    )
+
+    include_lee = winter.correct_to(equal_shares(maya, jo, lee)).recorded_by(
+        lee, at=instant("2026-10-01 18:00Z")
+    )
+    yield include_lee
+    yield expect(
+        rental.has_shares({maya: dollars(200), jo: dollars(200), lee: dollars(200)}),
+        group.suggests(transfer(jo, maya, dollars(200)), transfer(lee, maya, dollars(100))),
+    )
+    paid_on = day("2026-10-02")
+    from_jo = jo.pays(maya, dollars(200), on=paid_on, id="jo").recorded_by(
+        jo, at=instant("2026-10-02 08:00Z")
+    )
+    yield from_jo
+    yield expect(jo.is_settled(), group.suggests(transfer(lee, maya, dollars(100))))
+    from_lee = lee.pays(maya, dollars(100), on=paid_on, id="lee").recorded_by(
+        lee, at=instant("2026-10-02 09:00Z")
+    )
+    yield from_lee
+    yield expect(group.everyone_is_settled(), group.suggests())
+
+    restore = winter.correct_to(pair).recorded_by(maya, at=instant("2026-10-02 10:00Z"))
+    yield restore.focus_on(lee)
+    yield expect(
+        group.has_history(agreed, charge, include_lee, from_jo, from_lee, restore),
+        rental.uses_definition(winter),
+        original_shares,
+        rental.has_contributions(cards),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(200), sender=jo, recipient=maya),
+        group.has_payment_total(dollars(100), sender=lee, recipient=maya),
+        lee.can_collect(dollars(200)),
+        maya.owes(dollars(100)),
+        jo.owes(dollars(100)),
+        group.suggests(transfer(maya, lee, dollars(100)), transfer(jo, lee, dollars(100))),
     )

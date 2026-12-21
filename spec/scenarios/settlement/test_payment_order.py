@@ -3,6 +3,7 @@
 Related design
 
 - [Settlement plans](../../design/settlement.md#plans)
+- [Member order](../../design/groups.md#identity)
 - [Stability](../../design/settlement.md#stability)
 - [Changes to suggested recipients](../../design/settlement.md#recipients)
 """
@@ -110,6 +111,70 @@ def case_other_payments_remain() -> Steps:
         eli.can_collect(dollars(6)),
         bo.owes(dollars(9)),
         group.suggests(first, *rest),
+    )
+
+
+@scenario(
+    id="settlement.school_play",
+    start=circle("School play", members=(bo, ana, cy, dev, eli, flo)),
+)
+def case_school_play() -> Steps:
+    """Bo still has three payments to make after Ana pays Flo.
+
+    Four parents buy eleven $10 scripts. Ana's class takes four and Bo's
+    takes seven. Both can repay Flo's $40 in full. Ana's lower member ID
+    gives her that payment even though Bo owes more.
+    """
+    monday = day("2026-09-07")
+    scripts = expense("scripts")
+    cards = {cy: dollars(20), dev: dollars(30), eli: dollars(20), flo: dollars(40)}
+    yield scripts.charge(dollars(110), on=monday, paid_by=cards, split={bo: 7, ana: 4}).recorded_by(
+        dev, at=instant("2026-09-07 10:00Z")
+    )
+    to_cy = transfer(bo, cy, dollars(20))
+    to_dev = transfer(bo, dev, dollars(30))
+    to_eli = transfer(bo, eli, dollars(20))
+    yield expect(
+        scripts.has_contributions(cards),
+        scripts.has_shares({ana: dollars(40), bo: dollars(70)}),
+        ana.owes(dollars(40)),
+        bo.owes(dollars(70)),
+        cy.can_collect(dollars(20)),
+        dev.can_collect(dollars(30)),
+        eli.can_collect(dollars(20)),
+        flo.can_collect(dollars(40)),
+        group.has_payment_count(0),
+        group.suggests(transfer(ana, flo, dollars(40)), to_cy, to_dev, to_eli),
+    )
+
+    yield (
+        ana.pays(flo, dollars(40), on=monday, id="flo")
+        .recorded_by(ana, at=instant("2026-09-07 11:00Z"))
+        .focus_on(bo, note="Ana sends Flo $40 first.")
+    )
+    yield expect(
+        group.has_payment_total(dollars(40), sender=ana, recipient=flo),
+        ana.is_settled(),
+        flo.is_settled(),
+        bo.owes(dollars(70)),
+        group.suggests(to_cy, to_dev, to_eli),
+    )
+
+    noon = instant("2026-09-07 12:00Z")
+    yield bo.pays(cy, dollars(20), on=monday, id="cy").recorded_by(bo, at=noon)
+    yield expect(bo.owes(dollars(50)), group.suggests(to_dev, to_eli))
+    yield bo.pays(dev, dollars(30), on=monday, id="dev").recorded_by(bo, at=noon)
+    yield expect(bo.owes(dollars(20)), eli.can_collect(dollars(20)), group.suggests(to_eli))
+    yield bo.pays(eli, dollars(20), on=monday, id="eli").recorded_by(bo, at=noon)
+    yield expect(
+        group.has_payment_count(4),
+        group.has_payment_count(1, sender=ana),
+        group.has_payment_count(3, sender=bo),
+        group.has_payment_total(dollars(110)),
+        group.has_payment_total(dollars(40), sender=ana),
+        group.has_payment_total(dollars(70), sender=bo),
+        group.everyone_is_settled(),
+        group.suggests(),
     )
 
 

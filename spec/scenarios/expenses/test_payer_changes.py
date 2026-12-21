@@ -2,6 +2,7 @@
 
 Related design
 
+- [Designated payers](../../design/expenses.md#recording)
 - [Correcting a charge](../../design/expenses.md#corrections)
 - [Reopening a settled balance](../../design/balances.md#corrections)
 """
@@ -119,4 +120,60 @@ def case_remove_payer_before_increase() -> Steps:
         maya.can_collect(dollars(40)),
         lee.is_settled(),
         group.suggests(transfer(jo, maya, dollars(40))),
+    )
+
+
+@scenario(id="expenses.hall_overtime", start=circle("Organizers", members=(maya, jo)))
+def case_hall_overtime() -> Steps:
+    """Listing Jo at $0 means the organizers must say who paid the $80 overtime charge.
+
+    Maya pays $200 for the hall. Jo leaves her card for overtime and sends
+    Maya half the booking price. The hall later charges Jo for an extra hour.
+    """
+    hall = expense("hall")
+    saturday = day("2026-10-17")
+    listed = {maya: dollars(200), jo: dollars(0)}
+    booking = hall.charge(dollars(200), on=saturday, paid_by=listed, split=halves).recorded_by(
+        maya, at=instant("2026-10-17 10:00Z")
+    )
+    yield booking
+    sent = jo.pays(maya, dollars(100), on=saturday, id="half").recorded_by(
+        jo, at=instant("2026-10-17 10:30Z")
+    )
+    yield sent
+    settled = expect(
+        hall.has_contributions(listed),
+        hall.has_shares({maya: dollars(100), jo: dollars(100)}),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(100), sender=jo, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+    yield settled
+
+    yield (
+        hall.correct_charge(dollars(280))
+        .recorded_by(maya, at=instant("2026-10-17 19:00Z"))
+        .expect_rejection(
+            because="Payer amounts total 20000 cents. The expense charge is 28000 cents."
+        )
+        .focus_on(jo)
+    )
+    yield expect(group.has_history(booking, sent))
+    yield settled
+
+    actual = {maya: dollars(200), jo: dollars(80)}
+    overtime = hall.correct_charge(dollars(280), paid_by=actual).recorded_by(
+        jo, at=instant("2026-10-17 19:05Z")
+    )
+    yield overtime
+    yield expect(
+        group.has_history(booking, sent, overtime),
+        hall.has_contributions(actual),
+        hall.has_shares({maya: dollars(140), jo: dollars(140)}),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(100), sender=jo, recipient=maya),
+        jo.can_collect(dollars(40)),
+        maya.owes(dollars(40)),
+        group.suggests(transfer(maya, jo, dollars(40))),
     )

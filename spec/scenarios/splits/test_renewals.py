@@ -1,4 +1,4 @@
-"""A rent correction changes only the bills that use the corrected agreement.
+"""Adding or correcting rent terms changes only the bills in their effective period.
 
 A renewal can repeat the previous shares and still determine which bills
 change when a housemate corrects the earlier agreement.
@@ -208,4 +208,66 @@ def case_renew_day_after() -> Steps:
         jo.owes(dollars(50)),
         maya.can_collect(dollars(50)),
         group.suggests(transfer(jo, maya, dollars(50))),
+    )
+
+
+@scenario(id="splits.part_time_office", start=circle("Office", members=(maya, jo)))
+def case_part_time_office() -> Steps:
+    """Adding the part-time rate for both October rentals gives Jo $300 to collect.
+
+    Jo paid half of all three rentals. She agreed to cover only a quarter
+    in October. The return to equal shares in November is already on record.
+    """
+    regular = rent.definition("regular")
+    part_time = rent.definition("part-time")
+    full_time = rent.definition("full-time")
+    first, second, next_month = expense("oct-1"), expense("oct-15"), expense("nov-1")
+    oct1, oct15, nov1 = day("2026-10-01"), day("2026-10-15"), day("2026-11-01")
+    equal_cost = {maya: dollars(300), jo: dollars(300)}
+    reduced = {maya: dollars(450), jo: dollars(150)}
+
+    yield regular.starts_on(day("2026-09-01"), weights=halves).recorded_by(
+        maya, at=instant("2026-09-01 09:00Z")
+    )
+    yield maya.pays_for(first.id, dollars(600), on=oct1, split=rent).recorded_by(
+        maya, at=instant("2026-10-01 10:00Z")
+    )
+    yield maya.pays_for(second.id, dollars(600), on=oct15, split=rent).recorded_by(
+        maya, at=instant("2026-10-15 10:00Z")
+    )
+    yield full_time.starts_on(nov1, weights=halves).recorded_by(jo, at=instant("2026-11-01 09:00Z"))
+    yield maya.pays_for(next_month.id, dollars(600), on=nov1, split=rent).recorded_by(
+        maya, at=instant("2026-11-01 10:00Z")
+    )
+    unchanged = (next_month.uses_definition(full_time), next_month.has_shares(equal_cost))
+    yield expect(
+        first.uses_definition(regular),
+        second.uses_definition(regular),
+        first.has_shares(equal_cost),
+        second.has_shares(equal_cost),
+        *unchanged,
+        group.suggests(transfer(jo, maya, dollars(900))),
+    )
+    yield jo.pays(maya, dollars(900), on=day("2026-11-02"), id="paid").recorded_by(
+        jo, at=instant("2026-11-02 11:00Z")
+    )
+    yield expect(group.everyone_is_settled(), group.suggests())
+
+    yield (
+        part_time.starts_on(oct1, weights={maya: 3, jo: 1})
+        .recorded_by(jo, at=instant("2026-11-03 09:00Z"))
+        .focus_on(jo)
+    )
+    yield expect(
+        first.uses_definition(part_time),
+        second.uses_definition(part_time),
+        first.has_shares(reduced),
+        second.has_shares(reduced),
+        *unchanged,
+        payment("paid").has_amount(dollars(900)),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(900), sender=jo, recipient=maya),
+        jo.can_collect(dollars(300)),
+        maya.owes(dollars(300)),
+        group.suggests(transfer(maya, jo, dollars(300))),
     )
