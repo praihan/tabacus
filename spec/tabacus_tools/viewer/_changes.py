@@ -40,8 +40,8 @@ class MemberAccount:
     balance: Money
     """Recorded balance. Positive means the member can collect, negative means they owe."""
 
-    paid: int
-    """Total contributed towards expenses."""
+    contributions: int
+    """Signed contributions across all expenses."""
 
     share: int
     """Total allocated share of expenses."""
@@ -127,7 +127,9 @@ def member_account(state: Snapshot, member: Member) -> MemberAccount:
     return MemberAccount(
         member=member,
         balance=state.balances[member],
-        paid=sum(b.paid_by[member].cents for b in bills if member in b.paid_by),
+        contributions=sum(
+            b.contributions[member].cents for b in bills if member in b.contributions
+        ),
         share=sum(b.shares[member].cents for b in bills if member in b.shares),
         sent=sent,
         received=received,

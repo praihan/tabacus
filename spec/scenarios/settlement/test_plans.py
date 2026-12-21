@@ -205,7 +205,7 @@ def case_plan_keeps_last_cent() -> Steps:
         .charge(
             dollars(80),
             on=saturday,
-            paid_by={cy: cents(3_999), dev: cents(4_001)},
+            contributions={cy: cents(3_999), dev: cents(4_001)},
             split=equal_shares(ana, bo),
         )
         .recorded_by(cy, at=instant("2026-12-12 12:00Z"))
@@ -260,7 +260,7 @@ outstanding = expect(
 courts = expense("courts")
 cards = {cy: dollars(100), dev: dollars(100)}
 booking = courts.charge(
-    dollars(200), on=day("2026-10-01"), paid_by=cards, split=equal_shares(ana, bo)
+    dollars(200), on=day("2026-10-01"), contributions=cards, split=equal_shares(ana, bo)
 ).recorded_by(dev, at=instant("2026-10-01 09:00Z"))
 court_booking = booking.focus_on(
     ana, note="Cy and Dev each pay $100 to book courts for Ana and Bo."
@@ -341,7 +341,7 @@ def case_sixteen_passes() -> Steps:
         .charge(
             dollars(160),
             on=day("2026-11-07"),
-            paid_by={eli: dollars(70), flo: dollars(90)},
+            contributions={eli: dollars(70), flo: dollars(90)},
             split={ana: 1, bo: 4, cy: 5, dev: 6},
         )
         .recorded_by(eli, at=instant("2026-11-07 10:00Z"))
@@ -383,7 +383,7 @@ def case_sender_before_recipient() -> Steps:
         .charge(
             dollars(100),
             on=lunch_day,
-            paid_by={dev: dollars(30), eli: dollars(60), flo: dollars(10)},
+            contributions={dev: dollars(30), eli: dollars(60), flo: dollars(10)},
             split={ana: 1, bo: 5, cy: 4},
         )
         .recorded_by(eli, at=instant("2026-10-10 12:00Z"))
@@ -422,7 +422,7 @@ def case_recipients_tie_after_first_payment() -> Steps:
         .charge(
             dollars(100),
             on=lunch_day,
-            paid_by={eli: dollars(30), flo: dollars(70)},
+            contributions={eli: dollars(30), flo: dollars(70)},
             split={ana: 1, bo: 2, cy: 3, dev: 4},
         )
         .recorded_by(eli, at=instant("2026-10-10 12:00Z"))
@@ -467,7 +467,7 @@ def case_exact_match_loses_tie() -> Steps:
         .charge(
             dollars(100),
             on=lunch_day,
-            paid_by={eli: dollars(70), flo: dollars(30)},
+            contributions={eli: dollars(70), flo: dollars(30)},
             split={ana: 2, bo: 2, cy: 3, dev: 3},
         )
         .recorded_by(eli, at=instant("2026-10-10 12:00Z"))

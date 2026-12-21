@@ -13,13 +13,14 @@ Related design
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import assert_never
 
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
 from .expenses import ExpenseView, _allocate
 from .groups import Circle
 from .ids import ExpenseId, MemberId
-from .splits import DefineSplit
+from .splits import DefineSplit, ExactShares, SplitWeights
 
 
 @dataclass(frozen=True, order=True)
@@ -118,11 +119,11 @@ def explore(group: Circle) -> GroupView:
     """Calculate expense shares, balances, and suggested payments for one Circle snapshot.
 
     The calculation includes every expense and payment in the supplied snapshot.
-    Each member's balance equals their merchant contributions minus their expense
+    Each member's balance equals their signed contributions minus their expense
     shares, plus payments sent and minus payments received. The balances sum to
     zero. Repeated calls on the same snapshot give the same result.
 
-    Shares are in whole cents. Round each proportional share down and give the
+    Exact shares enter balances as recorded. Round each proportional share down and give the
     remaining cents to the largest fractional remainders. A lower group-member ID
     wins a tie. Here Jo and Maya share $10.01 equally and Maya pays the merchant.
 
@@ -149,10 +150,15 @@ def explore(group: Circle) -> GroupView:
     expenses: dict[ExpenseId, ExpenseView] = {}
     for expense in group.expenses:
         split = expense.resolve_split(group.definitions)
-        weights = split.weights if isinstance(split, DefineSplit) else split
-        shares = _allocate(expense.charge_cents, weights)
+        match split:
+            case ExactShares():
+                shares = split.amounts
+            case DefineSplit(weights=weights) | (SplitWeights() as weights):
+                shares = _allocate(expense.cost_cents, weights)
+            case _:
+                assert_never(split)
         expenses[expense.expense_id] = ExpenseView(split, shares)
-        for member, amount in expense.contributions.items():
+        for member, amount in expense.contributions_cents.items():
             balances[member] += amount
         for member, share in shares.items():
             balances[member] -= share

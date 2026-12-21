@@ -3,12 +3,25 @@
 from datetime import UTC, date, datetime
 
 import tabacus_rules as rules
-from casebook import Steps, day, dollars, expect, expense, group, instant, named_split, scenario
+from casebook import (
+    Steps,
+    cents,
+    day,
+    dollars,
+    exact_shares,
+    expect,
+    expense,
+    group,
+    instant,
+    named_split,
+    scenario,
+)
 from casebook.execution import run
 from casebook.execution.adapter import CircleAdapter
 from casebook.results import CheckResult
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import (
+    rent,
     september_expense,
     september_rent_due,
     september_rent_terms,
@@ -88,6 +101,51 @@ def test_snapshot_keeps_the_dated_rent_definition_and_one_off_lunch_weights() ->
     assert expenses[september_expense.id].split == september_rent_terms
     assert expenses[lunch.id].split == weights
     assert expenses[lunch.id].definition is None
+
+
+def test_split_replacements_survive_snapshots_and_edit_history() -> None:
+    at = instant("2026-10-02 10:00Z")
+    amounts = {maya: dollars(600), jo: dollars(400)}
+    fixed = exact_shares(amounts)
+    amounts.clear()
+    weighted = {maya: 3, jo: 2}
+    edits = [
+        september_expense.correct(dollars(1000), split=split).recorded_by(jo, at=at)
+        for split in (fixed, weighted, rent)
+    ]
+    weighted.clear()
+
+    @scenario(id="test.replacement_splits", start=september_rent_due)
+    def story() -> Steps:
+        """The shares stay the same through three changes of agreement."""
+        yield from edits
+
+    result = run(story)
+    assert result.passed
+    bills = [a.after.expenses[september_expense.id] for a in result.attempts[-3:]]
+    assert [bill.split for bill in bills] == [fixed, {maya: 3, jo: 2}, september_rent_terms]
+    assert all(bill.shares == {maya: dollars(600), jo: dollars(400)} for bill in bills)
+    assert result.final[None].history[-3:] == tuple(edits)
+
+
+def test_invalid_exact_amounts_are_rejected_at_execution() -> None:
+    @scenario(id="test.invalid_exact", start=september_rent_due)
+    def story() -> Steps:
+        """Casebook can describe invalid splits without losing the attempted edit."""
+        yield (
+            september_expense.correct(
+                dollars(1000), split=exact_shares({maya: cents(100_001), jo: cents(-1)})
+            )
+            .recorded_by(jo, at=instant("2026-10-02 10:00Z"))
+            .expect_rejection(
+                because="A final cost or exact share must be a nonnegative number of whole cents."
+            )
+        )
+
+    result = run(story)
+    assert result.passed
+    attempt = result.attempts[-1]
+    assert attempt.after is attempt.before
 
 
 def test_utilities_cannot_correct_or_claim_rents_definition() -> None:

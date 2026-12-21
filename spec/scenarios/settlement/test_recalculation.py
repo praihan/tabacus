@@ -50,7 +50,7 @@ def case_restored_pool_fee() -> Steps:
     )
     yield agreement
     cards = {cy: dollars(50), dev: dollars(50)}
-    charge = fee.charge(dollars(100), on=saturday, paid_by=cards, split=fees).recorded_by(
+    charge = fee.charge(dollars(100), on=saturday, contributions=cards, split=fees).recorded_by(
         dev, at=instant("2026-10-10 10:05Z")
     )
     yield charge
@@ -63,18 +63,16 @@ def case_restored_pool_fee() -> Steps:
     yield original
 
     yield (
-        fee.correct_charge(cents(9_999))
+        fee.correct(cents(9_999))
         .recorded_by(dev, at=instant("2026-10-10 10:09Z"))
-        .expect_rejection(
-            because="Payer amounts total 10000 cents. The expense charge is 9999 cents."
-        )
+        .expect_rejection(because="Contributions total 10000 cents. The final cost is 9999 cents.")
     )
     yield expect(group.has_history(agreement, charge))
     yield original
 
     recorded = instant("2026-10-10 10:10Z")
     lower = {cy: cents(4_999), dev: dollars(50)}
-    lower_charge = fee.correct_charge(cents(9_999), paid_by=lower).recorded_by(cy, at=recorded)
+    lower_charge = fee.correct(cents(9_999), contributions=lower).recorded_by(cy, at=recorded)
     yield lower_charge
     yield expect(
         fee.uses_definition(terms),
@@ -83,7 +81,7 @@ def case_restored_pool_fee() -> Steps:
         group.suggests(transfer(ana, dev, dollars(50)), transfer(bo, cy, cents(4_999))),
     )
 
-    restore = fee.correct_charge(dollars(100), paid_by=cards).recorded_by(cy, at=recorded)
+    restore = fee.correct(dollars(100), contributions=cards).recorded_by(cy, at=recorded)
     yield restore.focus_on(ana)
     yield original
     yield expect(

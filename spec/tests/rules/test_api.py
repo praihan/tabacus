@@ -10,7 +10,8 @@ from tabacus_rules import (
     DefineSplit,
     DefinitionId,
     Edit,
-    EditExpenseCharge,
+    EditExpense,
+    ExactShares,
     ExpenseId,
     Instant,
     MemberId,
@@ -20,6 +21,7 @@ from tabacus_rules import (
     RecordPayment,
     RuleViolation,
     ShareWeight,
+    SignedCents,
     SplitId,
     SplitWeights,
     Transfer,
@@ -82,6 +84,20 @@ class EditHistoryRules(unittest.TestCase):
             Instant(datetime(2026, 9, 1))
 
 
+class SignedCentsRules(unittest.TestCase):
+    def test_contributions_preserve_the_sign_and_can_be_reused(self) -> None:
+        for value in (-1, 0, 1):
+            with self.subTest(value=value):
+                amount = SignedCents(value)
+                self.assertEqual(amount, value)
+                self.assertIs(SignedCents(amount), amount)
+
+    def test_contributions_reject_booleans_and_other_amount_types(self) -> None:
+        for value in (True, False, NonNegativeCents(0), PositiveCents(1), ShareWeight(1)):
+            with self.subTest(value=value), self.assertRaises(RuleViolation):
+                SignedCents(value)
+
+
 class PositiveCentsRules(unittest.TestCase):
     def test_one_cent_is_valid_and_rewrapping_preserves_the_value(self) -> None:
         cent = PositiveCents(1)
@@ -128,6 +144,33 @@ class SplitWeightsRules(unittest.TestCase):
         self.assertEqual(weights[maya], ShareWeight(3))
 
 
+class ExactSharesRules(unittest.TestCase):
+    def test_amounts_are_copied_and_keep_zero_shares(self) -> None:
+        amounts = {maya: NonNegativeCents(0), jo: NonNegativeCents(101)}
+        split = ExactShares(amounts)
+        amounts.clear()
+
+        self.assertEqual(split.amounts, {maya: 0, jo: 101})
+        self.assertNotEqual(split, ExactShares({jo: NonNegativeCents(101)}))
+
+    def test_an_empty_split_is_invalid_even_for_a_free_expense(self) -> None:
+        with self.assertRaisesRegex(RuleViolation, "at least one participant"):
+            ExactShares({})
+
+    def test_zero_share_still_requires_circle_membership(self) -> None:
+        home = Circle.create("Home", {maya: "Maya"})
+        free = NonNegativeCents(0)
+        bill = AddExpense(
+            ExpenseId("sample"),
+            CalendarDate(date(2026, 9, 1)),
+            free,
+            maya,
+            split=ExactShares({maya: free, jo: free}),
+        )
+        with self.assertRaisesRegex(RuleViolation, "Every split participant"):
+            home.with_change(bill, by=maya, recorded_at=RECORDED_AT)
+
+
 class SettlementRules(unittest.TestCase):
     """Value-type invariants of suggested transfers."""
 
@@ -137,9 +180,9 @@ class SettlementRules(unittest.TestCase):
 
 
 class SnapshotRules(unittest.TestCase):
-    def test_payer_inputs_cannot_change_a_bill_or_its_edit_history(self) -> None:
+    def test_contribution_inputs_cannot_change_a_bill_or_its_edit_history(self) -> None:
         home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
-        amounts = {maya: NonNegativeCents(80), jo: NonNegativeCents(20)}
+        amounts = {maya: SignedCents(80), jo: SignedCents(20)}
         bill = AddExpense(
             ExpenseId("coffee"),
             CalendarDate(date(2026, 9, 1)),
@@ -148,19 +191,19 @@ class SnapshotRules(unittest.TestCase):
             split=SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)}),
         )
         original = home.with_change(bill, by=jo, recorded_at=RECORDED_AT)
-        amounts[maya] = NonNegativeCents(90)
-        correction = EditExpenseCharge(bill.expense_id, NonNegativeCents(110), amounts)
+        amounts[maya] = SignedCents(-10)
+        correction = EditExpense(bill.expense_id, NonNegativeCents(10), amounts)
         corrected = original.with_change(correction, by=maya, recorded_at=RECORDED_AT)
         amounts.clear()
 
         self.assertEqual(original.expenses[0].contributions, {maya: 80, jo: 20})
-        self.assertEqual(corrected.expenses[0].contributions, {maya: 90, jo: 20})
+        self.assertEqual(corrected.expenses[0].contributions_cents, {maya: -10, jo: 20})
         self.assertEqual(corrected.expenses[0].date, bill.date)
         self.assertEqual(corrected.expenses[0].split, bill.split)
         self.assertEqual(
             corrected.history, (*original.history, Edit(maya, correction, RECORDED_AT))
         )
-        self.assertEqual(correction.paid_by, {maya: 90, jo: 20})
+        self.assertEqual(correction.contributions, {maya: -10, jo: 20})
         self.assertEqual(explore(corrected).expenses[bill.expense_id].split, bill.split)
 
     def test_charge_correction_keeps_the_named_split_for_the_expense_date(self) -> None:
@@ -178,7 +221,7 @@ class SnapshotRules(unittest.TestCase):
         for entry in (first, expense, later):
             home = home.with_change(entry, by=maya, recorded_at=RECORDED_AT)
 
-        correction = EditExpenseCharge(expense.expense_id, NonNegativeCents(200))
+        correction = EditExpense(expense.expense_id, NonNegativeCents(200))
         corrected = home.with_change(correction, by=maya, recorded_at=RECORDED_AT)
 
         self.assertEqual(corrected.expenses[0].split, rent)
@@ -188,7 +231,7 @@ class SnapshotRules(unittest.TestCase):
 
     def test_charge_correction_requires_an_existing_bill(self) -> None:
         home = Circle.create("Home", {jo: "Jo"})
-        correction = EditExpenseCharge(ExpenseId("parking"), NonNegativeCents(100))
+        correction = EditExpense(ExpenseId("parking"), NonNegativeCents(100))
         with self.assertRaisesRegex(RuleViolation, "Expense 'parking' does not exist"):
             home.with_change(correction, by=jo, recorded_at=RECORDED_AT)
 

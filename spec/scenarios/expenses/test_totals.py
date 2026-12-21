@@ -77,7 +77,7 @@ def case_volunteer_rate() -> Steps:
         group.suggests(),
     )
 
-    actual = course.correct_charge(dollars(0)).recorded_by(rae, at=instant("2026-09-11 12:30Z"))
+    actual = course.correct(dollars(0)).recorded_by(rae, at=instant("2026-09-11 12:30Z"))
     yield actual.focus_on(sol)
     yield expect(
         group.has_history(listed, half, actual),
@@ -109,7 +109,9 @@ def case_negative_charge() -> Steps:
     yield (
         maya.pays_for("negative", dollars(-1), on=day("2026-09-01"), split=rent_split)
         .recorded_by(maya, at=instant("2026-09-01 18:00Z"))
-        .expect_rejection(because="An expense amount must be a nonnegative number of whole cents.")
+        .expect_rejection(
+            because="A final cost or exact share must be a nonnegative number of whole cents."
+        )
     )
 
     yield expect(group.has_history(agreement))

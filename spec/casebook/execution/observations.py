@@ -88,7 +88,7 @@ def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
             return check, amounts, Missing(expense.id) if facts is None else facts.shares
         case s.ContributionsEqual(expense, amounts):
             facts = state.expenses.get(expense.id)
-            return check, amounts, Missing(expense.id) if facts is None else facts.paid_by
+            return check, amounts, Missing(expense.id) if facts is None else facts.contributions
         case s.UsesDefinition(expense, definition):
             facts = state.expenses.get(expense.id)
             return check, definition, Missing(expense.id) if facts is None else facts.definition

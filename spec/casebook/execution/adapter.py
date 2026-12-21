@@ -16,9 +16,9 @@ into its own vocabulary.
 Normalization can change how an action is represented. For example,
 consider a $10 expense with a single payer.
 
-    Declaration       paid_by={jo: dollars(10)}
-    Accepted edit     paid_by=jo
-    Expense facts     paid_by={jo: dollars(10)}
+    Declaration       contributions={jo: dollars(10)}
+    Accepted edit     contributions=jo
+    Expense facts     contributions={jo: dollars(10)}
 
 Expected history entries undergo the same normalization so equivalent
 declarations compare consistently with recorded edits.
@@ -49,10 +49,30 @@ def _to_split_weights(weights: Mapping[v.Member, int]) -> model.SplitWeights:
     )
 
 
-def _to_expense_payers(payers: v.Payers) -> model.ExpensePayers:
-    if isinstance(payers, v.Member):
-        return model.MemberId(payers.id)
-    return {model.MemberId(m.id): model.NonNegativeCents(a.cents) for m, a in payers.items()}
+def _to_contributions(contributions: v.Contributions) -> model.ExpenseContributions:
+    if isinstance(contributions, v.Member):
+        return model.MemberId(contributions.id)
+    return {
+        model.MemberId(member.id): model.SignedCents(amount.cents)
+        for member, amount in contributions.items()
+    }
+
+
+def _to_split(split: v.SplitAgreement) -> model.ExpenseSplit:
+    match split:
+        case v.NamedSplit():
+            return split.id
+        case v.ExactShares():
+            return model.ExactShares(
+                {
+                    model.MemberId(member.id): model.NonNegativeCents(amount.cents)
+                    for member, amount in split.amounts.items()
+                }
+            )
+        case frozendict():
+            return _to_split_weights(split)
+        case _:
+            assert_never(split)
 
 
 def _to_change(action: actions.Action) -> model.Change:
@@ -81,19 +101,19 @@ def _to_change(action: actions.Action) -> model.Change:
                 weights=_to_split_weights(action.weights),
             )
         case actions.Charge():
-            split = action.split
             return model.AddExpense(
                 model.ExpenseId(action.expense.id),
                 action.on,
                 model.NonNegativeCents(action.amount.cents),
-                _to_expense_payers(action.paid_by),
-                split=split.id if isinstance(split, v.NamedSplit) else _to_split_weights(split),
+                _to_contributions(action.contributions),
+                split=_to_split(action.split),
             )
-        case actions.CorrectCharge():
-            return model.EditExpenseCharge(
+        case actions.CorrectExpense():
+            return model.EditExpense(
                 model.ExpenseId(action.expense.id),
                 model.NonNegativeCents(action.amount.cents),
-                None if action.paid_by is None else _to_expense_payers(action.paid_by),
+                None if action.contributions is None else _to_contributions(action.contributions),
+                split=None if action.split is None else _to_split(action.split),
             )
         case _:
             assert_never(action)
@@ -146,14 +166,21 @@ class CircleAdapter:
     def _amounts(self, amounts: Mapping[model.MemberId, int]) -> v.AmountsByMember:
         return frozendict((self._member(m), cents(a)) for m, a in amounts.items())
 
-    def _paid_by(self, value: model.ExpensePayers) -> v.Payers:
+    def _contributions(self, value: model.ExpenseContributions) -> v.Contributions:
         if isinstance(value, Mapping):
             return self._amounts(value)
         return self._member(value)
 
-    def _split(self, split: model.SplitId | model.SplitWeights) -> v.SplitAgreement:
-        if isinstance(split, model.SplitWeights):
-            return self._weights(split)
+    def _one_off(
+        self, split: model.SplitWeights | model.ExactShares
+    ) -> v.ShareWeights | v.ExactShares:
+        if isinstance(split, model.ExactShares):
+            return v.ExactShares(self._amounts(split.amounts))
+        return self._weights(split)
+
+    def _split(self, split: model.ExpenseSplit) -> v.SplitAgreement:
+        if isinstance(split, (model.SplitWeights, model.ExactShares)):
+            return self._one_off(split)
         return v.NamedSplit(split)
 
     def _definition(self, terms: model.DefineSplit) -> actions.DefineTerms:
@@ -185,16 +212,19 @@ class CircleAdapter:
             case model.AddExpense():
                 return actions.Charge(
                     v.expense(change.expense_id),
-                    cents(change.charge_cents),
+                    cents(change.cost_cents),
                     change.date,
-                    self._paid_by(change.paid_by),
+                    self._contributions(change.contributions),
                     self._split(change.split),
                 )
-            case model.EditExpenseCharge():
-                return actions.CorrectCharge(
+            case model.EditExpense():
+                return actions.CorrectExpense(
                     v.expense(change.expense_id),
-                    cents(change.charge_cents),
-                    None if change.paid_by is None else self._paid_by(change.paid_by),
+                    cents(change.cost_cents),
+                    None
+                    if change.contributions is None
+                    else self._contributions(change.contributions),
+                    split=None if change.split is None else self._split(change.split),
                 )
             case _:
                 assert_never(change)
@@ -243,15 +273,15 @@ class CircleAdapter:
             match breakdown.split:
                 case model.DefineSplit(split_id, definition_id):
                     split = v.DatedDefinition(split_id, definition_id)
-                case model.SplitWeights() as weights:
-                    split = self._weights(weights)
+                case model.SplitWeights() | model.ExactShares():
+                    split = self._one_off(breakdown.split)
                 case _:
                     assert_never(breakdown.split)
 
             expenses[expense.expense_id] = ExpenseFacts(
-                charge=cents(expense.charge_cents),
+                cost=cents(expense.cost_cents),
                 day=expense.date,
-                paid_by=self._amounts(expense.contributions),
+                contributions=self._amounts(expense.contributions_cents),
                 split=split,
                 shares=self._amounts(breakdown.shares_cents),
             )

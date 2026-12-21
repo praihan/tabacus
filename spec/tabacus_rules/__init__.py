@@ -1,6 +1,6 @@
 """Tabacus calculates how members share expenses and settle their balances within a Circle.
 
-An expense records a merchant charge, who paid it, and how members agreed to
+An expense records a final cost, signed contributions, and how members agreed to
 share it. A payment records an amount two members count as paid. A named split
 defines weights that can apply to several expenses from a given date.
 
@@ -16,15 +16,15 @@ Import the public types and functions from tabacus_rules. The groups, splits,
 expenses, payments, and balances modules explain the corresponding rules.
 """
 
-from ._amounts import NonNegativeCents, PositiveCents
+from ._amounts import NonNegativeCents, PositiveCents, SignedCents
 from ._errors import RuleViolation
 from .balances import GroupView, Transfer, explore
 from .dates import CalendarDate, Instant
-from .expenses import AddExpense, EditExpenseCharge, ExpensePayers, ExpenseView
+from .expenses import AddExpense, EditExpense, ExpenseContributions, ExpenseSplit, ExpenseView
 from .groups import Change, Circle, Edit
 from .ids import DefinitionId, ExpenseId, MemberId, PaymentId, SplitId
 from .payments import PaymentKind, RecordPayment
-from .splits import DefineSplit, EditSplitDefinition, ShareWeight, SplitWeights
+from .splits import DefineSplit, EditSplitDefinition, ExactShares, ShareWeight, SplitWeights
 
 __all__ = [
     "AddExpense",
@@ -34,10 +34,12 @@ __all__ = [
     "DefineSplit",
     "DefinitionId",
     "Edit",
-    "EditExpenseCharge",
+    "EditExpense",
     "EditSplitDefinition",
+    "ExactShares",
+    "ExpenseContributions",
     "ExpenseId",
-    "ExpensePayers",
+    "ExpenseSplit",
     "ExpenseView",
     "GroupView",
     "Instant",
@@ -49,6 +51,7 @@ __all__ = [
     "RecordPayment",
     "RuleViolation",
     "ShareWeight",
+    "SignedCents",
     "SplitId",
     "SplitWeights",
     "Transfer",

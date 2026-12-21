@@ -1,8 +1,8 @@
-"""A named split gives a Circle reusable, dated agreements for sharing expenses.
+"""One-off splits assign weights or exact amounts to a single expense.
 
-Each definition sets a complete set of participants and relative weights.
-An expense's date selects which definition applies, including when someone
-enters the expense later.
+Named splits reuse relative weights across expenses. Each dated definition
+sets a complete set of participants and weights. An expense's date selects
+which definition applies, including when someone enters the expense later.
 
 Related design
 
@@ -16,7 +16,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Self, final
 
-from ._amounts import _validated_int
+from ._amounts import NonNegativeCents, _validated_int
 from ._errors import RuleViolation
 from .dates import CalendarDate
 from .ids import DefinitionId, ExpenseId, MemberId, SplitId
@@ -77,6 +77,24 @@ class SplitWeights(Mapping[MemberId, ShareWeight]):
 
     def __hash__(self) -> int:
         return hash(self._weights)
+
+
+@final
+@dataclass(frozen=True, slots=True)
+class ExactShares:
+    """Fixed shares for one expense, in whole cents.
+
+    Copy the amounts so later edits cannot change the agreement. A member
+    assigned zero remains a participant. The expense checks the total.
+    """
+
+    amounts: frozendict[MemberId, NonNegativeCents]
+
+    def __init__(self, amounts: Mapping[MemberId, NonNegativeCents]) -> None:
+        if not amounts:
+            raise RuleViolation("A split needs at least one participant.")
+        shares = frozendict((member, NonNegativeCents(cents)) for member, cents in amounts.items())
+        object.__setattr__(self, "amounts", shares)
 
 
 @dataclass(frozen=True)

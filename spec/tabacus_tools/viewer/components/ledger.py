@@ -2,7 +2,7 @@
 
 The browser filters the group records for a member's personal view.
 
-    Expenses    Bills they paid for or received a share of
+    Expenses    Bills with their contributions or shares
     Payments    Payments involving them, including forgiveness, regardless of recorder
     Splits      Definitions that include them in the weights
     Members     Every member's account
@@ -33,7 +33,7 @@ from .splits import splits
 def _group_facts(stop: Stop, name: Names) -> h.Element:
     """assets/evidence.js indexes group facts by event, including unchanged events."""
     state = stop.state
-    total = sum(b.charge.cents for b in state.expenses.values())
+    total = sum(b.cost.cents for b in state.expenses.values())
     return h.dl(data_label="Group expenses", data_amount=money(total, fixed=True))[
         [
             h.dd[f"{name(t.sender)} → {name(t.recipient)} {money(t.amount.cents)}"]

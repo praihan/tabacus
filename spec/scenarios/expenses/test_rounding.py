@@ -71,9 +71,7 @@ def case_tool_hire() -> Steps:
     )
 
     yield (
-        tools.correct_charge(dollars(120))
-        .recorded_by(maya, at=instant("2026-09-04 10:03Z"))
-        .focus_on(jo)
+        tools.correct(dollars(120)).recorded_by(maya, at=instant("2026-09-04 10:03Z")).focus_on(jo)
     )
     yield expect(
         tools.has_contributions({maya: dollars(120)}),
@@ -153,7 +151,7 @@ def case_two_distinct_remainders() -> Steps:
         tray.charge(
             dollars(60),
             on=day("2026-05-02"),
-            paid_by=cards,
+            contributions=cards,
             split={ana: 6, bo: 2, cy: 5, dev: 8},
         )
         .recorded_by(bo, at=instant("2026-05-02 12:00Z"))
@@ -185,7 +183,7 @@ def case_last_cent_tie() -> Steps:
         tray.charge(
             dollars(90),
             on=day("2026-05-09"),
-            paid_by=cards,
+            contributions=cards,
             split={dev: 1, cy: 8, bo: 7, ana: 5},
         )
         .recorded_by(bo, at=instant("2026-05-09 12:00Z"))

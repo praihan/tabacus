@@ -53,7 +53,7 @@ def check_in(*, lee_nights: int) -> Steps:
     yield rooms.charge(
         dollars(240),
         on=friday,
-        paid_by={jo: dollars(110), lee: dollars(130)},
+        contributions={jo: dollars(110), lee: dollars(130)},
         split={maya: 1, jo: 1, lee: lee_nights},
     ).recorded_by(lee, at=instant("2026-10-09 16:00Z"))
     yield expect(group.has_payment_count(0))

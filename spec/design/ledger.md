@@ -1,5 +1,5 @@
 ---
-scope: Entries, dates, corrections and history
+scope: Entries, permissions, dates, corrections and history
 ---
 # The group ledger
 
@@ -13,11 +13,10 @@ The [edit history](#history) explains how the entries changed.
 
 | Entry | What it records | Date |
 | --- | --- | --- |
-| [Expense](expenses.md) | A merchant charge, contributions, refunds and the agreed split | [Expense date](expenses.md#recording) |
+| [Expense](expenses.md) | The final cost, contributions and the agreed split | [Expense date](expenses.md#recording) |
 | [Payment](payments.md) | The sender, recipient and applied amount | [Payment date](payments.md#recording) |
 | [Named split definition](splits.md#agreements) | The participants and proportions of a reusable agreement | [Effective date](splits.md#dates) |
 
-A Circle accepts entries only from its own members.
 Edits and deletions belong to the history of the entry they affect.
 
 > [!example]+ Three entries settle September’s rent
@@ -34,16 +33,17 @@ Edits and deletions belong to the history of the entry they affect.
 > If they later correct the agreement to 50/50, Jo’s share becomes $500.
 > Her $400 payment still counts, [leaving $100 due](balances.md#corrections).
 
-The expense date selects the applicable definition of a [named split](splits.md#agreements).
-The resulting [shares](expenses.md) and the members’ [net contributions](expenses.md#recording) enter the [balance calculation](balances.md#calculation).
-Each payment affects balances by its [applied amount](payments.md#recording).
+### From entries to settlement
+
+For an expense using a [named split](splits.md#agreements), the expense date selects the applicable definition.
+Tabacus [calculates balances](balances.md#calculation) from each member’s [contributions](expenses.md#payers-and-contributions), [shares](expenses.md) and the [applied amounts](payments.md#recording) of payments sent and received.
 Tabacus uses the resulting debts and credits to build a [settlement plan](settlement.md).
 
 ```mermaid
 flowchart TD
     accTitle: How ledger entries determine a settlement plan
-    accDescr: An expense determines net contributions and shares, using a dated definition for a named split. Net contributions, shares and the applied amounts of payments determine balances. Group-member IDs break ties in rounding and settlement.
-    expense[Expense] --> contributions[Net contributions]
+    accDescr: An expense determines contributions and shares, using a dated definition for a named split. Contributions, shares and the applied amounts of payments determine balances. Group-member IDs break ties in rounding and settlement.
+    expense[Expense] --> contributions[Contributions]
     expense -->|Saved split| shares[Expense shares]
     terms[Named split definition] -->|If applicable| shares
     contributions --> balances[Member balances]
@@ -56,8 +56,9 @@ flowchart TD
 
 ### Dates
 
-Each entry date identifies a calendar day.
-A member may [choose an expense date](expenses.md#date) that differs from the day the expense is entered.
+An entry’s date identifies a calendar day, which can differ from the day the group accepted the entry.
+For example, a member may [choose an expense date](expenses.md#expense-date) that differs from the day they enter it.
+The [edit history](#history) records the instant the group accepted each change.
 
 Entries on the same date follow the order in which they were added, with one exception.
 **A named split definition takes effect at the start of its effective date.**
@@ -69,21 +70,26 @@ It applies even to expenses already entered for that day using the [named split]
 > That evening Jo changes *Meals* effective Saturday.
 > Only breakfast is recalculated.
 
+### Who can change the ledger
+
+A Circle accepts entries only from its own members.
+In a Circle or Trip, any [member with a linked account](groups.md#account-links) may make these changes.
+
+- Record or edit expenses and payments for themselves or on behalf of other members, including [NPCs](groups.md#members-without-linked-accounts).
+- Add a [named split definition](splits.md#changes), correct its terms or move it to another date.
+- [Delete an entry](#deletions) made by mistake.
+
 ## Rules for corrections
 
 ### Edits
 
-Any [group member with a linked account](groups.md#membership) may enter or edit an expense or payment, including one between other members.
-They may also [change a named split definition](splits.md#changes).
-
+The [same permissions](#who-can-change-the-ledger) apply whether members correct their own entries or someone else’s.
 **A saved edit takes effect immediately.**
 An expense or split correction can [reopen a settled balance](balances.md#corrections).
-Recorded payments retain their applied amounts.
 
 ### Deletions
 
-Any group member with a linked account may delete an expense, payment or named split definition entered by mistake.
-Tabacus excludes the deleted entry from calculations.
+Tabacus excludes a deleted entry from calculations.
 The [edit history](#history) keeps the entry and identifies who deleted it.
 
 Deleting a definition can affect several expenses.
@@ -94,22 +100,21 @@ The [rules for changing a definition](splits.md#changes) govern whether the dele
 The **edit history** records every change the group accepts, including additions, corrections and deletions.
 For each change, it records the following details.
 
-- The [account](groups.md#identity) that made the change.
+- The [account](groups.md#membership) that made the change.
 - The group member linked to that account at the time.
 - What changed.
 - The instant the group accepted the change.
 
-Earlier changes retain their original authorship when someone [claims or unclaims a spot](groups.md#claiming-and-unclaiming-a-spot) or [removes an NPC spot](groups.md#removing-an-npc-spot).
-The edit history retains the identity of removed members wherever they appear in earlier entries or corrections.
-
 Changes appear in acceptance order, the sequence in which the group accepted them.
 This order holds even when two changes share a timestamp.
-The date of acceptance can differ from the expense date, payment date or effective date recorded on the entry.
 
 > [!example]- A September payment recorded in October
 > Jo pays Maya on September 29 and records the payment on October 1.
 > The payment date is September 29.
 > The history records the instant the group accepted the entry on October 1.
+
+Earlier changes retain their original authorship when someone [claims or unclaims a spot](groups.md#claiming-and-unclaiming-a-spot) or [removes an NPC spot](groups.md#removing-an-npc-spot).
+The edit history retains the identity of removed members wherever they appear in earlier entries or corrections.
 
 ## Conflicting edits
 

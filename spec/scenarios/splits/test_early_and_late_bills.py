@@ -89,7 +89,7 @@ def case_late_bill_before_new_terms() -> Steps:
     )
     yield expect(group.everyone_is_settled(), group.suggests())
 
-    yield power.correct_charge(dollars(160)).recorded_by(maya, at=instant("2026-11-03 10:00Z"))
+    yield power.correct(dollars(160)).recorded_by(maya, at=instant("2026-11-03 10:00Z"))
     yield expect(
         power.uses_definition(october),
         power.has_contributions({maya: dollars(160)}),

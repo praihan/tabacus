@@ -11,7 +11,7 @@ Each group has its own [ledger](ledger.md), [member balances](balances.md) and [
 An **account** identifies a person using Tabacus.
 A **member** represents a person within a particular group.
 
-Each member has a [balance](balances.md) in the group and may [contribute to expenses](expenses.md#recording), [participate in splits](splits.md) and make or receive [payments](payments.md).
+Each member has a [balance](balances.md) in the group and may [contribute to expenses](expenses.md#payers-and-contributions), [participate in splits](splits.md#participants) and make or receive [payments](payments.md).
 
 Tabacus supports two kinds of groups, both of which [settle independently](#group-independence).
 
@@ -27,7 +27,7 @@ A member’s place in a Trip is called a *spot*.
 An **NPC** is a Trip member without a linked account.
 
 NPCs participate in the group’s finances in the same way as other members.
-Members with linked accounts can record expenses and payments on their behalf.
+Members with linked accounts can [record expenses and payments](ledger.md#who-can-change-the-ledger) on their behalf.
 
 An NPC can link an account later by [claiming their spot](#claiming-and-unclaiming-a-spot).
 
@@ -56,8 +56,7 @@ These rules use one currency throughout.
 
 A **group-member ID** uniquely identifies a member within one group.
 
-Each member receives an ID when their membership is created.
-The ID stays the same throughout their membership.
+Each member receives an ID when their membership is created and keeps it throughout that membership.
 The group never reuses an ID, even after the member is removed.
 
 Member order ranks members from lowest to highest group-member ID.
@@ -81,29 +80,28 @@ All Circle members have linked accounts.
 
 ## Rules for Trips
 
+| Operation | Before | After |
+| --- | --- | --- |
+| Join as a new member | No spot | New spot with a linked account |
+| Add an NPC | No spot | New NPC spot |
+| Claim a spot | NPC | Same member with a linked account |
+| Unclaim a spot | Member with a linked account | Same member as an NPC |
+| [Remove an NPC spot](#removing-an-npc-spot) | NPC with no references in undeleted entries | No spot |
+
 ### Adding members
 
-Joining as a new member or being added as an NPC creates a new spot in the Trip.
 Each new member starts with a zero balance.
-The new member participates in [existing splits](splits.md#everyone) only when explicitly included.
+They join [existing splits](splits.md#participants) only when explicitly included.
 
 ### Claiming and unclaiming a spot
 
 Claiming an NPC spot links an account to the existing member.
-Unclaiming a spot removes that link and leaves the member in the Trip as an NPC.
+Unclaiming removes that link.
+In both cases the member keeps their [group-member ID](#identity), entries and balance.
 
 **Any Trip member with a linked account may unclaim their spot, regardless of how they joined.**
 
-| Operation | Before | After |
-| --- | --- | --- |
-| Join as a new member | No membership | Member with a linked account |
-| Add an NPC | No membership | NPC |
-| Claim a spot | NPC | Member with a linked account |
-| Unclaim a spot | Member with a linked account | NPC |
-
-The member retains their [group-member ID](#identity) when they claim or unclaim a spot.
-
-Members may unclaim a spot even after recording entries.
+This applies even after they have recorded entries.
 They can [correct any mistakes](ledger.md#edits) separately.
 
 > [!example]- Claiming the wrong spot
@@ -117,11 +115,10 @@ They can [correct any mistakes](ledger.md#edits) separately.
 
 Any Trip member with a linked account may remove an NPC spot only if no undeleted expense, payment or [named split definition](splits.md#agreements) references it.
 
-A zero balance alone is insufficient.
-A settled member may still appear on an expense, in a payment or in an earlier split definition.
+Even a member with a zero balance may still appear on an expense, in a payment or in an earlier split definition.
 
 Removing a spot ends the member’s participation in the Trip.
-Future selections of [*Everyone*](splits.md#everyone) exclude them.
+Future selections of [*Everyone*](splits.md#participants) exclude them.
 
 Earlier entries and corrections remain available in the [edit history](ledger.md#history).
 References in the edit history alone do not prevent removal.
@@ -141,8 +138,7 @@ References in the edit history alone do not prevent removal.
 Any Trip member with a linked account may mark the Trip as ended.
 Members with linked accounts retain access to their balances and may still [record payments](payments.md#recording), enter late expenses and [make corrections](ledger.md#edits).
 
-Ending a Trip leaves its balances intact.
-A member is [settled](balances.md#calculation) whenever their balance in the Trip is zero.
+Ending a Trip leaves its balances intact, so an ended Trip can still have [unsettled members](balances.md#settlement-status).
 
 ## Participation
 
@@ -188,7 +184,7 @@ When someone opens the link, Tabacus checks whether their account is already lin
 | They’re joining a Trip with NPCs | Claim an existing spot or join as a new member. |
 | They’re joining a Trip without NPCs | Join as a new member. |
 
-The option to join as a new member makes clear that it is intended for someone who hasn’t already been added to the Trip.
+Tabacus explains that the option to join as a new member is for people who haven’t already been added to the Trip.
 
 ### Claiming a spot
 

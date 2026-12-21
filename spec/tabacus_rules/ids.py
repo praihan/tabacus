@@ -27,7 +27,7 @@ this ID and the effective date.
 """
 
 ExpenseId = NewType("ExpenseId", str)
-"""The ID of one expense in its Circle. Use the same ID to correct its charge or look up its
+"""The ID of one expense in its Circle. Use the same ID to correct its cost or look up its
 current shares.
 """
 

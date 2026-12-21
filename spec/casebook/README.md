@@ -74,13 +74,13 @@ original = result.recorded_step(expense("paint"), group="home")  # Find Home's o
 home = result.final["home"]  # Read Home's last snapshot.
 studio = result.final["studio"]  # Read Studio's last snapshot.
 
-print(original.after.expenses["paint"].charge.cents)  # 2000
-print(home.expenses["paint"].charge.cents)  # 1200
-print(studio.expenses["paint"].charge.cents)  # 5000
+print(original.after.expenses["paint"].cost.cents)  # 2000
+print(home.expenses["paint"].cost.cents)  # 1200
+print(studio.expenses["paint"].cost.cents)  # 5000
 ```
 
 Each snapshot preserves the facts recorded at that moment. The correction
-changes Home's current charge while the original receipt remains available
+changes Home's current cost while the original receipt remains available
 for inspection.
 
 | Question | Where to look |

@@ -169,18 +169,18 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
         yield parking.charge(
             dollars(80),
             on=day("2026-09-12"),
-            paid_by={jo: dollars(60), maya: dollars(20)},
+            contributions={jo: dollars(60), maya: dollars(20)},
             split=equal_shares(jo, maya),
         ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
         yield (
-            parking.correct_charge(dollars(90))
+            parking.correct(dollars(90))
             .recorded_by(maya, at=instant("2026-09-13 10:00Z"))
             .expect_rejection(
-                because="Payer amounts total 8000 cents. The expense charge is 9000 cents."
+                because="Contributions total 8000 cents. The final cost is 9000 cents."
             )
         )
-        yield parking.correct_charge(
-            dollars(90), paid_by={jo: dollars(70), maya: dollars(20)}
+        yield parking.correct(
+            dollars(90), contributions={jo: dollars(70), maya: dollars(20)}
         ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
         yield expect(maya.owes(dollars(45)))
         pytest.fail("The runner resumed after the wrong balance.")
@@ -190,12 +190,12 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
     assert isinstance(refusal, AttemptResult)
     assert refusal.passed and isinstance(refusal.observation, Rejected)
     assert refusal.before == refusal.after
-    assert refusal.after.expenses[parking.id].charge == dollars(80)
+    assert refusal.after.expenses[parking.id].cost == dollars(80)
     assert correction.passed and not failure.passed
     assert correction.after == failure.before == failure.after == result.final[None]
     bill = result.final[None].expenses[parking.id]
     assert bill.shares[maya] == dollars(45)
-    assert bill.paid_by[maya] == dollars(20)
+    assert bill.contributions[maya] == dollars(20)
 
     text = render_failure(result)
     heading = text.splitlines()[0]
@@ -203,9 +203,9 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
     assert story.title in heading
     assert result.description and result.description not in text
     assert "on 2026-09-12" in text and "recorder Jo, 2026-09-12T18:00:00Z" in text
-    assert "rejected as expected" in text and "correct charge to $90.00" in text
+    assert "rejected as expected" in text and "correct cost to $90.00" in text
     assert "Expected 'Maya owes $45.00', observed 'Maya owes $25.00'." in text
-    assert "parking: Maya's share $45.00, paid $20.00." in text
+    assert "parking: Maya's share $45.00, contribution $20.00." in text
 
 
 def test_failure_distinguishes_missing_payments_from_a_zero_amount() -> None:

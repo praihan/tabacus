@@ -38,7 +38,7 @@ paid = payment("parking-money")
 equal = terms.starts_on(sept, weights=equal_shares(maya, jo))
 charge = maya.pays_for(space.id, dollars(400), on=sept, split=parking)
 cash = jo.pays(maya, dollars(225), on=sept, id=paid.id)
-price = space.correct_charge(dollars(600)).recorded_by(lee, at=recorded)
+price = space.correct(dollars(600)).recorded_by(lee, at=recorded)
 usage = terms.correct_to({maya: 5, jo: 3}).recorded_by(lee, at=recorded)
 
 

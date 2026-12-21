@@ -30,7 +30,7 @@ type AccountVersion = tuple[MemberAccount, dict[str, int | None]]
 
 
 def _totals(account: MemberAccount, *, include_share: bool) -> dict[str, int]:
-    totals = {"Paid for expenses": account.paid}
+    totals = {"Contributions": account.contributions}
     if include_share:
         totals["Share of expenses"] = account.share
     totals["Payments made"] = account.sent

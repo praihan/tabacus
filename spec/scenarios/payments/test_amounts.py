@@ -105,7 +105,7 @@ def case_forgiven_lunch() -> Steps:
         group.suggests(),
     )
 
-    yield lunch.correct_charge(dollars(20)).recorded_by(ana, at=evening).focus_on(bo)
+    yield lunch.correct(dollars(20)).recorded_by(ana, at=evening).focus_on(bo)
     yield expect(
         rest.has_kind(PaymentKind.FORGIVENESS),
         rest.has_amount(cents(50)),

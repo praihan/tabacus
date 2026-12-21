@@ -2,10 +2,12 @@
 
 Rent and Power have separate definitions even when they start on the same day.
 A one-off bill keeps its own weights when a matching agreement arrives later.
+Switching one bill to exact amounts leaves the others on the named split.
 
 Related design
 
 - [Named and one-off agreements](../../design/splits.md#agreements)
+- [Exact amounts](../../design/splits.md#methods)
 - [Effective dates](../../design/splits.md#dates)
 - [Correcting a definition](../../design/splits.md#changes)
 - [Correcting a charge](../../design/expenses.md#corrections)
@@ -15,10 +17,12 @@ from casebook import (
     DatedDefinition,
     Fixture,
     Steps,
+    cents,
     circle,
     day,
     dollars,
     equal_shares,
+    exact_shares,
     expect,
     expense,
     group,
@@ -197,7 +201,7 @@ def case_one_off_after_charge_correction() -> Steps:
         group.suggests(),
     )
 
-    price = bill.correct_charge(dollars(1_000)).recorded_by(maya, at=instant("2026-11-02 10:30Z"))
+    price = bill.correct(dollars(1_000)).recorded_by(maya, at=instant("2026-11-02 10:30Z"))
     yield price
     yield expect(bill.has_contributions({maya: dollars(1_000)}))
     equal_rent = expect(
@@ -217,4 +221,53 @@ def case_one_off_after_charge_correction() -> Steps:
         group.has_payment_count(1),
         group.has_payment_total(dollars(450), sender=jo, recipient=maya),
         group.has_history(november, mistaken, add_terms, paid, price, correction),
+    )
+
+
+@scenario(id="splits.one_off_breakfast", start=circle("Weekend", members=(maya, jo)))
+def case_one_off_breakfast() -> Steps:
+    """Jo keeps a zero share of breakfast when the group corrects Meals.
+
+    Maya pays for both meals and decides to cover breakfast herself.
+    Only lunch follows the later correction to their shared agreement.
+    """
+    saturday = day("2026-11-14")
+    meals = named_split("meals")
+    terms = meals.definition("weekend")
+    breakfast = expense("breakfast")
+    lunch = expense("lunch")
+    yield terms.starts_on(saturday, weights=halves).recorded_by(
+        maya, at=instant("2026-11-14 07:00Z")
+    )
+    yield maya.pays_for(breakfast.id, dollars(20), on=saturday, split=meals).recorded_by(
+        maya, at=instant("2026-11-14 08:00Z")
+    )
+    yield maya.pays_for(lunch.id, dollars(30), on=saturday, split=meals).recorded_by(
+        maya, at=instant("2026-11-14 12:00Z")
+    )
+    yield expect(
+        breakfast.uses_definition(terms), lunch.uses_definition(terms), jo.owes(dollars(25))
+    )
+
+    fixed = {maya: dollars(20), jo: cents(0)}
+    yield (
+        breakfast.correct(dollars(20), split=exact_shares(fixed))
+        .recorded_by(maya, at=instant("2026-11-14 13:00Z"))
+        .focus_on(jo)
+    )
+    yield expect(
+        breakfast.has_shares(fixed),
+        lunch.has_shares({maya: dollars(15), jo: dollars(15)}),
+        jo.owes(dollars(15)),
+    )
+
+    yield terms.correct_to(weights={maya: 2, jo: 1}).recorded_by(
+        jo, at=instant("2026-11-14 14:00Z")
+    )
+    yield expect(
+        breakfast.has_shares(fixed),
+        lunch.uses_definition(terms),
+        lunch.has_shares({maya: dollars(20), jo: dollars(10)}),
+        jo.owes(dollars(10)),
+        group.suggests(transfer(jo, maya, dollars(10))),
     )

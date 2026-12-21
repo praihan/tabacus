@@ -14,15 +14,15 @@ from typing import assert_never
 
 import htpy as h
 
-from casebook.declaration.actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Pay
+from casebook.declaration.actions import Charge, CorrectExpense, CorrectTerms, DefineTerms, Pay
 from casebook.reporting import Names
 from casebook.results import AttemptResult, Rejected
 
 from .._formatting import (
+    contribution_label,
     day_label,
     event_title,
     money,
-    payer_label,
     payment_day,
     record_label,
     recorded_at,
@@ -35,18 +35,21 @@ from .expenses import allocation
 from .splits import agreement
 
 
-def _expense(attempt: AttemptResult, action: Charge | CorrectCharge, name: Names) -> h.Fragment:
+def _expense(attempt: AttemptResult, action: Charge | CorrectExpense, name: Names) -> h.Fragment:
     """Show the allocation at entry or the proposed fields for an uncommitted edit."""
     key = action.expense.id
     previous = attempt.before.expenses.get(key)
     rows = [field(record_label(key), money(action.amount.cents))]
     if previous is not None:
-        rows.append(field("Previous charge", money(previous.charge.cents)))
+        rows.append(field("Previous cost", money(previous.cost.cents)))
     if not attempt.committed:
-        if action.paid_by is not None:
-            rows.append(field("Proposed payer", payer_label(action.paid_by, name)))
-        if isinstance(action, Charge):
+        if action.contributions is not None:
+            rows.append(
+                field("Proposed contributions", contribution_label(action.contributions, name))
+            )
+        if action.split is not None:
             rows.append(field("Proposed split", split_label(action.split, name)))
+        if isinstance(action, Charge):
             rows.append(field("Bill date", day_label(action.on)))
     else:
         bill = attempt.after.expenses[key]
@@ -95,7 +98,7 @@ def _receipt(attempt: AttemptResult, name: Names, identifier: str) -> h.Element:
                 payment_details(payment, name),
                 field("Payment date", day_label(payment.on)),
             ]
-        case Charge() | CorrectCharge():
+        case Charge() | CorrectExpense():
             body = _expense(attempt, edit.action, name)
         case DefineTerms() | CorrectTerms():
             body = _terms(attempt, edit.action, name)
@@ -122,7 +125,7 @@ def _kind(attempt: AttemptResult) -> h.Element:
             return h.span[payment_day(action.kind, action.on)]
         case DefineTerms():
             return h.span["Agreement"]
-        case CorrectCharge() | CorrectTerms():
+        case CorrectExpense() | CorrectTerms():
             return h.span["Correction"]
         case _:
             assert_never(action)

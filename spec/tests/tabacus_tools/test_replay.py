@@ -120,7 +120,7 @@ def _dinner(
         dinner = expense("dinner").charge(
             dollars(4),
             on=day("2026-09-29"),
-            paid_by=dict.fromkeys(payers, dollars(2)),
+            contributions=dict.fromkeys(payers, dollars(2)),
             split=equal_shares(maya, jo),
         )
         yield dinner.recorded_by(maya, at=instant("2026-09-29 18:00Z"))
@@ -149,7 +149,7 @@ def test_replay_checks_payer_order_even_when_contributions_match() -> None:
     reordered = _dinner(payers=(jo, maya))
     assert first == reordered
     assert replay.first_difference([first], [reordered]) == (
-        "dinner · scenario step 1 — step.action.paid_by key order changed."
+        "dinner · scenario step 1 — step.action.contributions key order changed."
     )
 
 

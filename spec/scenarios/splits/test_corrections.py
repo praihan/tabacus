@@ -256,7 +256,7 @@ def case_winter_garage() -> Steps:
     )
     yield agreed
     cards = {maya: dollars(500), lee: dollars(100)}
-    charge = rental.charge(dollars(600), on=october, paid_by=cards, split=garage).recorded_by(
+    charge = rental.charge(dollars(600), on=october, contributions=cards, split=garage).recorded_by(
         maya, at=instant("2026-10-01 10:00Z")
     )
     yield charge

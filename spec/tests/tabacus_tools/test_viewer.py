@@ -110,7 +110,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
         yield studio(
             jo.pays_for(bill.id, dollars(50), on=date, split={maya: 1}).recorded_by(jo, at=noon)
         )
-        yield home(bill.correct_charge(dollars(12)).recorded_by(jo, at=noon).focus_on(jo))
+        yield home(bill.correct(dollars(12)).recorded_by(jo, at=noon).focus_on(jo))
         yield home(expect(jo.owes(dollars(12))))
         yield studio(maya.pays(jo, dollars(50), on=date, id="studio").recorded_by(maya, at=noon))
 
@@ -141,7 +141,7 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_tr
         date = day("2026-11-07")
         noon = instant("2026-11-07 12:00Z")
         yield maya.pays_for(bill.id, dollars(20), on=date, split={jo: 1}).recorded_by(maya, at=noon)
-        yield bill.correct_charge(dollars(18)).recorded_by(jo, at=noon).with_note(note)
+        yield bill.correct(dollars(18)).recorded_by(jo, at=noon).with_note(note)
         if insert_trial:
             yield (
                 jo.pays(jo, dollars(1), on=date, id="self")
@@ -149,9 +149,9 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_tr
                 .expect_rejection(because="A payment needs two distinct members.")
             )
         yield expect(jo.owes(dollars(18)))
-        yield bill.correct_charge(dollars(12)).recorded_by(jo, at=noon).focus_on(jo, note=claim)
+        yield bill.correct(dollars(12)).recorded_by(jo, at=noon).focus_on(jo, note=claim)
         yield expect(jo.owes(dollars(12)))
-        yield bill.correct_charge(dollars(8)).recorded_by(jo, at=noon).with_note("Later receipt.")
+        yield bill.correct(dollars(8)).recorded_by(jo, at=noon).with_note("Later receipt.")
 
     result = run(corrections)
     assert result.passed

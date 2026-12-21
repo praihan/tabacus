@@ -72,7 +72,7 @@ def case_two_matching_fares() -> Steps:
         group.suggests(transfer(jo, maya, dollars(40))),
     )
 
-    ride_home = home.correct_charge(dollars(50)).recorded_by(jo, at=instant("2026-10-11 09:00Z"))
+    ride_home = home.correct(dollars(50)).recorded_by(jo, at=instant("2026-10-11 09:00Z"))
     yield ride_home
     corrected_home = (
         home.has_contributions({maya: dollars(50)}),
@@ -87,7 +87,7 @@ def case_two_matching_fares() -> Steps:
         group.suggests(transfer(jo, maya, dollars(45))),
     )
 
-    ride_out = outward.correct_charge(dollars(60)).recorded_by(jo, at=instant("2026-10-11 09:01Z"))
+    ride_out = outward.correct(dollars(60)).recorded_by(jo, at=instant("2026-10-11 09:01Z"))
     yield ride_out
     yield expect(
         *corrected_home,
@@ -134,7 +134,7 @@ def case_retry_after_payer_correction() -> Steps:
     yield expect(*payments, group.everyone_is_settled(), group.suggests())
 
     cards = {maya: dollars(70), jo: dollars(20)}
-    correction = meal.correct_charge(dollars(90), paid_by=cards).recorded_by(
+    correction = meal.correct(dollars(90), contributions=cards).recorded_by(
         jo, at=instant("2026-12-11 20:00Z")
     )
     yield correction

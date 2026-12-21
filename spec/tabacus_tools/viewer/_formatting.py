@@ -12,6 +12,7 @@ from casebook import (
     AmountsByMember,
     CalendarDate,
     DatedDefinition,
+    ExactShares,
     Instant,
     Member,
     NamedSplit,
@@ -19,7 +20,7 @@ from casebook import (
     RecordedAction,
     ShareWeights,
 )
-from casebook.declaration.actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Pay
+from casebook.declaration.actions import Charge, CorrectExpense, CorrectTerms, DefineTerms, Pay
 from casebook.reporting import Names
 from casebook.results import AttemptResult, PaymentFacts, Rejected
 
@@ -113,13 +114,22 @@ def event_title(stop: Stop, name: Names) -> str:
         case Pay():
             return f"{payment_label(action, name)} {money(action.amount.cents)}"
         case Charge():
-            paid = action.paid_by
-            payer = name(paid) if isinstance(paid, Member) else " and ".join(map(name, paid))
-            return (
-                f"{payer} paid {money(action.amount.cents)} for {record_label(action.expense.id)}"
-            )
-        case CorrectCharge():
-            return f"{recorder} corrected {record_label(action.expense.id)} to {money(action.amount.cents)}"
+            label = record_label(action.expense.id)
+            cost = money(action.amount.cents)
+            if isinstance(action.contributions, Member):
+                return f"{name(action.contributions)} paid {cost} for {label}"
+            # A contributor may have received money. The total alone cannot tell us who paid.
+            return f"{recorder} recorded {label} for {cost}"
+        case CorrectExpense():
+            label = record_label(action.expense.id)
+            previous = stop.before.expenses[action.expense.id]
+            if action.amount != previous.cost:
+                return f"{recorder} corrected {label} to {money(action.amount.cents)}"
+            if action.contributions is not None and action.split is None:
+                return f"{recorder} corrected the contributions for {label}"
+            if action.split is not None and action.contributions is None:
+                return f"{recorder} corrected the split for {label}"
+            return f"{recorder} corrected {label}"
         case DefineTerms() | CorrectTerms():
             definition = action.definition
             terms = next(d for d in stop.state.definitions if d.definition == definition)
@@ -145,7 +155,7 @@ def _proposal(edit: RecordedAction, name: Names) -> str:
             return f"{name(creditor)} forgiving {money(amount.cents)} of {name(debtor)}’s debt"
         case Pay(sender=sender, recipient=recipient, amount=amount):
             return f"{money(amount.cents)} from {name(sender)} to {name(recipient)}"
-        case Charge(expense=bill, amount=amount) | CorrectCharge(expense=bill, amount=amount):
+        case Charge(expense=bill, amount=amount) | CorrectExpense(expense=bill, amount=amount):
             return f"{money(amount.cents)} for {record_label(bill.id)}"
         case DefineTerms(definition=terms) | CorrectTerms(definition=terms):
             return f"the {record_label(terms.split_id)} split ({terms.id})"
@@ -160,19 +170,29 @@ def unchanged_reason(attempt: AttemptResult) -> str:
     return "Casebook expected a rejection. The accepted trial was never committed."
 
 
-def payer_label(paid: Member | AmountsByMember, name: Names) -> str:
-    """Include the individual amounts when contributions were specified."""
-    if isinstance(paid, Member):
-        return name(paid)
-    return ", ".join(f"{name(m)} {money(a.cents)}" for m, a in paid.items()) or "None"
+def _amounts(amounts: AmountsByMember, name: Names) -> str:
+    return ", ".join(f"{name(m)} {money(a.cents)}" for m, a in amounts.items()) or "None"
 
 
-def split_label(split: NamedSplit | DatedDefinition | ShareWeights, name: Names) -> str:
-    """Show the split name, dated definition or individual weights in recorded order."""
+def contribution_label(contributions: Member | AmountsByMember, name: Names) -> str:
+    """Show each signed amount when individual contributions were specified."""
+    if isinstance(contributions, Member):
+        return name(contributions)
+    return _amounts(contributions, name)
+
+
+def split_label(
+    split: NamedSplit | DatedDefinition | ShareWeights | ExactShares, name: Names
+) -> str:
+    """Show the split name, dated definition or one-off terms in recorded order."""
     match split:
         case NamedSplit():
             return record_label(split.id)
         case DatedDefinition():
             return f"{record_label(split.split_id)} · {split.id}"
-        case _:
+        case ExactShares():
+            return f"By exact amount · {_amounts(split.amounts, name)}"
+        case frozendict():
             return " · ".join(f"{name(m)} × {w}" for m, w in split.items()) or "None"
+        case _:
+            assert_never(split)

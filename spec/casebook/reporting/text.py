@@ -74,8 +74,10 @@ def _amounts(values: Mapping[v.Member, Money], name: Names) -> str:
     return ", ".join(f"{name(m)} {_money(values[m])}" for m in sorted(values, key=lambda m: m.id))
 
 
-def _payer_text(payers: v.Payers, name: Names) -> str:
-    return name(payers) if isinstance(payers, v.Member) else _amounts(payers, name)
+def _contribution_text(contributions: v.Contributions, name: Names) -> str:
+    if isinstance(contributions, v.Member):
+        return f"paid by {name(contributions)}"
+    return f"contributions {_amounts(contributions, name)}"
 
 
 def _action(edit: actions.RecordedAction, name: Names) -> str:
@@ -95,13 +97,15 @@ def _action(edit: actions.RecordedAction, name: Names) -> str:
                 detail += f" · Payment note: {action.note!r}"
         case actions.Charge():
             detail = (
-                f"{action.expense.id}: charge {_money(action.amount)} on {_value(action.on, name)}, "
-                f"paid by {_payer_text(action.paid_by, name)}, split {_value(action.split, name)}"
+                f"{action.expense.id}: cost {_money(action.amount)} on {_value(action.on, name)}, "
+                f"{_contribution_text(action.contributions, name)}, split {_value(action.split, name)}"
             )
-        case actions.CorrectCharge():
-            detail = f"{action.expense.id}: correct charge to {_money(action.amount)}"
-            if action.paid_by is not None:
-                detail += f", paid by {_payer_text(action.paid_by, name)}"
+        case actions.CorrectExpense():
+            detail = f"{action.expense.id}: correct cost to {_money(action.amount)}"
+            if action.contributions is not None:
+                detail += f", {_contribution_text(action.contributions, name)}"
+            if action.split is not None:
+                detail += f", split {_value(action.split, name)}"
         case actions.DefineTerms():
             detail = (
                 f"{action.definition.split_id}: define {action.definition.id} "
@@ -128,6 +132,8 @@ def _value(value: object, name: Names) -> str:
             return repr(value)
         case v.NamedSplit():
             return value.id
+        case v.ExactShares():
+            return f"by exact amount ({_amounts(value.amounts, name) or 'none'})"
         case v.DatedDefinition():
             return f"{value.split_id}/{value.id}"
         case v.Member():
@@ -300,12 +306,12 @@ def _describe_balance(result: CheckResult, member: v.Member, amount: Money, name
     if len(state.expenses) != 1 or state.payments:
         return message
     expense_id, expense = next(iter(state.expenses.items()))
-    if member not in expense.shares and member not in expense.paid_by:
+    if member not in expense.shares and member not in expense.contributions:
         return message
     zero = Money(cents=0)
     share = _money(expense.shares.get(member, zero))
-    paid = _money(expense.paid_by.get(member, zero))
-    return f"{message} {expense_id}: {name(member)}'s share {share}, paid {paid}."
+    contribution = _money(expense.contributions.get(member, zero))
+    return f"{message} {expense_id}: {name(member)}'s share {share}, contribution {contribution}."
 
 
 def _open_balances(state: Snapshot, name: Names) -> str:

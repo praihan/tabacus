@@ -106,7 +106,7 @@ def case_charge_after_installments() -> Steps:
     """After returning $20, Maya owes Jo another $20 when they correct the price."""
     yield from paid_in_full()
     yield (
-        rent.correct_charge(dollars(160))
+        rent.correct(dollars(160))
         .recorded_by(jo, at=checked)
         .focus_on(jo, note="Maya paid $160. The $200 entry was a typo.")
         .expect(

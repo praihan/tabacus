@@ -35,7 +35,7 @@ revised_shares = {maya: dollars(240), jo: dollars(240)}
 first = instant("2026-10-17 10:00Z")
 second = instant("2026-10-17 10:10Z")
 before_fee = instant("2026-10-17 10:30Z")
-fee = van.correct_charge(dollars(480)).recorded_by(lee, at=instant("2026-10-18 09:00Z"))
+fee = van.correct(dollars(480)).recorded_by(lee, at=instant("2026-10-18 09:00Z"))
 final = instant("2026-10-18 09:30Z")
 
 
@@ -52,7 +52,7 @@ def case_add_payer_before_increase() -> Steps:
         van.has_contributions({maya: dollars(400)}),
         group.suggests(transfer(jo, maya, dollars(200))),
     )
-    both_cards = van.correct_charge(dollars(400), paid_by=cards).recorded_by(jo, at=second)
+    both_cards = van.correct(dollars(400), contributions=cards).recorded_by(jo, at=second)
     yield both_cards
     yield expect(
         van.has_contributions(cards),
@@ -63,7 +63,7 @@ def case_add_payer_before_increase() -> Steps:
     yield sent
     yield expect(group.everyone_is_settled(), group.suggests())
     yield fee.expect_rejection(
-        because="Payer amounts total 40000 cents. The expense charge is 48000 cents."
+        because="Contributions total 40000 cents. The final cost is 48000 cents."
     )
     yield expect(
         group.has_history(initial, both_cards, sent),
@@ -75,7 +75,7 @@ def case_add_payer_before_increase() -> Steps:
     )
 
     actual = {maya: dollars(250), jo: dollars(230)}
-    yield van.correct_charge(dollars(480), paid_by=actual).recorded_by(lee, at=final).focus_on(jo)
+    yield van.correct(dollars(480), contributions=actual).recorded_by(lee, at=final).focus_on(jo)
     yield expect(
         van.has_contributions(actual),
         van.has_shares(revised_shares),
@@ -94,12 +94,12 @@ def case_remove_payer_before_increase() -> Steps:
 
     Lee can enter the revised total on its own. Maya covers the whole increase.
     """
-    initial = van.charge(dollars(400), on=trip, paid_by=cards, split=halves).recorded_by(
+    initial = van.charge(dollars(400), on=trip, contributions=cards, split=halves).recorded_by(
         lee, at=first
     )
     yield initial
     yield expect(van.has_contributions(cards), group.suggests(transfer(jo, maya, dollars(50))))
-    sole = van.correct_charge(dollars(400), paid_by=maya).recorded_by(maya, at=second)
+    sole = van.correct(dollars(400), contributions=maya).recorded_by(maya, at=second)
     yield sole
     yield expect(
         van.has_contributions({maya: dollars(400)}),
@@ -133,9 +133,9 @@ def case_hall_overtime() -> Steps:
     hall = expense("hall")
     saturday = day("2026-10-17")
     listed = {maya: dollars(200), jo: dollars(0)}
-    booking = hall.charge(dollars(200), on=saturday, paid_by=listed, split=halves).recorded_by(
-        maya, at=instant("2026-10-17 10:00Z")
-    )
+    booking = hall.charge(
+        dollars(200), on=saturday, contributions=listed, split=halves
+    ).recorded_by(maya, at=instant("2026-10-17 10:00Z"))
     yield booking
     sent = jo.pays(maya, dollars(100), on=saturday, id="half").recorded_by(
         jo, at=instant("2026-10-17 10:30Z")
@@ -152,18 +152,16 @@ def case_hall_overtime() -> Steps:
     yield settled
 
     yield (
-        hall.correct_charge(dollars(280))
+        hall.correct(dollars(280))
         .recorded_by(maya, at=instant("2026-10-17 19:00Z"))
-        .expect_rejection(
-            because="Payer amounts total 20000 cents. The expense charge is 28000 cents."
-        )
+        .expect_rejection(because="Contributions total 20000 cents. The final cost is 28000 cents.")
         .focus_on(jo)
     )
     yield expect(group.has_history(booking, sent))
     yield settled
 
     actual = {maya: dollars(200), jo: dollars(80)}
-    overtime = hall.correct_charge(dollars(280), paid_by=actual).recorded_by(
+    overtime = hall.correct(dollars(280), contributions=actual).recorded_by(
         jo, at=instant("2026-10-17 19:05Z")
     )
     yield overtime

@@ -48,9 +48,9 @@ def case_same_name_reimbursement() -> Steps:
     ticket = dollars(90)
     tickets = expense("tickets")
     cards = {lee: ticket, alex3: ticket}
-    booked = tickets.charge(dollars(180), on=saturday, paid_by=cards, split={lee: 1}).recorded_by(
-        lee, at=instant("2026-11-14 10:00Z")
-    )
+    booked = tickets.charge(
+        dollars(180), on=saturday, contributions=cards, split={lee: 1}
+    ).recorded_by(lee, at=instant("2026-11-14 10:00Z"))
     yield booked
     yield expect(
         tickets.has_contributions(cards),
@@ -72,7 +72,7 @@ def case_same_name_reimbursement() -> Steps:
     )
 
     actual = {lee: ticket, alex2: ticket}
-    correction = tickets.correct_charge(dollars(180), paid_by=actual).recorded_by(
+    correction = tickets.correct(dollars(180), contributions=actual).recorded_by(
         alex2, at=instant("2026-11-14 12:00Z")
     )
     yield correction.focus_on(alex2, note="Alex with ID 2 brings the card slip.")

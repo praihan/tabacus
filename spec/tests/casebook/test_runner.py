@@ -78,14 +78,14 @@ def test_recorded_step_distinguishes_a_payment_from_a_corrected_fixture_expense(
     def story() -> Steps:
         """The expense and payment share an ID. Only the expense is corrected."""
         yield jo.pays(maya, dollars(40), on=date, id=transfer.id).recorded_by(jo, at=noon)
-        yield bill.correct_charge(dollars(90)).recorded_by(maya, at=noon)
+        yield bill.correct(dollars(90)).recorded_by(maya, at=noon)
 
     result = run(story)
     assert result.passed
     original = result.recorded_step(bill)
     assert original is result.attempts[1] and original.location.phase == "fixture"
-    assert original.after.expenses[bill.id].charge == dollars(80)
-    assert result.final[None].expenses[bill.id].charge == dollars(90)
+    assert original.after.expenses[bill.id].cost == dollars(80)
+    assert result.final[None].expenses[bill.id].cost == dollars(90)
     assert result.recorded_step(transfer) is result.attempts[2]
 
 
@@ -481,7 +481,7 @@ def test_input_mappings_are_captured_before_execution() -> None:
     shares = {maya: dollars(40), leo: dollars(40)}
     parking = expense("parking")
     charge = parking.charge(
-        dollars(80), on=day("2026-09-12"), paid_by=payers, split=split
+        dollars(80), on=day("2026-09-12"), contributions=payers, split=split
     ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
     check = expect(parking.has_shares(shares))
     payers.clear()
@@ -496,7 +496,10 @@ def test_input_mappings_are_captured_before_execution() -> None:
 
     result = run(story)
     assert result.passed
-    assert result.final[None].expenses["parking"].paid_by == {jo: dollars(60), maya: dollars(20)}
+    assert result.final[None].expenses["parking"].contributions == {
+        jo: dollars(60),
+        maya: dollars(20),
+    }
 
 
 def test_python_errors_keep_their_traceback_and_location() -> None:

@@ -90,7 +90,7 @@ class SharesEqual:
 
 @dataclass(frozen=True)
 class ContributionsEqual:
-    """Check the amount each payer contributed to the merchant charge."""
+    """Check each member's signed contribution to the final cost."""
 
     expense: ExpenseRef
     amounts: AmountsByMember

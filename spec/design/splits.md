@@ -4,7 +4,7 @@ scope: Participants, weights, rounding and dated agreements
 
 # Splits
 
-A **split** is an agreement specifying which [group members](groups.md#membership) share the [final cost of an expense](expenses.md#recording) and how they divide it.
+A **split** is an agreement specifying which [group members](groups.md#membership) share the [final cost of an expense](expenses.md) and how they divide it.
 Each member included in the split is a **participant**.
 
 An agreement can apply to a single expense or to many expenses over time.
@@ -20,9 +20,8 @@ Each [expense](expenses.md) uses the split saved on it.
   A **named split definition** specifies the participants and proportions of a named split from a particular [effective date](#dates).
   The [expense date](expenses.md#recording) selects the applicable definition.
 
-A group may choose a default named split.
-The expense form [preselects it](expenses.md#default) when it has a definition in effect on the expense date.
-Saving a one-off split preserves that particular agreement even if it initially assigns the same shares as the group’s default.
+A group may choose a [default named split](expenses.md#default-split) for the expense form.
+A one-off split stays independent even when its shares initially match the default.
 
 > [!example]- Two expenses start with the same proportions
 > Maya and Jo split two expenses 50/50.
@@ -30,39 +29,44 @@ Saving a one-off split preserves that particular agreement even if it initially 
 > A correction to the applicable *Rent* definition recalculates the first expense.
 > The second retains its original shares.
 
-### Methods
+### Participants
 
 A split may include the entire group or a subset of its members.
 A named split requires at least one participant.
 
-A proportional split preserves the agreed proportions when the final cost changes, allowing Tabacus to recalculate each participant’s monetary [share](expenses.md).
-
-A **weight** is a number that determines the relative size of a participant’s share before rounding.
-Before rounding, a participant with a weight of two takes twice the share of a participant with a weight of one.
-
-| Method | Agreement |
-| --- | --- |
-| *Equal* | All participants have the same weight. |
-| *By shares* | Each participant has a positive whole-number weight. |
-| *By percentage* | Each participant covers the agreed percentage of the final cost. |
-| *By exact amount* | Each participant covers a specified monetary amount. Available only for one-off splits. |
-
-The first three methods are proportional.
-An exact split fixes each participant’s share as a monetary amount, so a change in final cost requires revised amounts.
-The revised shares must [add up to the new final cost](expenses.md#corrections).
-
-### Everyone
-
-Selecting *Everyone* includes the group’s current members, including [Trip NPCs](groups.md#membership).
+Selecting *Everyone* adds all current group members to the split, including [Trip NPCs](groups.md#members-without-linked-accounts).
 The split retains those participants.
-A later arrival joins the split only when explicitly included.
-This keeps an existing agreement stable as the group grows.
+Later arrivals join only when explicitly included, keeping the agreement stable as the group grows.
 
 > [!example]- A fourth camper joins the Trip
 > Three campers share *Meals* equally.
 > When Jo joins the Trip, a new dinner using *Meals* still splits three ways.
 > A one-off split can include all four for a single dinner.
 > A dated change to *Meals* can include Jo for subsequent meals.
+
+### Methods
+
+#### Proportional splits
+
+Changing the final cost alone leaves the participants and their agreed proportions unchanged.
+Tabacus recalculates each participant’s monetary [share](expenses.md).
+
+A **weight** is a number that determines the relative size of a participant’s share before rounding.
+A weight of two gives a participant twice the unrounded share of someone with a weight of one.
+
+| Method | Agreement |
+| --- | --- |
+| *Equal* | All participants have the same weight. |
+| *By shares* | Each participant has a positive whole-number weight. |
+| *By percentage* | Each participant covers the agreed percentage of the final cost. |
+
+#### Exact amounts
+
+*By exact amount* is available only for [one-off splits](#agreements).
+An exact split requires at least one participant and assigns each a fixed amount of zero or more.
+A member assigned $0 remains a participant, even when the entire expense costs $0.
+
+If the final cost changes, members must revise the amounts to [add up to the new final cost](expenses.md#corrections).
 
 ### Rounding
 
@@ -86,8 +90,8 @@ A participant whose share rounds to zero remains a participant in the split.
 ### Dates
 
 The effective date is the first day a named split definition applies.
-For an expense with a named split, Tabacus selects that split’s latest definition with an effective date on or before the [expense date](expenses.md#recording).
-A definition applies from the [start of its effective date](ledger.md#dates), including to expenses already entered for that day.
+For each expense using a named split, Tabacus selects that split’s latest definition with an effective date on or before the [expense date](expenses.md#recording).
+A definition applies from the [start of its effective date](ledger.md#dates), even to expenses already entered for that day.
 
 Each named split has at most one definition per date.
 A correction to that day’s terms edits the existing definition.
@@ -103,28 +107,49 @@ If no definition applies on the expense date, Tabacus rejects the expense and id
 
 ### Changes
 
-Any [group member with a linked account](groups.md#membership) may add, correct or move a definition to another date, including the initial definition.
-They may also [delete a mistaken definition](ledger.md#deletions).
+Any [group member with a linked account](ledger.md#who-can-change-the-ledger) may add or change a definition, including the initial one.
+They may also [delete a definition entered by mistake](ledger.md#deletions).
 
 Adding, editing, moving or deleting a definition recalculates every affected expense.
-Each uses the latest remaining definition of its chosen split effective on or before the expense date.
-An earlier definition can therefore take effect again when a later one is removed.
+Each uses the [latest remaining definition](#dates) of its chosen split effective on or before the expense date.
+Removing a definition can therefore bring an earlier one back into effect.
 
 **Tabacus rejects the entire change if it would leave any undeleted expense without a valid definition of its chosen split.**
 Every expense must still have an agreement from which to calculate its shares.
 
-A change can [reopen a settled balance](balances.md#corrections).
-Recorded payments retain their [applied amounts](payments.md#recording).
+Recalculating shares can [reopen a settled balance](balances.md#corrections).
+
+### Recalculation limit
+
+**In both Circles and Trips, a single change to a named split definition may affect at most 1,000 existing expenses.**
+Tabacus rejects the entire change if adding, editing, moving or deleting the definition would exceed this limit.
+
+Each undeleted expense that switches definitions or uses the definition being edited counts once, even if [rounding](#rounding) leaves its monetary shares unchanged.
+For example, adding a definition affects only expenses using that named split on or after its effective date.
+The count stops before the next definition of the same split takes effect, if there is one.
+
+This limit [bounds the work of a single change](principles.md#bound-the-reach-of-recalculations) while leaving room to revise an agreement across years of household bills or an entire Trip.
+Members can keep using a split for more than 1,000 expenses and [correct individual expenses](expenses.md#corrections) regardless of their age.
 
 ## Showing affected expenses
 
-When Tabacus blocks a change, it identifies the expenses that would lose their applicable definition.
+For a change within the [recalculation limit](#recalculation-limit), members can review the following details before saving.
 
-> [!example]- Why only one rent definition can be deleted
-> *Rent* is 60/40 from September 1 and 50/50 from October 1.
-> The ledger includes a September 15 expense and a $1,000 October expense.
+- The period the change applies to, including whether it has an end date.
+- How many existing expenses would have different shares.
+- How each affected member’s balance would change.
+
+Members can compare the current and proposed shares on individual expenses, even when the changes cancel out and balances stay the same.
+
+If a change exceeds the limit, Tabacus explains that it would affect more than 1,000 expenses.
+If Tabacus rejects a change because expenses would lose their applicable definition, it identifies those expenses.
+
+> [!example]- Covering September’s parking
+> Maya and Jo split a $100 monthly parking bill equally.
+> September and October are already settled.
 >
-> - Deleting the October definition makes the October expense fall back to September’s terms.
->   Its shares become $600 and $400.
-> - Deleting the September definition instead would leave the September expense without terms.
->   Tabacus blocks the deletion and identifies the September 15 expense.
+> Jo wants to cover September’s parking herself.
+> She changes *Parking* to assign the full cost to her from September 1.
+>
+> Before saving, Jo sees that **both September and October would change**.
+> She would owe $100 instead of the $50 she expected.

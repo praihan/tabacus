@@ -25,7 +25,7 @@ Consider introducing a new mechanism when members would otherwise have to misrep
 
 Adapt interactions to the circumstances while keeping the underlying financial model consistent.
 
-A couple may benefit from a simpler [expense form](expenses.md#form) than a group of twelve.
+A couple may benefit from a simpler [expense form](expenses.md#expense-form) than a group of twelve.
 Both should be able to reason about expenses in the same way.
 
 ### Make product decisions on behalf of members
@@ -33,7 +33,7 @@ Both should be able to reason about expenses in the same way.
 Prefer a consistent product decision over another setting.
 
 Give members a choice when it reflects a meaningful agreement or accommodates a substantially different need.
-Would they have reason to make this choice independently of Tabacus?
+Would they have reason to make this choice outside Tabacus?
 
 > [!example]- Dividing rent
 > Roommates decide how to divide their rent.
@@ -71,7 +71,7 @@ Accept computational complexity where it delivers a meaningful benefit and membe
 
 ### Preserve the information needed to investigate changes
 
-Prioritize making the current financial position understandable.
+Give priority to helping members understand what they owe or can collect today.
 
 Where practical, retain enough information for curious members to reconstruct earlier balances and investigate [what changed](ledger.md#history).
 
@@ -80,7 +80,7 @@ Where practical, retain enough information for curious members to reconstruct ea
 > Jo reimburses Maya $50.
 > The host subsequently refunds Maya $20.
 >
-> Jo's revised share is $40, and her recorded payment is $50.
+> Jo’s revised share is $40, and her recorded payment is $50.
 > She now has $10 to collect.
 >
 > The [balance breakdown](balances.md#breakdown) establishes what Jo is owed.
@@ -88,7 +88,7 @@ Where practical, retain enough information for curious members to reconstruct ea
 
 ### Make explanations easy to share
 
-Members should be able to explain financial outcomes to people who don't use Tabacus.
+Members should be able to explain financial outcomes to people who don’t use Tabacus.
 
 Favor explanations that travel well through conversation, messages and screenshots.
 
@@ -100,10 +100,21 @@ Make supporting calculations, explanations and history easy to find without requ
 
 ## Predictability
 
-Predictability can mean two different things when the group settles up.
-Keeping a familiar recipient would make a [suggested payment](settlement.md) more stable.
-It would also allow two groups with identical balances and [group-member IDs](groups.md#identity) to get different settlement plans because of their payment histories.
-
-Tabacus gives the same settlement plan for the same balances and group-member IDs.
+Tabacus gives the same [settlement plan](settlement.md#recipients) for the same balances and [group-member IDs](groups.md#identity).
 Recording a payment [exactly as suggested](settlement.md#stability) leaves every other suggestion unchanged.
-Paying a different amount can change [another member’s suggested recipient](settlement.md#recipients).
+
+## Scalability
+
+A [Circle](groups.md#rules-for-circles) should remain practical to use as its ledger grows over many years.
+
+If supporting unusually large changes would make the rules or their implementation substantially more complex, prefer a simple limit.
+Set limits high enough that members are unlikely to reach them in ordinary use.
+Choose limits that Tabacus can check cheaply before performing the calculations they constrain.
+
+### Bound the reach of recalculations
+
+Prefer rules that let Tabacus calculate each expense independently.
+When a change can affect several expenses, set a clear limit on how far its effects can spread, including through a chain of dependent expenses.
+The amount of history Tabacus must revisit for a single change should be independent of the Circle’s age.
+
+Wherever possible, preserve members’ ability to [correct individual entries](ledger.md#edits) no matter how long ago they were recorded.

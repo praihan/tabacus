@@ -162,7 +162,7 @@ def case_two_receipts_named_paint() -> GroupedSteps:
         jo.pays_for(paint.id, dollars(50), on=saturday, split={maya: 1}).recorded_by(jo, at=noon)
     )
 
-    yield home(paint.correct_charge(dollars(12)).recorded_by(jo, at=instant("2026-11-07 18:00Z")))
+    yield home(paint.correct(dollars(12)).recorded_by(jo, at=instant("2026-11-07 18:00Z")))
     yield home(
         expect(
             paint.has_shares({jo: dollars(12)}),
@@ -199,7 +199,7 @@ def case_local_recipient_order() -> GroupedSteps:
         .charge(
             dollars(120),
             on=saturday,
-            paid_by={court_jo: dollars(60), court_lee: dollars(60)},
+            contributions={court_jo: dollars(60), court_lee: dollars(60)},
             split=equal_shares(sam, ada, court_jo, court_lee),
         )
         .recorded_by(sam, at=instant("2026-10-10 10:00Z"))
@@ -218,7 +218,7 @@ def case_local_recipient_order() -> GroupedSteps:
         .charge(
             dollars(120),
             on=saturday,
-            paid_by={quiz_jo: dollars(60), quiz_lee: dollars(60)},
+            contributions={quiz_jo: dollars(60), quiz_lee: dollars(60)},
             split=equal_shares(sam, ada, quiz_jo, quiz_lee),
         )
         .recorded_by(sam, at=instant("2026-10-10 21:00Z"))

@@ -23,7 +23,7 @@ from tabacus_rules.ids import DefinitionId, SplitId
 from tabacus_rules.payments import PaymentKind
 
 from . import expectations as checks
-from .actions import Charge, CorrectCharge, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction
+from .actions import Charge, CorrectExpense, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction
 from .amounts import Money, cents
 
 
@@ -81,7 +81,7 @@ class Member:
 
     def pays_for(self, id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit) -> Draft:
         """Declare an expense paid in full by this member, who may have no share."""
-        return expense(id).charge(amount, on=on, paid_by=self, split=split)
+        return expense(id).charge(amount, on=on, contributions=self, split=split)
 
     def owes(self, amount: Money) -> checks.BalanceEquals:
         """Check the exact debt using a positive amount. Use is_settled() for zero."""
@@ -235,6 +235,21 @@ def equal_shares(*people: Member) -> ShareWeights:
 
 
 @dataclass(frozen=True)
+class ExactShares:
+    """Fixed amounts declared for a single expense. The rules validate them at execution."""
+
+    amounts: AmountsByMember
+
+
+def exact_shares(amounts: Mapping[Member, Money]) -> ExactShares:
+    """Capture each participant's amount, including any explicit zero shares.
+
+    A change in cost requires revised amounts in the same correction.
+    """
+    return ExactShares(frozendict(amounts))
+
+
+@dataclass(frozen=True)
 class NamedSplit:
     """A reusable split whose applicable definition depends on the expense date."""
 
@@ -270,21 +285,25 @@ class DatedDefinition:
         return Draft(CorrectTerms(definition=self, weights=frozendict(weights)))
 
 
-type ExpenseSplit = NamedSplit | Mapping[Member, int]
-"""An expense can use a named split or one-off weights keyed by member."""
+type ExpenseSplit = NamedSplit | Mapping[Member, int] | ExactShares
+"""An expense can use a named split, one-off weights or exact_shares()."""
 
-type SplitAgreement = NamedSplit | ShareWeights
-"""The named split reference or one-off weights captured when declaring an expense."""
+type SplitAgreement = NamedSplit | ShareWeights | ExactShares
+"""The immutable agreement captured when declaring or correcting an expense."""
 
-type ExpensePayers = Member | Mapping[Member, Money]
-"""An expense can specify one member who paid in full or the exact amount each payer contributed."""
+type ExpenseContributions = Member | Mapping[Member, Money]
+"""One member covering the full cost or a signed amount for each contributor."""
 
-type Payers = Member | AmountsByMember
-"""The sole payer or immutable contribution amounts captured in an action."""
+type Contributions = Member | AmountsByMember
+"""A sole contributor or the immutable signed amounts captured in an action."""
 
 
-def _payers(paid_by: ExpensePayers) -> Payers:
-    return paid_by if isinstance(paid_by, Member) else frozendict(paid_by)
+def _contributions(contributions: ExpenseContributions) -> Contributions:
+    return contributions if isinstance(contributions, Member) else frozendict(contributions)
+
+
+def _agreement(split: ExpenseSplit) -> SplitAgreement:
+    return frozendict(split) if isinstance(split, Mapping) else split
 
 
 @dataclass(frozen=True)
@@ -294,32 +313,45 @@ class ExpenseRef:
     id: str
 
     def charge(
-        self, amount: Money, *, on: CalendarDate, paid_by: ExpensePayers, split: ExpenseSplit
+        self,
+        amount: Money,
+        *,
+        on: CalendarDate,
+        contributions: ExpenseContributions,
+        split: ExpenseSplit,
     ) -> Draft:
-        """Declare who paid the merchant and how participants share the cost.
+        """Declare the final cost, who contributed and how participants share it.
 
-        Casebook copies payer amounts and one-off weights at declaration.
+        Casebook captures signed contributions and one-off splits at declaration.
         For a named split, the expense date (on) selects the definition
         at execution.
         """
-        agreement = split if isinstance(split, NamedSplit) else frozendict(split)
-        return Draft(Charge(self, amount, on, _payers(paid_by), agreement))
+        return Draft(Charge(self, amount, on, _contributions(contributions), _agreement(split)))
 
-    def correct_charge(self, amount: Money, *, paid_by: ExpensePayers | None = None) -> Draft:
-        """Revise the charge while preserving the expense date and split.
+    def correct(
+        self,
+        amount: Money,
+        *,
+        contributions: ExpenseContributions | None = None,
+        split: ExpenseSplit | None = None,
+    ) -> Draft:
+        """Revise the cost, contributions or split while keeping the expense date.
 
-        Omit paid_by to keep the payer arrangement. A sole payer covers
-        the revised charge automatically. With multiple payers, supply
-        revised contributions when the total changes.
+        Omit contributions or split to keep the corresponding agreement.
+        A sole contributor automatically covers a revised cost. Otherwise
+        include all revised amounts, even negative ones. Exact shares
+        must total the new cost. A named split uses the original date.
         """
-        return Draft(CorrectCharge(self, amount, None if paid_by is None else _payers(paid_by)))
+        amounts = None if contributions is None else _contributions(contributions)
+        agreement = None if split is None else _agreement(split)
+        return Draft(CorrectExpense(self, amount, amounts, agreement))
 
     def has_shares(self, shares: Mapping[Member, Money]) -> checks.SharesEqual:
-        """Check all participants' shares, including any that round to zero cents."""
+        """Check all participants' shares, including any that are zero cents."""
         return checks.SharesEqual(self, frozendict(shares))
 
     def has_contributions(self, amounts: Mapping[Member, Money]) -> checks.ContributionsEqual:
-        """Check each payer's contribution to the merchant charge, including zero amounts."""
+        """Check all recorded contributions, including negative and zero amounts."""
         return checks.ContributionsEqual(self, frozendict(amounts))
 
     def uses_definition(self, definition: DatedDefinition) -> checks.UsesDefinition:

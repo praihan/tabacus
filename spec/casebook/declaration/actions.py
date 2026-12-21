@@ -27,10 +27,10 @@ from tabacus_rules.payments import PaymentKind
 from .amounts import Money
 from .expectations import Check, Rejects
 lazy from .vocabulary import (
+    Contributions,
     DatedDefinition,
     ExpenseRef,
     Member,
-    Payers,
     ShareWeights,
     SplitAgreement,
 )
@@ -73,7 +73,7 @@ class CorrectTerms:
 
 @dataclass(frozen=True)
 class Charge:
-    """A new expense with payer contributions and a split agreement.
+    """A new expense with signed contributions and a split agreement.
 
     The expense date determines which definition of a named split applies.
     """
@@ -81,23 +81,24 @@ class Charge:
     expense: ExpenseRef
     amount: Money
     on: CalendarDate
-    paid_by: Payers
+    contributions: Contributions
     split: SplitAgreement
 
 
 @dataclass(frozen=True)
-class CorrectCharge:
-    """Revise an expense's charge while preserving its ID, date and split.
+class CorrectExpense:
+    """Revise an expense while preserving its ID and date.
 
-    Supply paid_by to replace the existing payer arrangement.
+    Omitted contribution and split fields keep their existing values.
     """
 
     expense: ExpenseRef
     amount: Money
-    paid_by: Payers | None = None
+    contributions: Contributions | None = None
+    split: SplitAgreement | None = None
 
 
-type Action = Pay | DefineTerms | CorrectTerms | Charge | CorrectCharge
+type Action = Pay | DefineTerms | CorrectTerms | Charge | CorrectExpense
 """A proposed change to an expense, payment, or named split. A RecordedAction pairs it with its
 recorder and recording instant.
 """

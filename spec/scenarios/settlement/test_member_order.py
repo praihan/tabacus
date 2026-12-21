@@ -44,7 +44,7 @@ def case_two_digit_member_ids() -> Steps:
     split = equal_shares(alex, dev, cy, zoe)
     cards = {dev: dollars(200), cy: dollars(200)}
     yield (
-        dinner.charge(dollars(400), on=saturday, paid_by=cards, split=split)
+        dinner.charge(dollars(400), on=saturday, contributions=cards, split=split)
         .recorded_by(cy, at=instant("2026-10-10 19:00Z"))
         .focus_on(zoe)
     )
@@ -58,7 +58,7 @@ def case_two_digit_member_ids() -> Steps:
     )
 
     revised = {dev: dollars(200), cy: cents(20_001)}
-    yield dinner.correct_charge(cents(40_001), paid_by=revised).recorded_by(
+    yield dinner.correct(cents(40_001), contributions=revised).recorded_by(
         cy, at=instant("2026-10-10 19:05Z")
     )
     yield expect(
@@ -82,7 +82,7 @@ def case_two_digit_member_ids() -> Steps:
     yield next_meal.charge(
         dollars(400),
         on=day("2026-11-14"),
-        paid_by={alex: dollars(200), zoe: dollars(200)},
+        contributions={alex: dollars(200), zoe: dollars(200)},
         split=split,
     ).recorded_by(alex, at=instant("2026-11-14 19:00Z"))
     yield expect(

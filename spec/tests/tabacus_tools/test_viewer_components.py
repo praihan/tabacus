@@ -11,7 +11,9 @@ from casebook import (
     Steps,
     cents,
     circle,
+    exact_shares,
     expect,
+    expense,
     group,
     named_split,
     payment,
@@ -19,7 +21,7 @@ from casebook import (
     transfer,
 )
 from casebook.execution import run
-from casebook.reporting import Names, failure_details
+from casebook.reporting import Names, failure_details, render_trace
 from scenarios.fixtures.maya_and_jo import jo, maya
 from tabacus_tools import viewer
 from tabacus_tools.viewer._changes import (
@@ -92,6 +94,68 @@ def test_viewer_separates_forgiven_amounts_and_escapes_member_notes() -> None:
     assert str(note) not in fragment
 
 
+def test_signed_contributions_in_accounts_receipts_and_rejected_edits() -> None:
+    @scenario(id="test.signed_contributions", start=circle("Home", members=(maya, jo)))
+    def story() -> Steps:
+        """The amounts on the expense differ from those in the rejected edit."""
+        bill = expense("paint")
+        yield bill.charge(
+            cents(0),
+            on=SATURDAY,
+            contributions={maya: cents(-250), jo: cents(250)},
+            split={maya: 1, jo: 1},
+        ).recorded_by(maya, at=NOON)
+        yield (
+            bill.correct(cents(0), contributions={maya: cents(-300), jo: cents(250)})
+            .recorded_by(jo, at=NOON)
+            .expect_rejection(because="Contributions total -50 cents. The final cost is 0 cents.")
+        )
+
+    result = run(story)
+    assert result.passed
+    account = member_account(result.final[None], maya)
+    assert account.contributions == -250
+    assert account.received == account.sent == 0
+    fragment = viewer.render(result)
+    assert "Contribution" in fragment and "-$2.50" in fragment
+    assert "Maya recorded Paint for $0" in fragment
+    assert "Proposed contributions" in fragment and "Maya -$3, Jo $2.50" in fragment
+    assert "Paid by Maya" not in fragment
+    assert "Maya -$2.50" in render_trace(result)
+
+
+def test_exact_shares_in_receipts_and_rejected_corrections() -> None:
+    @scenario(id="test.exact_amounts", start=circle("Home", members=(maya, jo)))
+    def story() -> Steps:
+        """A rejected split remains visible on its receipt alone."""
+        bill = expense("paint")
+        fixed = exact_shares({maya: cents(450), jo: cents(0)})
+        yield maya.pays_for(bill.id, cents(450), on=SATURDAY, split=fixed).recorded_by(
+            maya, at=NOON
+        )
+        yield (
+            bill.correct(cents(500), split=exact_shares({maya: cents(499)}))
+            .recorded_by(jo, at=NOON)
+            .expect_rejection(because="Exact shares total 499 cents. The final cost is 500 cents.")
+        )
+        yield bill.correct(cents(500), split=exact_shares({jo: cents(500)})).recorded_by(
+            jo, at=NOON
+        )
+
+    result = run(story)
+    assert result.passed
+    fragment = viewer.render(result)
+    assert "One-off · By exact amount" in fragment
+    assert "By exact amount · Maya $4.50, Jo $0" in fragment
+    assert "Proposed split" in fragment and "By exact amount · Maya $4.99" in fragment
+    assert "By exact amount · Jo $5" in fragment
+    assert "Weights" not in fragment
+    trace = render_trace(result)
+    assert "by exact amount (Maya $4.50, Jo $0.00)" in trace
+    assert "by exact amount (Maya $4.99)" in trace
+    assert "by exact amount (Jo $5.00)" in trace
+
+
 def test_new_shares_and_corrections_preserve_the_recorded_payment() -> None:
     stops = Timeline(viewer.Case(expense_story())).circles[None]
     electricity, correction = stops[2], stops[-1]
@@ -150,8 +214,8 @@ def test_account_versions_include_totals_even_when_the_member_stays_settled() ->
     before, after = [account for account, _ in account_versions(stops, maya)]
     assert before.balance == after.balance == cents(0)
     assert before.suggestions == after.suggestions == ()
-    assert before.paid == before.share == 0
-    assert after.paid == after.share == 500
+    assert before.contributions == before.share == 0
+    assert after.contributions == after.share == 500
 
 
 def test_distinguish_plan_order_amounts_and_recipients() -> None:

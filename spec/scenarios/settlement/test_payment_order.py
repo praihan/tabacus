@@ -75,7 +75,7 @@ def case_other_payments_remain() -> Steps:
         .charge(
             dollars(60),
             on=saturday,
-            paid_by={dev: dollars(21), eli: dollars(21), flo: dollars(18)},
+            contributions={dev: dollars(21), eli: dollars(21), flo: dollars(18)},
             split={ana: 12, bo: 3, cy: 5},
         )
         .recorded_by(eli, at=instant("2026-10-10 11:00Z"))
@@ -128,9 +128,9 @@ def case_school_play() -> Steps:
     monday = day("2026-09-07")
     scripts = expense("scripts")
     cards = {cy: dollars(20), dev: dollars(30), eli: dollars(20), flo: dollars(40)}
-    yield scripts.charge(dollars(110), on=monday, paid_by=cards, split={bo: 7, ana: 4}).recorded_by(
-        dev, at=instant("2026-09-07 10:00Z")
-    )
+    yield scripts.charge(
+        dollars(110), on=monday, contributions=cards, split={bo: 7, ana: 4}
+    ).recorded_by(dev, at=instant("2026-09-07 10:00Z"))
     to_cy = transfer(bo, cy, dollars(20))
     to_dev = transfer(bo, dev, dollars(30))
     to_eli = transfer(bo, eli, dollars(20))
@@ -193,7 +193,7 @@ def case_suggestion_returns_after_dinner() -> Steps:
     yield tickets.charge(
         dollars(100),
         on=concert_day,
-        paid_by={cy: dollars(20), dev: dollars(50), eli: dollars(30)},
+        contributions={cy: dollars(20), dev: dollars(50), eli: dollars(30)},
         split={ana: 3, bo: 2},
     ).recorded_by(cy, at=instant("2026-12-12 12:00Z"))
     to_cy = transfer(ana, cy, dollars(10))

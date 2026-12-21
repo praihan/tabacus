@@ -10,6 +10,7 @@ Related design
 - [Ledger entries](../design/ledger.md#rules-for-ledger-entries)
 - [Edits](../design/ledger.md#edits)
 - [Edit history](../design/ledger.md#history)
+- [Named split recalculation limit](../design/splits.md#recalculation-limit)
 """
 
 from collections.abc import Hashable, Mapping, Sequence
@@ -18,14 +19,16 @@ from typing import assert_never
 
 from ._errors import RuleViolation
 from .dates import Instant
-from .expenses import AddExpense, EditExpenseCharge
+from .expenses import AddExpense, EditExpense
 from .ids import MemberId
 from .payments import RecordPayment
-from .splits import DefineSplit, EditSplitDefinition, SplitWeights
+from .splits import DefineSplit, EditSplitDefinition, ExactShares, SplitWeights
 
-type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpenseCharge
+_MAX_AFFECTED_EXPENSES = 1_000
+
+type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpense
 """A request to add an expense, record a payment, define a named split, or correct an existing
-expense charge or split definition.
+expense or split definition.
 """
 
 
@@ -63,32 +66,56 @@ class _Ledger:
         change = edit.change
         match change:
             case DefineSplit():
+                self._check_split_change(change)
                 updated = replace(self, definitions=(*self.definitions, change))
             case EditSplitDefinition():
                 updated = self._correct_split_definition(change)
             case AddExpense():
                 updated = replace(self, expenses=(*self.expenses, change))
-            case EditExpenseCharge():
-                updated = self._correct_expense_charge(change)
+            case EditExpense():
+                updated = self._correct_expense(change)
             case RecordPayment():
                 updated = replace(self, payments=(*self.payments, change))
             case _:
                 assert_never(change)
         return replace(updated, history=(*self.history, edit))
 
+    def _check_split_change(self, terms: DefineSplit) -> None:
+        """Count expenses in the definition's period before calculating any rounded shares."""
+        end = min(
+            (
+                d.effective_on
+                for d in self.definitions
+                if d.split_id == terms.split_id and d.effective_on > terms.effective_on
+            ),
+            default=None,
+        )
+        affected = 0
+        for expense in self.expenses:
+            if expense.split != terms.split_id or expense.date < terms.effective_on:
+                continue
+            if end is not None and expense.date >= end:
+                continue
+            affected += 1
+            if affected > _MAX_AFFECTED_EXPENSES:
+                raise RuleViolation(
+                    f"A named split change cannot affect more than {_MAX_AFFECTED_EXPENSES:,} expenses."
+                )
+
     def _correct_split_definition(self, change: EditSplitDefinition) -> _Ledger:
         """Revise the matching split and definition in its original position."""
         definitions = list(self.definitions)
         for index, terms in enumerate(definitions):
             if (terms.split_id, terms.definition_id) == (change.split_id, change.definition_id):
+                self._check_split_change(terms)
                 definitions[index] = replace(terms, weights=change.weights)
                 return replace(self, definitions=tuple(definitions))
         raise RuleViolation(
             f"Split {change.split_id!r} has no definition {change.definition_id!r}."
         )
 
-    def _correct_expense_charge(self, change: EditExpenseCharge) -> _Ledger:
-        """Replace the expense at its original position using the corrected charge and payers."""
+    def _correct_expense(self, change: EditExpense) -> _Ledger:
+        """Replace the expense at its original position with the revised terms."""
         expenses = list(self.expenses)
         for index, expense in enumerate(expenses):
             if expense.expense_id == change.expense_id:
@@ -105,12 +132,18 @@ class _Ledger:
             if not definition.weights.keys() <= members.keys():
                 raise RuleViolation("Every split participant must belong to the circle.")
         for expense in self.expenses:
-            if not expense.contributions.keys() <= members.keys():
-                raise RuleViolation("The payer must belong to the circle.")
+            if not expense.contributions_cents.keys() <= members.keys():
+                raise RuleViolation("Every contributor must belong to the circle.")
             # Named participants are checked on their definition above.
-            match expense.resolve_split(self.definitions):
-                case SplitWeights() as weights if not weights.keys() <= members.keys():
-                    raise RuleViolation("Every split participant must belong to the circle.")
+            split = expense.resolve_split(self.definitions)
+            match split:
+                case DefineSplit():
+                    continue
+                case (SplitWeights() as participants) | ExactShares(amounts=participants):
+                    if not participants.keys() <= members.keys():
+                        raise RuleViolation("Every split participant must belong to the circle.")
+                case _:
+                    assert_never(split)
         for payment in self.payments:
             if payment.sender not in members or payment.recipient not in members:
                 raise RuleViolation("Both payment members must belong to the circle.")
@@ -120,7 +153,7 @@ class _Ledger:
 class Circle:
     """An immutable snapshot of one Circle with fixed members and its own ledger.
 
-    All payers, split participants, payment parties, and recorders belong to this
+    All contributors, split participants, payment parties, and recorders belong to this
     Circle. Expense, payment, and definition IDs are each unique within their own
     kind here. Two Circles can use the same IDs and settle independently.
     """
@@ -149,7 +182,7 @@ class Circle:
     @property
     def expenses(self) -> tuple[AddExpense, ...]:
         """The current expenses in the order they were added. A correction keeps the
-        expense in its original position and supplies the revised charge and payers.
+        expense in its original position with its revised cost, contributions and split.
         """
         return self._ledger.expenses
 
@@ -173,6 +206,9 @@ class Circle:
         Any Circle member can submit a supported change. by identifies that member and
         recorded_at supplies the recording instant. If a rule fails, the call raises
         RuleViolation and the original snapshot keeps its records and history.
+
+        Adding or correcting a named split definition may affect at most 1,000
+        existing expenses, including those whose rounded shares stay the same.
 
         >>> from datetime import UTC, date, datetime
         >>> from tabacus_rules import CalendarDate, Circle, Instant, MemberId

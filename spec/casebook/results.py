@@ -33,6 +33,7 @@ from .declaration.amounts import Money
 from .declaration.vocabulary import (
     AmountsByMember,
     DatedDefinition,
+    ExactShares,
     ExpenseRef,
     Member,
     Payment,
@@ -71,19 +72,19 @@ class PaymentFacts:
 
 @dataclass(frozen=True)
 class ExpenseFacts:
-    """One expense's current charge, contributions, and allocated shares.
+    """One expense's final cost, contributions, and allocated shares.
 
-    The split determines the shares. Both the payer contributions and the
-    allocated shares add up to the charge.
+    The split determines the shares. Both the signed contributions and
+    the allocated shares add up to the final cost.
     """
 
-    charge: Money
+    cost: Money
     day: CalendarDate
-    paid_by: AmountsByMember
-    """The amount each payer paid the merchant."""
+    contributions: AmountsByMember
+    """Each member's signed contribution, including any recorded zero."""
 
-    split: DatedDefinition | ShareWeights
-    """The named definition in effect on the expense date, or the expense's one-off weights."""
+    split: DatedDefinition | ShareWeights | ExactShares
+    """The dated definition or the one-off agreement, including its split method."""
 
     shares: AmountsByMember
     """The amount each participant is responsible for."""
@@ -122,7 +123,7 @@ class Snapshot:
     """Current terms of every dated definition, including corrections."""
 
     expenses: frozendict[str, ExpenseFacts]
-    """Current charges and allocations, keyed by expense ID."""
+    """Current costs and allocations, keyed by expense ID."""
 
     suggestions: Suggestions
     history: History
