@@ -40,6 +40,15 @@ repeats the same parties. All 40 accepted stories pass if the
 [duplicate check](notes.md) also requires the sender and recipient
 to match. The backwards entry exposes that gap.
 
+The ID also matters for two genuine transfers. In
+`desk.two_installments` Jo pays $30 on Saturday and $50 on Sunday.
+Using Saturday’s ID again fails even though the amount, date and
+recorder changed. With a fresh ID the two payments settle the desk.
+
+After both payments, a retry of Saturday’s first entry still fails.
+Checking only the most recent payment would count $110 for the desk
+and tell Maya to send Jo $30 back.
+
 ## Limit
 
 The model supports adding payments only. The control starts with the

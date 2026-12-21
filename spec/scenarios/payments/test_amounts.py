@@ -44,4 +44,10 @@ def case_overpayment() -> Steps:
     yield maya.pays(jo, dollars(20), on=day("2026-10-01"), id="return-credit").recorded_by(
         maya, at=instant("2026-10-01 12:00Z")
     )
-    yield expect(group.everyone_is_settled())
+    yield expect(
+        group.everyone_is_settled(),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(420), sender=jo, recipient=maya),
+        group.has_payment_total(dollars(20), sender=maya, recipient=jo),
+        group.suggests(),
+    )

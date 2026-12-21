@@ -35,6 +35,12 @@ The [accepted late-terms story](../../../scenarios/splits/test_bill_dates.py)
 protects a one-off lunch from a Meals change. No accepted Circle uses
 two named splits. The new checks catch [mistakes in both lookup and editing](notes.md).
 
+In `home.power_needs_its_own_terms`, Rent covers September but
+Power starts in October. The September electricity bill is rejected.
+Falling back to Rent would charge Jo $100. Adding the missing
+September Power terms lets Maya save the bill with Jo owing $50.
+The October bill still charges Jo $150.
+
 ## Limit
 
 The reference model keeps the two agreements separate. The errors

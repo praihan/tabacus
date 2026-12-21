@@ -209,3 +209,46 @@ def case_earlier_clock() -> Steps:
     yield jo_more
     yield unchanged
     yield expect(group.has_history(two_each, receipt, maya_corrects, earlier))
+
+
+@scenario(id="delivery.one_card_amount", start=home)
+def case_one_card_amount() -> Steps:
+    """A single $90 card amount cannot cover the $100 delivery.
+
+    Cy corrects both the amount and the payer in one edit. He must
+    account for the entire receipt even when he is the only payer.
+    """
+    yield from friday_receipt()
+    unchanged_order = expect(
+        group.has_history(first, reimbursement),
+        delivery.has_contributions({maya: dollars(80)}),
+        delivery.has_shares({maya: dollars(40), bo: dollars(40)}),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+    yield (
+        delivery.correct_charge(dollars(100), paid_by={})
+        .recorded_by(cy, at=noon)
+        .expect_rejection(because="An expense needs at least one payer.")
+        .with_note("Cy supplies a replacement allocation with no payers.")
+    )
+    yield unchanged_order
+    yield (
+        delivery.correct_charge(dollars(100), paid_by={cy: dollars(90)})
+        .recorded_by(cy, at=noon)
+        .expect_rejection(
+            because="Payer amounts total 9000 cents. The expense charge is 10000 cents."
+        )
+    )
+    yield unchanged_order
+
+    receipt = delivery.correct_charge(dollars(100), paid_by={cy: dollars(100)}).recorded_by(
+        cy, at=noon
+    )
+    yield receipt.focus_on(cy)
+    yield both_corrections_stand
+    yield expect(
+        maya.owes(dollars(90)),
+        bo.owes(dollars(10)),
+        group.has_history(first, reimbursement, receipt),
+    )

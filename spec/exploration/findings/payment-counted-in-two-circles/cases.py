@@ -276,3 +276,42 @@ def case_extra_at_studio() -> GroupedSteps:
     yield home(one_entry)
     yield studio(expect(group.has_history(mic, jo_entry, maya_entry, cable)))
     yield studio(both_entries)
+
+
+@scenario(id="two_accounts.unequal_portions", start=accounts)
+def case_unequal_portions() -> GroupedSteps:
+    """Jo sends $100. Home counts $60, Studio counts $40 and Jo owes $20 in Studio.
+
+    The friends agree which portions to apply. They reuse the same
+    payment ID in each Circle and enter their portions separately.
+    """
+    yield from purchases()
+    bank = payment("friday")
+    noon, later = instant("2026-12-11 12:00Z"), instant("2026-12-11 12:05Z")
+    for_lamp = jo.pays(maya, dollars(60), on=friday, id=bank.id).recorded_by(jo, at=noon)
+    for_mic = jo.pays(maya, dollars(40), on=friday, id=bank.id).recorded_by(maya, at=later)
+    lamp_paid = expect(
+        bank.was_recorded_by(jo, at=noon),
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+    yield home(for_lamp)
+    yield home(lamp_paid)
+    yield studio(
+        expect(group.has_payment_count(0), group.suggests(transfer(jo, maya, dollars(60))))
+    )
+
+    yield studio(for_mic.focus_on(jo))
+    yield studio(
+        expect(
+            bank.was_recorded_by(maya, at=later),
+            group.has_payment_count(1),
+            group.has_payment_total(dollars(40), sender=jo, recipient=maya),
+            jo.owes(dollars(20)),
+            maya.can_collect(dollars(20)),
+            group.suggests(transfer(jo, maya, dollars(20))),
+        )
+    )
+    yield home(lamp_paid)

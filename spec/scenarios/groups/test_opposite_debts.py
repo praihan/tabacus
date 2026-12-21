@@ -3,6 +3,8 @@
 Related design
 
 - [Independent group balances](../../design/groups.md#membership)
+- [Member identity](../../design/groups.md#identity)
+- [Settlement ties](../../design/settlement.md#ties)
 """
 
 from casebook import (
@@ -16,8 +18,10 @@ from casebook import (
     group,
     in_group,
     instant,
+    member,
     named_split,
     scenario,
+    transfer,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -115,3 +119,64 @@ def case_two_receipts_named_paint() -> GroupedSteps:
             maya.owes(dollars(50)),
         )
     )
+
+
+sam, ada = member("Sam", id=1), member("Ada", id=2)
+court_jo, court_lee = member("Jo", id=3), member("Lee", id=4)
+quiz_lee, quiz_jo = member("Lee", id=3), member("Jo", id=4)
+tennis = circle("Tennis", members=(sam, ada, court_jo, court_lee))
+trivia = circle("Trivia", members=(sam, ada, quiz_jo, quiz_lee))
+
+
+@scenario(id="groups.local_recipient_order", start={"court": tennis, "quiz": trivia})
+def case_local_recipient_order() -> GroupedSteps:
+    """Sam owes $30 in each Circle and should pay Jo at Tennis and Lee at Trivia.
+
+    Jo and Lee each cover half of both bills. All four
+    friends share each bill equally. Jo has the lower ID at Tennis
+    and Lee has the lower ID at Trivia.
+    """
+    court, quiz = in_group("court"), in_group("quiz")
+    saturday = day("2026-10-10")
+    yield court(
+        expense("booking")
+        .charge(
+            dollars(120),
+            on=saturday,
+            paid_by={court_jo: dollars(60), court_lee: dollars(60)},
+            split=equal_shares(sam, ada, court_jo, court_lee),
+        )
+        .recorded_by(sam, at=instant("2026-10-10 10:00Z"))
+    )
+    tennis_plan = expect(
+        sam.owes(dollars(30)),
+        ada.owes(dollars(30)),
+        court_jo.can_collect(dollars(30)),
+        court_lee.can_collect(dollars(30)),
+        group.suggests(transfer(sam, court_jo, dollars(30)), transfer(ada, court_lee, dollars(30))),
+    )
+    yield court(tennis_plan)
+
+    yield quiz(
+        expense("supper")
+        .charge(
+            dollars(120),
+            on=saturday,
+            paid_by={quiz_jo: dollars(60), quiz_lee: dollars(60)},
+            split=equal_shares(sam, ada, quiz_jo, quiz_lee),
+        )
+        .recorded_by(sam, at=instant("2026-10-10 21:00Z"))
+        .focus_on(sam)
+    )
+    yield quiz(
+        expect(
+            sam.owes(dollars(30)),
+            ada.owes(dollars(30)),
+            quiz_jo.can_collect(dollars(30)),
+            quiz_lee.can_collect(dollars(30)),
+            group.suggests(
+                transfer(sam, quiz_lee, dollars(30)), transfer(ada, quiz_jo, dollars(30))
+            ),
+        )
+    )
+    yield court(tennis_plan)

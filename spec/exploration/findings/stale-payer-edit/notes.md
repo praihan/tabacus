@@ -64,3 +64,24 @@ at `106e837` in Node with a document stand-in.
 40/60), while event 1 retained 50/50. The earlier-clock story also
 showed Maya at 10:00 before Jo at 09:59:59.999999. This display check
 was separate from Casebook verification.
+
+## 2026-12-20 · Research · A single card amount on a replacement receipt
+
+The [charge correction](../../../design/expenses.md#corrections)
+retains a sole payer when no new payer arrangement is supplied.
+A [replacement allocation](../../../tabacus_rules/expenses.py)
+must name at least one payer and cover the whole charge.
+
+I tried three separate changes. All 40 accepted scenarios and the
+210 research stories present at the start of this run passed each
+one. In `delivery.one_card_amount` the initial $80 entry and Bo’s
+$40 payment stand until Cy supplies the complete $100.
+
+| Simulated mistake | First difference |
+| --- | --- |
+| Treat an empty allocation as an omitted one | Step 4 accepts the $100 correction and credits Maya. |
+| Convert a single amount to a sole payer before checking the sum | Step 10 accepts Cy’s $90 and gives him $100 in credit. |
+| Keep the original payer when the replacement lists just one amount | Step 17 leaves Cy settled with $100 missing. |
+
+The [accepted increase](../../../scenarios/expenses/test_charge_corrections.py)
+leaves the payer arrangement untouched.

@@ -45,6 +45,7 @@ def case_sole_payer_covers_increase() -> Steps:
         lunch.has_shares({maya: dollars(10), jo: dollars(10)}),
         maya.can_collect(dollars(10)),
         jo.owes(dollars(10)),
+        group.suggests(transfer(jo, maya, dollars(10))),
     )
 
 

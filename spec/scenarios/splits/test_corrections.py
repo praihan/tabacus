@@ -10,6 +10,7 @@ Related design
 
 from casebook import (
     Steps,
+    circle,
     day,
     dollars,
     equal_shares,
@@ -18,6 +19,7 @@ from casebook import (
     group,
     instant,
     member,
+    named_split,
     scenario,
     transfer,
 )
@@ -120,4 +122,116 @@ def case_rejected_edit_preserves_settlement() -> Steps:
         jo.is_settled(),
         maya.is_settled(),
         group.suggests(),
+    )
+
+
+lee = member("Lee", id=3)
+
+
+@scenario(id="splits.omitted_housemate", start=circle("Home", members=(maya, jo, lee)))
+def case_omitted_housemate() -> Steps:
+    """Including Lee on both utilities turns Maya's $30 debt into a $10 credit.
+
+    Lee has always been in Home. The roommates left him off the
+    agreement used for both Maya's and Jo's bills.
+    """
+    utilities = named_split("utilities")
+    terms = utilities.definition("initial")
+    yield terms.starts_on(day("2026-10-01"), weights=equal_shares(maya, jo)).recorded_by(
+        maya, at=instant("2026-10-01 12:00Z")
+    )
+    power, internet = expense("power"), expense("internet")
+    yield maya.pays_for(power.id, dollars(90), on=day("2026-10-03"), split=utilities).recorded_by(
+        maya, at=instant("2026-10-03 12:00Z")
+    )
+    yield jo.pays_for(internet.id, dollars(150), on=day("2026-10-09"), split=utilities).recorded_by(
+        jo, at=instant("2026-10-09 12:00Z")
+    )
+    unchanged = (
+        power.uses_definition(terms),
+        internet.uses_definition(terms),
+        power.has_contributions({maya: dollars(90)}),
+        internet.has_contributions({jo: dollars(150)}),
+    )
+    yield expect(
+        *unchanged,
+        power.has_shares({maya: dollars(45), jo: dollars(45)}),
+        internet.has_shares({maya: dollars(75), jo: dollars(75)}),
+        maya.owes(dollars(30)),
+        jo.can_collect(dollars(30)),
+        lee.is_settled(),
+        group.suggests(transfer(maya, jo, dollars(30))),
+    )
+
+    yield (
+        terms.correct_to(weights=equal_shares(maya, jo, lee))
+        .recorded_by(lee, at=instant("2026-10-10 12:00Z"))
+        .focus_on(maya)
+    )
+    yield expect(
+        *unchanged,
+        power.has_shares({maya: dollars(30), jo: dollars(30), lee: dollars(30)}),
+        internet.has_shares({maya: dollars(50), jo: dollars(50), lee: dollars(50)}),
+        maya.can_collect(dollars(10)),
+        jo.can_collect(dollars(70)),
+        lee.owes(dollars(80)),
+        group.suggests(transfer(lee, maya, dollars(10)), transfer(lee, jo, dollars(70))),
+    )
+
+
+@scenario(id="splits.replace_one_rider", start=circle("Home", members=(maya, jo, lee)))
+def case_replace_one_rider() -> Steps:
+    """Replacing Jo with Lee on the locker bill leaves Lee owing Jo $60.
+
+    Maya and Lee use the lockers. Jo pays her suggested $60 before
+    noticing that the agreement lists her in Lee's place.
+    """
+    october = day("2026-10-01")
+    lockers = named_split("lockers")
+    terms = lockers.definition("autumn")
+    bill = expense("bike-lockers")
+    original = terms.starts_on(october, weights=equal_shares(maya, jo)).recorded_by(
+        maya, at=instant("2026-10-01 09:00Z")
+    )
+    yield original
+    charge = maya.pays_for(bill.id, dollars(120), on=october, split=lockers).recorded_by(
+        maya, at=instant("2026-10-01 09:10Z")
+    )
+    yield charge
+    yield expect(
+        bill.has_shares({maya: dollars(60), jo: dollars(60)}),
+        group.suggests(transfer(jo, maya, dollars(60))),
+    )
+    sent = jo.pays(maya, dollars(60), on=october, id="my-half").recorded_by(
+        jo, at=instant("2026-10-01 17:00Z")
+    )
+    yield sent
+    yield expect(group.everyone_is_settled(), group.suggests())
+
+    yield (
+        terms.correct_to({maya: 1, lee: 0})
+        .recorded_by(jo, at=instant("2026-10-02 08:59Z"))
+        .expect_rejection(because="A share weight must be a positive whole number.")
+    )
+    yield expect(
+        group.has_history(original, charge, sent),
+        bill.has_shares({maya: dollars(60), jo: dollars(60)}),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    correction = terms.correct_to(equal_shares(maya, lee)).recorded_by(
+        jo, at=instant("2026-10-02 09:00Z")
+    )
+    yield correction.focus_on(jo)
+    yield expect(
+        group.has_history(original, charge, sent, correction),
+        bill.uses_definition(terms),
+        bill.has_contributions({maya: dollars(120)}),
+        bill.has_shares({maya: dollars(60), lee: dollars(60)}),
+        group.has_payment_total(dollars(60), sender=jo, recipient=maya),
+        maya.is_settled(),
+        jo.can_collect(dollars(60)),
+        lee.owes(dollars(60)),
+        group.suggests(transfer(lee, jo, dollars(60))),
     )

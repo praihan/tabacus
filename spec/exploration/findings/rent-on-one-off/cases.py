@@ -101,3 +101,29 @@ def case_choose_one_off() -> Steps:
     yield from change_october()
     yield initial
     yield expect(group.has_history(*home.steps, add_terms, one_off, paid, correct))
+
+
+@scenario(id="flat.correct_the_charge", start=home)
+def case_correct_the_charge() -> Steps:
+    """Correcting a $900 entry to $1,000 keeps its one-off halves, even with matching Rent terms."""
+    mistaken = maya.pays_for(bill.id, dollars(900), on=oct1, split=halves).recorded_by(
+        maya, at=entry_time
+    )
+    yield mistaken
+    yield add_terms
+    yield paid
+    yield expect(
+        bill.has_shares({maya: dollars(450), jo: dollars(450)}),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    price = bill.correct_charge(dollars(1000)).recorded_by(maya, at=instant("2026-11-02 10:30Z"))
+    yield price
+    yield expect(bill.has_contributions({maya: dollars(1000)}))
+    yield initial
+
+    yield correct.focus_on(jo)
+    yield initial
+    yield receipt
+    yield expect(group.has_history(*home.steps, mistaken, add_terms, paid, price, correct))

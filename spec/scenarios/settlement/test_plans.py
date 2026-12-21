@@ -1,12 +1,12 @@
-"""Suggest the fewest payments that settle the Circle.
+"""Build a settlement plan one payment at a time.
 
-For equally short plans, compare the sorted transfers by sender ID, recipient ID, then cents.
-The lower value at the first difference wins.
+Choose the largest possible payment, then the lowest eligible sender and
+recipient IDs. This can take an extra payment even when an exact match exists.
 
 Related design
 
 - [Constructing settlement plans](../../design/settlement.md#plans)
-- [Breaking ties](../../design/settlement.md#ties)
+- [Stability](../../design/settlement.md#stability)
 - [Changes to suggested recipients](../../design/settlement.md#recipients)
 """
 
@@ -18,6 +18,7 @@ from casebook import (
     day,
     dollars,
     expect,
+    expense,
     group,
     instant,
     member,
@@ -33,7 +34,7 @@ lunch_day = day("2026-10-10")
 
 @scenario(id="settlement.fewest_transfers", start=club)
 def case_fewest_transfers() -> Steps:
-    """Pairing Ana with Dev and Bo with Cy clears the group in two payments."""
+    """Only Bo can send $2 and only Cy can receive it. That leaves Ana to pay Dev $1."""
     yield dev.pays(ana, dollars(1), on=day("2026-05-01"), id="dev-advance").recorded_by(
         dev, at=instant("2026-05-01 10:00Z")
     )
@@ -46,7 +47,7 @@ def case_fewest_transfers() -> Steps:
 
 @scenario(id="settlement.member_ids_break_ties", start=club)
 def case_member_ids_break_ties() -> Steps:
-    """When plans are equally short, Ana pairs with the lower-ID creditor."""
+    """All four pairings allow a $1 payment. Ana and Cy have the lowest eligible IDs."""
     yield dev.pays(ana, dollars(1), on=day("2026-05-01"), id="dev-advance").recorded_by(
         dev, at=instant("2026-05-01 10:00Z")
     )
@@ -55,6 +56,20 @@ def case_member_ids_break_ties() -> Steps:
     )
 
     yield expect(group.suggests(transfer(ana, cy, dollars(1)), transfer(bo, dev, dollars(1))))
+
+    # Ana returns Dev's advance directly. Both suggestions were for $1.
+    yield ana.pays(dev, dollars(1), on=day("2026-05-01"), id="ana-returns").recorded_by(
+        ana, at=instant("2026-05-01 12:00Z")
+    )
+    yield expect(
+        group.has_payment_count(3),
+        group.has_payment_total(dollars(1), sender=ana, recipient=dev),
+        ana.is_settled(),
+        dev.is_settled(),
+        bo.owes(dollars(1)),
+        cy.can_collect(dollars(1)),
+        group.suggests(transfer(bo, cy, dollars(1))),
+    )
 
 
 def _coffee_and_lunch() -> Steps:
@@ -78,7 +93,7 @@ def pay_toward_lunch(amount: Money, *, id: str) -> ActionStep:
 def case_below_half_keeps_recipients() -> Steps:
     """Bo pays $9 of his $20 lunch bill and Tabacus still suggests Ana pay Dev for coffee.
 
-    Bo still owes $11. Only the original pairing settles everyone in two payments.
+    Bo still owes $11. Only Cy can collect that much.
     """
     yield from _coffee_and_lunch()
     yield pay_toward_lunch(dollars(9), id="part")
@@ -89,9 +104,9 @@ def case_below_half_keeps_recipients() -> Steps:
 def case_half_payment_changes_both_recipients() -> Steps:
     """Bo pays $10 of his $20 lunch bill and Ana’s suggested recipient changes to Cy.
 
-    Either pairing now settles everyone in two payments. Ana comes first by ID,
-    so the tie-break pairs her with Cy, the lower-ID recipient. Giving Dev priority
-    as the earlier suggestion would make the plan depend on payment history.
+    Both senders owe $10 and both recipients can collect $10. Ana and Cy
+    have the lowest IDs. Giving Dev priority as the earlier suggestion
+    would make the plan depend on payment history.
     """
     yield from _coffee_and_lunch()
     yield pay_toward_lunch(dollars(10), id="half")
@@ -119,12 +134,27 @@ def case_cy_pays_bo_instead() -> Steps:
         group.suggests(transfer(bo, ana, dollars(30))),
     )
 
+    # Bo passes on the $30. Both transfers belong in the ledger.
+    yield bo.pays(ana, dollars(30), on=saturday, id="cabin-payment").recorded_by(
+        bo, at=instant("2026-11-07 18:10Z")
+    )
+    yield expect(
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(60)),
+        group.has_payment_total(dollars(30), sender=cy, recipient=bo),
+        group.has_payment_total(dollars(30), sender=bo, recipient=ana),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
 
-@scenario(id="settlement.amount_breaks_the_last_tie", start=club)
-def case_same_first_pair_different_amounts() -> Steps:
-    """Two shortest plans start with Ana paying Cy. The $10 first transfer wins.
 
-    If Ana sent Cy $20, Bo could pay Cy and Dev $10 each. Both plans take three payments.
+@scenario(id="settlement.lowest_eligible_sender", start=club)
+def case_lowest_eligible_sender() -> Steps:
+    """Ana and Bo each owe $20. Cy can collect $30 and Dev $10.
+
+    The largest possible payment is $20. Both senders qualify, so Ana's
+    lower member ID gives her the payment to Cy. Bo splits his $20
+    between the two remaining credits.
     """
     saturday = day("2026-11-07")
     noon = instant("2026-11-07 12:00Z")
@@ -145,8 +175,187 @@ def case_same_first_pair_different_amounts() -> Steps:
             }
         ),
         group.suggests(
-            transfer(ana, cy, dollars(10)),
-            transfer(ana, dev, dollars(10)),
-            transfer(bo, cy, dollars(20)),
+            transfer(ana, cy, dollars(20)),
+            transfer(bo, cy, dollars(10)),
+            transfer(bo, dev, dollars(10)),
+        ),
+    )
+
+
+eli, flo = member("Eli", id=5), member("Flo", id=6)
+
+
+@scenario(
+    id="settlement.sixteen_passes",
+    start=circle("Skating", members=(ana, bo, cy, dev, eli, flo)),
+)
+def case_sixteen_passes() -> Steps:
+    """Dev pays Eli $60 even though Flo can collect more.
+
+    Four families order sixteen $10 passes. Both volunteers can collect
+    Dev's entire $60. Eli has the lower ID, leaving Flo's $90 for Bo and Cy.
+    """
+    yield (
+        expense("family-passes")
+        .charge(
+            dollars(160),
+            on=day("2026-11-07"),
+            paid_by={eli: dollars(70), flo: dollars(90)},
+            split={ana: 1, bo: 4, cy: 5, dev: 6},
+        )
+        .recorded_by(eli, at=instant("2026-11-07 10:00Z"))
+        .focus_on(bo)
+    )
+    yield expect(
+        group.has_balances(
+            {
+                ana: dollars(-10),
+                bo: dollars(-40),
+                cy: dollars(-50),
+                dev: dollars(-60),
+                eli: dollars(70),
+                flo: dollars(90),
+            }
+        ),
+        group.suggests(
+            transfer(ana, eli, dollars(10)),
+            transfer(bo, flo, dollars(40)),
+            transfer(cy, flo, dollars(50)),
+            transfer(dev, eli, dollars(60)),
+        ),
+    )
+
+
+lunch_club = circle("Club", members=(ana, bo, cy, dev, eli, flo))
+
+
+@scenario(id="settlement.sender_before_recipient", start=lunch_club)
+def case_sender_before_recipient() -> Steps:
+    """Ana pays Eli. Cy splits $40 between Dev and Flo.
+
+    Bo's $50 goes to Eli and $30 of Cy's debt goes to Dev. Ana and Cy
+    now each owe $10. Eli and Flo can each collect $10. Ana and Eli
+    have the lowest remaining IDs on their respective sides.
+    """
+    yield (
+        expense("lunches")
+        .charge(
+            dollars(100),
+            on=lunch_day,
+            paid_by={dev: dollars(30), eli: dollars(60), flo: dollars(10)},
+            split={ana: 1, bo: 5, cy: 4},
+        )
+        .recorded_by(eli, at=instant("2026-10-10 12:00Z"))
+        .focus_on(cy)
+    )
+    yield expect(
+        group.has_balances(
+            {
+                ana: dollars(-10),
+                bo: dollars(-50),
+                cy: dollars(-40),
+                dev: dollars(30),
+                eli: dollars(60),
+                flo: dollars(10),
+            }
+        ),
+        group.suggests(
+            transfer(ana, eli, dollars(10)),
+            transfer(bo, eli, dollars(50)),
+            transfer(cy, dev, dollars(30)),
+            transfer(cy, flo, dollars(10)),
+        ),
+    )
+
+
+@scenario(id="settlement.recipients_tie_after_first_payment", start=lunch_club)
+def case_recipients_tie_after_first_payment() -> Steps:
+    """The plan assigns Dev's $40 to Flo, leaving Eli and Flo $30 each to collect.
+
+    Cy owes $30 and can pay either recipient. Eli has the lower member ID,
+    so Tabacus suggests Cy pay Eli. Cy records that payment first.
+    The remaining suggestions stay unchanged.
+    """
+    yield (
+        expense("lunches")
+        .charge(
+            dollars(100),
+            on=lunch_day,
+            paid_by={eli: dollars(30), flo: dollars(70)},
+            split={ana: 1, bo: 2, cy: 3, dev: 4},
+        )
+        .recorded_by(eli, at=instant("2026-10-10 12:00Z"))
+        .focus_on(cy)
+    )
+    yield expect(
+        cy.owes(dollars(30)),
+        eli.can_collect(dollars(30)),
+        group.suggests(
+            transfer(ana, flo, dollars(10)),
+            transfer(bo, flo, dollars(20)),
+            transfer(cy, eli, dollars(30)),
+            transfer(dev, flo, dollars(40)),
+        ),
+    )
+
+    yield cy.pays(eli, dollars(30), on=lunch_day, id="three-lunches").recorded_by(
+        cy, at=instant("2026-10-10 12:30Z")
+    )
+    yield expect(
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(30), sender=cy, recipient=eli),
+        cy.is_settled(),
+        eli.is_settled(),
+        group.suggests(
+            transfer(ana, flo, dollars(10)),
+            transfer(bo, flo, dollars(20)),
+            transfer(dev, flo, dollars(40)),
+        ),
+    )
+
+
+@scenario(id="settlement.exact_match_loses_tie", start=lunch_club)
+def case_exact_match_loses_tie() -> Steps:
+    """Cy owes $30 and Flo can collect exactly $30.
+
+    Eli can also collect $30 and has the lower member ID. Tabacus therefore
+    suggests Cy pay Eli, even though paying Flo would save one payment.
+    """
+    yield (
+        expense("lunches")
+        .charge(
+            dollars(100),
+            on=lunch_day,
+            paid_by={eli: dollars(70), flo: dollars(30)},
+            split={ana: 2, bo: 2, cy: 3, dev: 3},
+        )
+        .recorded_by(eli, at=instant("2026-10-10 12:00Z"))
+        .focus_on(cy)
+    )
+    yield expect(
+        cy.owes(dollars(30)),
+        flo.can_collect(dollars(30)),
+        group.suggests(
+            transfer(ana, flo, dollars(20)),
+            transfer(bo, eli, dollars(10)),
+            transfer(bo, flo, dollars(10)),
+            transfer(cy, eli, dollars(30)),
+            transfer(dev, eli, dollars(30)),
+        ),
+    )
+
+    # Cy pays Flo instead. Each remaining buyer can now pay Eli in one go.
+    yield cy.pays(flo, dollars(30), on=lunch_day, id="three-lunches").recorded_by(
+        cy, at=instant("2026-10-10 12:30Z")
+    )
+    yield expect(
+        group.has_payment_count(1),
+        group.has_payment_total(dollars(30), sender=cy, recipient=flo),
+        cy.is_settled(),
+        flo.is_settled(),
+        group.suggests(
+            transfer(ana, eli, dollars(20)),
+            transfer(bo, eli, dollars(20)),
+            transfer(dev, eli, dollars(30)),
         ),
     )

@@ -5,7 +5,7 @@ Related design
 - [Edit history](../../design/ledger.md#history)
 """
 
-from casebook import Steps, cents, circle, day, expect, group, instant, scenario
+from casebook import Steps, cents, circle, day, expect, group, instant, scenario, transfer
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 
@@ -20,4 +20,9 @@ def case_equal_recording_times() -> Steps:
     )
     yield second
 
-    yield expect(group.has_history(first, second))
+    yield expect(
+        group.has_history(first, second),
+        maya.owes(cents(10)),
+        jo.can_collect(cents(10)),
+        group.suggests(transfer(maya, jo, cents(10))),
+    )

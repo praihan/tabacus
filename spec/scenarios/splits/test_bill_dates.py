@@ -21,6 +21,7 @@ from casebook import (
     member,
     named_split,
     scenario,
+    transfer,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -52,6 +53,9 @@ def case_backdated_bill() -> Steps:
         may_expense.has_shares({ana: dollars(60), ben: dollars(30)}),
         june_expense.uses_definition(june_terms),
         june_expense.has_shares({ana: dollars(45), ben: dollars(45)}),
+        ben.owes(dollars(75)),
+        ana.can_collect(dollars(75)),
+        group.suggests(transfer(ben, ana, dollars(75))),
     )
 
 
@@ -120,6 +124,7 @@ def case_saturday_meals() -> Steps:
         breakfast.has_shares({jo: dollars(30)}),
         lunch.has_shares({maya: dollars(15), jo: dollars(15)}),
         jo.owes(dollars(45)),
+        group.suggests(transfer(jo, maya, dollars(45))),
     )
 
 
@@ -155,4 +160,26 @@ def case_one_definition_per_start_date() -> Steps:
     yield expect(
         rent_expense.uses_definition(original),
         jo.owes(dollars(80)),
+    )
+
+    # December has its own terms. November's date still belongs to the corrected definition.
+    yield (
+        rent.definition("december")
+        .starts_on(day("2026-12-01"), weights=equal_shares(maya, jo))
+        .recorded_by(maya, at=instant("2026-12-01 10:00Z"))
+    )
+    yield expect(jo.owes(dollars(80)))
+
+    yield (
+        rent.definition("november-copy")
+        .starts_on(saturday, weights={maya: 3, jo: 1})
+        .recorded_by(maya, at=instant("2026-12-01 10:05Z"))
+        .expect_rejection(because="Duplicate split and date in this circle.")
+    )
+    yield expect(
+        group.has_edit_count(4),
+        rent_expense.uses_definition(original),
+        rent_expense.has_shares({jo: dollars(80)}),
+        jo.owes(dollars(80)),
+        maya.can_collect(dollars(80)),
     )

@@ -43,3 +43,23 @@ The [duplicate rule](../../../design/payments.md#duplicates) allows
 removing either copy **once the duplicate pair is known**. Here each
 Circle has a matching pair and just one is a duplicate. Identifying
 which depends on what the friends intended for the advance.
+
+## 2026-12-20 · Research · Keeping the two applied amounts distinct
+
+Both receipts cost $60. Jo records $60 at Home. Maya records $40 in
+Studio five minutes later. They use the same payment ID, date, sender
+and recipient. Switching the two [applied amounts](../../../design/payments.md#recording)
+in the rules API moves the $20 debt from Studio to Home.
+
+The [accepted two-Circle case](../../../scenarios/groups/test_opposite_debts.py)
+uses separate payment IDs. In four trials I matched payments by ID and
+parties across Circles. I tried copying the first amount, copying the
+recorder, copying the recording instant or adding the two amounts to
+the second entry. Each trial passed all 40 accepted stories.
+The four-action example caught the recorder and time at step 14
+and the incorrect totals at step 16.
+
+`two_accounts.same_payment_id_is_local` already catches both recording
+errors. The [two-club stories](../two-clubs/cases.py) also check unequal
+amounts. The model has no bank transaction to allocate. Here the two
+people agree on the amounts before entering them.

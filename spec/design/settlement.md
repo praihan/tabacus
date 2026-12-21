@@ -44,7 +44,17 @@ The plan settles the group’s net debts, so a suggested recipient may have paid
 
 ### Design priorities
 
-Settlement should accommodate members acting independently over time, including those following a previously shared settlement plan.
+Members should be able to settle up independently, including when they follow an earlier settlement plan.
+
+Tabacus aims to keep the number of payments low and, where possible, distribute them evenly among members.
+We accept occasional extra payments and an uneven distribution in favor of a simple rule that keeps suggestions stable and remains practical for large groups.
+
+Following different versions of a plan can lead to additional transfers.
+A member may pay more than they owe or receive money they need to pass on to someone else.
+These are acceptable tradeoffs for allowing members to settle at their own pace.
+
+Tabacus accounts for each [recorded payment](payments.md#recording) and suggests how to settle any remaining balances.
+Members should be able to [understand why](balances.md#breakdown) they still owe money or have money to collect after following a suggested payment.
 
 Forgotten expenses, [delays in recording transfers](payments.md) and corrections after settlement deserve particular consideration.
 These situations can arise during ordinary use, even when members follow the suggested payments faithfully.
@@ -55,26 +65,56 @@ Complicated interactions between simultaneous edits, deliberately partial paymen
 
 ### Plans
 
-Tabacus chooses a plan that settles the group in the fewest payments.
-Each candidate plan starts from the group’s [current balances](balances.md#calculation).
+**Tabacus builds the settlement plan one payment at a time, always choosing the largest possible payment and breaking ties by member ID.**
 
-Tabacus builds each candidate plan one suggested payment at a time.
+Starting from the group’s [current balances](balances.md#calculation), Tabacus calculates each payment as follows.
 
-1. Choose a sender with a remaining [debt](balances.md#calculation) and a recipient with a remaining [credit](balances.md#calculation).
-2. Set the suggested amount to the smaller of the debt and the credit.
-3. Subtract that amount from both the debt and the credit.
-   Repeat until all balances are zero.
+$$
+\text{Payment amount} = \min(\text{largest remaining debt},\ \text{largest remaining credit})
+$$
 
-Each step brings at least one remaining balance in the candidate plan to zero.
-A member whose balance starts at zero has no suggested payments to send or receive.
+<a id="ties"></a>
 
-> [!example]- A $30 debt and a $20 credit
-> Jo owes $30 and Maya can collect $20.
-> A plan that pairs them first suggests that Jo pay Maya $20.
-> That settles Maya and leaves Jo with $10 to pay another member.
+1. Choose a sender who owes at least this amount and a recipient who can collect at least this amount.
+   If several qualify, choose the sender and recipient with the lowest [group-member IDs](groups.md#identity).
+2. Subtract the payment amount from the sender’s remaining debt and the recipient’s remaining credit.
+3. Repeat with the remaining balances until everyone is settled.
+
+Each step settles at least one member in the plan.
+Members with zero balances have no influence on the plan.
+
+> [!example]+ Building a settlement plan
+> Four families share the cost of skating passes.
+> Eli and Flo paid for everyone’s tickets.
+>
+> | Member | Owes | Can collect |
+> | --- | ---: | ---: |
+> | Ana | $10 | |
+> | Bo | $40 | |
+> | Cy | $50 | |
+> | Dev | $60 | |
+> | Eli | | $70 |
+> | Flo | | $90 |
+>
+> The largest debt is $60 and the largest credit is $90.
+> The largest possible payment is therefore $60.
+>
+> Dev is the only member who can send $60.
+> Both Eli and Flo can receive it.
+> Eli has the lower member ID, so Tabacus suggests Dev pay Eli.
+>
+> Dev is now settled in the plan and Eli has $10 left to collect.
+> Repeating the same process gives the complete plan.
+>
+> | Step | Sender | Recipient | Amount |
+> | --- | --- | --- | ---: |
+> | 1 | Dev | Eli | $60 |
+> | 2 | Cy | Flo | $50 |
+> | 3 | Bo | Flo | $40 |
+> | 4 | Ana | Eli | $10 |
 
 Members may make the suggested payments in any order.
-The [payment](payments.md) records the actual sender, recipient and [applied amount](payments.md#recording), even when they differ from the suggestion.
+The [payment](payments.md#recording) records the actual sender, recipient and applied amount, even when they differ from the suggestion.
 
 > [!example]- One payment settles a chain of debts
 > Jo owes Maya $30 for a cabin.
@@ -85,45 +125,31 @@ The [payment](payments.md) records the actual sender, recipient and [applied amo
 > If Leo pays Jo instead, the group records that transfer.
 > Leo is then settled and Jo owes Maya $30.
 
-### Ties
+### Stability
 
-When several plans have the minimum payment count, Tabacus compares their complete lists of suggested payments.
-The comparison order has no bearing on the order in which members may pay.
+**Recording a suggested payment exactly as suggested leaves every other suggestion unchanged.**
 
-1. Sort each plan’s suggested payments by sender ID, then recipient ID, then amount in cents, all ascending.
-   Both IDs are [group-member IDs](groups.md#identity).
-2. Compare the sorted lists from the top, using the same field order.
-   At the first difference, the plan with the lower value wins.
+This holds regardless of the order in which members record suggested payments, provided nothing else changes their balances.
+It also applies when a member has several suggested payments and records just one of them.
 
-> [!example]- Two equally short plans
-> Ana (ID 1) and Jo (ID 8) each owe $20.
-> Maya (ID 2) and Leo (ID 5) can each collect $20.
-> Either pairing settles the group in two payments.
->
-> | Plan | First suggested payment | Second suggested payment |
-> | --- | --- | --- |
-> | A | Ana pays Maya $20 | Jo pays Leo $20 |
-> | B | Ana pays Leo $20 | Jo pays Maya $20 |
->
-> Ana is the first sender in both plans.
-> The first difference is the recipient ID.
-> Maya’s ID is lower, so Tabacus chooses plan A.
+> [!example]- Paying out of order
+> In the skating example, Ana records her $10 payment to Eli first.
+> Tabacus still suggests that Dev pay Eli $60, Cy pay Flo $50 and Bo pay Flo $40.
+
+A new expense, a correction or a payment that differs from a suggestion can change the remaining settlement plan.
 
 ### Recipients
 
 **The same balances and group-member IDs always produce the same settlement plan.**
-Giving an earlier suggested payment priority in a tie would make the result depend on how the group reached those balances.
+Tabacus chooses suggested payments independently of how the group reached those balances.
 
 > [!note] A suggested recipient can change while the debt stays the same
-> Another member’s [partial payment](payments.md#amounts) can change which plans tie for the fewest payments.
->
 > Dev covers Ana’s $10 coffee and Cy covers Bo’s $20 lunch.
 > Tabacus suggests that Ana pay Dev $10 and Bo pay Cy $20.
 >
-> Bo pays Cy $10.
+> Bo makes a [partial payment](payments.md#amounts) of $10 to Cy instead.
 > Both senders now owe $10 and both recipients can collect $10.
-> Either pairing settles the group in two payments.
 >
 > Ana has the lower sender ID and Cy has the lower recipient ID.
-> The [tie-break](#ties) now pairs Ana with Cy.
+> The [tie-break](#plans) now pairs Ana with Cy.
 > Ana still owes $10.

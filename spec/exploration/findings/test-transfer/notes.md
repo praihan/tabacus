@@ -29,8 +29,9 @@ minimum. A better tie-break would also have won at the start.
 Both lists have the same amount added to the same pair, so the
 first difference still favors the same list.
 
-The argument uses the fact that shortest plans are
-[cycle-free](../full-payment-settles-neither-member/notes.md).
+The argument uses the fact that shortest plans have no cycles.
+On a cycle, alternately adding and subtracting the same amount
+until one payment disappears preserves every balance and shortens the plan.
 Changing the size of an existing line preserves that property.
 One can reconstruct the plan by repeatedly choosing a member with
 only one remaining payment and settling that balance.

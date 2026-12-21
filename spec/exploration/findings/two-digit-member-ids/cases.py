@@ -1,4 +1,4 @@
-"""The relative member order is unchanged in the Circles with Alex at ID 9 and ID 10."""
+"""Use the full member list and numeric IDs when dividing a dinner bill."""
 
 from casebook import (
     Member,
@@ -87,3 +87,47 @@ def case_ten() -> Steps:
 def case_nine() -> Steps:
     """With Alex at ID 9, Zoe and Cy still settle with one another."""
     yield from two_meals(nine)
+
+
+diners = tuple(
+    member(name, id=i)
+    for i, name in enumerate(
+        ("Ana", "Bo", "Cy", "Dev", "Eli", "Flo", "Gus", "Hal", "Ivy", "Jo", "Kim", "Lee"), 1
+    )
+)
+
+
+@scenario(id="dinner.twelve", start=circle("Club", members=diners))
+def case_twelve() -> Steps:
+    """Lee owes Ana $8.33 both before and after Bo sends the first reimbursement.
+
+    Ana covers the $100 order. IDs 1 to 4 get one extra cent
+    each. All eleven friends owe her money, including Lee at ID 12.
+    """
+    ana, bo, *_, lee = diners
+    pizza = expense("pizza")
+    shares = dict.fromkeys(diners[:4], cents(834)) | dict.fromkeys(diners[4:], cents(833))
+    rest = tuple(transfer(person, ana, shares[person]) for person in diners[2:])
+    yield (
+        ana.pays_for(pizza.id, hundred, on=first, split=equal_shares(*diners))
+        .recorded_by(ana, at=instant("2026-10-10 18:00Z"))
+        .focus_on(lee)
+    )
+    yield expect(
+        pizza.has_shares(shares),
+        ana.can_collect(cents(9166)),
+        bo.owes(cents(834)),
+        lee.owes(cents(833)),
+        group.suggests(transfer(bo, ana, cents(834)), *rest),
+    )
+    yield bo.pays(ana, cents(834), on=first, id="first").recorded_by(
+        bo, at=instant("2026-10-10 18:05Z")
+    )
+    yield expect(
+        group.has_payment_count(1),
+        group.has_payment_total(cents(834), sender=bo, recipient=ana),
+        bo.is_settled(),
+        ana.can_collect(cents(8332)),
+        lee.owes(cents(833)),
+        group.suggests(*rest),
+    )

@@ -43,8 +43,14 @@ All three mistakes pass the ID 9 control. The accepted [tie-break](../../../scen
 and [rounding](../../../scenarios/expenses/test_rounding.py) stories
 use single-digit IDs.
 
+In `dinner.twelve`, Ana covers a $100 pizza order for twelve diners.
+IDs 1 to 4 take $8.34 each. The others take $8.33. Lee, ID 12,
+owes $8.33 and should be on the list of eleven reimbursements.
+Bo pays first, leaving ten suggestions and $83.32 due to Ana.
+Lee’s payment remains on the list.
+
 ## Limit
 
-The model passes both replays. The [isolated tests](notes.md)
+The model passes all three replays. The [isolated tests](notes.md)
 changed the comparison order in memory. The friends followed the revised
 list after the first dinner. The second dinner ends with a new list.

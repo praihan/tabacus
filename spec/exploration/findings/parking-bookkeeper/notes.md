@@ -38,3 +38,25 @@ processes. Both passed every accepted story.
   All 159 earlier research replays pass, including the price-first
   ones. With the agreement fixed first, step 20 now finds the old
   halves instead of the new shares, leaving Jo owing $75.
+
+## 2026-12-20 · Research · Paying the difference after both edits
+
+In `parking.member` Jo pays $225 at once. Change her first payment
+to $200. The price correction now leaves Jo owing $100 and the usage
+correction reduces that to $25. Paying that difference should leave
+the friends as settled as in the first story.
+
+I tried six mistakes, one at a time, on recording a payment. The
+accepted collection of 40 passed all six. The new story detects
+each at the final balances or the final plan.
+
+| Mistake | Incorrect payment after Jo sends $25 |
+| --- | --- |
+| Use the original $400 charge for balances and suggestions, or for suggestions alone | Maya sends Jo $75 |
+| Use the original halves for balances and suggestions, or for suggestions alone | Jo sends Maya $75 |
+| Use only payments since the last change to a price or, separately, a split | Jo sends Maya $200 |
+
+The earlier `jackets.match_total` in
+[returning one jacket](../returning-one-jacket/cases.py) catches all six
+too. The parking case uses an ordinary price correction and two
+payments in the same direction. It needs no assumption about refunds.

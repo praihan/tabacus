@@ -77,3 +77,51 @@ def case_once() -> Steps:
         group.everyone_is_settled(),
         group.suggests(),
     )
+
+
+@scenario(id="desk.two_installments", start=room)
+def case_two_installments() -> Steps:
+    """Jo sends $30 then $50. Sunday's transfer needs its own payment ID."""
+    first = jo.pays(maya, dollars(30), on=saturday, id="receipt").recorded_by(jo, at=at_ten)
+    yield first
+    still_due = expect(
+        group.has_history(desk, first),
+        group.has_payment_count(1),
+        payment("receipt").has_amount(dollars(30)),
+        jo.owes(dollars(50)),
+        maya.can_collect(dollars(50)),
+        group.suggests(transfer(jo, maya, dollars(50))),
+    )
+    yield still_due
+
+    sunday = day("2026-12-13")
+    noon = instant("2026-12-13 12:00Z")
+    yield (
+        jo.pays(maya, dollars(50), on=sunday, id="receipt")
+        .recorded_by(maya, at=noon)
+        .expect_rejection(because="Duplicate payment ID in this circle.")
+        .focus_on(jo)
+    )
+    yield still_due
+
+    second = jo.pays(maya, dollars(50), on=sunday, id="balance").recorded_by(maya, at=noon)
+    yield second
+    yield expect(
+        group.has_history(desk, first, second),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(80), sender=jo, recipient=maya),
+        payment("receipt").has_amount(dollars(30)),
+        payment("balance").has_amount(dollars(50)),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )
+
+    # The first submission arrives again after the balance has been paid.
+    yield first.expect_rejection(because="Duplicate payment ID in this circle.")
+    yield expect(
+        group.has_history(desk, first, second),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(80), sender=jo, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )

@@ -39,6 +39,12 @@ Even the bank totals can leave the duplicate uncertain. In
 $240. [Two ways to account for the same $180](notes.md) reverse
 both $30 suggestions.
 
+In `two_accounts.unequal_portions` the friends assign $60 of one
+$100 transfer to Home and $40 to Studio. They reuse the same payment
+ID. Home settles and Jo owes Maya $20 in Studio. Copying Home’s
+amount would hide that $20. Counting the full $100 in Studio would
+leave Jo with $40 to collect there.
+
 ## Limit
 
 The model cannot move or delete a payment. Maya’s return is a new

@@ -65,9 +65,9 @@ A calculation can be difficult to perform and still produce an outcome that is e
 
 Accept computational complexity where it delivers a meaningful benefit and members can understand the result.
 
-> [!example]- Finding the fewest payments
-> Members should be able to understand why the suggested payments settle the group's balances.
-> They need not be able to prove that no shorter settlement plan exists.
+> [!example]- Settling up
+> Members should be able to understand how the [suggested payments](settlement.md#plans) settle the group’s balances.
+> They need not work through every step Tabacus took to choose those payments.
 
 ### Preserve the information needed to investigate changes
 
@@ -105,4 +105,5 @@ Keeping a familiar recipient would make a [suggested payment](settlement.md) mor
 It would also allow two groups with identical balances and [group-member IDs](groups.md#identity) to get different settlement plans because of their payment histories.
 
 Tabacus gives the same settlement plan for the same balances and group-member IDs.
-Its [tie-breaking rule](settlement.md#ties) preserves that guarantee even when a [partial payment](payments.md#amounts) changes [another member’s suggested recipient](settlement.md#recipients).
+Recording a payment [exactly as suggested](settlement.md#stability) leaves every other suggestion unchanged.
+Paying a different amount can change [another member’s suggested recipient](settlement.md#recipients).

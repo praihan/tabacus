@@ -1,4 +1,4 @@
-"""One effective day can start two independent household agreements."""
+"""Each household bill needs its own agreement in effect on the bill date."""
 
 from casebook import (
     DatedDefinition,
@@ -97,4 +97,58 @@ def case_power() -> Steps:
         jo.owes(dollars(100)),
         maya.can_collect(dollars(100)),
         group.suggests(transfer(jo, maya, dollars(100))),
+    )
+
+
+@scenario(id="home.power_needs_its_own_terms", start=circle("Home", members=(maya, jo)))
+def case_power_needs_its_own_terms() -> Steps:
+    """September's electricity bill needs Power terms even though Rent is available.
+
+    Rent would charge Jo $100 and October's Power terms would charge
+    her $150. Only the missing September Power terms give her $50.
+    """
+    lease_terms = rent_terms.starts_on(day("2026-09-01"), weights=halves).recorded_by(
+        maya, at=instant("2026-09-01 09:00Z")
+    )
+    new_rate = power_terms.starts_on(october, weights={maya: 1, jo: 3}).recorded_by(
+        jo, at=instant("2026-10-01 09:00Z")
+    )
+    yield lease_terms
+    yield new_rate
+
+    september = day("2026-09-30")
+    reading = maya.pays_for(meter.id, dollars(200), on=september, split=power)
+    yield (
+        reading.recorded_by(maya, at=instant("2026-11-02 09:00Z"))
+        .expect_rejection(
+            because="Expense 'electricity' uses split 'power', which has no definition on or before 2026-09-30."
+        )
+        .focus_on(jo)
+    )
+    yield expect(
+        group.has_history(lease_terms, new_rate), group.everyone_is_settled(), group.suggests()
+    )
+
+    old_terms = power.definition("september")
+    yield old_terms.starts_on(september, weights={maya: 3, jo: 1}).recorded_by(
+        jo, at=instant("2026-11-02 09:03Z")
+    )
+    yield reading.recorded_by(maya, at=instant("2026-11-02 09:04Z"))
+    yield expect(
+        meter.uses_definition(old_terms),
+        meter.has_shares({maya: dollars(150), jo: dollars(50)}),
+        jo.owes(dollars(50)),
+        group.suggests(transfer(jo, maya, dollars(50))),
+    )
+
+    # The later start date still governs October even though September was entered last.
+    next_bill = expense("october-electricity")
+    yield maya.pays_for(next_bill.id, dollars(200), on=day("2026-10-31"), split=power).recorded_by(
+        maya, at=instant("2026-11-02 09:05Z")
+    )
+    yield expect(
+        next_bill.uses_definition(power_terms),
+        next_bill.has_shares({maya: dollars(50), jo: dollars(150)}),
+        jo.owes(dollars(200)),
+        group.suggests(transfer(jo, maya, dollars(200))),
     )

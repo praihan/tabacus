@@ -41,8 +41,22 @@ ID 2 with $180. Step 12 of `tickets.both` caught that error. Rejecting
 payments between identical names blocked the final $90 in
 `tickets.advance` at step 17.
 
+In `tickets.two_recipients`, both friends pay for Lee’s tickets.
+Lee sends $90 to Alex with ID 3 first. Counting it for ID 2 would
+tell Lee to pay ID 3 again. Using a name to find the recorder alone
+would leave the balances right but credit the wrong Alex with
+[recording the receipt](../../../design/ledger.md#history).
+
+In `tickets.cardholder_correction`, Lee and one Alex each cover a
+$90 ticket for Lee. Lee sends the other Alex $90 by mistake.
+[Correcting the contributions](../../../design/expenses.md#corrections)
+leaves the recipient, Alex with ID 2, owing $90 to the actual
+cardholder, Alex with ID 3. The original transfer stands and Lee
+is settled. A comparison by payer name and amount would ignore
+the correction because both slips still say Lee $90 and Alex $90.
+
 ## Limit
 
-The model passes both replays. The mistakes were simulated. The
-stories establish the effect of the sender’s ID once chosen. They
+The model passes all four replays. The mistakes were simulated. The
+stories establish the effect of choosing a specific member ID. They
 cannot show how Lee would tell the two friends apart in the app.

@@ -47,6 +47,13 @@ get new terms with different weights. All 40 accepted stories
 missed a [simulated mistake](notes.md) that linked an existing
 one-off bill when the new agreement matched it exactly.
 
+The [charge correction](../../../design/expenses.md#corrections)
+in `flat.correct_the_charge` keeps the one-off choice too. Maya
+initially enters $900. Jo’s $450 settles it. Correcting the charge
+to $1,000 leaves Jo owing $50. That is still true after the
+friends correct Rent. Linking the bill to Rent while fixing the
+price would silently reverse the payment at that last step.
+
 ## Limit
 
 The model and Casebook take the saved choice explicitly. The form

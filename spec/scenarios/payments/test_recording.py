@@ -4,9 +4,22 @@ Related design
 
 - [Recording payments](../../design/payments.md#recording)
 - [Duplicates](../../design/payments.md#duplicates)
+- [Edit history](../../design/ledger.md#history)
 """
 
-from casebook import Steps, circle, day, dollars, expect, group, instant, member, payment, scenario
+from casebook import (
+    Steps,
+    circle,
+    day,
+    dollars,
+    expect,
+    group,
+    instant,
+    member,
+    payment,
+    scenario,
+    transfer,
+)
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 
@@ -29,6 +42,51 @@ def case_recipient_records_rent() -> Steps:
         group.suggests(),
         rent_payment.was_paid_on(paid_on),
         rent_payment.was_recorded_by(maya, at=recorded_at),
+    )
+
+
+@scenario(id="payments.friday_cash_entered_last", start=circle("Home", members=(maya, jo)))
+def case_friday_cash_entered_last() -> Steps:
+    """Friday's $35 cash payment clears the balance on Monday, after Sunday's $65 transfer.
+
+    Jo paid Maya in two installments for a bicycle. Maya recorded the
+    bank transfer on Sunday. The cash was still missing from the ledger.
+    """
+    bike = maya.pays_for("bike", dollars(100), on=day("2026-11-05"), split={jo: 1}).recorded_by(
+        maya, at=instant("2026-11-05 16:00Z")
+    )
+    yield bike
+
+    friday, sunday = day("2026-11-06"), day("2026-11-08")
+    bank, cash = payment("bank"), payment("cash")
+    recorded_sunday = instant("2026-11-08 14:00Z")
+    recorded_monday = instant("2026-11-09 10:00Z")
+    transfer_entry = jo.pays(maya, dollars(65), on=sunday, id=bank.id).recorded_by(
+        maya, at=recorded_sunday
+    )
+    yield transfer_entry
+    yield expect(
+        group.has_history(bike, transfer_entry),
+        jo.owes(dollars(35)),
+        maya.can_collect(dollars(35)),
+        group.suggests(transfer(jo, maya, dollars(35))),
+    )
+
+    cash_entry = jo.pays(maya, dollars(35), on=friday, id=cash.id).recorded_by(
+        jo, at=recorded_monday
+    )
+    yield cash_entry.focus_on(jo)
+    yield expect(
+        group.has_history(bike, transfer_entry, cash_entry),
+        bank.was_paid_on(sunday),
+        bank.was_recorded_by(maya, at=recorded_sunday),
+        cash.was_paid_on(friday),
+        cash.was_recorded_by(jo, at=recorded_monday),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(100)),
+        group.has_payment_total(dollars(35), after=bank),
+        group.everyone_is_settled(),
+        group.suggests(),
     )
 
 
@@ -86,4 +144,14 @@ def case_two_twenty_dollar_payments() -> Steps:
     yield expect(
         group.has_history(ticket, first, second),
         group.everyone_is_settled(),
+    )
+
+    # A delayed retry of the first payment arrives after the second one.
+    yield first.expect_rejection(because="Duplicate payment ID in this circle.")
+    yield expect(
+        group.has_history(ticket, first, second),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(40), sender=jo, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
     )

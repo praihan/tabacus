@@ -38,8 +38,18 @@ The payment date is the calendar day the money changed hands.
 The **applied amount** is the portion of a transfer that members intend to count toward a particular group’s balances.
 The entry records the actual sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
 
+When members pay together, they may record separate payments according to how much they agree each member paid.
+
+> [!example]- Paying from a joint account
+> Maya pays $180 for groceries shared equally with Jo and Sam.
+> Jo sends Maya $120 from a joint account she shares with Sam.
+>
+> Jo and Sam agree that each paid $60.
+> Maya records two payments of $60, one from Jo and one from Sam.
+> All three members are settled.
+
 Any group member with a linked account may record a payment, including one between two other members.
-The [edit history](ledger.md#history) identifies the member who recorded it.
+The [edit history](ledger.md#history) identifies who recorded the payment.
 
 The sender and recipient must be distinct members of the group.
 Either or both can be [NPCs](groups.md#membership).

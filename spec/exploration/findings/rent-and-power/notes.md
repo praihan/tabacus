@@ -14,3 +14,16 @@ split and 17 had one. All 40 stories passed each isolated change.
   caught the changed power shares at step 16 and the power replay
   caught the changed rent shares at step 15. In both snapshots the
   suggestion was Maya paying Jo $150.
+
+## 2026-12-20 · Research · When the only available agreement is for rent
+
+I tried using the latest eligible definition of any split when the
+chosen split had none. All 40 accepted and 210 earlier research
+stories passed. Step 3 of `home.power_needs_its_own_terms` caught
+the September bill being accepted. The rules API with that change
+gave Jo half of $200 under Rent.
+
+Taking the last eligible definition entered also passed the accepted
+stories. It assigned September’s terms to the October 31 bill, leaving
+Jo owing $50 for that bill. Step 14 caught the wrong definition.
+The unmodified model uses October’s terms and charges Jo $150.

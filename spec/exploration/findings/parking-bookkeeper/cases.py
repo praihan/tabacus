@@ -149,3 +149,53 @@ def case_agreement_first() -> Steps:
             *(d.recorded_by(maya, at=recorded) for d in (equal, charge, cash)), usage, price
         ),
     )
+
+
+@scenario(id="parking.second_payment", start=house)
+def case_second_payment() -> Steps:
+    """Jo's $200 and $25 settle the $225 share Lee has just corrected.
+
+    Lee changes the charge from $400 to $600 and replaces halves with
+    five days for Maya and three for Jo. Both changes must still apply
+    when Jo records her second payment.
+    """
+    agreement = equal.recorded_by(maya, at=recorded)
+    receipt = charge.recorded_by(maya, at=recorded)
+    first = jo.pays(maya, dollars(200), on=sept, id=paid.id).recorded_by(maya, at=recorded)
+    yield agreement
+    yield receipt
+    yield first
+    yield expect(group.everyone_is_settled(), group.suggests())
+    yield price
+    yield expect(
+        space.has_shares({maya: dollars(300), jo: dollars(300)}),
+        jo.owes(dollars(100)),
+        group.suggests(transfer(jo, maya, dollars(100))),
+    )
+    yield usage
+    current = (
+        space.has_contributions({maya: dollars(600)}),
+        space.uses_definition(terms),
+        space.has_shares({maya: dollars(375), jo: dollars(225)}),
+        paid.has_amount(dollars(200)),
+        lee.is_settled(),
+    )
+    yield expect(
+        *current,
+        jo.owes(dollars(25)),
+        maya.can_collect(dollars(25)),
+        group.suggests(transfer(jo, maya, dollars(25))),
+    )
+
+    top_up = jo.pays(maya, dollars(25), on=day("2026-09-03"), id="top-up").recorded_by(
+        jo, at=instant("2026-09-03 18:10Z")
+    )
+    yield top_up.focus_on(jo)
+    yield expect(
+        *current,
+        group.has_history(agreement, receipt, first, price, usage, top_up),
+        group.has_payment_count(2),
+        group.has_payment_total(dollars(225), sender=jo, recipient=maya),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )

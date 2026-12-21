@@ -11,13 +11,16 @@ from casebook import (
     cents,
     circle,
     day,
+    dollars,
     equal_shares,
     expect,
     expense,
+    group,
     instant,
     member,
     named_split,
     scenario,
+    transfer,
 )
 
 ana, bo, lee = member("Ana", id=2), member("Bo", id=5), member("Lee", id=9)
@@ -99,3 +102,71 @@ def case_two_extra_cents() -> Steps:
     ).recorded_by(lee, at=instant("2026-11-07 12:00Z"))
 
     yield expect(fee.has_shares({ana: cents(2), bo: cents(2), lee: cents(1)}))
+
+
+gardeners = tuple(member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy", "Dev"), 1))
+garden = circle("Garden", members=gardeners)
+
+
+@scenario(id="expenses.two_distinct_remainders", start=garden)
+def case_two_distinct_remainders() -> Steps:
+    """Cy takes five plants and gets the second leftover cent ahead of Ana, who takes six.
+
+    A $60 tray contains 21 plants. After rounding down, the fractions
+    of a cent are 6/21 for Ana, 9/21 for Bo, 12/21 for Cy and 15/21
+    for Dev. Dev and Cy each take one more cent.
+    """
+    ana, bo, cy, dev = gardeners
+    tray = expense("seedlings")
+    cards = {ana: dollars(40), bo: dollars(20)}
+    yield (
+        tray.charge(
+            dollars(60),
+            on=day("2026-05-02"),
+            paid_by=cards,
+            split={ana: 6, bo: 2, cy: 5, dev: 8},
+        )
+        .recorded_by(bo, at=instant("2026-05-02 12:00Z"))
+        .focus_on(cy)
+    )
+    yield expect(
+        tray.has_contributions(cards),
+        tray.has_shares({ana: cents(1714), bo: cents(571), cy: cents(1429), dev: cents(2286)}),
+        ana.can_collect(cents(2286)),
+        bo.can_collect(cents(1429)),
+        cy.owes(cents(1429)),
+        dev.owes(cents(2286)),
+        group.suggests(transfer(cy, bo, cents(1429)), transfer(dev, ana, cents(2286))),
+    )
+
+
+@scenario(id="expenses.last_cent_tie", start=garden)
+def case_last_cent_tie() -> Steps:
+    """Bo paid for seven of the 21 plants. Only Cy and Dev owe Ana.
+
+    After rounding down, Ana has 18/21 of a cent left, Bo has none,
+    and Cy and Dev have 12/21 each. Ana takes the first spare cent.
+    Cy takes the second despite Dev appearing first on the order.
+    """
+    ana, bo, cy, dev = gardeners
+    tray = expense("flowers")
+    cards = {ana: dollars(60), bo: dollars(30)}
+    yield (
+        tray.charge(
+            dollars(90),
+            on=day("2026-05-09"),
+            paid_by=cards,
+            split={dev: 1, cy: 8, bo: 7, ana: 5},
+        )
+        .recorded_by(bo, at=instant("2026-05-09 12:00Z"))
+        .focus_on(bo, note="Bo's seven plants cost exactly $30.")
+    )
+    yield expect(
+        tray.has_contributions(cards),
+        tray.has_shares({ana: cents(2143), bo: dollars(30), cy: cents(3429), dev: cents(428)}),
+        ana.can_collect(cents(3857)),
+        bo.is_settled(),
+        cy.owes(cents(3429)),
+        dev.owes(cents(428)),
+        group.suggests(transfer(cy, ana, cents(3429)), transfer(dev, ana, cents(428))),
+    )

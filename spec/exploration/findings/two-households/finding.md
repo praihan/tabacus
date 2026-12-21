@@ -55,8 +55,8 @@ $360 from the outset. All three payments still cross households.
 
 ## Limit
 
-Pooling is an agreement outside Tabacus. Even if the $60 could be
-[credited to several senders](../joint-account/finding.md), Cy
+Pooling is an agreement outside Tabacus. Even if the friends record
+the $60 as [separate payments](../../../design/payments.md#recording), Cy
 already has $120 to collect and sending money can only increase
 that credit. Dev already owes $120 and receiving money can only
 increase that debt. With separate personal funds the individual

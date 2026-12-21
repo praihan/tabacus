@@ -29,6 +29,13 @@ and corrections](../../../design/ledger.md#edits)
 In the [delivery replays](cases.py), submitting $80 again overwrites
 the $100 correction. Using the current price restores the missing $20.
 
+In [`delivery.one_card_amount`](cases.py) Cy corrects the payer and
+total together. An empty allocation and a single $90 contribution
+both fail. With one $100 slip the correction succeeds. Maya owes
+Cy $90 and Bo owes him $10, just as when both edits stand.
+[These checks](notes.md) distinguish an explicit amount from a
+default that credits the previous payer.
+
 The [cabin stories](notes.md) test the same risk for split corrections.
 Maya and Jo each correct only their own nights from two to three.
 The last complete submission wins. If both started from 2 / 2,

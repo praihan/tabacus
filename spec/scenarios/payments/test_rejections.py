@@ -5,7 +5,20 @@ Related design
 - [Payment requirements](../../design/payments.md#recording)
 """
 
-from casebook import Steps, cents, circle, day, dollars, expect, group, instant, scenario
+from casebook import (
+    Steps,
+    cents,
+    circle,
+    day,
+    dollars,
+    expect,
+    group,
+    instant,
+    member,
+    payment,
+    scenario,
+    transfer,
+)
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 home = circle("Home", members=(maya, jo))
@@ -39,3 +52,52 @@ def case_nonpositive_payment() -> Steps:
     )
 
     yield expect(group.has_history())
+
+
+lee, sam = member("Lee", id=3), member("Sam", id=4)
+saturday = day("2026-10-10")
+
+
+@scenario(id="payments.both_parties_must_belong", start=circle("Club", members=(maya, jo, lee)))
+def case_both_parties_must_belong() -> Steps:
+    """A $60 payment with Sam on either side cannot settle Jo's train fare."""
+    tickets = maya.pays_for("train", dollars(120), on=saturday, split={maya: 1, jo: 1}).recorded_by(
+        maya, at=instant("2026-10-10 09:00Z")
+    )
+    yield tickets
+    due = expect(
+        group.has_history(tickets),
+        group.has_payment_count(0),
+        jo.owes(dollars(60)),
+        maya.can_collect(dollars(60)),
+        lee.is_settled(),
+        group.suggests(transfer(jo, maya, dollars(60))),
+    )
+    yield due
+
+    reason = "Both payment members must belong to the circle."
+    yield (
+        sam.pays(maya, dollars(60), on=saturday, id="fare")
+        .recorded_by(lee, at=instant("2026-10-10 10:00Z"))
+        .expect_rejection(because=reason)
+    )
+    yield due
+    yield (
+        jo.pays(sam, dollars(60), on=saturday, id="fare")
+        .recorded_by(lee, at=instant("2026-10-10 10:01Z"))
+        .expect_rejection(because=reason)
+        .focus_on(jo, note="Sam is outside Club. Lee submits all three attempts.")
+    )
+    yield due
+
+    fare = jo.pays(maya, dollars(60), on=saturday, id="fare").recorded_by(
+        lee, at=instant("2026-10-10 10:02Z")
+    )
+    yield fare
+    yield expect(
+        group.has_history(tickets, fare),
+        payment("fare").has_amount(dollars(60)),
+        group.has_payment_count(1),
+        group.everyone_is_settled(),
+        group.suggests(),
+    )

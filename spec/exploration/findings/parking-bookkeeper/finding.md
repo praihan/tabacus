@@ -35,6 +35,12 @@ fail. The accepted [recording](../../../scenarios/payments/test_recording.py)
 and [membership](../../../scenarios/groups/test_scope.py) checks cover
 payments. All 40 stories missed restrictions on bill and split editors.
 
+What if Jo pays the $200 shown before Lee’s corrections? After the
+same edits she owes $25. In `parking.second_payment` she pays that
+amount and both payments remain on record. Reloading the original
+price at that point would tell Maya to send $75 back. Reloading the
+old halves instead would tell Jo to send another $75.
+
 ## Limit
 
 This tests who may act in a Circle with fixed membership. It says

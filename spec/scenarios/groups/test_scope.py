@@ -19,6 +19,7 @@ from casebook import (
     instant,
     member,
     scenario,
+    transfer,
 )
 
 sol, uma, guest = member("Sol", id=1), member("Uma", id=2), member("Guest", id=99)
@@ -62,8 +63,10 @@ def case_payment_stays_in_its_circle() -> GroupedSteps:
         expect(
             group.everyone_is_settled(),
             group.has_history(),
+            group.suggests(),
         )
     )
+    yield garden(expect(group.suggests(transfer(uma, sol, dollars(4)))))
 
 
 @scenario(id="groups.outsider_cannot_record", start=garden)

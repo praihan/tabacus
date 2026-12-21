@@ -21,3 +21,17 @@ Only `shirts.cy_first` caught the rounding error.
 The corrected $400.01 expense separates the decisions. Once the odd
 cent is allocated, the two different balances on each side force
 the pairs. Both $400 expenses have tied balances instead.
+
+## 2026-12-20 · Research · One payer and eleven reimbursements
+
+A [twelve-member group](../../../design/groups.md#participation)
+can have eleven payments to one member. I tried limiting a
+[settlement plan](../../../design/settlement.md#plans) to its
+first ten suggestions. All 40 accepted and 210 earlier research
+stories passed. Step 6 caught the missing $8.33 even with the
+correct balances. After Bo pays, the shorter list fits that limit.
+
+Taking only the first ten diners when saving the expense also passed
+those stories. Step 2 caught ten $10 shares with Kim and Lee missing.
+The model returns the full split and plan. These experiments do not
+establish how much of a list an app would display.

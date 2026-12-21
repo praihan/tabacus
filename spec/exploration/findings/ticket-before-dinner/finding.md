@@ -44,8 +44,20 @@ each mistake.
 None of the 142 earlier research stories caught the cap. Four caught
 the change of recipient.
 
+Two [more replays](cases.py) start with the same bills.
+Jo waits until Saturday to pay and sends everything to Maya.
+Leo still has $80 to collect in both.
+
+| Story | Jo sends Maya | Jo’s balance | What Maya owes |
+| --- | ---: | --- | --- |
+| `concert.one_transfer` | $140 | Settled | $80 to Leo |
+| `concert.ten_extra` | $150 | Can collect $10 | $80 to Leo and $10 to Jo |
+
+[Crediting both suggested recipients](notes.md) would hide Leo’s
+entire $80 even with the right amount and recipient in history.
+
 ## Limit
 
-The model counts the full $100 for Maya in both replays. The errors
+The model counts the full $100 for Maya in both $100 replays. The errors
 were simulated. The timing changes the list available to the recorder.
 The friends never change how much of the transfer counts.

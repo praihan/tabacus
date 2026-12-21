@@ -8,12 +8,11 @@ Related design
 
 - [Balance calculation](../design/balances.md#calculation)
 - [Settlement plans](../design/settlement.md#plans)
-- [Breaking ties](../design/settlement.md#ties)
+- [Stability](../design/settlement.md#stability)
 """
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from functools import cache
 
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
@@ -42,60 +41,64 @@ class Transfer:
 
 
 def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
-    """Find a plan that settles every balance in the fewest direct payments.
+    """Build a settlement plan by repeatedly choosing the largest possible payment.
 
-    - For each pair the plan chooses, the amount is the smaller of the
-      sender's remaining debt and the recipient's remaining credit.
-    - Among equally short plans, each plan's transfers are ordered by
-      sender ID, then recipient ID, then amount in cents. The first
-      difference between the ordered plans decides the tie. The lower
-      value wins.
+    The balances sum to zero. Positive balances represent money to collect,
+    negative balances represent money owed.
 
-    Ana (ID 1) owes $1 and Bo (ID 2) owes $2. Cy (ID 3) can collect $2
-    and Dev (ID 4) can collect $1. Ana paying Dev $1 and Bo paying Cy $2
-    settles everyone in two payments. Pairing Ana with Cy would take three.
+    The plan is stable. Making a suggested payment early leaves enough money
+    for every earlier suggestion. Since outstanding debts and credits can
+    only decrease, no larger payment or higher-priority pairing becomes
+    possible.
 
-    If all four amounts are $1, both pairings take two payments. Ana is
-    the first sender in both plans. Cy has the lower recipient ID, so Ana
-    pays Cy and Bo pays Dev.
+    Each step settles at least one member and takes linear time, giving
+    O(n²) time and O(n) space for n members.
     """
+    # Work with positive amounts on both sides. Settled members play no part.
+    debts = {member: -balance for member, balance in balances.items() if balance < 0}
+    credits = {member: balance for member, balance in balances.items() if balance > 0}
+    plan: list[Transfer] = []
 
-    @cache
-    def best_plan(remaining: frozendict[MemberId, int]) -> tuple[Transfer, ...]:
-        debtors = [(member, balance) for member, balance in remaining.items() if balance < 0]
-        creditors = [(member, balance) for member, balance in remaining.items() if balance > 0]
+    while debts:
+        # The most anyone owes and the most anyone can collect
+        # together determine the largest possible payment.
+        largest_debt = max(debts.values())
+        largest_credit = max(credits.values())
+        amount = min(largest_debt, largest_credit)
 
-        if len(debtors) == 1 or len(creditors) == 1:
-            transfers = (
-                Transfer(sender, recipient, PositiveCents(min(-debt, credit)))
-                for sender, debt in debtors
-                for recipient, credit in creditors
-            )
-            return tuple(sorted(transfers))
+        # Anyone who can send or receive this amount is eligible.
+        # For example, if the payment is $60, recipients owed $70 and
+        # $90 both qualify. The lower member ID wins.
+        sender = min(member for member, debt in debts.items() if debt >= amount)
+        recipient = min(member for member, credit in credits.items() if credit >= amount)
 
-        best: tuple[Transfer, ...] | None = None
-        for sender, debt in debtors:
-            for recipient, credit in creditors:
-                amount = min(-debt, credit)
-                after_payment = remaining | {sender: debt + amount, recipient: credit - amount}
-                transfer = Transfer(sender, recipient, PositiveCents(amount))
-                plan = tuple(sorted((transfer, *best_plan(after_payment))))
-                if best is None or (len(plan), plan) < (len(best), best):
-                    best = plan
-        return best or ()
+        plan.append(Transfer(sender, recipient, PositiveCents(amount)))
 
-    return best_plan(frozendict(balances))
+        # Account for this suggestion when choosing the next payment.
+        # At least one of these two balances will reach zero.
+        debts[sender] -= amount
+        credits[recipient] -= amount
+
+        if debts[sender] == 0:
+            del debts[sender]
+        if credits[recipient] == 0:
+            del credits[recipient]
+
+    # Present suggestions in member order, independently of the order
+    # in which they were chosen.
+    return tuple(sorted(plan))
 
 
 @dataclass(frozen=True)
 class GroupView:
-    """The expense breakdowns, member balances, and settlement suggestions for one snapshot.
+    """Expense breakdowns, member balances and settlement suggestions
+    for one snapshot.
 
-    suggested_payments contains a plan with the fewest direct payments. For each
-    chosen pair, the amount covers the smaller of the remaining debt and credit.
-    Among equally short plans, compare the sorted transfers by sender ID, recipient
-    ID, and cents. The first plan in that order wins. The transfers can be made in
-    any order. A settled Circle has an empty plan.
+    Suggested payments settle the group's outstanding balances and can
+    be made in any order. A settled group has no suggested payments.
+
+    Recording a payment exactly as suggested leaves every other suggestion
+    unchanged, provided nothing else changes the balances.
     """
 
     expenses: Mapping[ExpenseId, ExpenseView]

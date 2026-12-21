@@ -83,7 +83,8 @@ Recorded payments retain their applied amounts.
 ### Deletions
 
 Any group member with a linked account may delete an expense, payment or named split definition entered by mistake.
-Tabacus excludes the deleted entry from calculations and retains it in the edit history along with the identity of the member who deleted it.
+Tabacus excludes the deleted entry from calculations.
+The [edit history](#history) keeps the entry and identifies who deleted it.
 
 Deleting a definition can affect several expenses.
 The [rules for changing a definition](splits.md#changes) govern whether the deletion can take effect.
@@ -91,7 +92,15 @@ The [rules for changing a definition](splits.md#changes) govern whether the dele
 ### History
 
 The **edit history** records every change the group accepts, including additions, corrections and deletions.
-For each change, it identifies the member who made it, what changed and the instant the group accepted it.
+For each change, it records the following details.
+
+- The [account](groups.md#identity) that made the change.
+- The group member linked to that account at the time.
+- What changed.
+- The instant the group accepted the change.
+
+Earlier changes retain their original authorship when someone [claims or unclaims a spot](groups.md#claiming-and-unclaiming-a-spot) or [removes an NPC spot](groups.md#removing-an-npc-spot).
+The edit history retains the identity of removed members wherever they appear in earlier entries or corrections.
 
 Changes appear in acceptance order, the sequence in which the group accepted them.
 This order holds even when two changes share a timestamp.
