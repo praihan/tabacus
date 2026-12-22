@@ -37,7 +37,10 @@ A group is settled only when every member’s balance is zero.
 When members correct an [expense](expenses.md#corrections) or a [split](splits.md#changes), Tabacus recalculates the affected balances using the revised contributions and shares.
 All recorded payments keep their [applied amounts](payments.md#recording), including payments marked as [debt forgiveness](payments.md#debt-forgiveness).
 
-**A correction can reopen a settled balance.**
+[Correcting a payment](payments.md#corrections) replaces its effect on balances with that of the revised payment.
+[Deleting an entry](ledger.md#deletions) removes its effect from the calculation.
+
+**A correction or deletion can reopen a settled balance.**
 A previously settled member may now owe money or have [money to collect](expenses.md#recording-a-refund).
 
 > [!example]- Correcting settled rent leaves $100 due

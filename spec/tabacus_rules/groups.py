@@ -14,7 +14,7 @@ Related design
 - [Ledger entries](../design/ledger.md#rules-for-ledger-entries)
 - [Edits](../design/ledger.md#edits)
 - [Edit history](../design/ledger.md#history)
-- [Named split recalculation limit](../design/splits.md#recalculation-limit)
+- [Debt forgiveness](../design/payments.md#debt-forgiveness)
 """
 
 from collections.abc import KeysView, Mapping
@@ -22,18 +22,32 @@ from dataclasses import dataclass, replace
 from typing import assert_never
 
 from ._errors import RuleViolation
+from ._tally import _tally
 from .dates import Instant
-from .expenses import AddExpense, EditExpense
+from .expenses import AddExpense, DeleteExpense, EditExpense
 from .ids import MemberId
-from .payments import RecordPayment
-from .splits import DefineSplit, EditSplitDefinition, ExactShares, SplitWeights
+from .payments import DeletePayment, EditPayment, RecordPayment
+from .splits import (
+    DefineSplit,
+    DeleteSplitDefinition,
+    EditSplitDefinition,
+    ExactShares,
+    SplitWeights,
+    _validate_split_change,
+)
 
-_MAX_AFFECTED_EXPENSES = 1_000
-
-type Change = DefineSplit | AddExpense | RecordPayment | EditSplitDefinition | EditExpense
-"""A request to add an expense, record a payment, define a named split, or correct an existing
-expense or split definition.
-"""
+type Change = (
+    AddExpense
+    | EditExpense
+    | DeleteExpense
+    | RecordPayment
+    | EditPayment
+    | DeletePayment
+    | DefineSplit
+    | EditSplitDefinition
+    | DeleteSplitDefinition
+)
+"""One addition, correction or deletion in the Circle's ledger."""
 
 
 @dataclass(frozen=True)
@@ -67,21 +81,12 @@ class _CircleState:
             raise RuleViolation("The editor must belong to the circle.")
         change = edit.change
         match change:
-            case DefineSplit():
-                self._validate_new_definition(change)
-                updated = replace(self, definitions=(*self.definitions, change))
-            case EditSplitDefinition():
-                updated = self._correct_split_definition(change)
-            case AddExpense():
-                if any(e.expense_id == change.expense_id for e in self.expenses):
-                    raise RuleViolation("Duplicate expense ID in this circle.")
-                self._validate_expense(change)
-                updated = replace(self, expenses=(*self.expenses, change))
-            case EditExpense():
-                updated = self._correct_expense(change)
-            case RecordPayment():
-                self._validate_payment(change)
-                updated = replace(self, payments=(*self.payments, change))
+            case DefineSplit() | EditSplitDefinition() | DeleteSplitDefinition():
+                updated = self._change_definition(change)
+            case AddExpense() | EditExpense() | DeleteExpense():
+                updated = self._change_expense(change)
+            case RecordPayment() | EditPayment() | DeletePayment():
+                updated = self._change_payment(change)
             case _:
                 assert_never(change)
         return replace(updated, history=(*self.history, edit))
@@ -90,52 +95,68 @@ class _CircleState:
         if not participants <= self.members.keys():
             raise RuleViolation("Every split participant must belong to the circle.")
 
-    def _validate_new_definition(self, terms: DefineSplit) -> None:
-        self._check_split_change(terms)
-        if any(d.definition_id == terms.definition_id for d in self.definitions):
-            raise RuleViolation("Duplicate definition ID in this circle.")
-        if any(
-            d.split_id == terms.split_id and d.effective_on == terms.effective_on
-            for d in self.definitions
-        ):
-            raise RuleViolation("Duplicate split and date in this circle.")
-        self._require_participants(terms.weights.keys())
+    def _change_definition(
+        self, change: DefineSplit | EditSplitDefinition | DeleteSplitDefinition
+    ) -> _CircleState:
+        """Validate the target and proposed agreement before counting affected expenses."""
+        split_id, key = change.split_id, change.definition_id
+        definitions = list(self.definitions)
+        previous = None
+        if isinstance(change, DefineSplit):
+            if any(
+                isinstance(e.change, DefineSplit) and e.change.definition_id == key
+                for e in self.history
+            ):
+                raise RuleViolation("Duplicate definition ID in this circle.")
+            index = len(definitions)
+            proposed = change
+        else:
+            for index, terms in enumerate(definitions):
+                if terms.split_id == split_id and terms.definition_id == key:
+                    previous = definitions.pop(index)
+                    break
+            else:
+                raise RuleViolation(f"Split {split_id!r} has no definition {key!r}.")
+            proposed = (
+                change._apply_to(previous) if isinstance(change, EditSplitDefinition) else None
+            )
 
-    def _check_split_change(self, terms: DefineSplit) -> None:
-        """Count expenses in the definition's period before calculating any rounded shares."""
-        end = min(
-            (
-                d.effective_on
-                for d in self.definitions
-                if d.split_id == terms.split_id and d.effective_on > terms.effective_on
-            ),
-            default=None,
+        other_dates = [d.effective_on for d in definitions if d.split_id == split_id]
+        if proposed is not None:
+            if proposed.effective_on in other_dates:
+                raise RuleViolation("Duplicate split and date in this circle.")
+            self._require_participants(proposed.weights.keys())
+            definitions.insert(index, proposed)
+        _validate_split_change(
+            split_id,
+            other_dates=other_dates,
+            previous=previous,
+            proposed=proposed,
+            expenses=((e.expense_id, e.date) for e in self.expenses if e.split == split_id),
         )
-        affected = 0
-        for expense in self.expenses:
-            if expense.split != terms.split_id or expense.date < terms.effective_on:
-                continue
-            if end is not None and expense.date >= end:
-                continue
-            affected += 1
-            if affected > _MAX_AFFECTED_EXPENSES:
-                raise RuleViolation(
-                    f"A named split change cannot affect more than {_MAX_AFFECTED_EXPENSES:,} expenses."
-                )
+        return replace(self, definitions=tuple(definitions))
 
-    def _correct_split_definition(self, change: EditSplitDefinition) -> _CircleState:
-        """Revise the matching split and definition in its original position."""
-        for index, terms in enumerate(self.definitions):
-            if (terms.split_id, terms.definition_id) == (change.split_id, change.definition_id):
-                if not terms.weights.has_same_proportions(change.weights):
-                    self._check_split_change(terms)
-                self._require_participants(change.weights.keys())
-                definitions = list(self.definitions)
-                definitions[index] = replace(terms, weights=change.weights)
-                return replace(self, definitions=tuple(definitions))
-        raise RuleViolation(
-            f"Split {change.split_id!r} has no definition {change.definition_id!r}."
-        )
+    def _change_expense(self, change: AddExpense | EditExpense | DeleteExpense) -> _CircleState:
+        if isinstance(change, AddExpense):
+            if any(
+                isinstance(e.change, AddExpense) and e.change.expense_id == change.expense_id
+                for e in self.history
+            ):
+                raise RuleViolation("Duplicate expense ID in this circle.")
+            self._validate_expense(change)
+            return replace(self, expenses=(*self.expenses, change))
+
+        for index, expense in enumerate(self.expenses):
+            if expense.expense_id == change.expense_id:
+                expenses = list(self.expenses)
+                if isinstance(change, DeleteExpense):
+                    del expenses[index]
+                else:
+                    revised = change._apply_to(expense)
+                    self._validate_expense(revised)
+                    expenses[index] = revised
+                return replace(self, expenses=tuple(expenses))
+        raise RuleViolation(f"Expense {change.expense_id!r} does not exist in this circle.")
 
     def _validate_expense(self, expense: AddExpense) -> None:
         """Check a new or corrected expense against the Circle's members and agreements."""
@@ -151,22 +172,46 @@ class _CircleState:
             case _:
                 assert_never(split)
 
-    def _correct_expense(self, change: EditExpense) -> _CircleState:
-        """Replace the expense at its original position with the revised terms."""
-        for index, expense in enumerate(self.expenses):
-            if expense.expense_id == change.expense_id:
-                revised = change._apply_to(expense)
-                self._validate_expense(revised)
-                expenses = list(self.expenses)
-                expenses[index] = revised
-                return replace(self, expenses=tuple(expenses))
-        raise RuleViolation(f"Expense {change.expense_id!r} does not exist in this circle.")
+    def _change_payment(self, change: RecordPayment | EditPayment | DeletePayment) -> _CircleState:
+        if isinstance(change, RecordPayment):
+            if any(
+                isinstance(e.change, RecordPayment) and e.change.payment_id == change.payment_id
+                for e in self.history
+            ):
+                raise RuleViolation("Duplicate payment ID in this circle.")
+            self._validate_payment(change)
+            return replace(self, payments=(*self.payments, change))
 
-    def _validate_payment(self, payment: RecordPayment) -> None:
-        if any(p.payment_id == payment.payment_id for p in self.payments):
-            raise RuleViolation("Duplicate payment ID in this circle.")
+        for index, payment in enumerate(self.payments):
+            if payment.payment_id == change.payment_id:
+                payments = list(self.payments)
+                if isinstance(change, DeletePayment):
+                    del payments[index]
+                else:
+                    revised = change._apply_to(payment)
+                    self._validate_payment(revised, previous=payment)
+                    payments[index] = revised
+                return replace(self, payments=tuple(payments))
+        raise RuleViolation(f"Payment {change.payment_id!r} does not exist in this circle.")
+
+    def _validate_payment(
+        self, payment: RecordPayment, *, previous: RecordPayment | None = None
+    ) -> None:
         if payment.sender not in self.members or payment.recipient not in self.members:
             raise RuleViolation("Both payment members must belong to the circle.")
+        if not payment._requires_forgiveness_check(previous):
+            return
+        balances, _ = _tally(
+            members=self.members,
+            definitions=self.definitions,
+            expenses=self.expenses,
+            payments=self.payments,
+            excluding=previous,
+        )
+        debt = -balances[payment.sender]
+        credit = balances[payment.recipient]
+        if payment.amount_cents > min(debt, credit):
+            raise RuleViolation("Forgiveness exceeds the current debt or available credit.")
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -175,7 +220,7 @@ class Circle:
 
     All contributors, split participants, payment parties, and recorders belong to this
     Circle. Expense, payment, and definition IDs are each unique within their own
-    kind here. Two Circles can use the same IDs and settle independently.
+    kind here, even after deletion. Two Circles can use the same IDs and settle independently.
     """
 
     _state: _CircleState
@@ -226,20 +271,20 @@ class Circle:
     @property
     def expenses(self) -> tuple[AddExpense, ...]:
         """The current expenses in the order they were added. A correction keeps the
-        expense in its original position with its revised cost, contributions and split.
+        expense in its original position even when it moves to another date.
         """
         return self._state.expenses
 
     @property
     def payments(self) -> tuple[RecordPayment, ...]:
-        """Ordinary payments and forgiveness in acceptance order. An expense
-        or split correction preserves each payment's recorded amount.
+        """Current payments in original acceptance order. A correction replaces the
+        payment in place. A deletion leaves the original entry in history only.
         """
         return self._state.payments
 
     @property
     def history(self) -> tuple[Edit, ...]:
-        """Every accepted change in acceptance order, including corrections. Two edits with
+        """Every accepted addition, correction and deletion in acceptance order. Two edits with
         the same recording instant still occupy separate positions.
         """
         return self._state.history
@@ -251,7 +296,7 @@ class Circle:
         recorded_at supplies the recording instant. If a rule fails, the call raises
         RuleViolation and the original snapshot keeps its records and history.
 
-        Adding or correcting a named split definition may affect at most 1,000
+        Any change to a named split definition may affect at most 1,000
         existing expenses. An expense counts if its definition, participants or
         proportions change, even if its rounded shares stay the same.
 

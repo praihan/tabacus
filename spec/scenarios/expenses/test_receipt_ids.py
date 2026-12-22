@@ -12,7 +12,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -33,7 +33,7 @@ def case_two_matching_fares() -> Steps:
     """
     saturday = day("2026-10-10")
     entered = instant("2026-10-10 21:00Z")
-    halves = equal_shares(maya, jo)
+    halves = equal_weights(maya, jo)
     outward, home = expense("out"), expense("back")
     first = maya.pays_for(outward.id, dollars(40), on=saturday, split=halves).recorded_by(
         maya, at=entered
@@ -115,7 +115,7 @@ def case_retry_after_payer_correction() -> Steps:
     """
     meal = expense("dinner")
     friday = day("2026-12-11")
-    even = equal_shares(maya, jo, leo)
+    even = equal_weights(maya, jo, leo)
     original = maya.pays_for(meal.id, dollars(90), on=friday, split=even)
     bill = original.recorded_by(maya, at=instant("2026-12-11 19:00Z"))
     yield bill
@@ -138,7 +138,7 @@ def case_retry_after_payer_correction() -> Steps:
     yield expect(*payments, group.everyone_is_settled(), group.suggests())
 
     cards = {maya: dollars(70), jo: dollars(20)}
-    correction = meal.correct(dollars(90), contributions=cards).recorded_by(
+    correction = meal.correct(final_cost=dollars(90), contributions=cards).recorded_by(
         jo, at=instant("2026-12-11 20:00Z")
     )
     yield correction

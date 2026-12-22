@@ -5,7 +5,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     instant,
     member,
     named_split,
@@ -22,7 +22,7 @@ home_utilities_due = Fixture(
     start=home,
     steps=(
         utilities.definition("september")
-        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .starts_on(day("2026-09-01"), weights=equal_weights(maya, jo))
         .recorded_by(maya, at=instant("2026-09-01 09:00Z")),
         maya.pays_for(
             "electricity", dollars(80), on=day("2026-09-10"), split=utilities
@@ -49,7 +49,7 @@ studio_supplies_due = Fixture(
     start=studio,
     steps=(
         supplies.definition("september")
-        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .starts_on(day("2026-09-01"), weights=equal_weights(maya, jo))
         .recorded_by(jo, at=instant("2026-09-01 10:00Z")),
         jo.pays_for("paint", dollars(80), on=day("2026-09-11"), split=supplies).recorded_by(
             jo, at=instant("2026-09-11 18:00Z")

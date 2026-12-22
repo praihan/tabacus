@@ -24,7 +24,7 @@ Each payment belongs to one group, even when [one transfer covers several groups
 | Payment | Who determines the applied amount | Payment date |
 | --- | --- | --- |
 | Ordinary payment | The sender and recipient agree on the amount. | The calendar day the transfer took place or the agreement took effect. |
-| [Debt forgiveness](#debt-forgiveness) | The member giving up credit chooses the amount within the [forgiveness limit](#forgive-debt). | The calendar day the debt was forgiven. |
+| Debt forgiveness | The member giving up credit chooses the amount within the [forgiveness limit](#debt-forgiveness). | The calendar day the debt was forgiven. |
 
 Any [group member with a linked account](ledger.md#who-can-change-the-ledger) may record a payment, including one between two other members.
 The [edit history](ledger.md#history) identifies who recorded the payment.
@@ -113,6 +113,10 @@ Each group continues to [settle independently](groups.md#group-independence).
 Because members give up their own [credit](balances.md#settlement-status), they may forgive a debt without the agreement of the member who owes it.
 Any [group member with a linked account](ledger.md#who-can-change-the-ledger) may record that decision, including on behalf of an [NPC](groups.md#members-without-linked-accounts).
 
+**Tabacus rejects forgiveness above the smaller of the debtor’s debt and the forgiving member’s credit in the group.**
+It uses both balances immediately before recording the payment, even when the decision was made earlier.
+This prevents forgiveness from turning a debt into a credit or a credit into a debt.
+
 Forgiving a debt records a payment from the member who owes the amount to the member forgiving it.
 The payment is marked as forgiveness and affects balances in the same way as any other payment.
 
@@ -128,6 +132,25 @@ A later correction to an expense or split can [reopen either member’s balance]
 > Bo’s share falls to $10.
 > His $10 payment and the forgiven 50¢ still count.
 > Ana now owes Bo 50¢.
+>
+> Had Ana waited until after the correction to record the forgiveness, Tabacus would have rejected it.
+> Bo no longer owed anything.
+
+### Corrections
+
+Members may correct any combination of sender, recipient, applied amount, payment date, kind and note in a single [edit](ledger.md#edits).
+They can change an ordinary payment to forgiveness or vice versa.
+The revised payment replaces the previous one in balance calculations.
+Other payments keep their applied amounts.
+
+If the result is forgiveness and the amount, parties or kind change, Tabacus checks the [forgiveness limit](#debt-forgiveness) against current balances **excluding the payment being corrected**.
+This avoids counting the original payment against its own replacement.
+Changing only the date or note leaves the accepted amount intact, even if balances have since changed.
+
+> [!example]- Correcting the amount forgiven
+> Bo owes Ana $50. Ana records $40 of forgiveness, leaving $10 due.
+> She meant to forgive $45.
+> Excluding the original entry restores the $50 debt for the check, so the correction succeeds and Bo owes $5.
 
 ### Duplicates
 
@@ -188,8 +211,7 @@ A transfer may have already taken place in a time zone where it is the following
 With *Forgive debt*, a member gives up some or all of their [credit](balances.md#settlement-status) to reduce another member’s debt in the group.
 The [settlement plan](settlement.md#plans) need not pair the two members.
 
-Tabacus limits the amount to the smaller of what the other member owes and what the forgiving member can collect in the group.
-This prevents either member’s balance from changing direction as a result of forgiveness.
+The [forgiveness limit](#debt-forgiveness) depends on both members’ current balances.
 
 ### Payment history
 

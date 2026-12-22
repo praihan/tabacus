@@ -8,7 +8,7 @@ september_rent_terms = rent.definition("rent-september")
 
 september_rent_agreed = Fixture(
     id="rent.september_agreed",
-    title="Maya and Jo share rent three shares to two from September 1",
+    title="From September 1, Maya covers 60% of rent and Jo covers 40%.",
     start=circle("Home", members=(maya, jo)),
     steps=(
         september_rent_terms.starts_on(day("2026-09-01"), weights={maya: 3, jo: 2}).recorded_by(

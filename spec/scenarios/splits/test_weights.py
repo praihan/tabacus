@@ -48,7 +48,7 @@ def case_one_off_room_sizes() -> Steps:
     )
     yield expect(
         by_area,
-        payment("advance").has_amount(dollars(800)),
+        payment("advance").has_applied_amount(dollars(800)),
         jo.can_collect(dollars(50)),
         maya.owes(dollars(50)),
         group.suggests(suggested_payment(maya, jo, dollars(50))),
@@ -80,7 +80,7 @@ def case_correct_room_sizes() -> Steps:
         group.suggests(suggested_payment(jo, maya, dollars(250))),
     )
 
-    correction = lease.correct_to({jo: 125, maya: 175}).recorded_by(
+    correction = lease.correct(weights={jo: 125, maya: 175}).recorded_by(
         jo, at=instant("2026-10-01 09:05Z")
     )
     yield correction.focus_on(jo)

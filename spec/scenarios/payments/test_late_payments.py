@@ -13,7 +13,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -30,7 +30,7 @@ weekend = circle("Weekend", members=(maya, jo, lee))
 friday = day("2026-10-09")
 rooms = expense("rental")
 lunch = maya.pays_for(
-    "lunch", dollars(90), on=friday, split=equal_shares(maya, jo, lee)
+    "lunch", dollars(90), on=friday, split=equal_weights(maya, jo, lee)
 ).recorded_by(maya, at=instant("2026-10-09 12:30Z"))
 from_jo = jo.pays(maya, dollars(30), on=friday, id="jo").recorded_by(
     maya, at=instant("2026-10-09 20:00Z")
@@ -54,7 +54,7 @@ def check_in(*, lee_nights: int) -> Steps:
             suggested_payment(jo, maya, dollars(30)), suggested_payment(lee, maya, dollars(30))
         )
     )
-    yield rooms.charge(
+    yield rooms.costs(
         dollars(240),
         on=friday,
         contributions={jo: dollars(110), lee: dollars(130)},
@@ -171,7 +171,7 @@ def case_lees_train_fare() -> Steps:
     yield entry.focus_on(lee)
     yield expect(
         group.has_history(show, train, entry),
-        sent.was_paid_on(thursday),
+        sent.is_dated(thursday),
         sent.was_recorded_by(lee, at=recorded),
         group.has_payment_count(1),
         group.has_payment_total(dollars(30), sender=jo, recipient=maya),
@@ -190,12 +190,12 @@ ana, bo, cy = member("Ana", id=1), member("Bo", id=2), member("Cy", id=3)
 def case_three_movie_nights() -> Steps:
     """The tickets balance until Ana records the $15 that Cy sent her a week earlier."""
     yield ana.pays_for(
-        "comedy", dollars(30), on=day("2026-10-02"), split=equal_shares(ana, bo)
+        "comedy", dollars(30), on=day("2026-10-02"), split=equal_weights(ana, bo)
     ).recorded_by(ana, at=instant("2026-10-02 18:00Z"))
     yield expect(group.suggests(suggested_payment(bo, ana, dollars(15))))
 
     yield bo.pays_for(
-        "thriller", dollars(30), on=day("2026-10-09"), split=equal_shares(bo, cy)
+        "thriller", dollars(30), on=day("2026-10-09"), split=equal_weights(bo, cy)
     ).recorded_by(bo, at=instant("2026-10-09 18:00Z"))
     yield expect(
         ana.can_collect(dollars(15)),
@@ -205,7 +205,7 @@ def case_three_movie_nights() -> Steps:
     )
 
     yield (
-        cy.pays_for("drama", dollars(30), on=day("2026-10-16"), split=equal_shares(cy, ana))
+        cy.pays_for("drama", dollars(30), on=day("2026-10-16"), split=equal_weights(cy, ana))
         .recorded_by(cy, at=instant("2026-10-16 18:00Z"))
         .focus_on(cy)
     )
@@ -223,7 +223,7 @@ def case_three_movie_nights() -> Steps:
     yield expect(
         group.has_payment_count(1),
         group.has_payment_total(dollars(15), sender=cy, recipient=ana),
-        payment("tickets").was_paid_on(day("2026-10-09")),
+        payment("tickets").is_dated(day("2026-10-09")),
         ana.owes(dollars(15)),
         bo.is_settled(),
         cy.can_collect(dollars(15)),

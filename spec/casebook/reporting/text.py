@@ -80,8 +80,20 @@ def _contribution_text(contributions: v.Contributions, name: Names) -> str:
     return f"contributions {_amounts(contributions, name)}"
 
 
-def _action(edit: actions.RecordedAction, name: Names) -> str:
+def _entry_label(entry: v.ExpenseRef | v.Payment | v.DatedDefinition) -> str:
+    match entry:
+        case v.ExpenseRef():
+            return f"expense {entry.id}"
+        case v.Payment():
+            return f"payment {entry.id}"
+        case v.DatedDefinition():
+            return f"definition {entry.split_id}/{entry.id}"
+
+
+def _action(edit: actions.RecordedAction, name: Names, *, attempted: bool = False) -> str:
     action = edit.action
+    recorder, at = name(edit.recorder), _value(edit.at, name)
+    recording = f"recorder {recorder}, {at}"
     match action:
         case actions.Pay():
             sender, recipient = name(action.sender), name(action.recipient)
@@ -90,32 +102,68 @@ def _action(edit: actions.RecordedAction, name: Names) -> str:
                     payment = f"{sender} to {recipient}, {_money(action.amount)}"
                 case PaymentKind.FORGIVENESS:
                     payment = f"{recipient} forgave {_money(action.amount)} of {sender}’s debt"
+                    if attempted:
+                        payment = f"{recorder} tried to record that {payment}"
+                        recording = at
                 case _:
                     assert_never(action.kind)
             detail = f"{action.id}: {payment} on {_value(action.on, name)}"
             if action.note is not None:
                 detail += f" · Payment note: {action.note!r}"
+        case actions.CorrectPayment():
+            changes = []
+            if action.amount is not None:
+                changes.append(f"applied amount to {_money(action.amount)}")
+            if action.sender is not None:
+                changes.append(f"sender to {name(action.sender)}")
+            if action.recipient is not None:
+                changes.append(f"recipient to {name(action.recipient)}")
+            if action.on is not None:
+                changes.append(f"date to {_value(action.on, name)}")
+            if action.kind is not None:
+                changes.append(f"kind to {_value(action.kind, name)}")
+            if action.note is not actions.KEEP_NOTE:
+                changes.append("clear note" if action.note is None else f"note to {action.note!r}")
+            detail = f"payment {action.payment.id}: correct " + (
+                ", ".join(changes) or "(no fields)"
+            )
+        case actions.Delete(entry):
+            detail = f"delete {_entry_label(entry)}"
         case actions.Charge():
             detail = (
                 f"{action.expense.id}: cost {_money(action.amount)} on {_value(action.on, name)}, "
                 f"{_contribution_text(action.contributions, name)}, split {_value(action.split, name)}"
             )
         case actions.CorrectExpense():
-            detail = f"{action.expense.id}: correct cost to {_money(action.amount)}"
+            changes = []
+            if action.on is not None:
+                changes.append(f"date {_value(action.on, name)}")
+            if action.amount is not None:
+                changes.append(f"final cost {_money(action.amount)}")
             if action.contributions is not None:
-                detail += f", {_contribution_text(action.contributions, name)}"
+                changes.append(_contribution_text(action.contributions, name))
             if action.split is not None:
-                detail += f", split {_value(action.split, name)}"
+                changes.append(f"split {_value(action.split, name)}")
+            detail = f"{action.expense.id}: correct expense, " + (
+                ", ".join(changes) or "(no fields)"
+            )
         case actions.DefineTerms():
             detail = (
                 f"{action.definition.split_id}: define {action.definition.id} "
                 f"from {_value(action.on, name)}, weights {_value(action.weights, name)}"
             )
         case actions.CorrectTerms():
-            detail = f"{_value(action.definition, name)}: correct weights to {_value(action.weights, name)}"
+            changes = []
+            if action.on is not None:
+                changes.append(f"effective date to {_value(action.on, name)}")
+            if action.weights is not None:
+                changes.append(f"weights to {_value(action.weights, name)}")
+            detail = f"{_value(action.definition, name)}: correct " + (
+                ", ".join(changes) or "(no fields)"
+            )
         case _:
             assert_never(action)
-    return f"{detail} (recorder {name(edit.recorder)}, {_value(edit.at, name)})"
+    return f"{detail} ({recording})"
 
 
 def _value(value: object, name: Names) -> str:
@@ -168,8 +216,8 @@ def _payment_label(
         label += f" from {name(step.sender)}"
     if step.recipient is not None:
         label += f" to {name(step.recipient)}"
-    if step.after is not None:
-        label += f" after {step.after.id!r}"
+    if step.recorded_after is not None:
+        label += f" recorded after {step.recorded_after.id!r}"
     return label
 
 
@@ -185,6 +233,10 @@ def _label(step: s.Check, name: Names) -> str:
             return "Edit history"
         case s.EditCountEquals():
             return "Edit count"
+        case s.Deleted(entry):
+            return f"{_entry_label(entry)} deleted"
+        case s.ExpenseDate(expense, _):
+            return f"{expense.id} expense date"
         case s.SharesEqual(expense, _):
             return f"{expense.id} shares"
         case s.ContributionsEqual(expense, _):
@@ -196,7 +248,7 @@ def _label(step: s.Check, name: Names) -> str:
         case s.PaymentTotalEquals():
             return _payment_label("Gross payment total", step, name)
         case s.PaymentAmount(payment, _):
-            return f"{payment.id} amount"
+            return f"{payment.id} applied amount"
         case s.PaymentKindEquals(payment, _):
             return f"{payment.id} payment kind"
         case s.PaymentNote(payment, _):
@@ -262,18 +314,17 @@ def _describe_attempt(result: AttemptResult, name: Names) -> str:
     outcome = result.step, result.observation
     match outcome:
         case s.Rejects(attempt, because), Accepted():
-            return f"{_action(attempt, name)} — expected rejection ({because}), accepted"
+            detail = _action(attempt, name, attempted=True)
+            return f"{detail} — expected rejection ({because}), accepted"
         case s.Rejects(attempt, because), Rejected(reason):
+            detail = _action(attempt, name, attempted=True)
             if result.passed:
-                return f"{_action(attempt, name)} — rejected as expected. {reason}"
-            return (
-                f"{_action(attempt, name)} — expected rejection ({because}), "
-                f"observed rejection ({reason})"
-            )
+                return f"{detail} — rejected as expected. {reason}"
+            return f"{detail} — expected rejection ({because}), observed rejection ({reason})"
         case actions.RecordedAction(), Accepted(edit):
             return _action(edit, name)
         case actions.RecordedAction() as step, Rejected(reason):
-            return f"{_action(step, name)} — rejected. {reason}"
+            return f"{_action(step, name, attempted=True)} — rejected. {reason}"
         case _:
             assert_never(outcome)
 
@@ -329,9 +380,9 @@ def _describe_settlement(result: CheckResult, name: Names) -> str:
     return "Expected everyone to be settled. " + _open_balances(result.before, name)
 
 
-def _location(step: StepResult) -> str:
+def _location(result: RunResult, step: StepResult) -> str:
     loc = step.location
-    group = loc.group_key if loc.group_key is not None else step.before.name
+    group = loc.group_key if loc.group_key is not None else result.initial[None].name
     origin = f"fixture {loc.story_id}, " if loc.phase == "fixture" else ""
     return f"[{group}] {origin}step {loc.number}"
 
@@ -345,7 +396,7 @@ def render_summary(result: RunResult) -> str:
     Each Circle's ending includes open balances, the recorded payment
     count and the gross total of applied amounts, including setup.
     """
-    verdict = "Passed" if result.passed else f"Failed at {_location(result.steps[-1])}"
+    verdict = "Passed" if result.passed else f"Failed at {_location(result, result.steps[-1])}"
     lines = [f"{result.story_id} · {verdict}"]
     focus = result.focus
     if focus is None:
@@ -354,7 +405,7 @@ def render_summary(result: RunResult) -> str:
         member = focus.focus_member
         assert member is not None
         name = Names(focus.before)
-        lines.append(f"Focus {_location(focus)} · {_describe_attempt(focus, name)}")
+        lines.append(f"Focus {_location(result, focus)} · {_describe_attempt(focus, name)}")
         for label, state in (("Before", focus.before), ("After", focus.after)):
             lines.append(
                 f"  {label} · {name(member)} {_position(state.balances[member])} · "
@@ -385,7 +436,7 @@ def render_trace(result: RunResult) -> str:
     for item in result.steps:
         marker = "✓" if item.passed else "✗"
         detail = _describe(item, names[item.location.group_key])
-        lines.append(f"{marker} {_location(item)} · {detail}")
+        lines.append(f"{marker} {_location(result, item)} · {detail}")
     return "\n".join(lines)
 
 

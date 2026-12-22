@@ -84,9 +84,10 @@ and investigate a group's history.
 | --- | --- |
 | [Groups](groups.py) | Circle membership, ledger entries, corrections and history |
 | [Expenses](expenses.py) | Final costs, signed contributions and share allocation |
-| [Splits](splits.py) | Participants, weights and dated agreements |
+| [Splits](splits.py) | Participants, weights, dated agreements and recalculation limits |
 | [Payments](payments.py) | Ordinary payments and debt forgiveness |
-| [Balances](balances.py) | Member balances and settlement plans |
+| [Tally](_tally.py) | Member balances from contributions, expense shares and payments |
+| [Balances](balances.py) | Snapshot views and settlement plans |
 
 The modules share common types for [identifiers](ids.py), [dates](dates.py),
 [monetary amounts](_amounts.py) and [rule violations](_errors.py).

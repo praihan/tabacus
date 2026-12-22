@@ -13,7 +13,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -42,7 +42,7 @@ def case_one_cent_split() -> Steps:
     """Jo pays one cent and Maya's lower ID gives her the entire share"""
     yield (
         halves.definition("equal")
-        .starts_on(day("2026-09-01"), weights=equal_shares(jo, maya))
+        .starts_on(day("2026-09-01"), weights=equal_weights(jo, maya))
         .recorded_by(jo, at=instant("2026-09-01 16:00Z"))
     )
     yield jo.pays_for(
@@ -61,7 +61,7 @@ def case_tool_hire() -> Steps:
     """Jo's half rounds to zero on a one-cent typo and becomes $60 when Maya fixes the price."""
     tools = expense("tools")
     yield maya.pays_for(
-        tools.id, cents(1), on=day("2026-09-04"), split=equal_shares(jo, maya)
+        tools.id, cents(1), on=day("2026-09-04"), split=equal_weights(jo, maya)
     ).recorded_by(maya, at=instant("2026-09-04 10:00Z"))
     yield expect(
         tools.has_contributions({maya: cents(1)}),
@@ -88,7 +88,7 @@ def case_rounding_tie_and_nonparticipant_payer() -> Steps:
     """Lee covers $10.01 for Bo and Ana, and Ana's lower ID gets the odd cent"""
     yield (
         paint.definition("may")
-        .starts_on(day("2026-05-01"), weights=equal_shares(bo, ana))
+        .starts_on(day("2026-05-01"), weights=equal_weights(bo, ana))
         .recorded_by(bo, at=instant("2026-05-01 10:00Z"))
     )
     yield lee.pays_for(
@@ -126,7 +126,7 @@ def case_two_extra_cents() -> Steps:
     """
     fee = expense("fee")
     yield lee.pays_for(
-        fee.id, cents(5), on=day("2026-11-07"), split=equal_shares(lee, bo, ana)
+        fee.id, cents(5), on=day("2026-11-07"), split=equal_weights(lee, bo, ana)
     ).recorded_by(lee, at=instant("2026-11-07 12:00Z"))
 
     yield expect(fee.has_shares({ana: cents(2), bo: cents(2), lee: cents(1)}))
@@ -148,7 +148,7 @@ def case_two_distinct_remainders() -> Steps:
     tray = expense("seedlings")
     cards = {ana: dollars(40), bo: dollars(20)}
     yield (
-        tray.charge(
+        tray.costs(
             dollars(60),
             on=day("2026-05-02"),
             contributions=cards,
@@ -182,7 +182,7 @@ def case_last_cent_tie() -> Steps:
     tray = expense("flowers")
     cards = {ana: dollars(60), bo: dollars(30)}
     yield (
-        tray.charge(
+        tray.costs(
             dollars(90),
             on=day("2026-05-09"),
             contributions=cards,

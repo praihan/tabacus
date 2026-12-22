@@ -12,7 +12,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -41,7 +41,7 @@ def _utilities() -> Steps:
         expense("groceries"),
     )
     first, fifth = day("2026-01-01"), day("2026-01-05")
-    halves = equal_shares(maya, jo)
+    halves = equal_weights(maya, jo)
 
     yield january.starts_on(first, weights={maya: 2, jo: 1}).recorded_by(
         maya, at=instant("2026-01-01 09:00Z")
@@ -64,7 +64,7 @@ def _utilities() -> Steps:
         internet.has_shares({maya: dollars(40), jo: dollars(20)}),
         groceries.has_shares({maya: dollars(15), jo: dollars(15)}),
     )
-    correction = january.correct_to(halves).recorded_by(maya, at=instant("2026-01-06 09:00Z"))
+    correction = january.correct(weights=halves).recorded_by(maya, at=instant("2026-01-06 09:00Z"))
     yield correction.focus_on(
         jo, note="Jo’s $65 payment still counts. Groceries used their own split."
     )
@@ -72,7 +72,7 @@ def _utilities() -> Steps:
         electricity.has_shares({maya: dollars(45), jo: dollars(45)}),
         internet.has_shares({maya: dollars(30), jo: dollars(30)}),
         groceries.has_shares({maya: dollars(15), jo: dollars(15)}),
-        payment("january").has_amount(dollars(65)),
+        payment("january").has_applied_amount(dollars(65)),
         jo.owes(dollars(25)),
         group.suggests(suggested_payment(jo, maya, dollars(25))),
     )

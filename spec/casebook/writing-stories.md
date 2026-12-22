@@ -215,10 +215,13 @@ Choose a check that would fail if the consequence you care about changed.
 | Ana is settled | `ana.is_settled()` |
 | Everyone is settled | `group.everyone_is_settled()` |
 | Tabacus suggests particular payments | `group.suggests(...)` |
+| Coffee is dated Saturday | `expense("coffee").is_dated(saturday)` |
 | Ana bears the entire cost of coffee | `expense("coffee").has_shares({ana: dollars(10)})` |
-| Bo's payment applied $10 to the Circle | `payment("lunch-payment").has_amount(dollars(10))` |
+| Bo's payment applied $10 to the Circle | `payment("lunch-payment").has_applied_amount(dollars(10))` |
+| The payment is dated Saturday | `payment("lunch-payment").is_dated(saturday)` |
 | The remainder was forgiven | `payment("remainder").has_kind(PaymentKind.FORGIVENESS)` |
 | A payment has no member note | `payment("lunch-payment").has_note(None)` |
+| The coffee entry was deleted | `expense("coffee").is_deleted()` |
 | Bo made one recorded payment | `group.has_payment_count(1, sender=bo)` |
 | Bo's payments applied $10 in total | `group.has_payment_total(dollars(10), sender=bo)` |
 
@@ -228,6 +231,23 @@ Place expectations immediately after the actions they explain.
 
 An `expect(...)` can contain multiple checks. Each receives its own
 verdict against the same snapshot.
+
+### Correcting and deleting entries
+
+Supply only the fields that change, then call `.recorded_by(...)` on the draft.
+
+- Use `expense("coffee").correct(on=saturday)` to change the expense date.
+  Supply `split=` in the same correction if the original split has no definition on Saturday.
+- Use `dinner.correct(dollars(90))` for a cost change alone. Name the cost when
+  correcting other fields too, as in `dinner.correct(final_cost=dollars(90), contributions=cards)`.
+- Use `payment("lunch-payment").correct(dollars(9), note=None)` to change the
+  amount and clear the note. Omitting `note` keeps it.
+- Use `definition.correct(on=saturday)` to move a named split definition.
+  Use `weights=equal_weights(ana, bo)` to give Ana and Bo equal weight, either
+  on its own or with a new effective date.
+
+Each reference also supports `.delete()`. Use `.is_deleted()` to verify that the
+entry was deleted and `group.has_history(...)` to check who made each edit.
 
 ### Counting recorded payments
 
@@ -258,7 +278,9 @@ that belongs only to the story.
 [Forgiveness](../design/payments.md#debt-forgiveness) counts toward payment
 totals. Ana can forgive Bo 50¢ without Bo's agreement. Bo is the sender and
 Ana is the recipient, whoever records it. Use the day Ana forgave the debt
-for `on`, even if someone records it later.
+for `on`. At recording time, the amount cannot exceed either Bo's debt or
+Ana's available credit. Later corrections to an expense or split leave
+the forgiven amount unchanged.
 
 ```python
 from casebook import PaymentKind
@@ -266,16 +288,17 @@ from casebook import PaymentKind
 yield ana.forgives(bo, cents(50), on=saturday, id="remainder").recorded_by(ana, at=noon)
 yield expect(
     payment("remainder").has_kind(PaymentKind.FORGIVENESS),
-    payment("remainder").has_amount(cents(50)),
+    payment("remainder").has_applied_amount(cents(50)),
 )
 ```
 
-Use `sender` and `recipient` to restrict the selection. Use `after`
-to consider payments accepted after a particular payment, regardless
-of their payment dates.
+Counts and totals use current payments, including corrections and excluding deletions.
+Use `recorded_after=payment("deposit")` to select only payments first recorded
+after the deposit, regardless of their payment dates. Corrections preserve
+the original recording order. Use `sender` and `recipient` to narrow the selection.
 
-A valid selection with no payments totals zero. An unknown member
-or payment reference fails the check.
+A valid selection with no payments totals zero. The check fails if a named
+member is unknown or the boundary payment is missing or deleted.
 
 For outstanding suggestions, use `group.suggests(...)`.
 

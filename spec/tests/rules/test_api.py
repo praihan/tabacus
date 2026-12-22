@@ -279,6 +279,42 @@ class SnapshotRules(unittest.TestCase):
         self.assertEqual(correction.contributions, {maya: -10, jo: 20})
         self.assertEqual(explore(corrected).expenses[bill.expense_id].split, bill.split)
 
+    def test_moving_onto_another_expenses_date_preserves_addition_order(self) -> None:
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        friday = CalendarDate(date(2026, 10, 2))
+        saturday = CalendarDate(date(2026, 10, 3))
+        equal = SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)})
+        first = AddExpense(ExpenseId("train"), saturday, NonNegativeCents(800), maya, equal)
+        second = AddExpense(ExpenseId("lunch"), friday, NonNegativeCents(500), jo, equal)
+        for bill in (first, second):
+            home = home.with_change(bill, by=maya, recorded_at=RECORDED_AT)
+
+        move = EditExpense(first.expense_id, date=friday)
+        revised = home.with_change(move, by=jo, recorded_at=RECORDED_AT)
+
+        self.assertEqual(revised.expenses, (dataclasses.replace(first, date=friday), second))
+        self.assertEqual(revised.history, (*home.history, Edit(jo, move, RECORDED_AT)))
+        self.assertEqual(home.expenses, (first, second))
+        self.assertEqual(home.expenses[0].date, saturday)
+
+    def test_move_checks_explicit_contributions_against_the_saved_cost(self) -> None:
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        day = CalendarDate(date(2026, 9, 1))
+        split = SplitWeights({jo: ShareWeight(1)})
+        bill = AddExpense(ExpenseId("coffee"), day, NonNegativeCents(500), maya, split)
+        home = home.with_change(bill, by=maya, recorded_at=RECORDED_AT)
+        tomorrow = CalendarDate(date(2026, 9, 2))
+        amounts = {jo: SignedCents(499)}
+        move = EditExpense(bill.expense_id, contributions=amounts, date=tomorrow)
+        amounts[jo] = SignedCents(500)
+        with self.assertRaisesRegex(RuleViolation, "Contributions total 499 cents"):
+            home.with_change(move, by=jo, recorded_at=RECORDED_AT)
+
+        corrected = EditExpense(bill.expense_id, contributions=amounts, date=tomorrow)
+        revised = home.with_change(corrected, by=jo, recorded_at=RECORDED_AT)
+        self.assertEqual(revised.expenses[0].contributions_cents, {jo: 500})
+        self.assertEqual(revised.expenses[0].date, tomorrow)
+
     def test_charge_correction_keeps_the_named_split_for_the_expense_date(self) -> None:
         home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
         rent = SplitId("rent")

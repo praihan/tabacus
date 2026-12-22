@@ -14,7 +14,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -41,10 +41,10 @@ def case_two_digit_member_ids() -> Steps:
     """
     dinner, next_meal = expense("dinner"), expense("next-meal")
     hundred, extra = dollars(100), cents(10_001)
-    split = equal_shares(alex, dev, cy, zoe)
+    split = equal_weights(alex, dev, cy, zoe)
     cards = {dev: dollars(200), cy: dollars(200)}
     yield (
-        dinner.charge(dollars(400), on=saturday, contributions=cards, split=split)
+        dinner.costs(dollars(400), on=saturday, contributions=cards, split=split)
         .recorded_by(cy, at=instant("2026-10-10 19:00Z"))
         .focus_on(zoe)
     )
@@ -58,7 +58,7 @@ def case_two_digit_member_ids() -> Steps:
     )
 
     revised = {dev: dollars(200), cy: cents(20_001)}
-    yield dinner.correct(cents(40_001), contributions=revised).recorded_by(
+    yield dinner.correct(final_cost=cents(40_001), contributions=revised).recorded_by(
         cy, at=instant("2026-10-10 19:05Z")
     )
     yield expect(
@@ -79,7 +79,7 @@ def case_two_digit_member_ids() -> Steps:
         group.suggests(),
     )
 
-    yield next_meal.charge(
+    yield next_meal.costs(
         dollars(400),
         on=day("2026-11-14"),
         contributions={alex: dollars(200), zoe: dollars(200)},
@@ -115,7 +115,7 @@ def case_twelve_diners() -> Steps:
     shares = dict.fromkeys(diners[:4], cents(834)) | dict.fromkeys(diners[4:], cents(833))
     rest = tuple(suggested_payment(person, ana, shares[person]) for person in diners[2:])
     yield (
-        ana.pays_for(pizza.id, dollars(100), on=saturday, split=equal_shares(*diners))
+        ana.pays_for(pizza.id, dollars(100), on=saturday, split=equal_weights(*diners))
         .recorded_by(ana, at=instant("2026-10-10 18:00Z"))
         .focus_on(lee)
     )

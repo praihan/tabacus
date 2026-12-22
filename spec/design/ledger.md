@@ -36,7 +36,7 @@ Edits and deletions belong to the history of the entry they affect.
 ### Entry identity
 
 Each expense, payment and named split definition has an ID unique among entries of its kind within the group.
-Tabacus rejects attempts to add another entry of the same kind with the same ID, including retries after a correction.
+Tabacus rejects attempts to add another entry of the same kind with the same ID, including retries after a correction or deletion.
 Matching details alone do not establish that two entries are duplicates.
 
 ### From entries to settlement
@@ -94,12 +94,19 @@ In a Circle or Trip, any [member with a linked account](groups.md#account-links)
 
 The [same permissions](#who-can-change-the-ledger) apply whether members correct their own entries or someone else’s.
 **A saved edit takes effect immediately.**
-An expense or split correction can [reopen a settled balance](balances.md#corrections).
+The entry keeps its ID and original position in the order of addition.
+The [history](#history) records the correction separately, preserving who made the original entry.
+Correcting an expense, [payment](payments.md#corrections) or split can [reopen a settled balance](balances.md#corrections).
+
+Correcting an expense or split never requires members to revise recorded payments.
+All payments, including [debt forgiveness](payments.md#debt-forgiveness), retain their [applied amounts](payments.md#recording).
 
 ### Deletions
 
 Tabacus excludes a deleted entry from calculations.
 The [edit history](#history) keeps the entry and identifies who deleted it.
+A deleted entry cannot be edited or deleted again.
+Its [ID stays reserved](#entry-identity) so a delayed retry cannot recreate it.
 
 Deleting a definition can affect several expenses.
 The [rules for changing a definition](splits.md#changes) govern whether the deletion can take effect.

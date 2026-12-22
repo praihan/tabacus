@@ -1,19 +1,21 @@
-"""Any member can record a transfer. Each payment has its own ID in the group.
+"""Any member can record a payment. Each payment has its own ID in the group.
 
 Related design
 
 - [Recording payments](../../design/payments.md#recording)
+- [Debt forgiveness](../../design/payments.md#debt-forgiveness)
 - [Future payment dates](../../design/payments.md#future-payment-dates)
 - [Duplicates](../../design/payments.md#duplicates)
 - [Edit history](../../design/ledger.md#history)
 """
 
 from casebook import (
+    PaymentKind,
     Steps,
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     group,
     instant,
@@ -42,7 +44,7 @@ def case_recipient_records_rent() -> Steps:
         jo.is_settled(),
         maya.is_settled(),
         group.suggests(),
-        rent_payment.was_paid_on(paid_on),
+        rent_payment.is_dated(paid_on),
         rent_payment.was_recorded_by(maya, at=recorded_at),
     )
 
@@ -55,7 +57,7 @@ def case_rent_across_midnight() -> Steps:
     transfer at 08:15 at UTC−07, using Jo's payment date.
     """
     rent = maya.pays_for(
-        "rent", dollars(800), on=day("2026-09-28"), split=equal_shares(maya, jo)
+        "rent", dollars(800), on=day("2026-09-28"), split=equal_weights(maya, jo)
     ).recorded_by(maya, at=instant("2026-09-28 18:00Z"))
     yield rent
     yield expect(
@@ -71,7 +73,7 @@ def case_rent_across_midnight() -> Steps:
     )
     yield entry.focus_on(jo)
     yield expect(
-        receipt.was_paid_on(paid_on),
+        receipt.is_dated(paid_on),
         receipt.was_recorded_by(maya, at=instant("2026-09-30 15:15Z")),
         group.has_history(rent, entry),
         group.has_payment_count(1),
@@ -114,13 +116,13 @@ def case_friday_cash_entered_last() -> Steps:
     yield cash_entry.focus_on(jo)
     yield expect(
         group.has_history(bike, transfer_entry, cash_entry),
-        bank.was_paid_on(sunday),
+        bank.is_dated(sunday),
         bank.was_recorded_by(maya, at=recorded_sunday),
-        cash.was_paid_on(friday),
+        cash.is_dated(friday),
         cash.was_recorded_by(jo, at=recorded_monday),
         group.has_payment_count(2),
         group.has_payment_total(dollars(100)),
-        group.has_payment_total(dollars(35), after=bank),
+        group.has_payment_total(dollars(35), recorded_after=bank),
         group.everyone_is_settled(),
         group.suggests(),
     )
@@ -151,6 +153,33 @@ def case_third_member_records_transfer() -> Steps:
         ticket_payment.was_recorded_by(pat),
         lin.owes(dollars(8)),
         ari.can_collect(dollars(8)),
+        pat.is_settled(),
+    )
+
+
+@scenario(
+    id="payments.third_member_records_forgiveness", start=circle("Club", members=(lin, ari, pat))
+)
+def case_third_member_records_forgiveness() -> Steps:
+    """Ari forgives $5 of Lin's debt on Friday. Pat records it on Monday."""
+    ticket = ari.pays_for("ticket", dollars(18), on=day("2026-05-01"), split={lin: 1}).recorded_by(
+        ari, at=instant("2026-05-01 13:00Z")
+    )
+    yield ticket
+    yield expect(lin.owes(dollars(18)), ari.can_collect(dollars(18)))
+
+    gift = payment("gift")
+    friday, monday = day("2026-05-01"), instant("2026-05-04 09:00Z")
+    entry = ari.forgives(lin, dollars(5), on=friday, id=gift.id).recorded_by(pat, at=monday)
+    yield entry.focus_on(lin)
+    yield expect(
+        gift.has_kind(PaymentKind.FORGIVENESS),
+        gift.is_dated(friday),
+        gift.was_recorded_by(pat, at=monday),
+        group.has_history(ticket, entry),
+        group.has_payment_total(dollars(5), sender=lin, recipient=ari),
+        lin.owes(dollars(13)),
+        ari.can_collect(dollars(13)),
         pat.is_settled(),
     )
 

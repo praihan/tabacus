@@ -43,7 +43,7 @@ bo_to_cy = suggested_payment(bo, cy, dollars(30))
 def case_recorder_owes() -> Steps:
     """Ana records Bo's $30 to Cy. She still owes Cy $30 for her own ticket."""
     cards = {bo: dollars(30), cy: dollars(90)}
-    yield tickets.charge(dollars(120), on=saturday, contributions=cards, split=seats).recorded_by(
+    yield tickets.costs(dollars(120), on=saturday, contributions=cards, split=seats).recorded_by(
         cy, at=noon
     )
     ana_to_cy = suggested_payment(ana, cy, dollars(30))
@@ -68,7 +68,7 @@ def case_recorder_owes() -> Steps:
 def case_recorder_collects() -> Steps:
     """Ana records Bo's $30 to Cy. Bo still needs to send her the other $30."""
     cards = {ana: dollars(60), cy: dollars(60)}
-    yield tickets.charge(dollars(120), on=saturday, contributions=cards, split=seats).recorded_by(
+    yield tickets.costs(dollars(120), on=saturday, contributions=cards, split=seats).recorded_by(
         cy, at=noon
     )
     bo_to_ana = suggested_payment(bo, ana, dollars(30))

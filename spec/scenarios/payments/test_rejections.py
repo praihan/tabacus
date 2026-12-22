@@ -96,7 +96,7 @@ def case_both_parties_must_belong() -> Steps:
     yield fare
     yield expect(
         group.has_history(tickets, fare),
-        payment("fare").has_amount(dollars(60)),
+        payment("fare").has_applied_amount(dollars(60)),
         group.has_payment_count(1),
         group.everyone_is_settled(),
         group.suggests(),

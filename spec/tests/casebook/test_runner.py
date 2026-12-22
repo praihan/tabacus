@@ -16,7 +16,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -28,7 +28,7 @@ from casebook import (
 )
 from casebook.declaration.expectations import PaymentRecorder, PaymentRecording
 from casebook.execution import run
-from casebook.reporting import render_failure
+from casebook.reporting import render_failure, render_trace
 from casebook.results import (
     Accepted,
     AttemptResult,
@@ -68,6 +68,9 @@ def test_only_requested_ledger_states_are_calculated_and_each_is_cached() -> Non
         assert not any(calculated_history_lengths())
 
         explore.reset_mock()
+        assert "[Home] step 1" in render_trace(result)
+        explore.assert_not_called()
+
         assert result.final[None].balances[jo] == dollars(-5)
         assert calculated_history_lengths() == [len(result.attempts)]
 
@@ -288,10 +291,14 @@ def test_each_recorder_check_produces_one_comparison() -> None:
     [
         (
             home_utilities_due,
-            expect(utilities_payment.has_amount(dollars(40))),
+            expect(utilities_payment.has_applied_amount(dollars(40))),
             Missing(utilities_payment.id),
         ),
-        (home_utilities_settled, expect(utilities_payment.has_amount(dollars(39))), dollars(40)),
+        (
+            home_utilities_settled,
+            expect(utilities_payment.has_applied_amount(dollars(39))),
+            dollars(40),
+        ),
         (home_utilities_due, expect(utilities_payment.has_note(None)), Missing("utilities")),
         (home_utilities_settled, expect(utilities_payment.has_note("cash")), None),
         (
@@ -308,12 +315,12 @@ def test_each_recorder_check_produces_one_comparison() -> None:
         (home_utilities_settled, expect(group.has_payment_total(dollars(0))), dollars(40)),
         (
             home_utilities_due,
-            expect(group.has_payment_count(0, after=utilities_payment)),
+            expect(group.has_payment_count(0, recorded_after=utilities_payment)),
             Missing("utilities"),
         ),
         (
             home_utilities_settled,
-            expect(group.has_payment_total(cents(0), after=payment("electricity"))),
+            expect(group.has_payment_total(cents(0), recorded_after=payment("electricity"))),
             Missing("electricity"),
         ),
         (
@@ -328,7 +335,7 @@ def test_each_recorder_check_produces_one_comparison() -> None:
         ),
         (
             home_utilities_settled,
-            expect(utilities_payment.was_paid_on(day("2026-09-13"))),
+            expect(utilities_payment.is_dated(day("2026-09-13"))),
             day("2026-09-12"),
         ),
         (home_utilities_due, expect(utilities_payment.was_recorded_by(jo)), Missing("utilities")),
@@ -365,8 +372,8 @@ def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() ->
         """Jo paid $40 in setup. A return and a second payment are entered out of date order."""
         yield expect(
             group.has_payment_count(1),
-            group.has_payment_count(0, after=utilities_payment),
-            group.has_payment_total(cents(0), after=utilities_payment),
+            group.has_payment_count(0, recorded_after=utilities_payment),
+            group.has_payment_total(cents(0), recorded_after=utilities_payment),
         )
         yield maya.pays(jo, dollars(40), on=day("2026-09-15"), id="return").recorded_by(
             jo, at=instant("2026-09-16 10:00Z")
@@ -379,13 +386,13 @@ def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() ->
             group.has_payment_total(cents(8101)),
             group.has_payment_count(2, sender=jo),
             group.has_payment_total(cents(4101), recipient=maya),
-            group.has_payment_count(1, sender=maya, recipient=jo, after=utilities_payment),
+            group.has_payment_count(1, sender=maya, recipient=jo, recorded_after=utilities_payment),
             group.has_payment_total(
-                dollars(40), sender=maya, recipient=jo, after=utilities_payment
+                dollars(40), sender=maya, recipient=jo, recorded_after=utilities_payment
             ),
-            group.has_payment_count(1, sender=jo, after=utilities_payment),
-            group.has_payment_total(cents(101), after=payment("return")),
-            group.has_payment_count(0, after=payment("early")),
+            group.has_payment_count(1, sender=jo, recorded_after=utilities_payment),
+            group.has_payment_total(cents(101), recorded_after=payment("return")),
+            group.has_payment_count(0, recorded_after=payment("early")),
         )
 
     result = run(refund)
@@ -411,7 +418,7 @@ def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles
         yield in_group("home")(
             expect(group.has_payment_count(1), group.has_payment_total(dollars(40)))
         )
-        yield studio(expect(group.has_payment_count(0, after=utilities_payment)))
+        yield studio(expect(group.has_payment_count(0, recorded_after=utilities_payment)))
 
     result = run(story)
     failed = result.steps[-1]
@@ -425,18 +432,53 @@ def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles
         result.recorded_step(payment("trial"))
 
 
+@pytest.mark.parametrize(
+    ("check", "actual"),
+    [
+        (expect(payment("typo").is_deleted()), Missing("typo")),
+        (expect(expense("utilities").is_deleted()), Missing("utilities")),
+        (expect(expense("electricity").is_deleted()), False),
+        (
+            expect(group.has_payment_count(0, recorded_after=utilities_payment)),
+            Missing("utilities"),
+        ),
+        (expect(utilities_payment.has_note(None)), Missing("utilities")),
+    ],
+)
+def test_deletion_distinguishes_a_removed_payment_from_a_missing_or_live_entry(
+    check: Expectations, actual: object
+) -> None:
+    @scenario(id="test.deleted", start=home_utilities_settled)
+    def story() -> Steps:
+        """The payment is gone. The electricity bill and original receipt remain."""
+        yield utilities_payment.delete().recorded_by(maya, at=instant("2026-09-13 12:00Z"))
+        yield expect(utilities_payment.is_deleted())
+        yield check
+
+    result = run(story)
+    failure = result.steps[-1]
+    assert not result.passed and isinstance(failure, CheckResult)
+    assert failure.step in check.checks
+    assert failure.actual == actual
+    original = result.recorded_step(utilities_payment)
+    assert original.after.payments["utilities"].amount == dollars(40)
+
+
 def test_payment_failure_explains_filters_count_and_money() -> None:
     @scenario(id="test.payment_trace", start=home_utilities_settled)
     def story() -> Steps:
         """The recorded payment is excluded from both checks."""
         yield expect(
-            group.has_payment_count(0, sender=jo, recipient=maya, after=utilities_payment),
-            group.has_payment_total(cents(1), sender=jo, after=utilities_payment),
+            group.has_payment_count(0, sender=jo, recipient=maya, recorded_after=utilities_payment),
+            group.has_payment_total(cents(1), sender=jo, recorded_after=utilities_payment),
         )
 
     trace = render_failure(run(story))
-    assert "Payment count from Jo to Maya after 'utilities': 0" in trace
-    assert "Gross payment total from Jo after 'utilities': expected $0.01, found $0.00." in trace
+    assert "Payment count from Jo to Maya recorded after 'utilities': 0" in trace
+    assert (
+        "Gross payment total from Jo recorded after 'utilities': expected $0.01, found $0.00."
+        in trace
+    )
 
 
 def test_counts_require_nonnegative_whole_numbers() -> None:
@@ -517,10 +559,10 @@ def test_a_fixture_failure_identifies_its_own_step_and_group() -> None:
 def test_input_mappings_are_captured_before_execution() -> None:
     leo = member("Leo", id=3)
     payers = {jo: dollars(60), maya: dollars(20)}
-    split = dict(equal_shares(maya, leo))
+    split = dict(equal_weights(maya, leo))
     shares = {maya: dollars(40), leo: dollars(40)}
     parking = expense("parking")
-    charge = parking.charge(
+    charge = parking.costs(
         dollars(80), on=day("2026-09-12"), contributions=payers, split=split
     ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
     check = expect(parking.has_shares(shares))

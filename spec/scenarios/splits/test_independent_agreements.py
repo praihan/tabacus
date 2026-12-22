@@ -7,6 +7,7 @@ Switching one bill to exact amounts leaves the others on the named split.
 Related design
 
 - [Named and one-off agreements](../../design/splits.md#agreements)
+- [Entry identity](../../design/ledger.md#entry-identity)
 - [Exact amounts](../../design/splits.md#methods)
 - [Effective dates](../../design/splits.md#dates)
 - [Correcting a definition](../../design/splits.md#changes)
@@ -21,7 +22,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     exact_shares,
     expect,
     expense,
@@ -38,7 +39,7 @@ rent_terms = rent.definition("rent-autumn")
 power_terms = power.definition("power-autumn")
 lease, meter = expense("apartment"), expense("electricity")
 october = day("2026-10-01")
-halves = equal_shares(maya, jo)
+halves = equal_weights(maya, jo)
 home = Fixture(
     id="home.autumn",
     title="Rent and Power both start at 50/50 on October 1. Jo sends $450 toward both bills.",
@@ -80,9 +81,7 @@ def correct_one_agreement(terms: DatedDefinition) -> Steps:
         jo.owes(dollars(150)),
         group.suggests(suggested_payment(jo, maya, dollars(150))),
     )
-    entry = terms.correct_to(weights={maya: 3, jo: 1}).recorded_by(
-        jo, at=instant("2026-10-02 12:00Z")
-    )
+    entry = terms.correct(weights={maya: 3, jo: 1}).recorded_by(jo, at=instant("2026-10-02 12:00Z"))
     yield entry.focus_on(jo)
     yield agreements
     yield expect(group.has_history(*home.steps, entry))
@@ -111,6 +110,39 @@ def case_correct_power_only() -> Steps:
         jo.owes(dollars(100)),
         maya.can_collect(dollars(100)),
         group.suggests(suggested_payment(jo, maya, dollars(100))),
+    )
+
+
+@scenario(id="splits.definition_id_in_use", start=home)
+def case_definition_id_in_use() -> Steps:
+    """November's Power terms cannot reuse October's Rent definition ID, even after a correction."""
+    november = day("2026-11-01")
+    duplicate = power.definition(rent_terms.id).starts_on(november, weights=halves)
+    reason = "Duplicate definition ID in this circle."
+    yield duplicate.recorded_by(maya, at=instant("2026-10-02 10:00Z")).expect_rejection(
+        because=reason
+    )
+
+    correction = rent_terms.correct(weights={maya: 3, jo: 1}).recorded_by(
+        jo, at=instant("2026-10-02 11:00Z")
+    )
+    yield correction
+    yield duplicate.recorded_by(maya, at=instant("2026-10-02 12:00Z")).expect_rejection(
+        because=reason
+    )
+
+    renewal = (
+        power.definition("power-november")
+        .starts_on(november, weights=halves)
+        .recorded_by(maya, at=instant("2026-10-02 12:01Z"))
+    )
+    yield renewal
+    yield expect(
+        group.has_history(*home.steps, correction, renewal),
+        lease.uses_definition(rent_terms),
+        lease.has_shares({maya: dollars(750), jo: dollars(250)}),
+        meter.uses_definition(power_terms),
+        half_power,
     )
 
 
@@ -212,7 +244,7 @@ def case_one_off_after_charge_correction() -> Steps:
     )
     yield equal_rent
 
-    correction = terms.correct_to(weights={maya: 3, jo: 2}).recorded_by(
+    correction = terms.correct(weights={maya: 3, jo: 2}).recorded_by(
         jo, at=instant("2026-11-02 11:00Z")
     )
     yield correction.focus_on(jo)
@@ -251,7 +283,7 @@ def case_one_off_breakfast() -> Steps:
 
     fixed = {maya: dollars(20), jo: cents(0)}
     yield (
-        breakfast.correct(dollars(20), split=exact_shares(fixed))
+        breakfast.correct(final_cost=dollars(20), split=exact_shares(fixed))
         .recorded_by(maya, at=instant("2026-11-14 13:00Z"))
         .focus_on(jo)
     )
@@ -261,9 +293,7 @@ def case_one_off_breakfast() -> Steps:
         jo.owes(dollars(15)),
     )
 
-    yield terms.correct_to(weights={maya: 2, jo: 1}).recorded_by(
-        jo, at=instant("2026-11-14 14:00Z")
-    )
+    yield terms.correct(weights={maya: 2, jo: 1}).recorded_by(jo, at=instant("2026-11-14 14:00Z"))
     yield expect(
         breakfast.has_shares(fixed),
         lunch.uses_definition(terms),

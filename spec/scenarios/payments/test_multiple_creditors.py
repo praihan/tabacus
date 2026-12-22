@@ -1,4 +1,4 @@
-"""When a sender owes two people, the entire payment goes to the actual recipient.
+"""When the plan suggests two recipients, the full applied amount goes to the recorded recipient.
 
 Related design
 
@@ -12,7 +12,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     group,
     instant,
@@ -44,7 +44,7 @@ def both_bills() -> Steps:
         group.suggests(suggested_payment(jo, maya, fare)),
     )
 
-    yield leo.pays_for("dinner", meal, on=friday, split=equal_shares(jo, maya)).recorded_by(
+    yield leo.pays_for("dinner", meal, on=friday, split=equal_weights(jo, maya)).recorded_by(
         leo, at=instant("2026-10-09 19:00Z")
     )
     yield expect(
@@ -75,8 +75,8 @@ def case_ticket_after_dinner() -> Steps:
         maya.owes(share),
         leo.can_collect(meal),
         group.suggests(suggested_payment(jo, leo, share), suggested_payment(maya, leo, share)),
-        ticket.has_amount(fare),
-        ticket.was_paid_on(thursday),
+        ticket.has_applied_amount(fare),
+        ticket.is_dated(thursday),
         ticket.was_recorded_by(maya, at=recorded_at),
         group.has_payment_count(1),
         group.has_payment_total(fare, sender=jo, recipient=maya),

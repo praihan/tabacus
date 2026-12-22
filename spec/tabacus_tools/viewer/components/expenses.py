@@ -10,6 +10,7 @@ from collections.abc import Iterator
 import htpy as h
 
 from casebook import AmountsByMember, DatedDefinition, ExactShares, Member, ShareWeights
+from casebook.declaration.actions import Charge
 from casebook.reporting import Names
 from casebook.results import ExpenseFacts, Snapshot
 
@@ -108,6 +109,10 @@ def _expense(key: str, first: Stop, until: int | None, name: Names) -> h.Element
 
 
 def expenses(stops: list[Stop], name: Names) -> list[h.Element]:
-    """Render each bill's versions together in final ledger order."""
-    # Bills stay in the ledger at their original positions after a correction.
-    return [row for key in stops[-1].state.expenses for row in _rows(key, stops, name)]
+    """Use creation order so deleted bills remain visible at earlier stops."""
+    return [
+        row
+        for edit in stops[-1].state.history
+        if isinstance(edit.action, Charge)
+        for row in _rows(edit.action.expense.id, stops, name)
+    ]

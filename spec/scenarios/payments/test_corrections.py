@@ -1,10 +1,10 @@
-"""Recalculating a bill must include every transfer, even money sent back.
+"""Correcting an expense or split preserves every recorded payment, including money sent back.
 
 Related design
 
 - [Applied amounts](../../design/payments.md#recording)
 - [All four parts of a balance](../../design/balances.md#calculation)
-- [Charge corrections](../../design/expenses.md#corrections)
+- [Expense corrections](../../design/expenses.md#corrections)
 - [Split corrections](../../design/splits.md#changes)
 """
 
@@ -14,7 +14,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -35,7 +35,7 @@ booked = Fixture(
     title="Maya records $200 for October's studio. The musicians split it equally.",
     start=circle("Studio", members=(maya, jo)),
     steps=(
-        terms.starts_on(october, weights=equal_shares(maya, jo)).recorded_by(
+        terms.starts_on(october, weights=equal_weights(maya, jo)).recorded_by(
             maya, at=instant("2026-10-01 09:00Z")
         ),
         maya.pays_for(rent.id, dollars(200), on=october, split=room).recorded_by(
@@ -46,8 +46,8 @@ booked = Fixture(
 
 payments = expect(
     group.has_payment_count(3),
-    payment("deposit").has_amount(dollars(70)),
-    payment("second").has_amount(dollars(50)),
+    payment("deposit").has_applied_amount(dollars(70)),
+    payment("second").has_applied_amount(dollars(50)),
     group.has_payment_total(dollars(120), sender=jo, recipient=maya),
     group.has_payment_total(dollars(20), sender=maya, recipient=jo),
 )
@@ -91,7 +91,7 @@ def case_split_after_installments() -> Steps:
     """After returning $20, Maya owes Jo another $20 when they correct the split."""
     yield from paid_in_full()
     yield (
-        terms.correct_to(weights={maya: 3, jo: 2})
+        terms.correct(weights={maya: 3, jo: 2})
         .recorded_by(jo, at=checked)
         .focus_on(jo, note="Jo had agreed to two days in five.")
         .expect(

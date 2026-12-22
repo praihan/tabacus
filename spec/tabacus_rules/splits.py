@@ -10,16 +10,19 @@ Related design
 - [Participants and weights](../design/splits.md#methods)
 - [Effective dates](../design/splits.md#dates)
 - [Changing a named split](../design/splits.md#changes)
+- [Named split recalculation limit](../design/splits.md#recalculation-limit)
 """
 
-from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Self, final
 
 from ._amounts import NonNegativeCents, _validated_int
 from ._errors import RuleViolation
 from .dates import CalendarDate
 from .ids import DefinitionId, ExpenseId, MemberId, SplitId
+
+_MAX_AFFECTED_EXPENSES = 1_000
 
 
 @final
@@ -124,11 +127,11 @@ class DefineSplit:
 
 @dataclass(frozen=True)
 class EditSplitDefinition:
-    """Replace the participants and weights of a definition belonging to the named split.
+    """Move a definition, revise its participants and weights, or do both in one edit.
 
-    The definition keeps its ID, split ID, and effective date. Expenses using it
-    recalculate their shares under the replacement terms. Other definitions,
-    one-off splits, and recorded payment amounts keep their values.
+    The definition keeps its ID and split ID. Omitted fields keep their values.
+    Each affected expense uses the definition applicable after the whole change.
+    One-off splits and recorded payments keep their values.
 
     If Jo's share of an expense rises from $30 to $60 after she paid $30, that
     payment still counts. The correction leaves another $30 due on those entries.
@@ -136,7 +139,27 @@ class EditSplitDefinition:
 
     split_id: SplitId
     definition_id: DefinitionId
-    weights: SplitWeights
+    weights: SplitWeights | None = None
+    effective_on: CalendarDate | None = None
+
+    def __post_init__(self) -> None:
+        if self.weights is None and self.effective_on is None:
+            raise RuleViolation("A definition correction needs a date or weights.")
+
+    def _apply_to(self, terms: DefineSplit) -> DefineSplit:
+        return replace(
+            terms,
+            effective_on=terms.effective_on if self.effective_on is None else self.effective_on,
+            weights=terms.weights if self.weights is None else self.weights,
+        )
+
+
+@dataclass(frozen=True)
+class DeleteSplitDefinition:
+    """Remove a definition only if every remaining expense still has an agreement."""
+
+    split_id: SplitId
+    definition_id: DefinitionId
 
 
 def _definition_for(
@@ -158,3 +181,61 @@ def _definition_for(
             f"on or before {bill_date.value.isoformat()}."
         )
     return definition
+
+
+def _validate_split_change(
+    split_id: SplitId,
+    *,
+    other_dates: Sequence[CalendarDate],
+    previous: DefineSplit | None,
+    proposed: DefineSplit | None,
+    expenses: Iterable[tuple[ExpenseId, CalendarDate]],
+) -> None:
+    """Check coverage and count affected expenses before rounding any shares.
+
+    Supply the other definitions' start dates and current expenses for this split.
+    An expense switches definitions exactly when it belongs to just one of the
+    old and new periods. In the overlap only changes to participants or proportions count.
+    """
+
+    def end(terms: DefineSplit | None) -> CalendarDate | None:
+        if terms is None:
+            return None
+        return min((d for d in other_dates if d > terms.effective_on), default=None)
+
+    terms_changed = False
+    if previous is not None and proposed is not None:
+        terms_changed = not previous.weights.has_same_proportions(proposed.weights)
+        if previous.effective_on == proposed.effective_on and not terms_changed:
+            return
+
+    old_end, new_end = end(previous), end(proposed)
+    first = min(other_dates, default=None)
+    if proposed is not None and (first is None or proposed.effective_on < first):
+        first = proposed.effective_on
+    affected = 0
+    missing = []
+    for expense_id, day in expenses:
+        if first is None or day < first:
+            missing.append(repr(expense_id))
+            continue
+        was = (
+            previous is not None
+            and previous.effective_on <= day
+            and (old_end is None or day < old_end)
+        )
+        now = (
+            proposed is not None
+            and proposed.effective_on <= day
+            and (new_end is None or day < new_end)
+        )
+        if was != now or (was and terms_changed):
+            affected += 1
+            if affected > _MAX_AFFECTED_EXPENSES:
+                raise RuleViolation(
+                    f"A named split change cannot affect more than {_MAX_AFFECTED_EXPENSES:,} expenses."
+                )
+    if missing:
+        raise RuleViolation(
+            f"Split {split_id!r} would have no applicable definition for expenses: {', '.join(missing)}."
+        )

@@ -14,7 +14,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -33,7 +33,7 @@ from scenarios.fixtures.september_rent_60_40 import (
     settled_september_rent,
 )
 
-september_correction = september_rent_terms.correct_to(weights=equal_shares(maya, jo)).recorded_by(
+september_correction = september_rent_terms.correct(weights=equal_weights(maya, jo)).recorded_by(
     maya, at=instant("2026-11-03 18:15Z")
 )
 
@@ -46,7 +46,7 @@ def case_correct_settled_rent() -> Steps:
         maya.is_settled(),
         group.suggests(),
         september_expense.has_shares({maya: dollars(600), jo: dollars(400)}),
-        rent_payment.was_paid_on(day("2026-09-29")),
+        rent_payment.is_dated(day("2026-09-29")),
         rent_payment.was_recorded_by(jo, at=instant("2026-10-01 17:00Z")),
     )
 
@@ -55,7 +55,7 @@ def case_correct_settled_rent() -> Steps:
     yield expect(
         jo.owes(dollars(100)),
         maya.can_collect(dollars(100)),
-        rent_payment.has_amount(dollars(400)),
+        rent_payment.has_applied_amount(dollars(400)),
         september_expense.has_shares({maya: dollars(500), jo: dollars(500)}),
         group.suggests(suggested_payment(jo, maya, dollars(100))),
     )
@@ -70,7 +70,7 @@ def case_correction_stops_at_next_definition() -> Steps:
     """Correcting September rent leaves October's agreement in effect"""
     yield expect(
         september_expense.has_shares({maya: dollars(600), jo: dollars(400)}),
-        rent_payment.has_amount(dollars(400)),
+        rent_payment.has_applied_amount(dollars(400)),
         jo.is_settled(),
     )
 
@@ -106,12 +106,12 @@ def case_rejected_edit_preserves_settlement() -> Steps:
     yield expect(
         group.has_edit_count(3),
         september_expense.has_shares({maya: dollars(600), jo: dollars(400)}),
-        rent_payment.has_amount(dollars(400)),
+        rent_payment.has_applied_amount(dollars(400)),
         jo.is_settled(),
     )
 
     rejected = (
-        september_rent_terms.correct_to(weights=equal_shares(maya, guest))
+        september_rent_terms.correct(weights=equal_weights(maya, guest))
         .recorded_by(maya, at=instant("2026-11-03 18:15Z"))
         .expect_rejection(because="Every split participant must belong to the circle.")
     )
@@ -138,7 +138,7 @@ def case_omitted_housemate() -> Steps:
     """
     utilities = named_split("utilities")
     terms = utilities.definition("initial")
-    yield terms.starts_on(day("2026-10-01"), weights=equal_shares(maya, jo)).recorded_by(
+    yield terms.starts_on(day("2026-10-01"), weights=equal_weights(maya, jo)).recorded_by(
         maya, at=instant("2026-10-01 12:00Z")
     )
     power, internet = expense("power"), expense("internet")
@@ -165,7 +165,7 @@ def case_omitted_housemate() -> Steps:
     )
 
     yield (
-        terms.correct_to(weights=equal_shares(maya, jo, lee))
+        terms.correct(weights=equal_weights(maya, jo, lee))
         .recorded_by(lee, at=instant("2026-10-10 12:00Z"))
         .focus_on(maya)
     )
@@ -193,7 +193,7 @@ def case_replace_one_rider() -> Steps:
     lockers = named_split("lockers")
     terms = lockers.definition("autumn")
     bill = expense("bike-lockers")
-    original = terms.starts_on(october, weights=equal_shares(maya, jo)).recorded_by(
+    original = terms.starts_on(october, weights=equal_weights(maya, jo)).recorded_by(
         maya, at=instant("2026-10-01 09:00Z")
     )
     yield original
@@ -212,7 +212,7 @@ def case_replace_one_rider() -> Steps:
     yield expect(group.everyone_is_settled(), group.suggests())
 
     yield (
-        terms.correct_to({maya: 1, lee: 0})
+        terms.correct(weights={maya: 1, lee: 0})
         .recorded_by(jo, at=instant("2026-10-02 08:59Z"))
         .expect_rejection(because="A share weight must be a positive whole number.")
     )
@@ -223,7 +223,7 @@ def case_replace_one_rider() -> Steps:
         group.suggests(),
     )
 
-    correction = terms.correct_to(equal_shares(maya, lee)).recorded_by(
+    correction = terms.correct(weights=equal_weights(maya, lee)).recorded_by(
         jo, at=instant("2026-10-02 09:00Z")
     )
     yield correction.focus_on(jo)
@@ -250,7 +250,7 @@ def case_winter_garage() -> Steps:
     """
     garage = named_split("garage")
     winter = garage.definition("winter")
-    pair = equal_shares(maya, jo)
+    pair = equal_weights(maya, jo)
     rental = expense("six-month-rental")
     october = day("2026-10-01")
     agreed = winter.starts_on(october, weights=pair).recorded_by(
@@ -258,7 +258,7 @@ def case_winter_garage() -> Steps:
     )
     yield agreed
     cards = {maya: dollars(500), lee: dollars(100)}
-    charge = rental.charge(dollars(600), on=october, contributions=cards, split=garage).recorded_by(
+    charge = rental.costs(dollars(600), on=october, contributions=cards, split=garage).recorded_by(
         maya, at=instant("2026-10-01 10:00Z")
     )
     yield charge
@@ -271,7 +271,7 @@ def case_winter_garage() -> Steps:
         ),
     )
 
-    include_lee = winter.correct_to(equal_shares(maya, jo, lee)).recorded_by(
+    include_lee = winter.correct(weights=equal_weights(maya, jo, lee)).recorded_by(
         lee, at=instant("2026-10-01 18:00Z")
     )
     yield include_lee
@@ -293,7 +293,7 @@ def case_winter_garage() -> Steps:
     yield from_lee
     yield expect(group.everyone_is_settled(), group.suggests())
 
-    restore = winter.correct_to(pair).recorded_by(maya, at=instant("2026-10-02 10:00Z"))
+    restore = winter.correct(weights=pair).recorded_by(maya, at=instant("2026-10-02 10:00Z"))
     yield restore.focus_on(lee)
     yield expect(
         group.has_history(agreed, charge, include_lee, from_jo, from_lee, restore),

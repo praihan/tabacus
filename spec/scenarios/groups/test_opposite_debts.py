@@ -14,7 +14,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -44,7 +44,7 @@ def case_opposite_debts_settle_separately() -> GroupedSteps:
     utilities = named_split("utilities")
     yield home(
         utilities.definition("september")
-        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .starts_on(day("2026-09-01"), weights=equal_weights(maya, jo))
         .recorded_by(maya, at=instant("2026-09-01 09:00Z"))
     )
     yield home(
@@ -57,7 +57,7 @@ def case_opposite_debts_settle_separately() -> GroupedSteps:
     supplies = named_split("supplies")
     yield studio(
         supplies.definition("september")
-        .starts_on(day("2026-09-01"), weights=equal_shares(maya, jo))
+        .starts_on(day("2026-09-01"), weights=equal_weights(maya, jo))
         .recorded_by(jo, at=instant("2026-09-01 10:00Z"))
     )
     yield studio(
@@ -196,11 +196,11 @@ def case_local_recipient_order() -> GroupedSteps:
     saturday = day("2026-10-10")
     yield court(
         expense("booking")
-        .charge(
+        .costs(
             dollars(120),
             on=saturday,
             contributions={court_jo: dollars(60), court_lee: dollars(60)},
-            split=equal_shares(sam, ada, court_jo, court_lee),
+            split=equal_weights(sam, ada, court_jo, court_lee),
         )
         .recorded_by(sam, at=instant("2026-10-10 10:00Z"))
     )
@@ -218,11 +218,11 @@ def case_local_recipient_order() -> GroupedSteps:
 
     yield quiz(
         expense("supper")
-        .charge(
+        .costs(
             dollars(120),
             on=saturday,
             contributions={quiz_jo: dollars(60), quiz_lee: dollars(60)},
-            split=equal_shares(sam, ada, quiz_jo, quiz_lee),
+            split=equal_weights(sam, ada, quiz_jo, quiz_lee),
         )
         .recorded_by(sam, at=instant("2026-10-10 21:00Z"))
         .focus_on(sam)

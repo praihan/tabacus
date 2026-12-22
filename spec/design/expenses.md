@@ -50,7 +50,8 @@ A member can also participate without paying the merchant.
 A contribution can be positive, zero or negative.
 A negative contribution means the member received more from the merchant than they paid.
 
-**Contributions must add up to the final cost.**
+**Every expense requires at least one recorded contribution, even when the final cost is zero.**
+Contributions must add up to the final cost.
 
 ### Corrections
 
@@ -84,6 +85,18 @@ Members must account for the difference even when Tabacus recalculates the share
 > At $90, Maya’s and Leo’s shares rise to $45 each.
 > The editor must still assign the extra $10 to the payer or payers who covered it.
 
+#### Changing the expense date
+
+Members may move an expense to another date, even after settlement.
+Changing the date alone preserves the final cost, contributions and chosen split.
+
+- A one-off split keeps its participants and shares.
+- A named split uses the [definition in effect on the new date](splits.md#dates).
+  If none applies, members must choose another valid split or date before saving.
+
+Only the moved expense is recalculated.
+[Recorded payments still count](ledger.md#edits).
+
 ## Expense form
 
 ### Expense date
@@ -102,6 +115,12 @@ Changing the date updates the displayed shares if a different [split definition]
 >
 > The expense date defaults to November 1.
 > If the rent belongs to October, Jo can select October 31 to apply October’s rent agreement.
+
+Members can [move an expense to another date](#changing-the-expense-date) directly from the ledger.
+
+- If everyone’s shares stay the same, the move takes effect immediately.
+- If shares change, Tabacus shows the revised shares and balance changes before members confirm the move.
+- If the chosen split is unavailable on the new date, Tabacus explains why and lets members choose another split or date.
 
 ### Default split
 

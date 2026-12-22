@@ -26,7 +26,7 @@ from .home_and_studio import home_utilities_due, jo, pay_utilities, utilities_pa
 
 
 def pay_bill() -> ActionStep:
-    return pay_utilities.expect(utilities_payment.has_amount(dollars(40)), jo.is_settled())
+    return pay_utilities.expect(utilities_payment.has_applied_amount(dollars(40)), jo.is_settled())
 
 
 def settle_bill() -> ActionStep:
@@ -55,7 +55,7 @@ def test_appending_checks_preserves_order_scope_and_independent_annotations() ->
     assert [s.location.group_key for s in trace] == ["left"] * 4 + ["right"] * 4
     assert [s.step for s in trace] == [
         pay_utilities,
-        utilities_payment.has_amount(dollars(40)),
+        utilities_payment.has_applied_amount(dollars(40)),
         jo.is_settled(),
         group.everyone_is_settled(),
     ] * 2
@@ -76,7 +76,7 @@ def test_appending_checks_preserves_order_scope_and_independent_annotations() ->
 def test_first_failed_comparison_stops_the_group_the_step_and_the_story() -> None:
     def wrong_amount() -> ActionStep:
         return pay_utilities.expect(
-            jo.is_settled(), utilities_payment.has_amount(dollars(39)), group.suggests()
+            jo.is_settled(), utilities_payment.has_applied_amount(dollars(39)), group.suggests()
         )
 
     @scenario(id="steps.failed", start=home_utilities_due)
@@ -88,7 +88,7 @@ def test_first_failed_comparison_stops_the_group_the_step_and_the_story() -> Non
     result = run(story)
     assert not result.passed
     assert result.steps[-1].location.number == 3
-    assert result.steps[-1].step == utilities_payment.has_amount(dollars(39))
+    assert result.steps[-1].step == utilities_payment.has_applied_amount(dollars(39))
     assert result.focus is result.steps[-3]
 
 

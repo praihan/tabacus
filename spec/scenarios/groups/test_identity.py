@@ -16,7 +16,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -48,7 +48,7 @@ def case_same_name_reimbursement() -> Steps:
     ticket = dollars(90)
     tickets = expense("tickets")
     cards = {lee: ticket, alex3: ticket}
-    booked = tickets.charge(
+    booked = tickets.costs(
         dollars(180), on=saturday, contributions=cards, split={lee: 1}
     ).recorded_by(lee, at=instant("2026-11-14 10:00Z"))
     yield booked
@@ -72,7 +72,7 @@ def case_same_name_reimbursement() -> Steps:
     )
 
     actual = {lee: ticket, alex2: ticket}
-    correction = tickets.correct(dollars(180), contributions=actual).recorded_by(
+    correction = tickets.correct(final_cost=dollars(180), contributions=actual).recorded_by(
         alex2, at=instant("2026-11-14 12:00Z")
     )
     yield correction.focus_on(alex2, note="Alex with ID 2 brings the card slip.")
@@ -114,7 +114,7 @@ def case_choir_envelope() -> Steps:
     robes = expense("robes")
     robe = dollars(60)
     order = maya.pays_for(
-        robes.id, dollars(120), on=saturday, split=equal_shares(alex3, alex2)
+        robes.id, dollars(120), on=saturday, split=equal_weights(alex3, alex2)
     ).recorded_by(maya, at=instant("2026-09-05 10:00Z"))
     yield order
     yield expect(
@@ -192,7 +192,7 @@ def case_same_rent_definition_in_two_circles() -> GroupedSteps:
     )
     yield home(expect(group.has_history(), group.everyone_is_settled(), group.suggests()))
 
-    halves = terms.starts_on(first, weights=equal_shares(maya, jo)).recorded_by(
+    halves = terms.starts_on(first, weights=equal_weights(maya, jo)).recorded_by(
         maya, at=instant("2026-10-01 09:05Z")
     )
     yield home(halves)
@@ -224,7 +224,7 @@ def case_same_rent_definition_in_two_circles() -> GroupedSteps:
     )
     yield studio(studio_rent)
 
-    amended = terms.correct_to(weights={maya: 2, jo: 1}).recorded_by(
+    amended = terms.correct(weights={maya: 2, jo: 1}).recorded_by(
         jo, at=instant("2026-10-01 10:00Z")
     )
     yield home(amended)

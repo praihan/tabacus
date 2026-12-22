@@ -12,7 +12,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -29,7 +29,7 @@ club = circle("Music club", members=(maya, jo, lee))
 trip = day("2026-10-17")
 van = expense("van")
 cards = {maya: dollars(250), jo: dollars(150)}
-halves = equal_shares(maya, jo)
+halves = equal_weights(maya, jo)
 original_shares = {maya: dollars(200), jo: dollars(200)}
 revised_shares = {maya: dollars(240), jo: dollars(240)}
 first = instant("2026-10-17 10:00Z")
@@ -52,7 +52,9 @@ def case_add_payer_before_increase() -> Steps:
         van.has_contributions({maya: dollars(400)}),
         group.suggests(suggested_payment(jo, maya, dollars(200))),
     )
-    both_cards = van.correct(dollars(400), contributions=cards).recorded_by(jo, at=second)
+    both_cards = van.correct(final_cost=dollars(400), contributions=cards).recorded_by(
+        jo, at=second
+    )
     yield both_cards
     yield expect(
         van.has_contributions(cards),
@@ -69,13 +71,17 @@ def case_add_payer_before_increase() -> Steps:
         group.has_history(initial, both_cards, sent),
         van.has_contributions(cards),
         van.has_shares(original_shares),
-        payment("paid").has_amount(dollars(50)),
+        payment("paid").has_applied_amount(dollars(50)),
         group.everyone_is_settled(),
         group.suggests(),
     )
 
     actual = {maya: dollars(250), jo: dollars(230)}
-    yield van.correct(dollars(480), contributions=actual).recorded_by(lee, at=final).focus_on(jo)
+    yield (
+        van.correct(final_cost=dollars(480), contributions=actual)
+        .recorded_by(lee, at=final)
+        .focus_on(jo)
+    )
     yield expect(
         van.has_contributions(actual),
         van.has_shares(revised_shares),
@@ -94,14 +100,14 @@ def case_remove_payer_before_increase() -> Steps:
 
     Lee can enter the revised total on its own. Maya covers the whole increase.
     """
-    initial = van.charge(dollars(400), on=trip, contributions=cards, split=halves).recorded_by(
+    initial = van.costs(dollars(400), on=trip, contributions=cards, split=halves).recorded_by(
         lee, at=first
     )
     yield initial
     yield expect(
         van.has_contributions(cards), group.suggests(suggested_payment(jo, maya, dollars(50)))
     )
-    sole = van.correct(dollars(400), contributions=maya).recorded_by(maya, at=second)
+    sole = van.correct(final_cost=dollars(400), contributions=maya).recorded_by(maya, at=second)
     yield sole
     yield expect(
         van.has_contributions({maya: dollars(400)}),
@@ -135,9 +141,9 @@ def case_hall_overtime() -> Steps:
     hall = expense("hall")
     saturday = day("2026-10-17")
     listed = {maya: dollars(200), jo: dollars(0)}
-    booking = hall.charge(
-        dollars(200), on=saturday, contributions=listed, split=halves
-    ).recorded_by(maya, at=instant("2026-10-17 10:00Z"))
+    booking = hall.costs(dollars(200), on=saturday, contributions=listed, split=halves).recorded_by(
+        maya, at=instant("2026-10-17 10:00Z")
+    )
     yield booking
     sent = jo.pays(maya, dollars(100), on=saturday, id="half").recorded_by(
         jo, at=instant("2026-10-17 10:30Z")
@@ -163,7 +169,7 @@ def case_hall_overtime() -> Steps:
     yield settled
 
     actual = {maya: dollars(200), jo: dollars(80)}
-    overtime = hall.correct(dollars(280), contributions=actual).recorded_by(
+    overtime = hall.correct(final_cost=dollars(280), contributions=actual).recorded_by(
         jo, at=instant("2026-10-17 19:05Z")
     )
     yield overtime

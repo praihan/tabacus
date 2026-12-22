@@ -13,7 +13,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -35,11 +35,11 @@ parking = named_split("parking")
 terms = parking.definition("september")
 space = expense("space")
 paid = payment("parking-money")
-equal = terms.starts_on(sept, weights=equal_shares(maya, jo))
+equal = terms.starts_on(sept, weights=equal_weights(maya, jo))
 charge = maya.pays_for(space.id, dollars(400), on=sept, split=parking)
 cash = jo.pays(maya, dollars(225), on=sept, id=paid.id)
 price = space.correct(dollars(600)).recorded_by(lee, at=recorded)
-usage = terms.correct_to({maya: 5, jo: 3}).recorded_by(lee, at=recorded)
+usage = terms.correct(weights={maya: 5, jo: 3}).recorded_by(lee, at=recorded)
 
 
 @scenario(id="groups.outsider_cannot_edit_parking", start=pair)
@@ -138,7 +138,7 @@ def case_payment_after_both_corrections() -> Steps:
         space.has_contributions({maya: dollars(600)}),
         space.uses_definition(terms),
         space.has_shares({maya: dollars(375), jo: dollars(225)}),
-        paid.has_amount(dollars(200)),
+        paid.has_applied_amount(dollars(200)),
         lee.is_settled(),
     )
     yield expect(

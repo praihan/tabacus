@@ -110,7 +110,7 @@ def test_split_replacements_survive_snapshots_and_edit_history() -> None:
     amounts.clear()
     weighted = {maya: 3, jo: 2}
     edits = [
-        september_expense.correct(dollars(1000), split=split).recorded_by(jo, at=at)
+        september_expense.correct(final_cost=dollars(1000), split=split).recorded_by(jo, at=at)
         for split in (fixed, weighted, rent)
     ]
     weighted.clear()
@@ -134,7 +134,7 @@ def test_invalid_exact_amounts_are_rejected_at_execution() -> None:
         """Casebook can describe invalid splits without losing the attempted edit."""
         yield (
             september_expense.correct(
-                dollars(1000), split=exact_shares({maya: cents(100_001), jo: cents(-1)})
+                final_cost=dollars(1000), split=exact_shares({maya: cents(100_001), jo: cents(-1)})
             )
             .recorded_by(jo, at=instant("2026-10-02 10:00Z"))
             .expect_rejection(
@@ -163,7 +163,7 @@ def test_utilities_cannot_correct_or_claim_rents_definition() -> None:
         )
         yield expect(september_expense.has_shares({maya: dollars(600), jo: dollars(400)}))
         yield (
-            wrong.correct_to({jo: 1})
+            wrong.correct(weights={jo: 1})
             .recorded_by(jo, at=at)
             .expect_rejection(because="Split 'utilities' has no definition 'rent-september'.")
         )

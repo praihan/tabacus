@@ -100,6 +100,24 @@ Make supporting calculations, explanations and history easy to find without requ
 
 ## Predictability
 
+### Keep financial outcomes independent of entry order
+
+Members should be free to rearrange expenses without changing what anyone owes simply because the entries appear in a different order.
+
+Give dates financial significance only where they reflect a meaningful agreement, such as which [named split definition](splits.md#dates) applies to an expense.
+
+Avoid rules that require members to undo subsequent transactions before correcting an earlier entry.
+Preserve the [applied amounts](payments.md#recording) of recorded payments, including debt forgiveness.
+
+> [!example]- Moving an expense
+> Maya moves a dinner expense from Friday to Saturday.
+> Maya and Jo’s agreement is the same on both days, so everyone’s balance stays the same.
+>
+> If a different agreement applies on Saturday, the shares change accordingly.
+> Previously recorded payments still count.
+
+### Keep settlement suggestions predictable
+
 Tabacus gives the same [settlement plan](settlement.md#recipients) for the same balances and [group-member IDs](groups.md#identity).
 Recording a payment [exactly as suggested](settlement.md#stability) leaves every other suggestion unchanged.
 

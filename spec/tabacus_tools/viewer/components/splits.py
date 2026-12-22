@@ -66,4 +66,9 @@ def _rows(terms: DefineTerms, stops: list[Stop], name: Names) -> Iterator[h.Elem
 
 def splits(stops: list[Stop], name: Names) -> list[h.Element]:
     """Keep all definitions in ledger order, including those without a bill."""
-    return [row for terms in stops[-1].state.definitions for row in _rows(terms, stops, name)]
+    return [
+        row
+        for edit in stops[-1].state.history
+        if isinstance(edit.action, DefineTerms)
+        for row in _rows(edit.action, stops, name)
+    ]

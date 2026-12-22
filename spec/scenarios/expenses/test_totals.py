@@ -1,9 +1,10 @@
-"""An expense can cost zero cents. A negative charge is rejected before it enters history.
+"""An expense can cost zero cents. Tabacus rejects a negative final cost.
 
 Related design
 
 - [Recording expenses](../../design/expenses.md#recording)
-- [Correcting a charge](../../design/expenses.md#corrections)
+- [Payers and contributions](../../design/expenses.md#payers-and-contributions)
+- [Correcting an expense](../../design/expenses.md#corrections)
 - [Reopening a settled balance](../../design/balances.md#corrections)
 """
 
@@ -13,7 +14,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -50,6 +51,33 @@ def case_zero_cost() -> Steps:
     )
 
 
+@scenario(id="expenses.zero_cost_contributor", start=circle("Museum", members=(maya, jo)))
+def case_zero_cost_contributor() -> Steps:
+    """Maya's $0 contribution makes her the sole payer when admission is corrected to $20."""
+    admission = expense("admission")
+    sunday = day("2026-10-11")
+    halves = equal_weights(maya, jo)
+    yield (
+        admission.costs(cents(0), on=sunday, contributions={}, split=halves)
+        .recorded_by(jo, at=instant("2026-10-11 10:00Z"))
+        .expect_rejection(because="An expense needs at least one contribution.")
+    )
+    yield expect(group.has_history())
+
+    yield admission.costs(
+        cents(0), on=sunday, contributions={maya: cents(0)}, split=halves
+    ).recorded_by(jo, at=instant("2026-10-11 10:01Z"))
+    yield expect(admission.has_contributions({maya: cents(0)}), group.everyone_is_settled())
+
+    yield admission.correct(dollars(20)).recorded_by(jo, at=instant("2026-10-11 11:00Z"))
+    yield expect(
+        admission.has_contributions({maya: dollars(20)}),
+        admission.has_shares({maya: dollars(10), jo: dollars(10)}),
+        maya.can_collect(dollars(10)),
+        jo.owes(dollars(10)),
+    )
+
+
 rae, sol = member("Rae", id=1), member("Sol", id=2)
 
 
@@ -63,7 +91,7 @@ def case_volunteer_rate() -> Steps:
     friday = day("2026-09-11")
     course = expense("class")
     listed = rae.pays_for(
-        course.id, dollars(180), on=friday, split=equal_shares(rae, sol)
+        course.id, dollars(180), on=friday, split=equal_weights(rae, sol)
     ).recorded_by(rae, at=instant("2026-09-11 12:00Z"))
     yield listed
     half = sol.pays(rae, dollars(90), on=friday, id="half").recorded_by(
@@ -83,7 +111,7 @@ def case_volunteer_rate() -> Steps:
         group.has_history(listed, half, actual),
         course.has_contributions({rae: dollars(0)}),
         course.has_shares({rae: dollars(0), sol: dollars(0)}),
-        payment("half").has_amount(dollars(90)),
+        payment("half").has_applied_amount(dollars(90)),
         group.has_payment_count(1),
         group.has_payment_total(dollars(90), sender=sol, recipient=rae),
         sol.can_collect(dollars(90)),

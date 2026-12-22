@@ -14,7 +14,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -27,7 +27,7 @@ from casebook import (
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
-halves = equal_shares(maya, jo)
+halves = equal_weights(maya, jo)
 home = circle("Home", members=(maya, jo))
 utilities = named_split("utilities")
 october, november = utilities.definition("away"), utilities.definition("both")
@@ -54,7 +54,7 @@ def before_power() -> Steps:
         gas.has_shares({maya: dollars(40), jo: dollars(40)}),
         group.suggests(suggested_payment(maya, jo, dollars(40))),
     )
-    yield october.correct_to({maya: 3, jo: 1}).recorded_by(jo, at=instant("2026-10-17 09:00Z"))
+    yield october.correct(weights={maya: 3, jo: 1}).recorded_by(jo, at=instant("2026-10-17 09:00Z"))
     yield corrected_gas
     yield november.starts_on(day("2026-11-01"), weights=halves).recorded_by(
         maya, at=instant("2026-11-01 09:00Z")
@@ -128,7 +128,7 @@ pair, trio = fees.definition("pair"), fees.definition("three")
 invoice, reimbursement = expense("prepaid-class"), payment("first-half")
 invoice_day = day("2027-01-05")
 paid_day = day("2026-12-12")
-thirds = equal_shares(maya, jo, lee)
+thirds = equal_weights(maya, jo, lee)
 agreed = pair.starts_on(day("2026-12-01"), weights=halves).recorded_by(
     maya, at=instant("2026-12-01 10:00Z")
 )
@@ -146,7 +146,7 @@ settled = expect(
 )
 receipt = expect(
     invoice.has_contributions({maya: dollars(900)}),
-    reimbursement.was_paid_on(paid_day),
+    reimbursement.is_dated(paid_day),
     group.has_payment_count(1),
     group.has_payment_total(dollars(450), sender=jo, recipient=maya),
 )

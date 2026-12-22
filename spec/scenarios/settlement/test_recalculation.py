@@ -17,7 +17,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -45,12 +45,12 @@ def case_restored_pool_fee() -> Steps:
     fees = named_split("pool")
     terms = fees.definition("season")
     fee = expense("october")
-    agreement = terms.starts_on(saturday, weights=equal_shares(ana, bo)).recorded_by(
+    agreement = terms.starts_on(saturday, weights=equal_weights(ana, bo)).recorded_by(
         ana, at=instant("2026-10-10 10:00Z")
     )
     yield agreement
     cards = {cy: dollars(50), dev: dollars(50)}
-    charge = fee.charge(dollars(100), on=saturday, contributions=cards, split=fees).recorded_by(
+    charge = fee.costs(dollars(100), on=saturday, contributions=cards, split=fees).recorded_by(
         dev, at=instant("2026-10-10 10:05Z")
     )
     yield charge
@@ -74,7 +74,9 @@ def case_restored_pool_fee() -> Steps:
 
     recorded = instant("2026-10-10 10:10Z")
     lower = {cy: cents(4_999), dev: dollars(50)}
-    lower_charge = fee.correct(cents(9_999), contributions=lower).recorded_by(cy, at=recorded)
+    lower_charge = fee.correct(final_cost=cents(9_999), contributions=lower).recorded_by(
+        cy, at=recorded
+    )
     yield lower_charge
     yield expect(
         fee.uses_definition(terms),
@@ -85,7 +87,7 @@ def case_restored_pool_fee() -> Steps:
         ),
     )
 
-    restore = fee.correct(dollars(100), contributions=cards).recorded_by(cy, at=recorded)
+    restore = fee.correct(final_cost=dollars(100), contributions=cards).recorded_by(cy, at=recorded)
     yield restore.focus_on(ana)
     yield original
     yield expect(
@@ -103,7 +105,7 @@ first_game = Fixture(
     steps=(
         terms.starts_on(saturday, weights={bo: 1}).recorded_by(bo, at=instant("2026-10-10 09:00Z")),
         dev.pays_for(
-            "first-court", dollars(20), on=saturday, split=equal_shares(ana, dev)
+            "first-court", dollars(20), on=saturday, split=equal_weights(ana, dev)
         ).recorded_by(dev, at=instant("2026-10-10 10:00Z")),
     ),
 )
@@ -111,7 +113,7 @@ morning_only = expect(
     ana.owes(dollars(10)), group.suggests(suggested_payment(ana, dev, dollars(10)))
 )
 fee = cy.pays_for(second.id, dollars(20), on=saturday, split=evening)
-include_cy = terms.correct_to(weights=equal_shares(bo, cy))
+include_cy = terms.correct(weights=equal_weights(bo, cy))
 earlier, later = instant("2026-10-10 18:00Z"), instant("2026-10-10 18:01Z")
 both_courts = expect(
     second.uses_definition(terms),

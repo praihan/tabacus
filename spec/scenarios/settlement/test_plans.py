@@ -22,7 +22,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -222,11 +222,11 @@ def case_plan_keeps_last_cent() -> Steps:
     saturday = day("2026-12-12")
     yield (
         expense("tool-kits")
-        .charge(
+        .costs(
             dollars(80),
             on=saturday,
             contributions={cy: cents(3_999), dev: cents(4_001)},
-            split=equal_shares(ana, bo),
+            split=equal_weights(ana, bo),
         )
         .recorded_by(cy, at=instant("2026-12-12 12:00Z"))
         .focus_on(bo)
@@ -279,8 +279,8 @@ outstanding = expect(
 )
 courts = expense("courts")
 cards = {cy: dollars(100), dev: dollars(100)}
-booking = courts.charge(
-    dollars(200), on=day("2026-10-01"), contributions=cards, split=equal_shares(ana, bo)
+booking = courts.costs(
+    dollars(200), on=day("2026-10-01"), contributions=cards, split=equal_weights(ana, bo)
 ).recorded_by(dev, at=instant("2026-10-01 09:00Z"))
 court_booking = booking.focus_on(
     ana, note="Cy and Dev each pay $100 to book courts for Ana and Bo."
@@ -338,7 +338,7 @@ def case_small_balance_forgiven() -> Steps:
         group.has_payment_count(2),
         group.has_payment_total(cents(1_050), sender=bo, recipient=cy),
         change.has_kind(PaymentKind.FORGIVENESS),
-        change.has_amount(cents(50)),
+        change.has_applied_amount(cents(50)),
         bo.owes(dollars(100)),
         cy.can_collect(dollars(100)),
         group.suggests(
@@ -362,7 +362,7 @@ def case_sixteen_passes() -> Steps:
     """
     yield (
         expense("family-passes")
-        .charge(
+        .costs(
             dollars(160),
             on=day("2026-11-07"),
             contributions={eli: dollars(70), flo: dollars(90)},
@@ -404,7 +404,7 @@ def case_sender_before_recipient() -> Steps:
     """
     yield (
         expense("lunches")
-        .charge(
+        .costs(
             dollars(100),
             on=lunch_day,
             contributions={dev: dollars(30), eli: dollars(60), flo: dollars(10)},
@@ -443,7 +443,7 @@ def case_recipients_tie_after_first_payment() -> Steps:
     """
     yield (
         expense("lunches")
-        .charge(
+        .costs(
             dollars(100),
             on=lunch_day,
             contributions={eli: dollars(30), flo: dollars(70)},
@@ -488,7 +488,7 @@ def case_exact_match_loses_tie() -> Steps:
     """
     yield (
         expense("lunches")
-        .charge(
+        .costs(
             dollars(100),
             on=lunch_day,
             contributions={eli: dollars(70), flo: dollars(30)},

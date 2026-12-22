@@ -37,6 +37,9 @@ from ..declaration.amounts import cents
 from ..results import (
     Accepted,
     ExpenseFacts,
+    History,
+    PaymentFacts,
+    Recording,
     Rejected,
     Snapshot,
     UnrecordableEdit,
@@ -87,6 +90,26 @@ def _to_change(action: actions.Action) -> model.Change:
                 kind=action.kind,
                 note=action.note,
             )
+        case actions.CorrectPayment():
+            return model.EditPayment(
+                model.PaymentId(action.payment.id),
+                None if action.amount is None else model.PositiveCents(action.amount.cents),
+                sender=None if action.sender is None else model.MemberId(action.sender.id),
+                recipient=None if action.recipient is None else model.MemberId(action.recipient.id),
+                date=action.on,
+                kind=action.kind,
+                note=action.note,
+            )
+        case actions.Delete(entry):
+            match entry:
+                case v.Payment():
+                    return model.DeletePayment(model.PaymentId(entry.id))
+                case v.ExpenseRef():
+                    return model.DeleteExpense(model.ExpenseId(entry.id))
+                case v.DatedDefinition():
+                    return model.DeleteSplitDefinition(entry.split_id, entry.id)
+                case _:
+                    assert_never(entry)
         case actions.DefineTerms():
             return model.DefineSplit(
                 action.definition.split_id,
@@ -98,7 +121,8 @@ def _to_change(action: actions.Action) -> model.Change:
             return model.EditSplitDefinition(
                 split_id=action.definition.split_id,
                 definition_id=action.definition.id,
-                weights=_to_split_weights(action.weights),
+                weights=None if action.weights is None else _to_split_weights(action.weights),
+                effective_on=action.on,
             )
         case actions.Charge():
             return model.AddExpense(
@@ -111,9 +135,10 @@ def _to_change(action: actions.Action) -> model.Change:
         case actions.CorrectExpense():
             return model.EditExpense(
                 model.ExpenseId(action.expense.id),
-                model.NonNegativeCents(action.amount.cents),
+                None if action.amount is None else model.NonNegativeCents(action.amount.cents),
                 None if action.contributions is None else _to_contributions(action.contributions),
                 split=None if action.split is None else _to_split(action.split),
+                date=action.on,
             )
         case _:
             assert_never(action)
@@ -207,12 +232,29 @@ class CircleAdapter:
                     kind=change.kind,
                     note=change.note,
                 )
+            case model.EditPayment():
+                return actions.CorrectPayment(
+                    v.payment(change.payment_id),
+                    None if change.amount_cents is None else cents(change.amount_cents),
+                    sender=None if change.sender is None else self._member(change.sender),
+                    recipient=None if change.recipient is None else self._member(change.recipient),
+                    on=change.date,
+                    kind=change.kind,
+                    note=change.note,
+                )
+            case model.DeletePayment():
+                return actions.Delete(v.payment(change.payment_id))
+            case model.DeleteExpense():
+                return actions.Delete(v.expense(change.expense_id))
+            case model.DeleteSplitDefinition():
+                return actions.Delete(v.DatedDefinition(change.split_id, change.definition_id))
             case model.DefineSplit():
                 return self._definition(change)
             case model.EditSplitDefinition():
                 return actions.CorrectTerms(
                     definition=v.DatedDefinition(change.split_id, change.definition_id),
-                    weights=self._weights(change.weights),
+                    weights=None if change.weights is None else self._weights(change.weights),
+                    on=change.effective_on,
                 )
             case model.AddExpense():
                 return actions.Charge(
@@ -225,11 +267,12 @@ class CircleAdapter:
             case model.EditExpense():
                 return actions.CorrectExpense(
                     v.expense(change.expense_id),
-                    cents(change.cost_cents),
+                    None if change.cost_cents is None else cents(change.cost_cents),
                     None
                     if change.contributions is None
                     else self._contributions(change.contributions),
                     split=None if change.split is None else self._split(change.split),
+                    on=change.date,
                 )
             case _:
                 assert_never(change)
@@ -258,22 +301,33 @@ class CircleAdapter:
             return UnrecordableEdit(edit, str(error))
         return actions.RecordedAction(self._to_action(change), edit.recorder, edit.at)
 
-    @cached_property
-    def snapshot(self) -> Snapshot:
-        """Present the current Circle as an immutable Casebook snapshot.
+    def _payment_facts(self, history: History) -> frozendict[str, PaymentFacts]:
+        # Corrections change the current payment, never who first recorded it.
+        recordings = {
+            edit.action.id: Recording(edit.recorder, edit.at)
+            for edit in history
+            if isinstance(edit.action, actions.Pay)
+        }
+        payments: dict[str, PaymentFacts] = {
+            p.payment_id: PaymentFacts(
+                self._member(p.sender),
+                self._member(p.recipient),
+                cents(p.amount_cents),
+                p.date,
+                recordings[p.payment_id],
+                p.kind,
+                p.note,
+            )
+            for p in self._circle.payments
+        }
+        return frozendict(payments)
 
-        Read accepted edits from the ledger and calculated balances,
-        shares and suggestions from the reference model's explore().
-
-        All attempts and checks referring to this state share the snapshot
-        calculated on first access, even when inspected after the run.
-        """
-        circle = self._circle
-        view = model.explore(circle)
-        history = tuple(self._recorded_edit(edit) for edit in circle.history)
+    def _expense_facts(
+        self, breakdowns: Mapping[model.ExpenseId, model.ExpenseView]
+    ) -> frozendict[str, ExpenseFacts]:
         expenses: dict[str, ExpenseFacts] = {}
-        for expense in circle.expenses:
-            breakdown = view.expenses[expense.expense_id]
+        for expense in self._circle.expenses:
+            breakdown = breakdowns[expense.expense_id]
             match breakdown.split:
                 case model.DefineSplit(split_id, definition_id):
                     split = v.DatedDefinition(split_id, definition_id)
@@ -289,6 +343,21 @@ class CircleAdapter:
                 split=split,
                 shares=self._amounts(breakdown.shares_cents),
             )
+        return frozendict(expenses)
+
+    @cached_property
+    def snapshot(self) -> Snapshot:
+        """Present the current Circle as an immutable Casebook snapshot.
+
+        Read accepted edits from the ledger and calculated balances,
+        shares and suggestions from the reference model's explore().
+
+        All attempts and checks referring to this state share the snapshot
+        calculated on first access, even when inspected after the run.
+        """
+        circle = self._circle
+        view = model.explore(circle)
+        history = tuple(self._recorded_edit(edit) for edit in circle.history)
         suggestions = tuple(
             v.SuggestedPayment(
                 self._member(t.sender), self._member(t.recipient), cents(t.amount_cents)
@@ -299,7 +368,8 @@ class CircleAdapter:
             name=circle.name,
             balances=self._amounts(view.balances_cents),
             definitions=tuple(self._definition(d) for d in circle.definitions),
-            expenses=frozendict(expenses),
+            expenses=self._expense_facts(view.expenses),
+            payments=self._payment_facts(history),
             suggestions=suggestions,
             history=history,
         )

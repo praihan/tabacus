@@ -143,7 +143,7 @@ def test_split_headlines_distinguish_years_and_exact_weights() -> None:
         """January agreements a year apart."""
         yield first.starts_on(day("2025-01-01"), weights={a: 1, b: 1}).recorded_by(a, at=NOON)
         yield second.starts_on(day("2026-01-01"), weights={a: 1, b: 1}).recorded_by(a, at=NOON)
-        yield first.correct_to({a: 2**53, b: 2**53 + 1}).recorded_by(a, at=NOON)
+        yield first.correct(weights={a: 2**53, b: 2**53 + 1}).recorded_by(a, at=NOON)
         yield expect(group.everyone_is_settled())
 
     result = run(story)

@@ -13,7 +13,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -38,7 +38,7 @@ def case_backdated_bill() -> Steps:
     yield may_terms.starts_on(day("2026-05-01"), weights={ana: 2, ben: 1}).recorded_by(
         ana, at=instant("2026-05-01 14:00Z")
     )
-    yield june_terms.starts_on(day("2026-06-01"), weights=equal_shares(ana, ben)).recorded_by(
+    yield june_terms.starts_on(day("2026-06-01"), weights=equal_weights(ana, ben)).recorded_by(
         ben, at=instant("2026-06-01 14:00Z")
     )
     yield ana.pays_for(
@@ -98,7 +98,7 @@ def case_saturday_meals() -> Steps:
     """Saturday's Meals terms change breakfast. Lunch keeps its one-off agreement."""
     meals = named_split("meals")
     november_terms = meals.definition("november")
-    halves = equal_shares(maya, jo)
+    halves = equal_weights(maya, jo)
     yield november_terms.starts_on(day("2026-11-01"), weights=halves).recorded_by(
         maya, at=instant("2026-11-01 09:00Z")
     )
@@ -149,7 +149,7 @@ def case_one_definition_per_start_date() -> Steps:
     )
     yield expect(group.has_history(agreed))
 
-    corrected = original.correct_to(weights={jo: 1}).recorded_by(jo, at=evening)
+    corrected = original.correct(weights={jo: 1}).recorded_by(jo, at=evening)
     yield corrected
     yield expect(group.has_history(agreed, corrected))
 
@@ -165,7 +165,7 @@ def case_one_definition_per_start_date() -> Steps:
     # December has its own terms. November's date still belongs to the corrected definition.
     yield (
         rent.definition("december")
-        .starts_on(day("2026-12-01"), weights=equal_shares(maya, jo))
+        .starts_on(day("2026-12-01"), weights=equal_weights(maya, jo))
         .recorded_by(maya, at=instant("2026-12-01 10:00Z"))
     )
     yield expect(jo.owes(dollars(80)))

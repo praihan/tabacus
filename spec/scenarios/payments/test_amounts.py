@@ -20,7 +20,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -87,9 +87,9 @@ def case_forgiven_lunch() -> Steps:
     saturday = day("2026-11-07")
     noon, evening = instant("2026-11-07 12:00Z"), instant("2026-11-07 18:00Z")
     lunch = expense("lunch")
-    yield ana.pays_for(lunch.id, dollars(21), on=saturday, split=equal_shares(ana, bo)).recorded_by(
-        ana, at=noon
-    )
+    yield ana.pays_for(
+        lunch.id, dollars(21), on=saturday, split=equal_weights(ana, bo)
+    ).recorded_by(ana, at=noon)
     yield bo.pays(ana, dollars(10), on=saturday, id="cash").recorded_by(bo, at=noon)
     yield expect(bo.owes(cents(50)), ana.can_collect(cents(50)))
 
@@ -108,7 +108,7 @@ def case_forgiven_lunch() -> Steps:
     yield lunch.correct(dollars(20)).recorded_by(ana, at=evening).focus_on(bo)
     yield expect(
         rest.has_kind(PaymentKind.FORGIVENESS),
-        rest.has_amount(cents(50)),
+        rest.has_applied_amount(cents(50)),
         ana.owes(cents(50)),
         bo.can_collect(cents(50)),
         group.suggests(suggested_payment(ana, bo, cents(50))),
@@ -134,7 +134,7 @@ def case_festival_gift() -> Steps:
     yield paid
     ordinary = (
         cash.has_kind(PaymentKind.ORDINARY),
-        cash.has_amount(dollars(40)),
+        cash.has_applied_amount(dollars(40)),
         cash.has_note("Cash"),
         cash.was_recorded_by(bo),
     )
@@ -163,7 +163,7 @@ def case_festival_gift() -> Steps:
     yield expect(
         *ordinary,
         gift.has_kind(PaymentKind.FORGIVENESS),
-        gift.has_amount(dollars(40)),
+        gift.has_applied_amount(dollars(40)),
         gift.has_note("Birthday gift"),
         gift.was_recorded_by(ana),
         group.has_history(ticket, paid, entry),
@@ -219,7 +219,7 @@ def case_water_park() -> Steps:
     )
     forgiven = (
         treat.has_kind(PaymentKind.FORGIVENESS),
-        treat.has_amount(dollars(40)),
+        treat.has_applied_amount(dollars(40)),
         group.has_payment_count(1),
         group.has_payment_total(dollars(40), sender=bo, recipient=cy),
         cy.is_settled(),
@@ -234,7 +234,9 @@ def case_water_park() -> Steps:
         ),
     )
 
-    yield season.correct_to(equal_shares(ana, bo)).recorded_by(bo, at=instant("2026-09-05 16:00Z"))
+    yield season.correct(weights=equal_weights(ana, bo)).recorded_by(
+        bo, at=instant("2026-09-05 16:00Z")
+    )
     yield expect(
         rental.uses_definition(season),
         rental.has_shares({ana: dollars(20), bo: dollars(20)}),
@@ -253,7 +255,7 @@ def case_sixty_for_the_court() -> Steps:
     """Jo advances $20 beyond her own share. Lee still owes $40, now to two friends."""
     saturday = day("2026-10-03")
     yield maya.pays_for(
-        "court", dollars(120), on=saturday, split=equal_shares(maya, jo, lee)
+        "court", dollars(120), on=saturday, split=equal_weights(maya, jo, lee)
     ).recorded_by(maya, at=instant("2026-10-03 09:00Z"))
     yield expect(
         maya.can_collect(dollars(80)),
@@ -295,7 +297,7 @@ ticket = Fixture(
 )
 cash_time = instant("2026-10-01 12:00Z")
 parking = lee.pays_for(
-    "parking", dollars(30), on=day("2026-10-02"), split=equal_shares(maya, jo, lee)
+    "parking", dollars(30), on=day("2026-10-02"), split=equal_weights(maya, jo, lee)
 ).recorded_by(lee, at=instant("2026-10-02 13:00Z"))
 parking_cost = (
     expense("parking").has_shares({maya: dollars(10), jo: dollars(10), lee: dollars(10)}),
@@ -317,7 +319,7 @@ def case_credit_covers_parking() -> Steps:
     yield parking.focus_on(jo)
     yield expect(
         *parking_cost,
-        payment("cash").has_amount(dollars(50)),
+        payment("cash").has_applied_amount(dollars(50)),
         jo.is_settled(),
         maya.owes(dollars(20)),
         group.suggests(suggested_payment(maya, lee, dollars(20))),
@@ -337,7 +339,7 @@ def case_debt_carries_into_parking() -> Steps:
     yield parking.focus_on(jo)
     yield expect(
         *parking_cost,
-        payment("cash").has_amount(dollars(30)),
+        payment("cash").has_applied_amount(dollars(30)),
         maya.is_settled(),
         jo.owes(dollars(20)),
         group.suggests(suggested_payment(jo, lee, dollars(20))),

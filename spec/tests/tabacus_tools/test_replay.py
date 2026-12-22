@@ -12,7 +12,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -26,6 +26,7 @@ from casebook.execution import run
 from casebook.results import CheckResult, Rejected, RunResult
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
+from scenarios.payments.test_payment_corrections import case_wrong_recipient
 from scenarios.splits.test_corrections import (
     case_correct_settled_rent,
     case_correction_stops_at_next_definition,
@@ -72,6 +73,7 @@ def test_replay_checks_names_even_on_rejected_nonmember_splits() -> None:
     assert isinstance(trial, Rejects)
     edit = trial.attempt.action
     assert isinstance(edit, CorrectTerms)
+    assert edit.weights is not None
     weights = frozendict(
         (member("Visitor", id=person.id) if person.id == 99 else person, weight)
         for person, weight in edit.weights.items()
@@ -117,11 +119,11 @@ def _dinner(
     @scenario(id="dinner", start=circle("Home", members=members))
     def story() -> Steps:
         """Maya and Jo each pay their half of dinner."""
-        dinner = expense("dinner").charge(
+        dinner = expense("dinner").costs(
             dollars(4),
             on=day("2026-09-29"),
             contributions=dict.fromkeys(payers, dollars(2)),
-            split=equal_shares(maya, jo),
+            split=equal_weights(maya, jo),
         )
         yield dinner.recorded_by(maya, at=instant("2026-09-29 18:00Z"))
         yield expect(group.has_balances(dict.fromkeys(expected, dollars(0))))
@@ -246,6 +248,17 @@ def test_replay_detects_changed_balances_after_the_same_edit() -> None:
     )
 
 
+def test_replay_detects_stale_payment_details_after_a_correction() -> None:
+    result = run(case_wrong_recipient)
+    edit = result.focus
+    assert edit is not None
+    stale = replace(edit.after, payments=edit.before.payments)
+    revised = replace(edit, _after=FixedSnapshot(stale))
+    changed = replace(result, steps=tuple(revised if s is edit else s for s in result.steps))
+    difference = replay.first_difference([result], [changed])
+    assert difference is not None and "after.payments" in difference and "recipient" in difference
+
+
 def test_replay_detects_a_copied_snapshot_after_a_rejection() -> None:
     result = run(case_rejected_edit_preserves_settlement)
     trial = result.focus
@@ -256,4 +269,18 @@ def test_replay_detects_a_copied_snapshot_after_a_rejection() -> None:
     assert replay.first_difference([result], [changed]) == (
         f"{result.story_id} · scenario step {trial.location.number} "
         "— after references a different snapshot."
+    )
+
+
+def test_replay_detects_a_changed_commitment_with_identical_snapshots() -> None:
+    result = run(case_rejected_edit_preserves_settlement)
+    trial = result.focus
+    assert trial is not None and isinstance(trial.observation, Rejected)
+    # A different source can return the very same snapshot.
+    committed = replace(trial, _after=FixedSnapshot(trial.after))
+    assert not trial.committed and committed.committed
+    assert committed.before is committed.after
+    changed = replace(result, steps=tuple(committed if s is trial else s for s in result.steps))
+    assert replay.first_difference([result], [changed]) == (
+        f"{result.story_id} · scenario step {trial.location.number} — committed changed."
     )

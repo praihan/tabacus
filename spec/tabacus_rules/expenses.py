@@ -9,12 +9,14 @@ Related design
 
 - [Recording expenses](../design/expenses.md#recording)
 - [Correcting expenses](../design/expenses.md#corrections)
+- [Changing the expense date](../design/expenses.md#changing-the-expense-date)
 - [Proportional and exact splits](../design/splits.md#methods)
 - [Rounding proportional shares](../design/splits.md#rounding)
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import assert_never
 
 from ._amounts import NonNegativeCents, SignedCents
 from ._errors import RuleViolation
@@ -33,14 +35,17 @@ type ExpenseContributions = MemberId | Mapping[MemberId, SignedCents]
 
 
 def _checked_contributions(
-    contributions: ExpenseContributions, cost: NonNegativeCents
+    contributions: ExpenseContributions, cost: NonNegativeCents | None
 ) -> ExpenseContributions:
-    """Freeze the amounts and normalize a single contribution to its member ID."""
+    """Freeze the amounts and normalize a sole contributor once the cost is known."""
     if isinstance(contributions, int):
         return contributions
     amounts = frozendict((member, SignedCents(cents)) for member, cents in contributions.items())
     if not amounts:
         raise RuleViolation("An expense needs at least one contribution.")
+    if cost is None:
+        # Keep even a single amount until the edit can check it against the saved cost.
+        return amounts
     total = sum(amounts.values())
     if total != cost:
         raise RuleViolation(f"Contributions total {total} cents. The final cost is {cost} cents.")
@@ -116,23 +121,29 @@ class AddExpense:
 
 @dataclass(frozen=True)
 class EditExpense:
-    """Revise an expense in one edit, keeping its ID, date, and recorded payments.
+    """Revise an expense in one edit, keeping its ID and recorded payments.
 
-    Omit contributions or split to keep the corresponding agreement. A sole
-    contributor covers the new cost automatically. With multiple contributors,
+    Supply at least one field. Omitted fields keep their saved values.
+    A date change selects the named definition in effect on the new date.
+    If none applies, supply a valid replacement split in the same edit.
+    A date change alone leaves one-off shares unchanged.
+
+    A sole contributor covers a new cost automatically. With multiple contributors,
     a change in cost requires revised amounts, including any negative amounts.
-
     Proportional shares recalculate. Exact shares must total the revised cost.
-    Replacing the split affects only this expense.
     """
 
     expense_id: ExpenseId
-    cost_cents: NonNegativeCents
+    cost_cents: NonNegativeCents | None = None
     contributions: ExpenseContributions | None = None
     split: ExpenseSplit | None = None
+    date: CalendarDate | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "cost_cents", NonNegativeCents(self.cost_cents))
+        if all(v is None for v in (self.cost_cents, self.contributions, self.split, self.date)):
+            raise RuleViolation("An expense correction needs at least one field.")
+        if self.cost_cents is not None:
+            object.__setattr__(self, "cost_cents", NonNegativeCents(self.cost_cents))
         if self.contributions is not None:
             amounts = _checked_contributions(self.contributions, self.cost_cents)
             object.__setattr__(self, "contributions", amounts)
@@ -140,10 +151,18 @@ class EditExpense:
     def _apply_to(self, bill: AddExpense) -> AddExpense:
         return replace(
             bill,
-            cost_cents=self.cost_cents,
+            date=bill.date if self.date is None else self.date,
+            cost_cents=bill.cost_cents if self.cost_cents is None else self.cost_cents,
             contributions=bill.contributions if self.contributions is None else self.contributions,
             split=bill.split if self.split is None else self.split,
         )
+
+
+@dataclass(frozen=True)
+class DeleteExpense:
+    """Remove the expense from balances without disturbing recorded payments or history."""
+
+    expense_id: ExpenseId
 
 
 def _allocate(cents: NonNegativeCents, weights: SplitWeights) -> dict[MemberId, int]:
@@ -180,3 +199,15 @@ class ExpenseView:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shares_cents", frozendict(self.shares_cents))
+
+
+def _expense_view(expense: AddExpense, definitions: Sequence[DefineSplit]) -> ExpenseView:
+    """Resolve the agreement and allocate shares for this expense in the current snapshot."""
+    split = expense.resolve_split(definitions)
+    match split:
+        case ExactShares():
+            return ExpenseView(split, split.amounts)
+        case DefineSplit(weights=weights) | (SplitWeights() as weights):
+            return ExpenseView(split, _allocate(expense.cost_cents, weights))
+        case _:
+            assert_never(split)

@@ -117,6 +117,8 @@ They may also [delete a definition entered by mistake](ledger.md#deletions).
 Adding, editing, moving or deleting a definition recalculates every affected expense.
 Each uses the [latest remaining definition](#dates) of its chosen split effective on or before the expense date.
 Removing a definition can therefore bring an earlier one back into effect.
+Members can move a definition and revise its terms in the same edit.
+The definition keeps its ID and cannot move onto a date already occupied by another definition of the same split.
 
 **Tabacus rejects the entire change if it would leave any undeleted expense without a valid definition of its chosen split.**
 Every expense must still have an agreement from which to calculate its shares.
@@ -128,6 +130,11 @@ Recalculating shares can [reopen a settled balance](balances.md#corrections).
 **In both Circles and Trips, a single change to a named split definition may affect at most 1,000 existing expenses.**
 Tabacus rejects the entire change if adding, editing, moving or deleting the definition would exceed this limit.
 
+For a new definition, Tabacus first checks that its ID is unique in the group and that the split has no definition on the same [effective date](#dates).
+For a correction, it first checks that the definition belongs to the chosen split and that no other definition occupies the proposed date.
+In both cases, Tabacus then checks that all participants belong to the group before counting affected expenses.
+This lets members see what needs correcting in the agreement even when it covers more than 1,000 expenses.
+
 An undeleted expense counts if it switches definitions or if its participants or agreed proportions change.
 Each such expense counts once, even if [rounding](#rounding) leaves its monetary shares unchanged.
 
@@ -135,6 +142,7 @@ Adding a definition affects only expenses using that named split on or after its
 The count stops before the next definition of the same split takes effect, if there is one.
 
 When only the effective date changes, expenses that keep the same definition need no recalculation and do not count.
+For a move with revised terms, Tabacus compares each expense’s agreement before and after the entire edit.
 
 This limit [bounds the work of a single change](principles.md#bound-the-reach-of-recalculations) while leaving room to revise an agreement across years of household bills or an entire Trip.
 Members can keep using a split for more than 1,000 expenses and [correct individual expenses](expenses.md#corrections) regardless of their age.

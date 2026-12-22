@@ -14,7 +14,7 @@ from casebook import (
     cents,
     circle,
     day,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -51,7 +51,7 @@ shopping = circle("Household shopping", members=(maya, jo))
 def _purchase(name: str, payer: Member, price: Money, shares: dict[Member, Money]) -> ActionStep:
     item = expense(name)
     return (
-        payer.pays_for(item.id, price, on=day("2026-12-12"), split=equal_shares(maya, jo))
+        payer.pays_for(item.id, price, on=day("2026-12-12"), split=equal_weights(maya, jo))
         .recorded_by(maya, at=instant("2026-12-12 18:00Z"))
         .expect(item.has_shares(shares))
     )

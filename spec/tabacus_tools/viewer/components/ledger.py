@@ -24,7 +24,7 @@ from casebook.results import PaymentFacts
 
 from .._formatting import day_label, money, payment_day, payment_label, recorded_at
 from .._timeline import Stop
-from .common import field, payment_details, person, plain, token, tokens
+from .common import field, payment_details, person, plain, token, tokens, versions
 from .expenses import expenses
 from .members import account_versions, member_row
 from .splits import splits
@@ -43,12 +43,19 @@ def _group_facts(stop: Stop, name: Names) -> h.Element:
 
 
 def payment_row(
-    key: str, payment: PaymentFacts, name: Names, *, position: int | None = None
+    key: str,
+    payment: PaymentFacts,
+    name: Names,
+    *,
+    position: int | None = None,
+    until: int | None = None,
 ) -> h.Element:
-    """Pass the payment's first visible event as position in replay. Omit it for chapters."""
+    """Show a payment from position up to but excluding until. Omit both for chapters."""
     sender, recipient = payment.sender, payment.recipient
     recording = payment.recording
-    return h.details(data_from=position, data_members=tokens((sender, recipient)))[
+    return h.details(
+        data_from=position, data_until=until, data_members=tokens((sender, recipient))
+    )[
         h.summary[
             h.span[
                 h.strong[payment_label(payment, name)],
@@ -67,15 +74,16 @@ def payment_row(
 
 
 def _payments(stops: list[Stop], name: Names) -> list[h.Element]:
-    # Payments cannot be edited. Read the final mapping once, in acceptance order.
-    payments = stops[-1].state.payments
+    """Keep each payment's versions together even when the parties change."""
     rows = []
-    for stop in stops:
-        if not stop.attempt or not stop.attempt.committed:
+    for edit in stops[-1].state.history:
+        if not isinstance(edit.action, Pay):
             continue
-        action = stop.attempt.edit.action
-        if isinstance(action, Pay):
-            rows.append(payment_row(action.id, payments[action.id], name, position=stop.position))
+        key = edit.action.id
+        for first, until, payment in versions(
+            stops, lambda stop, key=key: stop.state.payments.get(key)
+        ):
+            rows.append(payment_row(key, payment, name, position=first.position, until=until))
     return rows
 
 

@@ -11,6 +11,7 @@ from casebook import (
     Steps,
     cents,
     circle,
+    day,
     exact_shares,
     expect,
     expense,
@@ -99,14 +100,14 @@ def test_signed_contributions_in_accounts_receipts_and_rejected_edits() -> None:
     def story() -> Steps:
         """The amounts on the expense differ from those in the rejected edit."""
         bill = expense("paint")
-        yield bill.charge(
+        yield bill.costs(
             cents(0),
             on=SATURDAY,
             contributions={maya: cents(-250), jo: cents(250)},
             split={maya: 1, jo: 1},
         ).recorded_by(maya, at=NOON)
         yield (
-            bill.correct(cents(0), contributions={maya: cents(-300), jo: cents(250)})
+            bill.correct(final_cost=cents(0), contributions={maya: cents(-300), jo: cents(250)})
             .recorded_by(jo, at=NOON)
             .expect_rejection(because="Contributions total -50 cents. The final cost is 0 cents.")
         )
@@ -124,6 +125,39 @@ def test_signed_contributions_in_accounts_receipts_and_rejected_edits() -> None:
     assert "Maya -$2.50" in render_trace(result)
 
 
+def test_replay_distinguishes_proposed_and_saved_expense_dates() -> None:
+    bill = expense("parking")
+    parking = named_split("parking")
+    friday = day("2026-11-06")
+    thursday = day("2026-11-05")
+
+    @scenario(id="test.expense_dates", start=circle("Home", members=(maya, jo)))
+    def story() -> Steps:
+        """Maya can move parking back to Friday, the agreement's first day."""
+        terms = parking.definition("weekend")
+        yield terms.starts_on(friday, weights={jo: 1}).recorded_by(jo, at=NOON)
+        yield maya.pays_for(bill.id, cents(500), on=SATURDAY, split=parking).recorded_by(
+            maya, at=NOON
+        )
+        yield (
+            bill.correct(on=thursday)
+            .recorded_by(maya, at=NOON)
+            .expect_rejection(
+                because="Expense 'parking' uses split 'parking', which has no definition on or before 2026-11-05."
+            )
+        )
+        yield bill.correct(on=friday).recorded_by(maya, at=NOON)
+
+    result = run(story)
+    assert result.passed
+    fragment = viewer.render(result)
+    assert "Maya tried to move Parking to Nov 5, 2026" in fragment
+    assert "Proposed date" in fragment and "Previous date" in fragment
+    assert "Maya moved Parking from Nov 7, 2026 to Nov 6, 2026" in fragment
+    assert "Paid by Maya · Nov 6, 2026" in fragment
+    assert "Paid by Maya · Nov 5, 2026" not in fragment
+
+
 def test_exact_shares_in_receipts_and_rejected_corrections() -> None:
     @scenario(id="test.exact_amounts", start=circle("Home", members=(maya, jo)))
     def story() -> Steps:
@@ -134,11 +168,11 @@ def test_exact_shares_in_receipts_and_rejected_corrections() -> None:
             maya, at=NOON
         )
         yield (
-            bill.correct(cents(500), split=exact_shares({maya: cents(499)}))
+            bill.correct(final_cost=cents(500), split=exact_shares({maya: cents(499)}))
             .recorded_by(jo, at=NOON)
             .expect_rejection(because="Exact shares total 499 cents. The final cost is 500 cents.")
         )
-        yield bill.correct(cents(500), split=exact_shares({jo: cents(500)})).recorded_by(
+        yield bill.correct(final_cost=cents(500), split=exact_shares({jo: cents(500)})).recorded_by(
             jo, at=NOON
         )
 
@@ -185,7 +219,7 @@ def test_removing_a_zero_share_changes_the_bill_even_when_the_account_is_identic
         terms = split.definition("january")
         yield terms.starts_on(SATURDAY, weights={maya: 2, jo: 1}).recorded_by(maya, at=NOON)
         yield maya.pays_for("bill", cents(1), on=SATURDAY, split=split).recorded_by(maya, at=NOON)
-        yield terms.correct_to({maya: 1}).recorded_by(maya, at=NOON)
+        yield terms.correct(weights={maya: 1}).recorded_by(maya, at=NOON)
         yield expect(group.everyone_is_settled())
 
     result = run(story)
@@ -287,21 +321,23 @@ def test_only_the_failed_expectation_is_rendered_with_its_payment_filters() -> N
         yield jo.pays(maya, cents(6101), id=part.id, on=SATURDAY).recorded_by(maya, at=NOON)
         yield expect(
             group.has_payment_count(2),
-            group.has_payment_count(1, sender=jo, recipient=maya, after=deposit),
+            group.has_payment_count(1, sender=jo, recipient=maya, recorded_after=deposit),
             part.was_recorded_by(maya),
             part.was_recorded_by(maya, at=NOON),
-            group.has_payment_total(cents(12000), sender=jo, recipient=maya, after=deposit),
+            group.has_payment_total(
+                cents(12000), sender=jo, recipient=maya, recorded_after=deposit
+            ),
         )
 
     result = run(story)
     assert failure_details(result.steps[-1]) == (
-        "Gross payment total from Jo to Maya after 'deposit'",
+        "Gross payment total from Jo to Maya recorded after 'deposit'",
         "$120.00",
         "$61.01",
     )
     with pytest.raises(ValueError, match="failed step"):
         failure_details(result.steps[-2])
     fragment = unescape(viewer.render(result))
-    assert "Gross payment total from Jo to Maya after 'deposit'" in fragment
+    assert "Gross payment total from Jo to Maya recorded after 'deposit'" in fragment
     assert "Payment count" not in fragment
     assert fragment.count('role="alert"') == 1

@@ -18,7 +18,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -73,7 +73,7 @@ def case_correct_middle_month() -> Steps:
         oct_bill.uses_definition(oct_terms),
         nov_bill.uses_definition(nov_terms),
         nov_bill.has_shares({maya: dollars(750), jo: dollars(250)}),
-        payment("in-full").has_amount(dollars(1_500)),
+        payment("in-full").has_applied_amount(dollars(1_500)),
     )
     yield expect(
         *unchanged,
@@ -83,7 +83,7 @@ def case_correct_middle_month() -> Steps:
     )
 
     yield (
-        oct_terms.correct_to(weights={maya: 2, jo: 3})
+        oct_terms.correct(weights={maya: 2, jo: 3})
         .recorded_by(jo, at=instant("2026-11-02 07:00Z"))
         .focus_on(jo)
     )
@@ -115,7 +115,7 @@ original = rent.definition("september")
 renewal = rent.definition("october")
 november_terms = rent.definition("november")
 september, october, november = expense("sep"), expense("oct"), expense("nov")
-halves = equal_shares(maya, jo)
+halves = equal_weights(maya, jo)
 half_each = {maya: dollars(500), jo: dollars(500)}
 corrected = {maya: dollars(400), jo: dollars(600)}
 rent_payment = payment("rent-payment")
@@ -151,7 +151,7 @@ other_terms_and_payment = expect(
     september.uses_definition(original),
     november.uses_definition(november_terms),
     november.has_shares({maya: dollars(750), jo: dollars(250)}),
-    rent_payment.has_amount(dollars(1_400)),
+    rent_payment.has_applied_amount(dollars(1_400)),
     group.has_payment_count(1),
     group.has_payment_total(dollars(1_400), sender=jo, recipient=maya),
 )
@@ -179,7 +179,7 @@ def renew_then_correct(start: CalendarDate, october_terms: DatedDefinition) -> S
     yield other_terms_and_payment
 
     yield (
-        original.correct_to(weights={maya: 2, jo: 3})
+        original.correct(weights={maya: 2, jo: 3})
         .recorded_by(maya, at=instant("2026-11-05 12:00Z"))
         .focus_on(jo)
     )
@@ -264,7 +264,7 @@ def case_part_time_office() -> Steps:
         first.has_shares(reduced),
         second.has_shares(reduced),
         *unchanged,
-        payment("paid").has_amount(dollars(900)),
+        payment("paid").has_applied_amount(dollars(900)),
         group.has_payment_count(1),
         group.has_payment_total(dollars(900), sender=jo, recipient=maya),
         jo.can_collect(dollars(300)),

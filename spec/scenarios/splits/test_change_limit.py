@@ -16,11 +16,12 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
     instant,
+    member,
     named_split,
     scenario,
 )
@@ -35,7 +36,7 @@ def case_recalculation_limit() -> Steps:
     revised = tolls.definition("revised")
     october = tolls.definition("october")
     parking = named_split("parking")
-    equal = equal_shares(maya, jo)
+    equal = equal_weights(maya, jo)
     recorded = instant("2026-10-01 12:00Z")
     yield original.starts_on(day("2023-12-01"), weights=equal).recorded_by(maya, at=recorded)
     yield october.starts_on(day("2026-10-01"), weights=equal).recorded_by(maya, at=recorded)
@@ -63,11 +64,31 @@ def case_recalculation_limit() -> Steps:
         maya, at=recorded
     )
 
+    # Report problems with the agreement even when it would cover 1,001 expenses.
+    yield (
+        original.starts_on(day("2024-01-01"), weights=equal)
+        .recorded_by(jo, at=recorded)
+        .expect_rejection(because="Duplicate definition ID in this circle.")
+    )
+    yield (
+        revised.starts_on(day("2023-12-01"), weights=equal)
+        .recorded_by(jo, at=recorded)
+        .expect_rejection(because="Duplicate split and date in this circle.")
+    )
+    with_guest = equal_weights(maya, member("Guest", id=99))
+    for proposal in (
+        revised.starts_on(day("2024-01-01"), weights=with_guest),
+        original.correct(weights=with_guest),
+    ):
+        yield proposal.recorded_by(jo, at=recorded).expect_rejection(
+            because="Every split participant must belong to the circle."
+        )
+
     # Maya gets the cent under both 50/50 and 75/25, but the fee still counts.
     revised_weights = {maya: 3, jo: 1}
     reason = "A named split change cannot affect more than 1,000 expenses."
     yield (
-        original.correct_to(weights=revised_weights)
+        original.correct(weights=revised_weights)
         .recorded_by(jo, at=instant("2026-10-01 12:01Z"))
         .expect_rejection(because=reason)
         .focus_on(jo)
@@ -88,7 +109,9 @@ def case_recalculation_limit() -> Steps:
         jo.owes(dollars(2_004)),
     )
 
-    yield fee.correct(cents(1), split=equal).recorded_by(maya, at=instant("2026-10-01 12:03Z"))
+    yield fee.correct(final_cost=cents(1), split=equal).recorded_by(
+        maya, at=instant("2026-10-01 12:03Z")
+    )
     yield change.recorded_by(jo, at=instant("2026-10-01 12:04Z"))
     yield expect(
         expense("toll-1").uses_definition(revised),
@@ -97,9 +120,7 @@ def case_recalculation_limit() -> Steps:
         jo.owes(dollars(1_004)),
     )
 
-    yield revised.correct_to(weights={maya: 1, jo: 3}).recorded_by(
-        jo, at=instant("2026-10-01 12:05Z")
-    )
+    yield revised.correct(weights={maya: 1, jo: 3}).recorded_by(jo, at=instant("2026-10-01 12:05Z"))
     yield expect(
         group.has_edit_count(1_009),
         expense("toll-1").has_shares({maya: dollars(1), jo: dollars(3)}),
@@ -112,11 +133,9 @@ def case_recalculation_limit() -> Steps:
     yield maya.pays_for(last.id, dollars(4), on=day("2026-09-30"), split=tolls).recorded_by(
         maya, at=instant("2026-10-01 12:06Z")
     )
-    yield revised.correct_to(weights={jo: 6, maya: 2}).recorded_by(
-        jo, at=instant("2026-10-01 12:07Z")
-    )
+    yield revised.correct(weights={jo: 6, maya: 2}).recorded_by(jo, at=instant("2026-10-01 12:07Z"))
     yield (
-        revised.correct_to(weights={jo: 6})
+        revised.correct(weights={jo: 6})
         .recorded_by(jo, at=instant("2026-10-01 12:08Z"))
         .expect_rejection(because=reason)
     )

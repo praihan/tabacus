@@ -19,7 +19,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     exact_shares,
     expect,
     expense,
@@ -44,7 +44,7 @@ def case_sole_payer_covers_increase() -> Steps:
     """A sole payer automatically covers a charge increase."""
     lunch = expense("lunch")
     yield maya.pays_for(
-        lunch.id, dollars(10), on=day("2026-09-12"), split=equal_shares(maya, jo)
+        lunch.id, dollars(10), on=day("2026-09-12"), split=equal_weights(maya, jo)
     ).recorded_by(maya, at=instant("2026-09-12 12:00Z"))
     yield expect(jo.owes(dollars(5)))
 
@@ -68,11 +68,11 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     Changing Jo's amount to $70 in the same edit succeeds.
     """
     parking = expense("parking")
-    original = parking.charge(
+    original = parking.costs(
         dollars(80),
         on=day("2026-09-12"),
         contributions={jo: dollars(60), maya: dollars(20)},
-        split=equal_shares(maya, leo),
+        split=equal_weights(maya, leo),
     ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
     yield original
 
@@ -89,7 +89,7 @@ def case_multiple_payers_must_cover_increase() -> Steps:
     )
 
     correction = parking.correct(
-        dollars(90), contributions={jo: dollars(70), maya: dollars(20)}
+        final_cost=dollars(90), contributions={jo: dollars(70), maya: dollars(20)}
     ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
     yield correction
 
@@ -114,7 +114,7 @@ def case_hotel_extras() -> Steps:
     checkout = day("2026-11-01")
     cards = {maya: dollars(150), jo: dollars(50)}
     shares = {maya: dollars(100), jo: dollars(100)}
-    room = hotel.charge(
+    room = hotel.costs(
         dollars(200), on=checkout, contributions=cards, split=exact_shares(shares)
     ).recorded_by(maya, at=instant("2026-11-01 08:00Z"))
     yield room
@@ -127,7 +127,7 @@ def case_hotel_extras() -> Steps:
     yield expect(group.everyone_is_settled(), group.suggests())
 
     final_cards = {maya: dollars(190), jo: dollars(90)}
-    incomplete = hotel.correct(dollars(280), contributions=final_cards).recorded_by(
+    incomplete = hotel.correct(final_cost=dollars(280), contributions=final_cards).recorded_by(
         jo, at=instant("2026-11-01 09:55Z")
     )
     yield incomplete.expect_rejection(
@@ -142,14 +142,14 @@ def case_hotel_extras() -> Steps:
 
     revised = {maya: dollars(180), jo: dollars(100)}
     updated = hotel.correct(
-        dollars(280), contributions=final_cards, split=exact_shares(revised)
+        final_cost=dollars(280), contributions=final_cards, split=exact_shares(revised)
     ).recorded_by(jo, at=instant("2026-11-01 10:00Z"))
     yield updated.focus_on(jo)
     yield expect(
         group.has_history(room, paid, updated),
         hotel.has_contributions(final_cards),
         hotel.has_shares(revised),
-        payment("room").has_amount(dollars(50)),
+        payment("room").has_applied_amount(dollars(50)),
         maya.owes(dollars(40)),
         jo.can_collect(dollars(40)),
         group.suggests(suggested_payment(maya, jo, dollars(40))),
@@ -167,12 +167,12 @@ def case_swimming_deposit() -> Steps:
     lessons = named_split("lessons")
     autumn = lessons.definition("autumn")
     fees = expense("swimming")
-    agreed = autumn.starts_on(day("2026-09-01"), weights=equal_shares(maya, jo)).recorded_by(
+    agreed = autumn.starts_on(day("2026-09-01"), weights=equal_weights(maya, jo)).recorded_by(
         maya, at=instant("2026-09-01 09:00Z")
     )
     yield agreed
     deposit = {maya: dollars(100), jo: dollars(100)}
-    reserved = fees.charge(
+    reserved = fees.costs(
         dollars(200), on=day("2026-09-15"), contributions=deposit, split=lessons
     ).recorded_by(jo, at=instant("2026-09-15 09:00Z"))
     yield reserved
@@ -185,7 +185,7 @@ def case_swimming_deposit() -> Steps:
 
     at_desk = instant("2026-09-22 12:00Z")
     invoice = {maya: dollars(300), jo: dollars(300)}
-    price = fees.correct(dollars(600), contributions=invoice).recorded_by(jo, at=at_desk)
+    price = fees.correct(final_cost=dollars(600), contributions=invoice).recorded_by(jo, at=at_desk)
     yield price.focus_on(jo)
     yield expect(
         fees.has_contributions(invoice),
@@ -195,7 +195,7 @@ def case_swimming_deposit() -> Steps:
         group.suggests(),
     )
 
-    places = autumn.correct_to({maya: 3, jo: 1}).recorded_by(maya, at=at_desk)
+    places = autumn.correct(weights={maya: 3, jo: 1}).recorded_by(maya, at=at_desk)
     yield places
     yield expect(
         group.has_history(agreed, reserved, price, places),
@@ -217,7 +217,7 @@ def case_receipt_was_sixteen() -> Steps:
     lunch = expense("lunch")
     lunch_payment = payment("lunch-payment")
     yield maya.pays_for(
-        lunch.id, dollars(24), on=saturday, split=equal_shares(maya, jo)
+        lunch.id, dollars(24), on=saturday, split=equal_weights(maya, jo)
     ).recorded_by(maya, at=noon)
     yield jo.pays(maya, dollars(12), on=saturday, id=lunch_payment.id).recorded_by(jo, at=noon)
     yield expect(group.everyone_is_settled())
@@ -225,7 +225,7 @@ def case_receipt_was_sixteen() -> Steps:
     yield lunch.correct(dollars(16)).recorded_by(jo, at=instant("2026-11-07 18:00Z"))
     yield expect(
         lunch.has_shares({maya: dollars(8), jo: dollars(8)}),
-        lunch_payment.has_amount(dollars(12)),
+        lunch_payment.has_applied_amount(dollars(12)),
         group.suggests(suggested_payment(maya, jo, dollars(4))),
     )
 
@@ -266,8 +266,8 @@ def case_higher_bill_smaller_share() -> Steps:
         .focus_on(leo)
     )
     yield expect(
-        jo_paid.has_amount(cents(3_001)),
-        leo_paid.has_amount(cents(1_001)),
+        jo_paid.has_applied_amount(cents(3_001)),
+        leo_paid.has_applied_amount(cents(1_001)),
         groceries.has_contributions({maya: cents(7_004)}),
         groceries.has_shares({maya: cents(3_002), jo: cents(3_002), leo: cents(1_000)}),
         maya.is_settled(),
@@ -289,7 +289,9 @@ def case_outsider_in_payer_correction() -> Steps:
     ).recorded_by(maya, at=instant("2026-11-07 12:00Z"))
     yield original
 
-    revised = parking.correct(dollars(50), contributions={maya: dollars(40), leo: dollars(10)})
+    revised = parking.correct(
+        final_cost=dollars(50), contributions={maya: dollars(40), leo: dollars(10)}
+    )
     yield revised.recorded_by(jo, at=instant("2026-11-07 18:00Z")).expect_rejection(
         because="Every contributor must belong to the circle."
     )

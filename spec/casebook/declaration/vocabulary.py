@@ -1,13 +1,14 @@
 """Declare actions and checks using the vocabulary of a Circle.
 
     Expression                            Meaning
-    jo.pays_for(...)                      Jo covers a merchant charge in full.
+    jo.pays_for(...)                      Jo covers an expense in full.
+    expense("dinner").costs(...)          Declare dinner's cost, contributions and split.
     jo.pays(maya, ...)                    Jo makes a payment to Maya.
     maya.forgives(jo, ...)                Maya forgives a fixed amount of Jo's debt.
     suggested_payment(jo, maya, ...)      A suggested payment for group.suggests().
     payment("rent")                       A reference to a payment for checks.
 
-The first three expressions return drafts. Add the recorder and recording
+The first four expressions return drafts. Add the recorder and recording
 instant with recorded_by() before yielding them.
 
 The selected Circle gives member and entry IDs their meaning. A story
@@ -20,10 +21,20 @@ from typing import overload
 
 from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.ids import DefinitionId, SplitId
-from tabacus_rules.payments import PaymentKind
+from tabacus_rules.payments import KEEP_NOTE, PaymentKind
 
 from . import expectations as checks
-from .actions import Charge, CorrectExpense, CorrectTerms, DefineTerms, Draft, Pay, RecordedAction
+from .actions import (
+    Charge,
+    CorrectExpense,
+    CorrectPayment,
+    CorrectTerms,
+    DefineTerms,
+    Delete,
+    Draft,
+    Pay,
+    RecordedAction,
+)
 from .amounts import Money, cents
 
 
@@ -74,15 +85,16 @@ class Member:
     ) -> Draft:
         """Forgive a fixed amount of another member's debt on the specified date.
 
-        The member giving up credit chooses the amount. The payment runs
-        from the debtor to that member. Any Circle member can record the
-        decision with recorded_by().
+        The payment runs from the debtor to the member giving up credit.
+        Any Circle member can record the decision with recorded_by().
+        At recording time, the amount cannot exceed either the debtor's
+        debt or the forgiving member's available credit.
         """
         return Draft(Pay(id, debtor, self, amount, on, kind=PaymentKind.FORGIVENESS, note=note))
 
     def pays_for(self, id: str, amount: Money, *, on: CalendarDate, split: ExpenseSplit) -> Draft:
         """Declare an expense paid in full by this member, who may have no share."""
-        return expense(id).charge(amount, on=on, contributions=self, split=split)
+        return expense(id).costs(amount, on=on, contributions=self, split=split)
 
     def owes(self, amount: Money) -> checks.BalanceEquals:
         """Check the exact debt using a positive amount. Use is_settled() for zero."""
@@ -133,7 +145,11 @@ class CurrentGroup:
         return checks.EveryoneSettled()
 
     def suggests(self, *suggestions: SuggestedPayment) -> checks.SuggestionsEqual:
-        """Check the complete settlement plan in order. Pass no suggestions for an empty plan."""
+        """Check the complete settlement plan in member order.
+
+        Members may make the suggested payments in any order.
+        Pass no suggestions to require an empty plan.
+        """
         return checks.SuggestionsEqual(suggestions)
 
     def has_history(self, *edits: RecordedAction) -> checks.HistoryEquals:
@@ -155,22 +171,23 @@ class CurrentGroup:
         *,
         sender: Member | None = None,
         recipient: Member | None = None,
-        after: Payment | None = None,
+        recorded_after: Payment | None = None,
     ) -> checks.PaymentCountEquals:
-        """Check the number of recorded payments, including fixture payments.
+        """Count current payments, including fixture payments. Deleted payments are excluded.
 
-        Supply a nonnegative integer. With after, start just past the
-        named payment in acceptance order, regardless of payment dates.
-        Then apply any sender and recipient filters together. An unknown
-        member or boundary payment fails the check even when expecting zero.
+        Supply a nonnegative integer. Use recorded_after to select only
+        payments first recorded after the named payment, regardless of
+        payment dates or later corrections. Then apply any sender and
+        recipient filters together. An unknown member or an unknown or
+        deleted payment fails the check even when expecting zero.
 
         >>> from casebook import member, payment
         >>> jo = member("Jo", id=2)
-        >>> check = group.has_payment_count(2, sender=jo, after=payment("deposit"))
-        >>> check.count, check.sender == jo, check.after.id
+        >>> check = group.has_payment_count(2, sender=jo, recorded_after=payment("deposit"))
+        >>> check.count, check.sender == jo, check.recorded_after.id
         (2, True, 'deposit')
         """
-        return checks.PaymentCountEquals(count, sender, recipient, after)
+        return checks.PaymentCountEquals(count, sender, recipient, recorded_after)
 
     def has_payment_total(
         self,
@@ -178,7 +195,7 @@ class CurrentGroup:
         *,
         sender: Member | None = None,
         recipient: Member | None = None,
-        after: Payment | None = None,
+        recorded_after: Payment | None = None,
     ) -> checks.PaymentTotalEquals:
         """Check the gross total of applied amounts for the selected payments.
 
@@ -196,7 +213,7 @@ class CurrentGroup:
         """
         if amount.cents < 0:
             raise ValueError("A gross payment total cannot be negative.")
-        return checks.PaymentTotalEquals(amount, sender, recipient, after)
+        return checks.PaymentTotalEquals(amount, sender, recipient, recorded_after)
 
 
 group = CurrentGroup()
@@ -224,12 +241,12 @@ type AmountsByMember = frozendict[Member, Money]
 """Contributions, allocated shares or signed balances keyed by member."""
 
 
-def equal_shares(*people: Member) -> ShareWeights:
+def equal_weights(*people: Member) -> ShareWeights:
     """Give each listed member weight 1. Rounding can still produce unequal cent amounts.
 
-    >>> from casebook import equal_shares, member
+    >>> from casebook import equal_weights, member
     >>> jo, maya = member("Jo", id=1), member("Maya", id=2)
-    >>> equal_shares(maya, jo) == {jo: 1, maya: 1}
+    >>> equal_weights(maya, jo) == {jo: 1, maya: 1}
     True
     """
     return frozendict.fromkeys(people, 1)
@@ -257,7 +274,7 @@ class NamedSplit:
     id: SplitId
 
     def definition(self, id: str) -> DatedDefinition:
-        """Select a definition by ID for starts_on(), correct_to() or uses_definition()."""
+        """Select a definition by ID for recording, correction, deletion or checks."""
         return DatedDefinition(split_id=self.id, id=DefinitionId(id))
 
 
@@ -277,13 +294,19 @@ class DatedDefinition:
         """Declare all participants and weights effective from the start of the given day."""
         return Draft(DefineTerms(definition=self, on=day, weights=frozendict(weights)))
 
-    def correct_to(self, weights: Mapping[Member, int]) -> Draft:
-        """Replace the participants and weights while preserving the effective date.
+    def correct(
+        self, *, on: CalendarDate | None = None, weights: Mapping[Member, int] | None = None
+    ) -> Draft:
+        """Change the effective date with on, replace the weights, or do both in one edit."""
+        return Draft(CorrectTerms(self, None if weights is None else frozendict(weights), on))
 
-        Once accepted, the correction also affects existing expenses
-        that use this definition.
-        """
-        return Draft(CorrectTerms(definition=self, weights=frozendict(weights)))
+    def delete(self) -> Draft:
+        """Remove this definition if the remaining agreements cover every current expense."""
+        return Draft(Delete(self))
+
+    def is_deleted(self) -> checks.Deleted:
+        """Require a recorded deletion and absence from the current agreements."""
+        return checks.Deleted(self)
 
 
 type ExpenseSplit = NamedSplit | Mapping[Member, int] | ExactShares
@@ -309,11 +332,11 @@ def _agreement(split: ExpenseSplit) -> SplitAgreement:
 
 @dataclass(frozen=True)
 class ExpenseRef:
-    """Use the same expense reference to declare a charge, correct it and check its allocation."""
+    """Use one reference to declare an expense, correct it and check its allocation."""
 
     id: str
 
-    def charge(
+    def costs(
         self,
         amount: Money,
         *,
@@ -331,21 +354,37 @@ class ExpenseRef:
 
     def correct(
         self,
-        amount: Money,
+        final_cost: Money | None = None,
         *,
+        on: CalendarDate | None = None,
         contributions: ExpenseContributions | None = None,
         split: ExpenseSplit | None = None,
     ) -> Draft:
-        """Revise the cost, contributions or split while keeping the expense date.
+        """Revise one or more fields. Omitted fields keep their current values.
 
-        Omit contributions or split to keep the corresponding agreement.
+        Use correct(on=day(...)) to move the expense. A named split uses the
+        definition in effect on the new date. Supply a replacement split in
+        the same correction if the original agreement is unavailable.
+
         A sole contributor automatically covers a revised cost. Otherwise
         include all revised amounts, even negative ones. Exact shares
-        must total the new cost. A named split uses the original date.
+        must total the new cost.
         """
         amounts = None if contributions is None else _contributions(contributions)
         agreement = None if split is None else _agreement(split)
-        return Draft(CorrectExpense(self, amount, amounts, agreement))
+        return Draft(CorrectExpense(self, final_cost, amounts, agreement, on=on))
+
+    def delete(self) -> Draft:
+        """Remove the expense without removing payments."""
+        return Draft(Delete(self))
+
+    def is_deleted(self) -> checks.Deleted:
+        """Require a recorded deletion and absence from current expenses."""
+        return checks.Deleted(self)
+
+    def is_dated(self, day: CalendarDate) -> checks.ExpenseDate:
+        """Check the expense's current calendar date, including any corrections."""
+        return checks.ExpenseDate(self, day)
 
     def has_shares(self, shares: Mapping[Member, Money]) -> checks.SharesEqual:
         """Check all participants' shares, including any that are zero cents."""
@@ -367,12 +406,41 @@ def expense(id: str) -> ExpenseRef:
 
 @dataclass(frozen=True)
 class Payment:
-    """A reference to a payment for checking its terms or recording details."""
+    """Refer to a payment for corrections, deletion or checks of current terms."""
 
     id: str
 
-    def has_amount(self, amount: Money) -> checks.PaymentAmount:
-        """Check the recorded applied amount, independent of the current balance."""
+    def correct(
+        self,
+        amount: Money | None = None,
+        *,
+        sender: Member | None = None,
+        recipient: Member | None = None,
+        on: CalendarDate | None = None,
+        kind: PaymentKind | None = None,
+        note: str | None | KEEP_NOTE = KEEP_NOTE,
+    ) -> Draft:
+        """Correct one or more fields together. Omit note to keep it or pass None to clear it.
+
+        The original recorder and order are preserved. Changing only the
+        date or note leaves accepted forgiveness intact.
+        """
+        return Draft(
+            CorrectPayment(
+                self, amount, sender=sender, recipient=recipient, on=on, kind=kind, note=note
+            )
+        )
+
+    def delete(self) -> Draft:
+        """Remove this payment from balances, counts and totals."""
+        return Draft(Delete(self))
+
+    def is_deleted(self) -> checks.Deleted:
+        """Require a recorded deletion and absence from current payments."""
+        return checks.Deleted(self)
+
+    def has_applied_amount(self, amount: Money) -> checks.PaymentAmount:
+        """Check the amount currently applied to the Circle, independent of the balance."""
         return checks.PaymentAmount(self, amount)
 
     def has_kind(self, kind: PaymentKind) -> checks.PaymentKindEquals:
@@ -383,8 +451,11 @@ class Payment:
         """Check the member's exact payment note. Pass None to require no note."""
         return checks.PaymentNote(self, note)
 
-    def was_paid_on(self, day: CalendarDate) -> checks.PaymentDate:
-        """Check the date of the transfer, agreement or forgiveness, even if recorded later."""
+    def is_dated(self, day: CalendarDate) -> checks.PaymentDate:
+        """Check the current date of the transfer, agreement or forgiveness.
+
+        Use was_recorded_by(..., at=...) to check when it was originally recorded.
+        """
         return checks.PaymentDate(self, day)
 
     @overload
@@ -396,7 +467,7 @@ class Payment:
     def was_recorded_by(
         self, person: Member, *, at: Instant | None = None
     ) -> checks.PaymentRecorder | checks.PaymentRecording:
-        """Require this member to have recorded the payment.
+        """Require this member to have originally recorded the payment.
 
         Omit at or pass None to check only the recorder. Supply an instant
         to check both facts in one verdict. Different UTC offsets can

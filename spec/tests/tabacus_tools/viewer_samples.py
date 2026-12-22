@@ -5,7 +5,7 @@ from casebook import (
     cents,
     circle,
     day,
-    equal_shares,
+    equal_weights,
     expect,
     group,
     instant,
@@ -73,7 +73,7 @@ def bills(count: int = 39) -> RunResult:
         """Bills"""
         for i in range(1, count + 1):
             yield ana.pays_for(
-                f"bill-{i}", cents(100), on=SATURDAY, split=equal_shares(ana, bo)
+                f"bill-{i}", cents(100), on=SATURDAY, split=equal_weights(ana, bo)
             ).recorded_by(ana, at=NOON)
         yield expect(bo.owes(cents(count * 50)))
 
@@ -99,7 +99,7 @@ def shared_bills(*, members: int, bills: int, corrections: int) -> RunResult:
                 payer, at=NOON
             )
         for i in range(corrections):
-            yield terms.correct_to(weights | {second: i + 2}).recorded_by(payer, at=NOON)
+            yield terms.correct(weights=weights | {second: i + 2}).recorded_by(payer, at=NOON)
         yield expect(group.has_payment_count(0))
 
     result = run(story)
@@ -127,7 +127,7 @@ def fees(shared: int) -> RunResult:
         for person in people[1:]:
             yield person.pays(a, cents(600), on=SATURDAY, id=person.name).recorded_by(a, at=NOON)
         yield expect(group.everyone_is_settled())
-        yield terms.correct_to(weights | {b: 2}).recorded_by(a, at=NOON).focus_on(b)
+        yield terms.correct(weights=weights | {b: 2}).recorded_by(a, at=NOON).focus_on(b)
         yield expect(group.has_payment_count(6))
 
     result = run(story)

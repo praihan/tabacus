@@ -81,6 +81,21 @@ class EditCountEquals:
 
 
 @dataclass(frozen=True)
+class Deleted:
+    """Check that a known entry has been deleted in the selected Circle."""
+
+    entry: ExpenseRef | Payment | DatedDefinition
+
+
+@dataclass(frozen=True)
+class ExpenseDate:
+    """Check the date assigned to the expense in the current snapshot."""
+
+    expense: ExpenseRef
+    day: CalendarDate
+
+
+@dataclass(frozen=True)
 class SharesEqual:
     """Check the amount allocated to each participant in the expense split."""
 
@@ -106,16 +121,16 @@ class UsesDefinition:
 
 @dataclass(frozen=True)
 class PaymentCountEquals:
-    """Count recorded payments matching all supplied filters.
+    """Count current payments matching all supplied filters.
 
-    With after, skip through that payment in acceptance order before
-    applying sender and recipient filters.
+    With recorded_after, skip through the named payment in original
+    acceptance order before applying sender and recipient filters.
     """
 
     count: int
     sender: Member | None
     recipient: Member | None
-    after: Payment | None
+    recorded_after: Payment | None
 
     def __post_init__(self) -> None:
         _validate_count(self.count, "payment")
@@ -128,7 +143,7 @@ class PaymentTotalEquals:
     amount: Money
     sender: Member | None
     recipient: Member | None
-    after: Payment | None
+    recorded_after: Payment | None
 
 
 @dataclass(frozen=True)
@@ -199,6 +214,8 @@ type Check = (
     | SuggestionsEqual
     | HistoryEquals
     | EditCountEquals
+    | Deleted
+    | ExpenseDate
     | SharesEqual
     | ContributionsEqual
     | UsesDefinition

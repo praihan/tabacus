@@ -22,7 +22,7 @@ The runner attempts the action when the scenario yields it.
 from dataclasses import KW_ONLY, dataclass, replace
 
 from tabacus_rules.dates import CalendarDate, Instant
-from tabacus_rules.payments import PaymentKind
+from tabacus_rules.payments import KEEP_NOTE, PaymentKind
 
 from .amounts import Money
 from .expectations import Check, Rejects
@@ -31,6 +31,7 @@ lazy from .vocabulary import (
     DatedDefinition,
     ExpenseRef,
     Member,
+    Payment,
     ShareWeights,
     SplitAgreement,
 )
@@ -56,6 +57,20 @@ class Pay:
 
 
 @dataclass(frozen=True)
+class CorrectPayment:
+    """Omit a field to keep its current value. A note of None clears the note."""
+
+    payment: Payment
+    amount: Money | None = None
+    _: KW_ONLY
+    sender: Member | None = None
+    recipient: Member | None = None
+    on: CalendarDate | None = None
+    kind: PaymentKind | None = None
+    note: str | None | KEEP_NOTE = KEEP_NOTE
+
+
+@dataclass(frozen=True)
 class DefineTerms:
     """A named split's participants and weights from an effective date."""
 
@@ -66,10 +81,11 @@ class DefineTerms:
 
 @dataclass(frozen=True)
 class CorrectTerms:
-    """Replace a definition's weights while preserving its ID and effective date."""
+    """Revise weights, effective date, or both while preserving the definition ID."""
 
     definition: DatedDefinition
-    weights: ShareWeights
+    weights: ShareWeights | None = None
+    on: CalendarDate | None = None
 
 
 @dataclass(frozen=True)
@@ -88,18 +104,23 @@ class Charge:
 
 @dataclass(frozen=True)
 class CorrectExpense:
-    """Revise an expense while preserving its ID and date.
-
-    Omitted contribution and split fields keep their existing values.
-    """
+    """Revise the supplied fields of an existing expense in a single edit."""
 
     expense: ExpenseRef
-    amount: Money
+    amount: Money | None = None
     contributions: Contributions | None = None
     split: SplitAgreement | None = None
+    on: CalendarDate | None = None
 
 
-type Action = Pay | DefineTerms | CorrectTerms | Charge | CorrectExpense
+@dataclass(frozen=True)
+class Delete:
+    """Remove one entry from the current ledger and keep its history."""
+
+    entry: ExpenseRef | Payment | DatedDefinition
+
+
+type Action = Pay | CorrectPayment | DefineTerms | CorrectTerms | Charge | CorrectExpense | Delete
 """A proposed change to an expense, payment, or named split. A RecordedAction pairs it with its
 recorder and recording instant.
 """

@@ -21,11 +21,25 @@ from ._amounts import NonNegativeCents, PositiveCents, SignedCents
 from ._errors import RuleViolation
 from .balances import GroupView, SuggestedPayment, explore
 from .dates import CalendarDate, Instant
-from .expenses import AddExpense, EditExpense, ExpenseContributions, ExpenseSplit, ExpenseView
+from .expenses import (
+    AddExpense,
+    DeleteExpense,
+    EditExpense,
+    ExpenseContributions,
+    ExpenseSplit,
+    ExpenseView,
+)
 from .groups import Change, Circle, Edit
 from .ids import DefinitionId, ExpenseId, MemberId, PaymentId, SplitId
-from .payments import PaymentKind, RecordPayment
-from .splits import DefineSplit, EditSplitDefinition, ExactShares, ShareWeight, SplitWeights
+from .payments import DeletePayment, EditPayment, PaymentKind, RecordPayment
+from .splits import (
+    DefineSplit,
+    DeleteSplitDefinition,
+    EditSplitDefinition,
+    ExactShares,
+    ShareWeight,
+    SplitWeights,
+)
 
 __all__ = [
     "AddExpense",
@@ -34,8 +48,12 @@ __all__ = [
     "Circle",
     "DefineSplit",
     "DefinitionId",
+    "DeleteExpense",
+    "DeletePayment",
+    "DeleteSplitDefinition",
     "Edit",
     "EditExpense",
+    "EditPayment",
     "EditSplitDefinition",
     "ExactShares",
     "ExpenseContributions",

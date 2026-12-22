@@ -13,14 +13,24 @@ from casebook import (
     CalendarDate,
     DatedDefinition,
     ExactShares,
+    ExpenseRef,
     Instant,
     Member,
     NamedSplit,
+    Payment,
     PaymentKind,
     RecordedAction,
     ShareWeights,
 )
-from casebook.declaration.actions import Charge, CorrectExpense, CorrectTerms, DefineTerms, Pay
+from casebook.declaration.actions import (
+    Charge,
+    CorrectExpense,
+    CorrectPayment,
+    CorrectTerms,
+    DefineTerms,
+    Delete,
+    Pay,
+)
 from casebook.reporting import Names
 from casebook.results import AttemptResult, PaymentFacts, Rejected
 
@@ -98,7 +108,7 @@ def payment_day(kind: PaymentKind, day: CalendarDate) -> str:
 
 
 def event_title(stop: Stop, name: Names) -> str:
-    """Describe the event as recorded. Split corrections use the original effective date.
+    """Describe the event as recorded, using the snapshots on either side of a correction.
 
     Committed payments name the sender and recipient. Uncommitted
     attempts name the recorder and describe the proposed edit.
@@ -108,11 +118,17 @@ def event_title(stop: Stop, name: Names) -> str:
     edit = stop.attempt.edit
     action, recorder = edit.action, name(edit.recorder)
     if not stop.attempt.committed:
-        return f"{recorder} tried to record " + _proposal(edit, name)
+        return f"{recorder} tried to " + _proposal(edit, name)
 
     match action:
         case Pay():
             return f"{payment_label(action, name)} {money(action.amount.cents)}"
+        case CorrectPayment():
+            label = record_label(action.payment.id)
+            amount = f" to {money(action.amount.cents)}" if action.amount is not None else ""
+            return f"{recorder} corrected payment {label}{amount}"
+        case Delete():
+            return f"{recorder} deleted {deletion_label(action)}"
         case Charge():
             label = record_label(action.expense.id)
             cost = money(action.amount.cents)
@@ -123,7 +139,9 @@ def event_title(stop: Stop, name: Names) -> str:
         case CorrectExpense():
             label = record_label(action.expense.id)
             previous = stop.before.expenses[action.expense.id]
-            if action.amount != previous.cost:
+            if action.on is not None and action.on != previous.day:
+                return f"{recorder} moved {label} from {day_label(previous.day)} to {day_label(action.on)}"
+            if action.amount is not None and action.amount != previous.cost:
                 return f"{recorder} corrected {label} to {money(action.amount.cents)}"
             if action.contributions is not None and action.split is None:
                 return f"{recorder} corrected the contributions for {label}"
@@ -136,7 +154,11 @@ def event_title(stop: Stop, name: Names) -> str:
             label = f"{record_label(definition.split_id)} split from {day_label(terms.on)}"
             if isinstance(action, DefineTerms):
                 return f"{recorder} set the {label}"
-            weights = action.weights.values()
+            if action.on is not None:
+                previous = next(d for d in stop.before.definitions if d.definition == definition)
+                if previous.on != terms.on:
+                    return f"{recorder} moved the {record_label(definition.split_id)} split from {day_label(previous.on)} to {day_label(terms.on)}"
+            weights = terms.weights.values()
             equal = len(weights) > 1 and len(set(weights)) == 1
             return f"{recorder} corrected the {label}" + (" to equal shares" if equal else "")
         case _:
@@ -149,16 +171,41 @@ def record_label(key: str) -> str:
     return text[:1].upper() + text[1:]
 
 
+def deletion_label(action: Delete) -> str:
+    """Identify the type as well as the entry, since different kinds can share an ID."""
+    match action.entry:
+        case ExpenseRef() as bill:
+            return f"expense {record_label(bill.id)}"
+        case Payment() as payment:
+            return f"payment {record_label(payment.id)}"
+        case DatedDefinition() as terms:
+            return f"the {record_label(terms.split_id)} split ({terms.id})"
+        case _:
+            assert_never(action.entry)
+
+
 def _proposal(edit: RecordedAction, name: Names) -> str:
     match edit.action:
         case Pay(kind=PaymentKind.FORGIVENESS, sender=debtor, recipient=creditor, amount=amount):
-            return f"{name(creditor)} forgiving {money(amount.cents)} of {name(debtor)}’s debt"
+            return (
+                f"record {name(creditor)} forgiving {money(amount.cents)} of {name(debtor)}’s debt"
+            )
         case Pay(sender=sender, recipient=recipient, amount=amount):
-            return f"{money(amount.cents)} from {name(sender)} to {name(recipient)}"
+            return f"record {money(amount.cents)} from {name(sender)} to {name(recipient)}"
+        case CorrectPayment(payment=payment):
+            return f"correct payment {record_label(payment.id)}"
+        case Delete() as deletion:
+            return f"delete {deletion_label(deletion)}"
+        case CorrectExpense(expense=bill, on=day) if day is not None:
+            return f"move {record_label(bill.id)} to {day_label(day)}"
         case Charge(expense=bill, amount=amount) | CorrectExpense(expense=bill, amount=amount):
-            return f"{money(amount.cents)} for {record_label(bill.id)}"
+            if amount is None:
+                return f"record a correction to {record_label(bill.id)}"
+            return f"record {money(amount.cents)} for {record_label(bill.id)}"
+        case CorrectTerms(definition=terms, on=day) if day is not None:
+            return f"move the {record_label(terms.split_id)} split ({terms.id}) to {day_label(day)}"
         case DefineTerms(definition=terms) | CorrectTerms(definition=terms):
-            return f"the {record_label(terms.split_id)} split ({terms.id})"
+            return f"record the {record_label(terms.split_id)} split ({terms.id})"
         case _:
             assert_never(edit.action)
 

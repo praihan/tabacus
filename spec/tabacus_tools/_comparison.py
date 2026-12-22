@@ -48,7 +48,16 @@ def _step_label(value: object) -> str | None:
 def _evidence_fields(record: DataclassInstance) -> Iterable[str]:
     """Compare an attempt's public snapshots independently of how Casebook stores them."""
     if isinstance(record, AttemptResult):
-        return ("location", "step", "observation", "before", "after", "focus_member", "commentary")
+        return (
+            "location",
+            "step",
+            "observation",
+            "before",
+            "after",
+            "committed",
+            "focus_member",
+            "commentary",
+        )
     return (field.name for field in fields(record))
 
 

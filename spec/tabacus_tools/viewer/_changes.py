@@ -87,14 +87,15 @@ def share_changes(stop: Stop) -> Iterator[tuple[str, Money | None, Money | None,
     order, preserving Circle order within each group. None means absent.
     Adding or removing a zero-cent share still counts as a change.
     """
-    for key, bill in stop.state.expenses.items():
+    for key in dict.fromkeys((*stop.before.expenses, *stop.state.expenses)):
         previous = stop.before.expenses.get(key)
-        if previous and previous.shares == bill.shares:
+        bill = stop.state.expenses.get(key)
+        if previous and bill and previous.shares == bill.shares:
             continue
         changes: dict[tuple[Money | None, Money | None], list[Member]] = {}
         for member in stop.state.balances:
             old = previous.shares.get(member) if previous else None
-            new = bill.shares.get(member)
+            new = bill.shares.get(member) if bill else None
             if old != new:
                 changes.setdefault((old, new), []).append(member)
         for (old, new), members in changes.items():
@@ -102,11 +103,7 @@ def share_changes(stop: Stop) -> Iterator[tuple[str, Money | None, Money | None,
 
 
 def member_account(state: Snapshot, member: Member) -> MemberAccount:
-    """Total contributions, shares and payments in the selected snapshot.
-
-    A correction can change expense totals while recorded payments
-    retain their original amounts.
-    """
+    """Total current contributions, shares and payments in the selected snapshot."""
     bills = state.expenses.values()
     sent = received = debt_forgiven = credit_forgiven = 0
     for payment in state.payments.values():

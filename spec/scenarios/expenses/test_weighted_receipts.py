@@ -41,7 +41,7 @@ def _print_job(
     amounts = {payer: slips[payer] for payer in cards}
     a, b, c = shares
     return (
-        bill.charge(cents(charge), on=saturday, contributions=amounts, split=bundles)
+        bill.costs(cents(charge), on=saturday, contributions=amounts, split=bundles)
         .recorded_by(ana, at=recorded)
         .expect(
             bill.has_contributions(amounts),
@@ -107,7 +107,7 @@ def case_two_orders_one_split() -> Steps:
     )
     amounts = {cy: cents(1000), gus: cents(998)}
     yield (
-        cards.charge(cents(1998), on=saturday, contributions=amounts, split=classes)
+        cards.costs(cents(1998), on=saturday, contributions=amounts, split=classes)
         .recorded_by(cy, at=recorded)
         .focus_on(bo)
     )

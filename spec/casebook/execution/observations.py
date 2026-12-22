@@ -16,7 +16,9 @@ from collections.abc import Iterator
 from typing import Never
 
 from ..declaration import expectations as s
+from ..declaration.actions import Delete
 from ..declaration.amounts import Money, cents
+from ..declaration.vocabulary import DatedDefinition, ExpenseRef, Payment
 from ..results import Checked, Missing, Recording, Snapshot
 from .adapter import CircleAdapter
 
@@ -34,13 +36,13 @@ def _matching_amounts(
             return Missing(member.name)
 
     payments = iter(state.payments.items())
-    if check.after is not None:
+    if check.recorded_after is not None:
         # Consume the boundary itself even if it would fail the member filters.
         for payment_id, _ in payments:
-            if payment_id == check.after.id:
+            if payment_id == check.recorded_after.id:
                 break
         else:
-            return Missing(check.after.id)
+            return Missing(check.recorded_after.id)
 
     return (
         entry.amount
@@ -81,8 +83,25 @@ def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
             return check, expected, state.history
         case s.EditCountEquals(count):
             return check, count, len(state.history)
+        case s.Deleted(entry):
+            match entry:
+                case ExpenseRef():
+                    current = entry.id in state.expenses
+                case Payment():
+                    current = entry.id in state.payments
+                case DatedDefinition():
+                    current = any(d.definition == entry for d in state.definitions)
+            if current:
+                return check, True, False
+            deletion = Delete(entry)
+            if not any(edit.action == deletion for edit in state.history):
+                return check, True, Missing(entry.id)
+            return check, True, True
         case s.SuggestionsEqual(suggestions):
             return check, suggestions, state.suggestions
+        case s.ExpenseDate(expense, day):
+            facts = state.expenses.get(expense.id)
+            return check, day, Missing(expense.id) if facts is None else facts.day
         case s.SharesEqual(expense, amounts):
             facts = state.expenses.get(expense.id)
             return check, amounts, Missing(expense.id) if facts is None else facts.shares

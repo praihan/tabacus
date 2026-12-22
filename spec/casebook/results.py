@@ -55,8 +55,8 @@ class Recording:
 class PaymentFacts:
     """A recorded payment as it appears in one snapshot.
 
-    The recorder can differ from both parties. Correcting an expense can change
-    their balances while the payment keeps its recorded amount.
+    The original recorder can differ from both parties and from anyone
+    correcting the payment. Only the payment's own edits change its terms.
     """
 
     sender: Member
@@ -106,7 +106,7 @@ type History = tuple[RecordedAction, ...]
 class Snapshot:
     """One Circle's ledger at a particular moment in a run.
 
-    Expenses and split definitions reflect corrections accepted by
+    Entries reflect corrections and deletions accepted by
     this point. History preserves the sequence of edits that produced
     them. Later edits leave this snapshot unchanged.
 
@@ -125,34 +125,15 @@ class Snapshot:
     expenses: frozendict[str, ExpenseFacts]
     """Current costs and allocations, keyed by expense ID."""
 
+    payments: frozendict[str, PaymentFacts]
+    """Current payments in original acceptance order with their original recording details."""
+
     suggestions: Suggestions
     history: History
 
     def suggestions_for(self, member: Member) -> Suggestions:
         """Return the member's incoming and outgoing suggestions in recorded order."""
         return tuple(t for t in self.suggestions if member in (t.sender, t.recipient))
-
-    @cached_property
-    def payments(self) -> frozendict[str, PaymentFacts]:
-        """Look up accepted payments by ID, in the order the Circle recorded them.
-
-        Each payment and its recording details come from the same recorded change.
-        Later expense corrections leave those entries intact.
-        """
-        payments = {}
-        for edit in self.history:
-            match edit.action:
-                case Pay() as payment:
-                    payments[payment.id] = PaymentFacts(
-                        payment.sender,
-                        payment.recipient,
-                        payment.amount,
-                        payment.on,
-                        Recording(edit.recorder, edit.at),
-                        kind=payment.kind,
-                        note=payment.note,
-                    )
-        return frozendict(payments)
 
 
 @dataclass(frozen=True)
@@ -307,7 +288,8 @@ type Checked = (
     _Lookup[s.BalanceEquals | s.PaymentAmount | s.PaymentTotalEquals, Money]
     | _Lookup[s.SharesEqual | s.ContributionsEqual, AmountsByMember]
     | _Lookup[s.PaymentCountEquals, int]
-    | _Lookup[s.PaymentDate, CalendarDate]
+    | _Lookup[s.Deleted, bool]
+    | _Lookup[s.ExpenseDate | s.PaymentDate, CalendarDate]
     | _Lookup[s.PaymentKindEquals, PaymentKind]
     | _Lookup[s.PaymentNote, str | None]
     | _Lookup[s.PaymentRecorder, Member]
@@ -403,7 +385,8 @@ class RunResult:
         """Return the original attempt that recorded an expense or payment.
 
         Pass expense("lunch") or payment("rent"). Setup actions count.
-        Corrections, rejected actions and rejection trials do not. Supply
+        The original remains available after correction or deletion.
+        Rejected actions and rejection trials never count. Supply
         the local group key when several Circles recorded the same reference.
 
         Raise ValueError for an unknown group, missing record or ambiguous reference.
@@ -411,11 +394,11 @@ class RunResult:
         if group is not None and group not in self.initial:
             raise ValueError(f"Unknown group key {group!r} in {self.story_id}.")
 
-        def records(step: RecordedAction | s.Rejects) -> bool:
-            match step, reference:
-                case RecordedAction(Pay(id=payment_id)), Payment():
+        def records(edit: RecordedAction) -> bool:
+            match edit.action, reference:
+                case Pay(id=payment_id), Payment():
                     return payment_id == reference.id
-                case RecordedAction(Charge(expense=expense)), ExpenseRef():
+                case Charge(expense=expense), ExpenseRef():
                     return expense == reference
                 case _:
                     return False
@@ -424,7 +407,7 @@ class RunResult:
         for attempt in self.attempts:
             if group is not None and attempt.location.group_key != group:
                 continue
-            if not attempt.passed or not records(attempt.step):
+            if not attempt.committed or not records(attempt.edit):
                 continue
             if found is not None:
                 raise ValueError(

@@ -6,11 +6,14 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Page, expect
 
+from casebook import Steps, cents, circle, day, expense, named_split, payment, scenario
+from casebook.execution import run
+from scenarios.fixtures.maya_and_jo import jo, maya
 from tabacus_tools import research, viewer
 from tabacus_tools.viewer.examples.rent import rent_replay
 from tabacus_tools.viewer.examples.settlement import TITLE, settlement_story
 from tests.tabacus_tools.helpers import unpaid_rent, verify_story
-from tests.tabacus_tools.viewer_samples import forgiven_payment
+from tests.tabacus_tools.viewer_samples import NOON, SATURDAY, forgiven_payment
 
 
 def test_inspect_a_story_and_resume_the_same_chapter(page: Page) -> None:
@@ -97,6 +100,55 @@ def test_inspect_forgiveness_in_history_and_both_accounts(page: Page) -> None:
     page.locator("summary:visible").filter(has_text="Jo").click()
     page.locator("summary:visible").filter(has_text="Maya").click()
     expect(account).to_contain_text(re.compile(r"Forgiven for others\s*\$0\.50"))
+
+
+def test_revisit_corrected_and_deleted_entries(page: Page) -> None:
+    @scenario(id="test.revisit", start=circle("Home", members=(maya, jo)))
+    def story() -> Steps:
+        """Jo fixes the amount and clears the note before removing the entries."""
+        split = named_split("travel")
+        terms = split.definition("weekend")
+        cash = payment("cash")
+        yield terms.starts_on(SATURDAY, weights={jo: 1}).recorded_by(maya, at=NOON)
+        yield maya.pays_for("fare", cents(500), on=SATURDAY, split=split).recorded_by(maya, at=NOON)
+        yield jo.pays(maya, cents(400), on=SATURDAY, id=cash.id, note="Train").recorded_by(
+            maya, at=NOON
+        )
+        yield cash.correct(cents(500), note=None).recorded_by(jo, at=NOON).focus_on(jo)
+        yield terms.correct(on=day("2026-11-06")).recorded_by(jo, at=NOON)
+        yield cash.delete().recorded_by(jo, at=NOON)
+        yield expense("fare").delete().recorded_by(jo, at=NOON)
+        yield terms.delete().recorded_by(jo, at=NOON)
+
+    result = run(story)
+    assert result.passed
+    page.set_content(viewer.render(result))
+    page.get_by_role("button", name="Details for Jo corrected payment Cash to $5").click()
+    receipt = page.locator(".receipt:visible")
+    expect(receipt).to_contain_text("Originally recorded by Maya")
+    expect(receipt).to_contain_text("Corrected by Jo")
+    expect(receipt).to_contain_text(
+        re.compile(r"Previous payment\s*\$4.*Corrected payment\s*\$5", re.DOTALL)
+    )
+    page.get_by_role("button", name="Payments", exact=True).click()
+    row = page.locator(".entries details:visible")
+    expect(row).to_contain_text("Jo paid Maya")
+    expect(row).to_contain_text("$5")
+    expect(row).not_to_contain_text("Train")
+    page.get_by_role("button").filter(has_text="Jo deleted payment Cash").click()
+    expect(row).to_have_count(0)
+    page.get_by_role("button").filter(has_text="Jo paid Maya $4").click()
+    row.locator("summary").click()
+    expect(row).to_contain_text("Recorded by Maya")
+    expect(row).to_contain_text("Train")
+    page.get_by_role("button", name="Expenses", exact=True).click()
+    expect(row).to_contain_text("Fare")
+    page.get_by_role("button").filter(has_text="Jo deleted expense Fare").click()
+    expect(row).to_have_count(0)
+    page.get_by_role("button", name="Splits", exact=True).click()
+    expect(row).to_contain_text("Effective Nov 6, 2026")
+    page.get_by_role("button").filter(has_text="Jo deleted the Travel split").click()
+    expect(row).to_have_count(0)
 
 
 def test_investigate_a_failed_finding(

@@ -13,14 +13,13 @@ Related design
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import assert_never
 
 from ._amounts import PositiveCents
 from ._errors import RuleViolation
-from .expenses import ExpenseView, _allocate
+from ._tally import _tally
+from .expenses import ExpenseView
 from .groups import Circle
 from .ids import ExpenseId, MemberId
-from .splits import DefineSplit, ExactShares, SplitWeights
 
 
 @dataclass(frozen=True, order=True)
@@ -146,23 +145,10 @@ def explore(group: Circle) -> GroupView:
     >>> (payment.sender, payment.recipient, payment.amount_cents) == (jo, maya, 501)
     True
     """
-    balances = dict.fromkeys(group.members, 0)
-    expenses: dict[ExpenseId, ExpenseView] = {}
-    for expense in group.expenses:
-        split = expense.resolve_split(group.definitions)
-        match split:
-            case ExactShares():
-                shares = split.amounts
-            case DefineSplit(weights=weights) | (SplitWeights() as weights):
-                shares = _allocate(expense.cost_cents, weights)
-            case _:
-                assert_never(split)
-        expenses[expense.expense_id] = ExpenseView(split, shares)
-        for member, amount in expense.contributions_cents.items():
-            balances[member] += amount
-        for member, share in shares.items():
-            balances[member] -= share
-    for payment in group.payments:
-        balances[payment.sender] += payment.amount_cents
-        balances[payment.recipient] -= payment.amount_cents
+    balances, expenses = _tally(
+        members=group.members,
+        definitions=group.definitions,
+        expenses=group.expenses,
+        payments=group.payments,
+    )
     return GroupView(expenses, balances, _settle(balances))

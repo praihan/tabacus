@@ -12,7 +12,7 @@ from casebook import (
     circle,
     day,
     dollars,
-    equal_shares,
+    equal_weights,
     expect,
     expense,
     group,
@@ -94,7 +94,7 @@ def test_render_a_result_without_running_a_story() -> None:
     jo = member("Jo", id=1)
     maya = member("Maya", id=2)
     empty = frozendict()
-    state = Snapshot("Home", frozendict({jo: cents(-1), maya: cents(1)}), (), empty, (), ())
+    state = Snapshot("Home", frozendict({jo: cents(-1), maya: cents(1)}), (), empty, empty, (), ())
     groups: Groups = frozendict({None: state})
     location = Location("test.trace", "scenario", 1, None)
     check = BalanceEquals(jo, cents(0))
@@ -136,6 +136,29 @@ def test_trace_counts_changes_to_one_ledger_entry() -> None:
     assert "Edit history matches (0 changes)." in trace
     assert "Edit history matches (1 change)." in trace
     assert "Edit history matches (2 changes)." in trace
+
+
+@pytest.mark.parametrize(("key", "observed"), [("lunch", "2026-09-02"), ("tea", "missing 'tea'")])
+def test_expense_date_check_reports_the_current_date_or_missing_entry(
+    key: str, observed: str
+) -> None:
+    lunch = expense("lunch")
+    original, revised = day("2026-09-01"), day("2026-09-02")
+    at = instant("2026-09-03 12:00Z")
+
+    @scenario(id="test.expense_date", start=circle("Home", members=(jo,)))
+    def story() -> Steps:
+        """A date check uses the saved expense date even when both entries were recorded later."""
+        yield jo.pays_for(lunch.id, dollars(5), on=original, split={jo: 1}).recorded_by(jo, at=at)
+        yield lunch.correct(on=revised).recorded_by(jo, at=at)
+        yield expect(lunch.is_dated(revised), expense(key).is_dated(original))
+
+    result = run(story)
+    assert not result.passed
+    assert failure_details(result.steps[-1]) == (f"{key} expense date", "2026-09-01", observed)
+    trace = render_trace(result)
+    assert "lunch: correct expense, date 2026-09-02" in trace
+    assert "lunch expense date: 2026-09-02" in trace
 
 
 def test_unrecordable_payment_shows_expected_edit_and_empty_history() -> None:
@@ -190,11 +213,11 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
 
         Maya paid $20 toward her $45 share.
         """
-        yield parking.charge(
+        yield parking.costs(
             dollars(80),
             on=day("2026-09-12"),
             contributions={jo: dollars(60), maya: dollars(20)},
-            split=equal_shares(jo, maya),
+            split=equal_weights(jo, maya),
         ).recorded_by(jo, at=instant("2026-09-12 18:00Z"))
         yield (
             parking.correct(dollars(90))
@@ -204,7 +227,7 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
             )
         )
         yield parking.correct(
-            dollars(90), contributions={jo: dollars(70), maya: dollars(20)}
+            final_cost=dollars(90), contributions={jo: dollars(70), maya: dollars(20)}
         ).recorded_by(maya, at=instant("2026-09-13 10:05Z"))
         yield expect(maya.owes(dollars(45)))
         pytest.fail("The runner resumed after the wrong balance.")
@@ -227,7 +250,7 @@ def test_failed_trace_and_snapshots_come_from_the_same_run() -> None:
     assert story.title in heading
     assert result.description and result.description not in text
     assert "on 2026-09-12" in text and "recorder Jo, 2026-09-12T18:00:00Z" in text
-    assert "rejected as expected" in text and "correct cost to $90.00" in text
+    assert "rejected as expected" in text and "correct expense, final cost $90.00" in text
     assert "Expected 'Maya owes $45.00', observed 'Maya owes $25.00'." in text
     assert "parking: Maya's share $45.00, contribution $20.00." in text
 
@@ -238,10 +261,14 @@ def test_failure_distinguishes_missing_payments_from_a_zero_amount() -> None:
     @scenario(id="test.missing", start=circle("Home", members=(jo, maya)))
     def story() -> Steps:
         """No payment was recorded."""
-        yield expect(payment("deposit").has_amount(cents(0)))
+        yield expect(payment("deposit").has_applied_amount(cents(0)))
 
     result = run(story)
-    assert failure_details(result.steps[-1]) == ("deposit amount", "$0.00", "missing 'deposit'")
+    assert failure_details(result.steps[-1]) == (
+        "deposit applied amount",
+        "$0.00",
+        "missing 'deposit'",
+    )
 
 
 def test_failure_keeps_history_order_and_identifies_invalid_expected_edits() -> None:
@@ -282,6 +309,11 @@ def test_payment_history_keeps_member_notes_and_forgiveness_separate_from_commen
         """The recorder can differ from the member forgiving the debt."""
         yield bill
         yield part
+        yield (
+            ana.forgives(bo, dollars(2), on=on, id="rest")
+            .recorded_by(cy, at=at)
+            .expect_rejection(because="Forgiveness exceeds the current debt or available credit.")
+        )
         yield rest.with_note("Cy enters it for Ana.")
         yield expect(
             group.has_history(bill, part, rest),
@@ -297,7 +329,11 @@ def test_payment_history_keeps_member_notes_and_forgiveness_separate_from_commen
     assert result.attempts[-1].commentary == "Cy enters it for Ana."
     assert result.final[None].history[-1] == rest
     trace = render_trace(result)
-    assert "Ana forgave $1.00 of Bo’s debt" in trace
+    assert (
+        "Cy tried to record that Ana forgave $2.00 of Bo’s debt on 2026-11-07 "
+        "(2026-11-07T12:00:00Z) — rejected as expected" in trace
+    )
+    assert "rest: Ana forgave $1.00 of Bo’s debt" in trace
     assert "Payment note: 'My treat' (recorder Cy" in trace
     assert "rest payment kind: forgiveness" in trace
 

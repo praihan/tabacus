@@ -27,8 +27,8 @@ from collections.abc import Mapping
 from typing import assert_never
 
 from ..declaration.actions import ActionStep, RecordedAction
-from ..declaration.expectations import Rejects
-from ..declaration.steps import Expectations, ScopedStep
+from ..declaration.expectations import Check, Rejects
+from ..declaration.steps import DeclaredStep, Expectations, ScopedStep
 from ..declaration.stories import CircleStart, Fixture, Scenario
 from ..declaration.vocabulary import CircleSpec
 from ..results import AttemptResult, CheckResult, Groups, Location, RunResult, StepResult
@@ -43,6 +43,19 @@ def _setup(start: CircleStart) -> tuple[CircleSpec, tuple[Fixture, ...]]:
         fixtures.append(start)
         start = start.start
     return start, tuple(reversed(fixtures))
+
+
+def _unpack_step(step: DeclaredStep) -> tuple[ActionStep | None, tuple[Check, ...]]:
+    """Separate the optional attempt from the checks that follow it."""
+    match step:
+        case RecordedAction():
+            return ActionStep(step), ()
+        case ActionStep():
+            return step, step.checks
+        case Expectations():
+            return None, step.checks
+        case _:
+            assert_never(step)
 
 
 class _Run:
@@ -129,17 +142,7 @@ class _Run:
                             raise TypeError("Choose a group with in_group(key)(step).")
                         key = fixture_key
 
-                # A declaration contains at most one attempt followed by zero or more checks.
-                match item:
-                    case RecordedAction():
-                        step, checks = ActionStep(item), ()
-                    case ActionStep():
-                        step, checks = item, item.checks
-                    case Expectations():
-                        step, checks = None, item.checks
-                    case _:
-                        assert_never(item)
-
+                step, checks = _unpack_step(item)
                 if step is not None:
                     location = Location(story.id, phase, number, key)
                     attempt = self.attempt(step, location)
