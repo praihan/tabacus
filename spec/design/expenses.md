@@ -7,7 +7,7 @@ An **expense** records all or part of a merchant charge and how the group divide
 
 The **final cost** is the amount the group divides among participants after accounting for any [recorded refunds](#recording-a-refund).
 
-A member’s **contribution** is the net amount they paid toward the expense.
+A member’s **contribution** is what they paid the merchant minus any refunds they received for that expense.
 A member’s **share** is the portion of the final cost allocated to them by the [split](splits.md).
 
 ## Rules for expenses
@@ -132,7 +132,7 @@ Members may choose a different split before saving.
 
 ### Recording a refund
 
-A refund is money or other value a merchant returns to a member.
+A **refund** is money or other value a merchant returns to a member.
 Members record a refund by editing the original expense to specify the amount returned and the member who received it.
 
 Tabacus reduces the final cost by the amount returned and reduces the recipient’s contribution by the same amount.

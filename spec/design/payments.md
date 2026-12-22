@@ -5,8 +5,10 @@ scope: Transfers, recording payments, debt forgiveness, settling across groups, 
 
 A **payment** is a [ledger entry](ledger.md) that counts an amount as paid by one [member](groups.md#membership) to another within a group.
 
-Payments typically involve a **transfer**, where money changes hands between members.
-Members can also settle an amount without exchanging money, by agreement or through [debt forgiveness](#debt-forgiveness).
+A **transfer** is the movement of money from one member to another.
+
+For an **ordinary payment**, the sender and recipient agree on the amount to count as paid, even if no money changes hands.
+**Debt forgiveness** is a payment in which one member gives up [credit](balances.md#settlement-status) to reduce another member’s debt without requiring that member’s agreement.
 
 A merchant charge belongs on an [expense](expenses.md).
 Members can record a reimbursement covering several expenses in the group as a single payment.
@@ -17,7 +19,7 @@ Members can record a reimbursement covering several expenses in the group as a s
 
 Members record an ordinary payment when money changes hands or when they agree to count an amount as paid.
 
-The **applied amount** is the amount of a payment that counts toward the group’s balances.
+The **applied amount** is how much a payment changes the sender’s and recipient’s [balances](balances.md#calculation).
 The entry records the sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
 Each payment belongs to one group, even when [one transfer covers several groups](#settling-across-groups).
 

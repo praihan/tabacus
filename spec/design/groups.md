@@ -3,8 +3,8 @@ scope: Circles, Trips, membership, identity, account links, invitations and part
 ---
 # Groups and members
 
-A **group** is the unit of accounting in Tabacus.
-Each group has its own [ledger](ledger.md), [member balances](balances.md) and [settlement plan](settlement.md).
+A **group** is a set of people who track shared expenses and payments in one [ledger](ledger.md).
+Each group has its own [member balances](balances.md) and [settlement plan](settlement.md).
 
 ## Membership
 
@@ -20,7 +20,7 @@ Tabacus supports two kinds of groups, both of which [settle independently](#grou
 | **Circle** | An ongoing group with fixed membership, such as a couple or a household. |
 | **Trip** | A temporary group whose membership can change as the Trip unfolds. |
 
-A member’s place in a Trip is called a *spot*.
+A **spot** is a member’s place in a Trip, whether or not the member has a linked account.
 
 ### Members without linked accounts
 

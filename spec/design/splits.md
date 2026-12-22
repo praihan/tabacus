@@ -5,7 +5,7 @@ scope: Participants, weights, rounding and dated agreements
 # Splits
 
 A **split** is an agreement specifying which [group members](groups.md#membership) share the [final cost of an expense](expenses.md) and how they divide it.
-Each member included in the split is a **participant**.
+A **participant** is a group member included in a split.
 
 An agreement can apply to a single expense or to many expenses over time.
 
@@ -17,7 +17,7 @@ Each [expense](expenses.md) uses the split saved on it.
 
 - A **one-off split** is an agreement for dividing the cost of a single expense, independent of subsequent changes to named splits.
 - A **named split** is a reusable agreement for dividing expenses within a group.
-  A **named split definition** specifies the participants and proportions of a named split from a particular [effective date](#dates).
+  A **named split definition** is a [dated version](#dates) of a named split that specifies who participates and in what proportions.
   The [expense date](expenses.md#recording) selects the applicable definition.
 
 A group may choose a [default named split](expenses.md#default-split) for the expense form.
@@ -48,8 +48,8 @@ Later arrivals join only when explicitly included, keeping the agreement stable 
 
 #### Proportional splits
 
-Changing the final cost alone leaves the participants and their agreed proportions unchanged.
-Tabacus recalculates each participant’s monetary [share](expenses.md).
+A **proportional split** assigns each participant a fixed proportion of the final cost.
+When only the final cost changes, Tabacus keeps the same participants and recalculates their monetary [shares](expenses.md) using the agreed proportions.
 
 A **weight** is a number that determines the relative size of a participant’s share before rounding.
 A weight of two gives a participant twice the unrounded share of someone with a weight of one.
@@ -66,8 +66,8 @@ Members can use *Equal* or *By shares* for proportions that cannot be expressed 
 
 #### Exact amounts
 
+An **exact split** assigns each participant a fixed monetary amount of zero or more.
 *By exact amount* is available only for [one-off splits](#agreements).
-An exact split assigns each participant a fixed amount of zero or more.
 A member assigned $0 remains a participant, even when the entire expense costs $0.
 
 If the final cost changes, members must revise the amounts to [add up to the new final cost](expenses.md#corrections).
