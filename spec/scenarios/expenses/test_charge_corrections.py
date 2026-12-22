@@ -29,7 +29,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -53,7 +52,7 @@ def case_sole_payer_covers_increase() -> Steps:
         lunch.has_shares({maya: dollars(10), jo: dollars(10)}),
         maya.can_collect(dollars(10)),
         jo.owes(dollars(10)),
-        group.suggests(suggested_payment(jo, maya, dollars(10))),
+        group.suggests(jo.pay(maya, dollars(10))),
     )
 
 
@@ -118,13 +117,13 @@ def case_hotel_extras() -> Steps:
         dollars(200), on=checkout, contributions=cards, split=exact_shares(shares)
     ).recorded_by(maya, at=instant("2026-11-01 08:00Z"))
     yield room
-    yield expect(hotel.has_shares(shares), group.suggests(suggested_payment(jo, maya, dollars(50))))
+    yield expect(hotel.has_shares(shares), group.suggests(jo.pay(maya, dollars(50))))
 
     paid = jo.pays(maya, dollars(50), on=checkout, id="room").recorded_by(
         jo, at=instant("2026-11-01 08:05Z")
     )
     yield paid
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
     final_cards = {maya: dollars(190), jo: dollars(90)}
     incomplete = hotel.correct(final_cost=dollars(280), contributions=final_cards).recorded_by(
@@ -152,7 +151,7 @@ def case_hotel_extras() -> Steps:
         payment("room").has_applied_amount(dollars(50)),
         maya.owes(dollars(40)),
         jo.can_collect(dollars(40)),
-        group.suggests(suggested_payment(maya, jo, dollars(40))),
+        group.suggests(maya.pay(jo, dollars(40))),
     )
 
 
@@ -180,7 +179,7 @@ def case_swimming_deposit() -> Steps:
         fees.has_contributions(deposit),
         fees.has_shares(deposit),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
     at_desk = instant("2026-09-22 12:00Z")
@@ -192,7 +191,7 @@ def case_swimming_deposit() -> Steps:
         fees.has_shares(invoice),
         group.has_history(agreed, reserved, price),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
     places = autumn.correct(weights={maya: 3, jo: 1}).recorded_by(maya, at=at_desk)
@@ -205,7 +204,7 @@ def case_swimming_deposit() -> Steps:
         group.has_payment_count(0),
         jo.can_collect(dollars(150)),
         maya.owes(dollars(150)),
-        group.suggests(suggested_payment(maya, jo, dollars(150))),
+        group.suggests(maya.pay(jo, dollars(150))),
     )
 
 
@@ -226,7 +225,7 @@ def case_receipt_was_sixteen() -> Steps:
     yield expect(
         lunch.has_shares({maya: dollars(8), jo: dollars(8)}),
         lunch_payment.has_applied_amount(dollars(12)),
-        group.suggests(suggested_payment(maya, jo, dollars(4))),
+        group.suggests(maya.pay(jo, dollars(4))),
     )
 
 
@@ -257,7 +256,7 @@ def case_higher_bill_smaller_share() -> Steps:
     yield expect(
         groceries.has_shares({maya: cents(3_001), jo: cents(3_001), leo: cents(1_001)}),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
     yield (
@@ -273,7 +272,7 @@ def case_higher_bill_smaller_share() -> Steps:
         maya.is_settled(),
         jo.owes(cents(1)),
         leo.can_collect(cents(1)),
-        group.suggests(suggested_payment(jo, leo, cents(1))),
+        group.suggests(jo.pay(leo, cents(1))),
     )
 
 
@@ -299,7 +298,7 @@ def case_outsider_in_payer_correction() -> Steps:
         group.has_history(original),
         parking.has_contributions({maya: dollars(40)}),
         parking.has_shares({jo: dollars(40)}),
-        group.suggests(suggested_payment(jo, maya, dollars(40))),
+        group.suggests(jo.pay(maya, dollars(40))),
     )
 
 

@@ -23,7 +23,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -47,7 +46,7 @@ def case_zero_cost() -> Steps:
     yield expect(
         free_expense.has_shares({maya: cents(0), jo: cents(0)}),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
 
@@ -62,7 +61,7 @@ def case_zero_cost_contributor() -> Steps:
         .recorded_by(jo, at=instant("2026-10-11 10:00Z"))
         .expect_rejection(because="An expense needs at least one contribution.")
     )
-    yield expect(group.has_history())
+    yield expect(group.has_empty_history())
 
     yield admission.costs(
         cents(0), on=sunday, contributions={maya: cents(0)}, split=halves
@@ -102,7 +101,7 @@ def case_volunteer_rate() -> Steps:
         course.has_contributions({rae: dollars(180)}),
         course.has_shares({rae: dollars(90), sol: dollars(90)}),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
     actual = course.correct(dollars(0)).recorded_by(rae, at=instant("2026-09-11 12:30Z"))
@@ -113,10 +112,10 @@ def case_volunteer_rate() -> Steps:
         course.has_shares({rae: dollars(0), sol: dollars(0)}),
         payment("half").has_applied_amount(dollars(90)),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(90), sender=sol, recipient=rae),
+        group.payments_total(dollars(90), sender=sol, recipient=rae),
         sol.can_collect(dollars(90)),
         rae.owes(dollars(90)),
-        group.suggests(suggested_payment(rae, sol, dollars(90))),
+        group.suggests(rae.pay(sol, dollars(90))),
     )
 
 
@@ -125,7 +124,7 @@ def case_volunteer_rate() -> Steps:
     start=circle("Home", members=(maya, jo)),
 )
 def case_negative_charge() -> Steps:
-    """A negative merchant charge is rejected and the rent agreement stays in history."""
+    """Tabacus rejects the negative final cost. The rent agreement stays in the edit history."""
     rent_split = named_split("rent")
     agreement = (
         rent_split.definition("rent-september")

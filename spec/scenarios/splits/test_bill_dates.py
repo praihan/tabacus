@@ -21,7 +21,6 @@ from casebook import (
     member,
     named_split,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -55,7 +54,7 @@ def case_backdated_bill() -> Steps:
         june_expense.has_shares({ana: dollars(45), ben: dollars(45)}),
         ben.owes(dollars(75)),
         ana.can_collect(dollars(75)),
-        group.suggests(suggested_payment(ben, ana, dollars(75))),
+        group.suggests(ben.pay(ana, dollars(75))),
     )
 
 
@@ -124,7 +123,7 @@ def case_saturday_meals() -> Steps:
         breakfast.has_shares({jo: dollars(30)}),
         lunch.has_shares({maya: dollars(15), jo: dollars(15)}),
         jo.owes(dollars(45)),
-        group.suggests(suggested_payment(jo, maya, dollars(45))),
+        group.suggests(jo.pay(maya, dollars(45))),
     )
 
 

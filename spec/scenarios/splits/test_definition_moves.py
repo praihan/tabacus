@@ -70,7 +70,7 @@ def case_move_settled_agreement() -> Steps:
         bill.uses_definition(first),
         boundary.uses_definition(first),
         jo.can_collect(dollars(2)),
-        group.has_payment_total(dollars(50)),
+        group.payments_total(dollars(50)),
     )
 
 

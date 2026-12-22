@@ -131,7 +131,7 @@ def test_casebook_and_viewer_show_the_same_attempt_in_the_right_circle(inbox: Pa
 
 @pytest.mark.parametrize("insert_trial", [False, True])
 def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_trial: bool) -> None:
-    note = "Previous receipt </template> & <script>"
+    commentary = "Previous receipt </template> & <script>"
     claim = "Jo owes $12 after the second correction."
 
     @scenario(id="example.repeat", start=circle("Home", members=(maya, jo)))
@@ -141,7 +141,7 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_tr
         date = day("2026-11-07")
         noon = instant("2026-11-07 12:00Z")
         yield maya.pays_for(bill.id, dollars(20), on=date, split={jo: 1}).recorded_by(maya, at=noon)
-        yield bill.correct(dollars(18)).recorded_by(jo, at=noon).with_note(note)
+        yield bill.correct(dollars(18)).recorded_by(jo, at=noon).with_commentary(commentary)
         if insert_trial:
             yield (
                 jo.pays(jo, dollars(1), on=date, id="self")
@@ -149,16 +149,16 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_tr
                 .expect_rejection(because="A payment needs two distinct members.")
             )
         yield expect(jo.owes(dollars(18)))
-        yield bill.correct(dollars(12)).recorded_by(jo, at=noon).focus_on(jo, note=claim)
+        yield bill.correct(dollars(12)).recorded_by(jo, at=noon).focus_on(jo, commentary=claim)
         yield expect(jo.owes(dollars(12)))
-        yield bill.correct(dollars(8)).recorded_by(jo, at=noon).with_note("Later receipt.")
+        yield bill.correct(dollars(8)).recorded_by(jo, at=noon).with_commentary("Later receipt.")
 
     result = run(corrections)
     assert result.passed
     point = result.focus
     assert point and point.focus_member
     fragment = viewer.render(viewer.Case(result, note=PAINT_NOTE))
-    assert note not in fragment
+    assert commentary not in fragment
     timeline = Timeline(viewer.Case(result))
     focus = timeline.focus
     assert focus is not None and focus.stop.attempt is point
@@ -167,9 +167,13 @@ def test_focus_follows_the_action_past_setup_and_an_inserted_rejection(insert_tr
     assert point.after.balances[jo].cents == -1200
     assert focus.stop.commentary == claim
     stops = timeline.circles[None]
-    assert [s.commentary for s in stops if s.commentary] == [note, claim, "Later receipt."]
+    assert [s.commentary for s in stops if s.commentary] == [commentary, claim, "Later receipt."]
     assert [a.commentary for a in result.attempts if a.focus_member == jo] == [claim]
-    assert fragment.index(escape(note)) < fragment.index(claim) < fragment.index("Later receipt.")
+    assert (
+        fragment.index(escape(commentary))
+        < fragment.index(claim)
+        < fragment.index("Later receipt.")
+    )
     assert PAINT_NOTE in fragment
 
 

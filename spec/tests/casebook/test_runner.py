@@ -95,7 +95,7 @@ def test_annotations_stay_on_executed_actions_and_out_of_the_ledger() -> None:
     def annotated() -> Steps:
         """Jo pays the agreed amount."""
         yield expect(jo.owes(dollars(40)))
-        yield pay_utilities.focus_on(jo, note="The payment clears Jo’s share.")
+        yield pay_utilities.focus_on(jo, commentary="The payment clears Jo’s share.")
         yield expect(jo.is_settled())
 
     result = run(annotated)
@@ -135,14 +135,14 @@ def test_recorded_step_distinguishes_a_payment_from_a_corrected_fixture_expense(
 def test_commentary_alone_keeps_an_ordinary_replay_unfocused() -> None:
     @scenario(id="test.notes", start=home_utilities_due)
     def notes() -> Steps:
-        """An explanatory note carries no verdict."""
-        yield pay_utilities.with_note("Jo sends her share.")
+        """Story commentary carries no verdict."""
+        yield pay_utilities.with_commentary("Jo sends her share.")
 
     result = run(notes)
     assert result.passed and result.focus is None
     assert result.attempts[-1].commentary == "Jo sends her share."
     with pytest.raises(ValueError, match="nonempty"):
-        pay_utilities.with_note("   ")
+        pay_utilities.with_commentary("   ")
 
 
 def test_only_one_focus_across_all_circles() -> None:
@@ -250,8 +250,8 @@ def test_an_unexpected_rule_violation_is_a_failed_step() -> None:
 
 
 def test_empty_history_and_empty_suggestions_keep_their_declared_checks() -> None:
-    history = group.has_history()
-    suggestions = group.suggests()
+    history = group.has_empty_history()
+    suggestions = group.suggests_no_payments()
 
     @scenario(id="test.empty", start=circle("Home", members=(jo, maya)))
     def story() -> Steps:
@@ -303,16 +303,16 @@ def test_each_recorder_check_produces_one_comparison() -> None:
         (home_utilities_settled, expect(utilities_payment.has_note("cash")), None),
         (
             home_utilities_due,
-            expect(utilities_payment.has_kind(PaymentKind.ORDINARY)),
+            expect(utilities_payment.is_ordinary()),
             Missing("utilities"),
         ),
         (
             home_utilities_settled,
-            expect(utilities_payment.has_kind(PaymentKind.FORGIVENESS)),
+            expect(utilities_payment.records_forgiveness()),
             PaymentKind.ORDINARY,
         ),
         (home_utilities_settled, expect(group.has_payment_count(0)), 1),
-        (home_utilities_settled, expect(group.has_payment_total(dollars(0))), dollars(40)),
+        (home_utilities_settled, expect(group.payments_total(dollars(0))), dollars(40)),
         (
             home_utilities_due,
             expect(group.has_payment_count(0, recorded_after=utilities_payment)),
@@ -320,7 +320,7 @@ def test_each_recorder_check_produces_one_comparison() -> None:
         ),
         (
             home_utilities_settled,
-            expect(group.has_payment_total(cents(0), recorded_after=payment("electricity"))),
+            expect(group.payments_total(cents(0), recorded_after=payment("electricity"))),
             Missing("electricity"),
         ),
         (
@@ -330,7 +330,7 @@ def test_each_recorder_check_produces_one_comparison() -> None:
         ),
         (
             home_utilities_due,
-            expect(group.has_payment_total(cents(0), recipient=member("Sam", id=9))),
+            expect(group.payments_total(cents(0), recipient=member("Sam", id=9))),
             Missing("Sam"),
         ),
         (
@@ -373,7 +373,7 @@ def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() ->
         yield expect(
             group.has_payment_count(1),
             group.has_payment_count(0, recorded_after=utilities_payment),
-            group.has_payment_total(cents(0), recorded_after=utilities_payment),
+            group.payments_total(cents(0), recorded_after=utilities_payment),
         )
         yield maya.pays(jo, dollars(40), on=day("2026-09-15"), id="return").recorded_by(
             jo, at=instant("2026-09-16 10:00Z")
@@ -383,15 +383,15 @@ def test_payment_filters_follow_acceptance_order_and_preserve_gross_amounts() ->
         )
         yield expect(
             group.has_payment_count(3),
-            group.has_payment_total(cents(8101)),
+            group.payments_total(cents(8101)),
             group.has_payment_count(2, sender=jo),
-            group.has_payment_total(cents(4101), recipient=maya),
+            group.payments_total(cents(4101), recipient=maya),
             group.has_payment_count(1, sender=maya, recipient=jo, recorded_after=utilities_payment),
-            group.has_payment_total(
+            group.payments_total(
                 dollars(40), sender=maya, recipient=jo, recorded_after=utilities_payment
             ),
             group.has_payment_count(1, sender=jo, recorded_after=utilities_payment),
-            group.has_payment_total(cents(101), recorded_after=payment("return")),
+            group.payments_total(cents(101), recorded_after=payment("return")),
             group.has_payment_count(0, recorded_after=payment("early")),
         )
 
@@ -414,9 +414,9 @@ def test_payment_checks_ignore_expenses_suggestions_rejections_and_other_circles
             jo, at=instant("2026-09-11 14:00Z")
         )
         yield studio(trial.expect_rejection(because="A payment needs two distinct members."))
-        yield studio(expect(group.has_payment_count(0), group.has_payment_total(cents(0))))
+        yield studio(expect(group.has_payment_count(0), group.payments_total(cents(0))))
         yield in_group("home")(
-            expect(group.has_payment_count(1), group.has_payment_total(dollars(40)))
+            expect(group.has_payment_count(1), group.payments_total(dollars(40)))
         )
         yield studio(expect(group.has_payment_count(0, recorded_after=utilities_payment)))
 
@@ -470,7 +470,7 @@ def test_payment_failure_explains_filters_count_and_money() -> None:
         """The recorded payment is excluded from both checks."""
         yield expect(
             group.has_payment_count(0, sender=jo, recipient=maya, recorded_after=utilities_payment),
-            group.has_payment_total(cents(1), sender=jo, recorded_after=utilities_payment),
+            group.payments_total(cents(1), sender=jo, recorded_after=utilities_payment),
         )
 
     trace = render_failure(run(story))
@@ -493,7 +493,7 @@ def test_counts_require_nonnegative_whole_numbers() -> None:
 
 def test_payment_totals_cannot_be_negative() -> None:
     with pytest.raises(ValueError, match="negative"):
-        group.has_payment_total(cents(-1))
+        group.payments_total(cents(-1))
 
 
 @pytest.mark.parametrize("valid", [True, False], ids=["unexpected_acceptance", "wrong_reason"])
@@ -505,7 +505,7 @@ def test_failed_rejection_check_preserves_the_snapshot(valid: bool) -> None:
     @scenario(id="test.rejection", start=home_utilities_due)
     def story() -> Steps:
         """Test a different outcome from the real one."""
-        yield action.expect_rejection(because="A different rule.").expect(group.has_history())
+        yield action.expect_rejection(because="A different rule.").expect(group.has_empty_history())
         pytest.fail("The runner resumed the story after the rejection failed.")
 
     result = run(story)

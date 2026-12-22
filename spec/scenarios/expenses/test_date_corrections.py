@@ -10,7 +10,6 @@ Related design
 
 from casebook import (
     Fixture,
-    PaymentKind,
     Steps,
     circle,
     day,
@@ -24,7 +23,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import (
@@ -124,7 +122,7 @@ def case_move_settled_rent() -> Steps:
     yield october_terms.starts_on(october, weights=equal_weights(maya, jo)).recorded_by(
         jo, at=instant("2026-10-01 09:00Z")
     )
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
     yield (
         apartment.correct(on=october)
@@ -141,7 +139,7 @@ def case_move_settled_rent() -> Steps:
         payment("paid").has_applied_amount(dollars(400)),
         jo.owes(dollars(100)),
         maya.can_collect(dollars(100)),
-        group.suggests(suggested_payment(jo, maya, dollars(100))),
+        group.suggests(jo.pay(maya, dollars(100))),
     )
 
 
@@ -212,9 +210,9 @@ def case_move_after_forgiveness() -> Steps:
         dinner.is_dated(saturday),
         dinner.has_shares({maya: dollars(60), jo: dollars(40)}),
         gift.is_dated(friday),
-        gift.has_kind(PaymentKind.FORGIVENESS),
+        gift.records_forgiveness(),
         gift.has_applied_amount(dollars(50)),
         maya.owes(dollars(10)),
         jo.can_collect(dollars(10)),
-        group.suggests(suggested_payment(maya, jo, dollars(10))),
+        group.suggests(maya.pay(jo, dollars(10))),
     )

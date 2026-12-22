@@ -29,7 +29,6 @@ from .declaration.vocabulary import (
     member,
     named_split,
     payment,
-    suggested_payment,
 )
 
 __all__ = [
@@ -72,5 +71,4 @@ __all__ = [
     "named_split",
     "payment",
     "scenario",
-    "suggested_payment",
 ]

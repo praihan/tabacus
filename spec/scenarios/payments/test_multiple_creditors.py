@@ -19,7 +19,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 
 jo, maya, leo = member("Jo", id=1), member("Maya", id=2), member("Leo", id=3)
@@ -41,7 +40,7 @@ def both_bills() -> Steps:
         jo.owes(fare),
         maya.can_collect(fare),
         leo.is_settled(),
-        group.suggests(suggested_payment(jo, maya, fare)),
+        group.suggests(jo.pay(maya, fare)),
     )
 
     yield leo.pays_for("dinner", meal, on=friday, split=equal_weights(jo, maya)).recorded_by(
@@ -51,7 +50,7 @@ def both_bills() -> Steps:
         jo.owes(dollars(140)),
         maya.can_collect(dollars(60)),
         leo.can_collect(meal),
-        group.suggests(suggested_payment(jo, maya, dollars(60)), suggested_payment(jo, leo, meal)),
+        group.suggests(jo.pay(maya, dollars(60)), jo.pay(leo, meal)),
     )
 
 
@@ -74,12 +73,12 @@ def case_ticket_after_dinner() -> Steps:
         jo.owes(share),
         maya.owes(share),
         leo.can_collect(meal),
-        group.suggests(suggested_payment(jo, leo, share), suggested_payment(maya, leo, share)),
+        group.suggests(jo.pay(leo, share), maya.pay(leo, share)),
         ticket.has_applied_amount(fare),
         ticket.is_dated(thursday),
         ticket.was_recorded_by(maya, at=recorded_at),
         group.has_payment_count(1),
-        group.has_payment_total(fare, sender=jo, recipient=maya),
+        group.payments_total(fare, sender=jo, recipient=maya),
     )
     yield jo.pays(leo, share, on=saturday, id="jo-dinner").recorded_by(
         jo, at=instant("2026-10-10 10:00Z")
@@ -89,18 +88,18 @@ def case_ticket_after_dinner() -> Steps:
     )
     yield expect(
         group.has_payment_count(3),
-        group.has_payment_total(dollars(180)),
-        group.has_payment_total(dollars(140), sender=jo),
-        group.has_payment_total(share, sender=maya),
-        group.has_payment_total(meal, recipient=leo),
+        group.payments_total(dollars(180)),
+        group.payments_total(dollars(140), sender=jo),
+        group.payments_total(share, sender=maya),
+        group.payments_total(meal, recipient=leo),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
 
 @scenario(id="payments.full_debt_to_one_recipient", start=friends)
 def case_full_debt_to_one_recipient() -> Steps:
-    """Jo sends her entire $140 debt to Maya. Maya now owes Leo $80."""
+    """Jo pays Maya the full $140 and is settled. Tabacus suggests Maya pay Leo $80."""
     yield from both_bills()
     yield (
         jo.pays(maya, dollars(140), on=saturday, id="both")
@@ -109,12 +108,12 @@ def case_full_debt_to_one_recipient() -> Steps:
     )
     yield expect(
         group.has_payment_count(1),
-        group.has_payment_total(dollars(140), sender=jo, recipient=maya),
+        group.payments_total(dollars(140), sender=jo, recipient=maya),
         group.has_payment_count(0, recipient=leo),
         jo.is_settled(),
         maya.owes(meal),
         leo.can_collect(meal),
-        group.suggests(suggested_payment(maya, leo, meal)),
+        group.suggests(maya.pay(leo, meal)),
     )
 
 
@@ -129,12 +128,10 @@ def case_overpayment_to_one_recipient() -> Steps:
     )
     yield expect(
         group.has_payment_count(1),
-        group.has_payment_total(dollars(150), sender=jo, recipient=maya),
+        group.payments_total(dollars(150), sender=jo, recipient=maya),
         group.has_payment_count(0, recipient=leo),
         jo.can_collect(dollars(10)),
         maya.owes(dollars(90)),
         leo.can_collect(meal),
-        group.suggests(
-            suggested_payment(maya, jo, dollars(10)), suggested_payment(maya, leo, meal)
-        ),
+        group.suggests(maya.pay(jo, dollars(10)), maya.pay(leo, meal)),
     )

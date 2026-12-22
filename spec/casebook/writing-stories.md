@@ -73,7 +73,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    suggested_payment,
 )
 
 ana, bo = member("Ana", id=1), member("Bo", id=2)
@@ -105,16 +104,17 @@ Make the important starting facts visible to someone reading the scenario.
 # Both stories start with the same suggested recipients.
 opening = expect(
     group.suggests(
-        suggested_payment(ana, dev, dollars(10)),
-        suggested_payment(bo, cy, dollars(20)),
+        ana.pay(dev, dollars(10)),
+        bo.pay(cy, dollars(20)),
     )
 )
 ```
 
 ## Record actions and check consequences
 
-An action describes what a member wants to record. `recorded_by()`
-supplies the member who entered it and when.
+Use `bo.pay(cy, amount)` inside `group.suggests(...)` to check the settlement
+plan. To record a payment, start with `bo.pays(cy, amount, on=..., id=...)`
+and use `.recorded_by(...)` to say who entered it and when.
 
 An expectation describes a fact that should hold at that moment.
 
@@ -147,11 +147,11 @@ def case_half() -> Steps:
     Either pairing settles the Circle in two payments. Member IDs break the tie.
     """
     yield opening
-    yield pay_toward_lunch(dollars(10)).focus_on(ana, note="Bo pays half of his lunch bill.")
+    yield pay_toward_lunch(dollars(10)).focus_on(ana, commentary="Bo pays half of his lunch bill.")
     yield expect(
         group.suggests(
-            suggested_payment(ana, cy, dollars(10)),
-            suggested_payment(bo, dev, dollars(10)),
+            ana.pay(cy, dollars(10)),
+            bo.pay(dev, dollars(10)),
         )
     )
 
@@ -163,8 +163,8 @@ def case_below_half() -> Steps:
     yield pay_toward_lunch(dollars(9)).focus_on(ana)
     yield expect(
         group.suggests(
-            suggested_payment(ana, dev, dollars(10)),
-            suggested_payment(bo, cy, dollars(11)),
+            ana.pay(dev, dollars(10)),
+            bo.pay(cy, dollars(11)),
         )
     )
 ```
@@ -214,18 +214,25 @@ Choose a check that would fail if the consequence you care about changed.
 | Ana owes $10 | `ana.owes(dollars(10))` |
 | Ana is settled | `ana.is_settled()` |
 | Everyone is settled | `group.everyone_is_settled()` |
-| Tabacus suggests particular payments | `group.suggests(...)` |
+| Tabacus suggests Ana pay Dev $10 | `group.suggests(ana.pay(dev, dollars(10)))` |
+| Tabacus suggests no payments | `group.suggests_no_payments()` |
+| The edit history is empty | `group.has_empty_history()` |
 | Coffee is dated Saturday | `expense("coffee").is_dated(saturday)` |
 | Ana bears the entire cost of coffee | `expense("coffee").has_shares({ana: dollars(10)})` |
 | Bo's payment applied $10 to the Circle | `payment("lunch-payment").has_applied_amount(dollars(10))` |
 | The payment is dated Saturday | `payment("lunch-payment").is_dated(saturday)` |
-| The remainder was forgiven | `payment("remainder").has_kind(PaymentKind.FORGIVENESS)` |
+| Bo's lunch payment is ordinary | `payment("lunch-payment").is_ordinary()` |
+| The remainder was forgiven | `payment("remainder").records_forgiveness()` |
 | A payment has no member note | `payment("lunch-payment").has_note(None)` |
 | The coffee entry was deleted | `expense("coffee").is_deleted()` |
 | Bo made one recorded payment | `group.has_payment_count(1, sender=bo)` |
-| Bo's payments applied $10 in total | `group.has_payment_total(dollars(10), sender=bo)` |
+| Bo's payments applied $10 in total | `group.payments_total(dollars(10), sender=bo)` |
 
 Import `expense` and `payment` from `casebook` to refer to existing entries.
+
+Supply at least one item to `group.has_history(...)` or `group.suggests(...)`.
+Both check the complete sequence in order. For an empty sequence, use
+`group.has_empty_history()` or `group.suggests_no_payments()`.
 
 Place expectations immediately after the actions they explain.
 
@@ -240,8 +247,10 @@ Supply only the fields that change, then call `.recorded_by(...)` on the draft.
   Supply `split=` in the same correction if the original split has no definition on Saturday.
 - Use `dinner.correct(dollars(90))` for a cost change alone. Name the cost when
   correcting other fields too, as in `dinner.correct(final_cost=dollars(90), contributions=cards)`.
-- Use `payment("lunch-payment").correct(dollars(9), note=None)` to change the
-  amount and clear the note. Omitting `note` keeps it.
+- Use `payment("lunch-payment").correct(dollars(9))` to change only the applied amount.
+  Name it when correcting other fields too, as in
+  `payment("lunch-payment").correct(applied_amount=dollars(9), note=None)`.
+  This clears the member's note. Omitting `note` keeps it.
 - Use `definition.correct(on=saturday)` to move a named split definition.
   Use `weights=equal_weights(ana, bo)` to give Ana and Bo equal weight, either
   on its own or with a new effective date.
@@ -261,7 +270,7 @@ they started.
 ```python
 yield expect(
     group.has_payment_count(2),  # Two recorded payments.
-    group.has_payment_total(dollars(120)),  # Gross applied amount.
+    group.payments_total(dollars(120)),  # Gross applied amount.
 )
 ```
 
@@ -272,8 +281,8 @@ and only $18 counts, declare and check a payment of $18.
 
 An agreement to [settle across Circles](../design/payments.md#settling-across-groups)
 uses an ordinary `pays(...)` entry in each Circle. Use `note=` for a
-member's explanation on the payment. Use `.with_note(...)` for commentary
-that belongs only to the story.
+member's explanation on the payment. Use `.with_commentary(...)` for the
+story author's explanation of the attempt.
 
 [Forgiveness](../design/payments.md#debt-forgiveness) counts toward payment
 totals. Ana can forgive Bo 50¢ without Bo's agreement. Bo is the sender and
@@ -283,11 +292,9 @@ Ana's available credit. Later corrections to an expense or split leave
 the forgiven amount unchanged.
 
 ```python
-from casebook import PaymentKind
-
 yield ana.forgives(bo, cents(50), on=saturday, id="remainder").recorded_by(ana, at=noon)
 yield expect(
-    payment("remainder").has_kind(PaymentKind.FORGIVENESS),
+    payment("remainder").records_forgiveness(),
     payment("remainder").has_applied_amount(cents(50)),
 )
 ```
@@ -354,7 +361,7 @@ Extract a step when its name helps readers understand the story or
 several scenarios share the same checks.
 
 Calling `.expect(...)` again appends checks and preserves any focus
-or note. The runner executes the attempt once, then each check in order.
+or commentary. The runner executes the attempt once, then each check in order.
 
 The first failure stops the story. A failed attached check leaves
 the preceding committed action in the ledger.
@@ -378,24 +385,24 @@ yield pay_toward_lunch(dollars(10)).focus_on(ana)
 
 Here Bo performs the action, but Ana experiences the surprising change.
 
-A story may have one focus across all its Circles. The focus can carry a note.
+A story may have one focus across all its Circles. Use `commentary=` to
+explain what happens at that point.
 
 ```python
 yield pay_toward_lunch(dollars(10)).focus_on(
     ana,
-    note="Bo pays half of his lunch bill.",
+    commentary="Bo pays half of his lunch bill.",
 )
 ```
 
-Use `.with_note()` to explain another attempt without moving the focus.
-
-An attempt can carry one note. Calling `.focus_on()` preserves an
-existing note when no new note is supplied.
+Use `.with_commentary(...)` to explain an attempt without moving the focus.
+Supply commentary only once per attempt. Calling `.focus_on(member)`
+preserves existing commentary.
 
 A failed execution opens at the discrepancy, even if it reached an
 earlier focus.
 
-Casebook notes belong to the authored story. Keep factual context and
+Casebook commentary belongs to the authored story. Keep factual context and
 enduring rationale there. AI interpretations can explain the significance
 of an event during a particular review.
 
@@ -415,7 +422,7 @@ from casebook import GroupedSteps, in_group
 def case_independent() -> GroupedSteps:
     """Bo's payment at Home leaves Studio's suggestions unchanged."""
     home, studio = in_group("home"), in_group("studio")
-    yield home(pay_toward_lunch(dollars(10)).with_note("Bo pays at Home."))
+    yield home(pay_toward_lunch(dollars(10)).with_commentary("Bo pays at Home."))
     yield studio(opening)
 ```
 

@@ -26,4 +26,4 @@ def case_participants_need_positive_weights() -> Steps:
         .expect_rejection(because="A share weight must be a positive whole number.")
     )
 
-    yield expect(group.has_history())
+    yield expect(group.has_empty_history())

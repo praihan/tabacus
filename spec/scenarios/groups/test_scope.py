@@ -19,7 +19,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    suggested_payment,
 )
 
 sol, uma, guest = member("Sol", id=1), member("Uma", id=2), member("Guest", id=99)
@@ -33,8 +32,8 @@ def case_new_circle() -> Steps:
     """A new Circle starts with its founding members settled and an empty history"""
     yield expect(
         group.has_balances({sol: cents(0), uma: cents(0)}),
-        group.has_history(),
-        group.suggests(),
+        group.has_empty_history(),
+        group.suggests_no_payments(),
     )
 
 
@@ -62,11 +61,11 @@ def case_payment_stays_in_its_circle() -> GroupedSteps:
     yield kitchen(
         expect(
             group.everyone_is_settled(),
-            group.has_history(),
-            group.suggests(),
+            group.has_empty_history(),
+            group.suggests_no_payments(),
         )
     )
-    yield garden(expect(group.suggests(suggested_payment(uma, sol, dollars(4)))))
+    yield garden(expect(group.suggests(uma.pay(sol, dollars(4)))))
 
 
 @scenario(id="groups.outsider_cannot_record", start=garden)
@@ -77,6 +76,6 @@ def case_outsider_cannot_record() -> Steps:
     )
 
     yield expect(
-        group.has_history(),
+        group.has_empty_history(),
         group.everyone_is_settled(),
     )

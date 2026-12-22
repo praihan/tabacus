@@ -20,7 +20,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from casebook.execution import run
 from casebook.results import RunResult
@@ -66,7 +65,7 @@ def _utilities() -> Steps:
     )
     correction = january.correct(weights=halves).recorded_by(maya, at=instant("2026-01-06 09:00Z"))
     yield correction.focus_on(
-        jo, note="Jo’s $65 payment still counts. Groceries used their own split."
+        jo, commentary="Jo’s $65 payment still counts. Groceries used their own split."
     )
     yield expect(
         electricity.has_shares({maya: dollars(45), jo: dollars(45)}),
@@ -74,7 +73,7 @@ def _utilities() -> Steps:
         groceries.has_shares({maya: dollars(15), jo: dollars(15)}),
         payment("january").has_applied_amount(dollars(65)),
         jo.owes(dollars(25)),
-        group.suggests(suggested_payment(jo, maya, dollars(25))),
+        group.suggests(jo.pay(maya, dollars(25))),
     )
 
 

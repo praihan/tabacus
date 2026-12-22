@@ -45,7 +45,7 @@ def test_appending_checks_preserves_order_scope_and_independent_annotations() ->
     @scenario(id="steps.scoped", start={"left": home_utilities_due, "right": home_utilities_due})
     def story() -> GroupedSteps:
         """The same payment settles each Circle independently."""
-        yield left(payment.with_note("Jo pays.").focus_on(jo))
+        yield left(payment.with_commentary("Jo pays.").focus_on(jo))
         yield right(payment)
 
     result = run(story)
@@ -76,7 +76,9 @@ def test_appending_checks_preserves_order_scope_and_independent_annotations() ->
 def test_first_failed_comparison_stops_the_group_the_step_and_the_story() -> None:
     def wrong_amount() -> ActionStep:
         return pay_utilities.expect(
-            jo.is_settled(), utilities_payment.has_applied_amount(dollars(39)), group.suggests()
+            jo.is_settled(),
+            utilities_payment.has_applied_amount(dollars(39)),
+            group.suggests_no_payments(),
         )
 
     @scenario(id="steps.failed", start=home_utilities_due)
@@ -102,7 +104,7 @@ def test_an_expected_rejection_is_one_attempt_with_an_unchanged_ledger() -> None
     @scenario(id="steps.rejected", start=home_utilities_due)
     def story() -> Steps:
         """Jo cannot pay herself."""
-        yield refusal.focus_on(jo, note="Jo still owes Maya.").expect(
+        yield refusal.focus_on(jo, commentary="Jo still owes Maya.").expect(
             group.has_edit_count(2), jo.owes(dollars(40))
         )
 
@@ -146,11 +148,13 @@ def test_expect_requires_checks_on_one_unscoped_attempt() -> None:
 
 
 def test_annotations_cannot_silently_overwrite_an_inner_step() -> None:
-    annotated = pay_bill().focus_on(jo, note="Paid in full.").expect(group.everyone_is_settled())
+    annotated = (
+        pay_bill().focus_on(jo, commentary="Paid in full.").expect(group.everyone_is_settled())
+    )
     with pytest.raises(ValueError, match="only one focus"):
         annotated.focus_on(jo)
-    with pytest.raises(ValueError, match="already has a note"):
-        annotated.with_note("Another note.")
+    with pytest.raises(ValueError, match="already has commentary"):
+        annotated.with_commentary("Another explanation.")
 
 
 @pytest.mark.parametrize("attached", [False, True], ids=["standalone", "attached"])

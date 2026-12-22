@@ -16,7 +16,6 @@ from casebook import (
     ActionStep,
     Fixture,
     Money,
-    PaymentKind,
     Steps,
     cents,
     circle,
@@ -30,7 +29,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 
 ana, bo = member("Ana", id=1), member("Bo", id=2)
@@ -49,11 +47,7 @@ def case_largest_payment_first() -> Steps:
         cy, at=instant("2026-05-01 11:00Z")
     )
 
-    yield expect(
-        group.suggests(
-            suggested_payment(ana, dev, dollars(1)), suggested_payment(bo, cy, dollars(2))
-        )
-    )
+    yield expect(group.suggests(ana.pay(dev, dollars(1)), bo.pay(cy, dollars(2))))
 
 
 @scenario(id="settlement.member_ids_break_ties", start=club)
@@ -66,11 +60,7 @@ def case_member_ids_break_ties() -> Steps:
         cy, at=instant("2026-05-01 11:00Z")
     )
 
-    yield expect(
-        group.suggests(
-            suggested_payment(ana, cy, dollars(1)), suggested_payment(bo, dev, dollars(1))
-        )
-    )
+    yield expect(group.suggests(ana.pay(cy, dollars(1)), bo.pay(dev, dollars(1))))
 
     # Ana returns Dev's advance directly. Both suggestions were for $1.
     yield ana.pays(dev, dollars(1), on=day("2026-05-01"), id="ana-returns").recorded_by(
@@ -78,12 +68,12 @@ def case_member_ids_break_ties() -> Steps:
     )
     yield expect(
         group.has_payment_count(3),
-        group.has_payment_total(dollars(1), sender=ana, recipient=dev),
+        group.payments_total(dollars(1), sender=ana, recipient=dev),
         ana.is_settled(),
         dev.is_settled(),
         bo.owes(dollars(1)),
         cy.can_collect(dollars(1)),
-        group.suggests(suggested_payment(bo, cy, dollars(1))),
+        group.suggests(bo.pay(cy, dollars(1))),
     )
 
 
@@ -94,11 +84,7 @@ def _coffee_and_lunch() -> Steps:
     yield cy.pays_for("lunch", dollars(20), on=lunch_day, split={bo: 1}).recorded_by(
         cy, at=instant("2026-10-10 12:00Z")
     )
-    yield expect(
-        group.suggests(
-            suggested_payment(ana, dev, dollars(10)), suggested_payment(bo, cy, dollars(20))
-        )
-    )
+    yield expect(group.suggests(ana.pay(dev, dollars(10)), bo.pay(cy, dollars(20))))
 
 
 def pay_toward_lunch(amount: Money, *, id: str) -> ActionStep:
@@ -116,11 +102,7 @@ def case_below_half_keeps_recipients() -> Steps:
     """
     yield from _coffee_and_lunch()
     yield pay_toward_lunch(dollars(9), id="part")
-    yield expect(
-        group.suggests(
-            suggested_payment(ana, dev, dollars(10)), suggested_payment(bo, cy, dollars(11))
-        )
-    )
+    yield expect(group.suggests(ana.pay(dev, dollars(10)), bo.pay(cy, dollars(11))))
 
 
 @scenario(id="settlement.half_payment_changes_both_recipients", start=club)
@@ -133,11 +115,7 @@ def case_half_payment_changes_both_recipients() -> Steps:
     """
     yield from _coffee_and_lunch()
     yield pay_toward_lunch(dollars(10), id="half")
-    yield expect(
-        group.suggests(
-            suggested_payment(ana, cy, dollars(10)), suggested_payment(bo, dev, dollars(10))
-        )
-    )
+    yield expect(group.suggests(ana.pay(cy, dollars(10)), bo.pay(dev, dollars(10))))
 
 
 @scenario(id="settlement.actual_recipient_differs", start=circle("Weekend", members=(ana, bo, cy)))
@@ -149,7 +127,7 @@ def case_cy_pays_bo_instead() -> Steps:
     yield bo.pays_for("car", dollars(30), on=saturday, split={cy: 1}).recorded_by(bo, at=noon)
     yield expect(
         bo.is_settled(),
-        group.suggests(suggested_payment(cy, ana, dollars(30))),
+        group.suggests(cy.pay(ana, dollars(30))),
     )
 
     yield cy.pays(bo, dollars(30), on=saturday, id="car-payment").recorded_by(
@@ -158,7 +136,7 @@ def case_cy_pays_bo_instead() -> Steps:
     yield expect(
         cy.is_settled(),
         bo.owes(dollars(30)),
-        group.suggests(suggested_payment(bo, ana, dollars(30))),
+        group.suggests(bo.pay(ana, dollars(30))),
     )
 
     # Bo passes on the $30. Both transfers belong in the ledger.
@@ -167,11 +145,11 @@ def case_cy_pays_bo_instead() -> Steps:
     )
     yield expect(
         group.has_payment_count(2),
-        group.has_payment_total(dollars(60)),
-        group.has_payment_total(dollars(30), sender=cy, recipient=bo),
-        group.has_payment_total(dollars(30), sender=bo, recipient=ana),
+        group.payments_total(dollars(60)),
+        group.payments_total(dollars(30), sender=cy, recipient=bo),
+        group.payments_total(dollars(30), sender=bo, recipient=ana),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
 
@@ -202,9 +180,9 @@ def case_lowest_eligible_sender() -> Steps:
             }
         ),
         group.suggests(
-            suggested_payment(ana, cy, dollars(20)),
-            suggested_payment(bo, cy, dollars(10)),
-            suggested_payment(bo, dev, dollars(10)),
+            ana.pay(cy, dollars(20)),
+            bo.pay(cy, dollars(10)),
+            bo.pay(dev, dollars(10)),
         ),
     )
 
@@ -231,12 +209,12 @@ def case_plan_keeps_last_cent() -> Steps:
         .recorded_by(cy, at=instant("2026-12-12 12:00Z"))
         .focus_on(bo)
     )
-    to_cy = suggested_payment(bo, cy, cents(3_999))
-    last_cent = suggested_payment(bo, dev, cents(1))
+    to_cy = bo.pay(cy, cents(3_999))
+    last_cent = bo.pay(dev, cents(1))
     yield expect(
         bo.owes(dollars(40)),
         dev.can_collect(cents(4_001)),
-        group.suggests(suggested_payment(ana, dev, dollars(40)), to_cy, last_cent),
+        group.suggests(ana.pay(dev, dollars(40)), to_cy, last_cent),
     )
 
     yield ana.pays(dev, dollars(40), on=saturday, id="ana-dev").recorded_by(
@@ -252,7 +230,7 @@ def case_plan_keeps_last_cent() -> Steps:
     yield bo.pays(dev, cents(1), on=saturday, id="bo-dev").recorded_by(
         bo, at=instant("2026-12-12 13:10Z")
     )
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
 
 september = day("2026-09-01")
@@ -271,11 +249,11 @@ tennis = Fixture(
 outstanding = expect(
     expense("balls").has_shares({bo: cents(1_050)}),
     group.has_payment_count(1),
-    group.has_payment_total(dollars(10), sender=bo, recipient=cy),
-    payment("cash").has_kind(PaymentKind.ORDINARY),
+    group.payments_total(dollars(10), sender=bo, recipient=cy),
+    payment("cash").is_ordinary(),
     bo.owes(cents(50)),
     cy.can_collect(cents(50)),
-    group.suggests(suggested_payment(bo, cy, cents(50))),
+    group.suggests(bo.pay(cy, cents(50))),
 )
 courts = expense("courts")
 cards = {cy: dollars(100), dev: dollars(100)}
@@ -283,7 +261,7 @@ booking = courts.costs(
     dollars(200), on=day("2026-10-01"), contributions=cards, split=equal_weights(ana, bo)
 ).recorded_by(dev, at=instant("2026-10-01 09:00Z"))
 court_booking = booking.focus_on(
-    ana, note="Cy and Dev each pay $100 to book courts for Ana and Bo."
+    ana, commentary="Cy and Dev each pay $100 to book courts for Ana and Bo."
 )
 court_shares = expect(
     courts.has_contributions(cards),
@@ -295,11 +273,11 @@ court_shares = expect(
 
 @scenario(id="settlement.small_balance_carries_forward", start=tennis)
 def case_small_balance_carries_forward() -> Steps:
-    """Bo carries 50 cents into October. Ana's $100 goes to Dev.
+    """Bo still owes 50¢ in October. Tabacus suggests Ana pay Dev $100.
 
-    Bo still owes Cy 50 cents for tennis balls. After the court booking,
-    only Bo can send $100.50 and only Cy can collect it. That leaves Ana
-    to pay Dev.
+    Bo owes Cy 50¢ for tennis balls. After the court booking, only Bo
+    owes $100.50 and only Cy can collect it. That leaves Dev as Ana's
+    suggested recipient.
     """
     yield outstanding
     yield court_booking
@@ -307,18 +285,16 @@ def case_small_balance_carries_forward() -> Steps:
     yield expect(
         group.has_history(balls, cash, booking),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(10), sender=bo, recipient=cy),
+        group.payments_total(dollars(10), sender=bo, recipient=cy),
         bo.owes(cents(10_050)),
         cy.can_collect(cents(10_050)),
-        group.suggests(
-            suggested_payment(ana, dev, dollars(100)), suggested_payment(bo, cy, cents(10_050))
-        ),
+        group.suggests(ana.pay(dev, dollars(100)), bo.pay(cy, cents(10_050))),
     )
 
 
 @scenario(id="settlement.small_balance_forgiven", start=tennis)
 def case_small_balance_forgiven() -> Steps:
-    """Cy forgives Bo's 50 cents in September. Ana's $100 goes to Cy in October.
+    """Cy forgives Bo's last 50¢ in September. In October, Tabacus suggests Ana pay Cy $100.
 
     The court booking leaves both players owing $100 and both organizers
     due $100. Ana and Cy have the lower IDs on their respective sides.
@@ -329,21 +305,19 @@ def case_small_balance_forgiven() -> Steps:
         cy, at=instant("2026-09-01 18:01Z")
     )
     yield waived
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
     yield court_booking
     yield court_shares
     yield expect(
         group.has_history(balls, cash, waived, booking),
         group.has_payment_count(2),
-        group.has_payment_total(cents(1_050), sender=bo, recipient=cy),
-        change.has_kind(PaymentKind.FORGIVENESS),
+        group.payments_total(cents(1_050), sender=bo, recipient=cy),
+        change.records_forgiveness(),
         change.has_applied_amount(cents(50)),
         bo.owes(dollars(100)),
         cy.can_collect(dollars(100)),
-        group.suggests(
-            suggested_payment(ana, cy, dollars(100)), suggested_payment(bo, dev, dollars(100))
-        ),
+        group.suggests(ana.pay(cy, dollars(100)), bo.pay(dev, dollars(100))),
     )
 
 
@@ -383,10 +357,10 @@ def case_sixteen_passes() -> Steps:
             }
         ),
         group.suggests(
-            suggested_payment(ana, eli, dollars(10)),
-            suggested_payment(bo, flo, dollars(40)),
-            suggested_payment(cy, flo, dollars(50)),
-            suggested_payment(dev, eli, dollars(60)),
+            ana.pay(eli, dollars(10)),
+            bo.pay(flo, dollars(40)),
+            cy.pay(flo, dollars(50)),
+            dev.pay(eli, dollars(60)),
         ),
     )
 
@@ -425,10 +399,10 @@ def case_sender_before_recipient() -> Steps:
             }
         ),
         group.suggests(
-            suggested_payment(ana, eli, dollars(10)),
-            suggested_payment(bo, eli, dollars(50)),
-            suggested_payment(cy, dev, dollars(30)),
-            suggested_payment(cy, flo, dollars(10)),
+            ana.pay(eli, dollars(10)),
+            bo.pay(eli, dollars(50)),
+            cy.pay(dev, dollars(30)),
+            cy.pay(flo, dollars(10)),
         ),
     )
 
@@ -456,10 +430,10 @@ def case_recipients_tie_after_first_payment() -> Steps:
         cy.owes(dollars(30)),
         eli.can_collect(dollars(30)),
         group.suggests(
-            suggested_payment(ana, flo, dollars(10)),
-            suggested_payment(bo, flo, dollars(20)),
-            suggested_payment(cy, eli, dollars(30)),
-            suggested_payment(dev, flo, dollars(40)),
+            ana.pay(flo, dollars(10)),
+            bo.pay(flo, dollars(20)),
+            cy.pay(eli, dollars(30)),
+            dev.pay(flo, dollars(40)),
         ),
     )
 
@@ -468,13 +442,13 @@ def case_recipients_tie_after_first_payment() -> Steps:
     )
     yield expect(
         group.has_payment_count(1),
-        group.has_payment_total(dollars(30), sender=cy, recipient=eli),
+        group.payments_total(dollars(30), sender=cy, recipient=eli),
         cy.is_settled(),
         eli.is_settled(),
         group.suggests(
-            suggested_payment(ana, flo, dollars(10)),
-            suggested_payment(bo, flo, dollars(20)),
-            suggested_payment(dev, flo, dollars(40)),
+            ana.pay(flo, dollars(10)),
+            bo.pay(flo, dollars(20)),
+            dev.pay(flo, dollars(40)),
         ),
     )
 
@@ -501,11 +475,11 @@ def case_exact_match_loses_tie() -> Steps:
         cy.owes(dollars(30)),
         flo.can_collect(dollars(30)),
         group.suggests(
-            suggested_payment(ana, flo, dollars(20)),
-            suggested_payment(bo, eli, dollars(10)),
-            suggested_payment(bo, flo, dollars(10)),
-            suggested_payment(cy, eli, dollars(30)),
-            suggested_payment(dev, eli, dollars(30)),
+            ana.pay(flo, dollars(20)),
+            bo.pay(eli, dollars(10)),
+            bo.pay(flo, dollars(10)),
+            cy.pay(eli, dollars(30)),
+            dev.pay(eli, dollars(30)),
         ),
     )
 
@@ -515,12 +489,12 @@ def case_exact_match_loses_tie() -> Steps:
     )
     yield expect(
         group.has_payment_count(1),
-        group.has_payment_total(dollars(30), sender=cy, recipient=flo),
+        group.payments_total(dollars(30), sender=cy, recipient=flo),
         cy.is_settled(),
         flo.is_settled(),
         group.suggests(
-            suggested_payment(ana, eli, dollars(20)),
-            suggested_payment(bo, eli, dollars(20)),
-            suggested_payment(dev, eli, dollars(30)),
+            ana.pay(eli, dollars(20)),
+            bo.pay(eli, dollars(20)),
+            dev.pay(eli, dollars(30)),
         ),
     )

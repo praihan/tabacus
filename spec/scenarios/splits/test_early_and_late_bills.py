@@ -23,7 +23,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -37,7 +36,7 @@ corrected_gas = expect(
     gas.has_shares({maya: dollars(60), jo: dollars(20)}),
     maya.owes(dollars(60)),
     jo.can_collect(dollars(60)),
-    group.suggests(suggested_payment(maya, jo, dollars(60))),
+    group.suggests(maya.pay(jo, dollars(60))),
 )
 power_arrived = instant("2026-11-02 12:00Z")
 
@@ -52,7 +51,7 @@ def before_power() -> Steps:
     )
     yield expect(
         gas.has_shares({maya: dollars(40), jo: dollars(40)}),
-        group.suggests(suggested_payment(maya, jo, dollars(40))),
+        group.suggests(maya.pay(jo, dollars(40))),
     )
     yield october.correct(weights={maya: 3, jo: 1}).recorded_by(jo, at=instant("2026-10-17 09:00Z"))
     yield corrected_gas
@@ -81,13 +80,13 @@ def case_late_bill_before_new_terms() -> Steps:
         power.has_shares({maya: dollars(150), jo: dollars(50)}),
         jo.can_collect(dollars(10)),
         maya.owes(dollars(10)),
-        group.suggests(suggested_payment(maya, jo, dollars(10))),
+        group.suggests(maya.pay(jo, dollars(10))),
     )
 
     yield maya.pays(jo, dollars(10), on=day("2026-11-02"), id="balance").recorded_by(
         maya, at=instant("2026-11-02 13:00Z")
     )
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
     yield power.correct(dollars(160)).recorded_by(maya, at=instant("2026-11-03 10:00Z"))
     yield expect(
@@ -96,10 +95,10 @@ def case_late_bill_before_new_terms() -> Steps:
         power.has_shares({maya: dollars(120), jo: dollars(40)}),
         gas.has_shares({maya: dollars(60), jo: dollars(20)}),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(10), sender=maya, recipient=jo),
+        group.payments_total(dollars(10), sender=maya, recipient=jo),
         jo.can_collect(dollars(10)),
         maya.owes(dollars(10)),
-        group.suggests(suggested_payment(maya, jo, dollars(10))),
+        group.suggests(maya.pay(jo, dollars(10))),
     )
 
 
@@ -118,7 +117,7 @@ def case_late_bill_on_new_terms() -> Steps:
         power.has_shares({maya: dollars(100), jo: dollars(100)}),
         jo.owes(dollars(40)),
         maya.can_collect(dollars(40)),
-        group.suggests(suggested_payment(jo, maya, dollars(40))),
+        group.suggests(jo.pay(maya, dollars(40))),
     )
 
 
@@ -142,13 +141,13 @@ settled = expect(
     invoice.uses_definition(pair),
     invoice.has_shares({maya: dollars(450), jo: dollars(450)}),
     group.everyone_is_settled(),
-    group.suggests(),
+    group.suggests_no_payments(),
 )
 receipt = expect(
     invoice.has_contributions({maya: dollars(900)}),
     reimbursement.is_dated(paid_day),
     group.has_payment_count(1),
-    group.has_payment_total(dollars(450), sender=jo, recipient=maya),
+    group.payments_total(dollars(450), sender=jo, recipient=maya),
 )
 flat = circle("Flat", members=(maya, jo, lee))
 terms_recorded = instant("2026-12-15 10:00Z")
@@ -158,7 +157,7 @@ def booking() -> Steps:
     """Maya prepays for January's workshop. Jo sends her half in December."""
     yield agreed
     yield prepaid
-    yield expect(group.suggests(suggested_payment(jo, maya, dollars(450))))
+    yield expect(group.suggests(jo.pay(maya, dollars(450))))
     yield sent
     yield receipt
     yield settled
@@ -177,9 +176,7 @@ def case_prepaid_bill_on_start_date() -> Steps:
         maya.can_collect(dollars(150)),
         jo.can_collect(dollars(150)),
         lee.owes(dollars(300)),
-        group.suggests(
-            suggested_payment(lee, maya, dollars(150)), suggested_payment(lee, jo, dollars(150))
-        ),
+        group.suggests(lee.pay(maya, dollars(150)), lee.pay(jo, dollars(150))),
     )
     yield receipt
 

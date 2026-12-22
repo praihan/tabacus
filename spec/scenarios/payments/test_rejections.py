@@ -17,7 +17,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -33,7 +32,7 @@ def case_self_payment() -> Steps:
         .expect_rejection(because="A payment needs two distinct members.")
     )
 
-    yield expect(group.has_history())
+    yield expect(group.has_empty_history())
 
 
 @scenario(id="payments.nonpositive_amount_rejected", start=home)
@@ -51,7 +50,7 @@ def case_nonpositive_payment() -> Steps:
         .expect_rejection(because="A payment amount must be a positive number of whole cents.")
     )
 
-    yield expect(group.has_history())
+    yield expect(group.has_empty_history())
 
 
 lee, sam = member("Lee", id=3), member("Sam", id=4)
@@ -71,7 +70,7 @@ def case_both_parties_must_belong() -> Steps:
         jo.owes(dollars(60)),
         maya.can_collect(dollars(60)),
         lee.is_settled(),
-        group.suggests(suggested_payment(jo, maya, dollars(60))),
+        group.suggests(jo.pay(maya, dollars(60))),
     )
     yield due
 
@@ -86,7 +85,7 @@ def case_both_parties_must_belong() -> Steps:
         jo.pays(sam, dollars(60), on=saturday, id="fare")
         .recorded_by(lee, at=instant("2026-10-10 10:01Z"))
         .expect_rejection(because=reason)
-        .focus_on(jo, note="Sam is outside Club. Lee submits all three attempts.")
+        .focus_on(jo, commentary="Sam is outside Club. Lee submits all three attempts.")
     )
     yield due
 
@@ -99,5 +98,5 @@ def case_both_parties_must_belong() -> Steps:
         payment("fare").has_applied_amount(dollars(60)),
         group.has_payment_count(1),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )

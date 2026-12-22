@@ -253,7 +253,9 @@ def _moment(stop: Stop, focus: Stop | None, name: Names, failed: bool) -> h.Elem
                     _kind(attempt) if attempt else None,
                     h.span["Setup"] if attempt and attempt.location.phase == "fixture" else None,
                     h.span(".focus-tag")["Review focus"] if stop is focus else None,
-                    h.span["Casebook note"] if stop.commentary and stop is not focus else None,
+                    h.span["Casebook commentary"]
+                    if stop.commentary and stop is not focus
+                    else None,
                     h.span(".reject")["Failed expectation"] if failed else None,
                     h.span(".later")["Later"] if attempt else None,
                 ]

@@ -256,7 +256,7 @@ def _label(step: s.Check, name: Names) -> str:
         case s.PaymentDate(payment, _):
             return f"{payment.id} payment date"
         case s.PaymentRecorder(payment, _) | s.PaymentRecording(payment, _, _):
-            return f"{payment.id} recorder"
+            return f"{payment.id} original recorder"
         case _:
             assert_never(step)
 
@@ -335,9 +335,13 @@ def _describe_check(result: CheckResult, name: Names) -> str:
             return _describe_balance(result, member, amount, name)
         case s.EveryoneSettled():
             return _describe_settlement(result, name)
-        case s.HistoryEquals(actions) if result.passed:
-            noun = "change" if len(actions) == 1 else "changes"
-            return f"Edit history matches ({len(actions)} {noun})."
+        case s.HistoryEquals(()) if result.passed:
+            return "The edit history is empty."
+        case s.HistoryEquals(edits) if result.passed:
+            noun = "edit" if len(edits) == 1 else "edits"
+            return f"Edit history matches ({len(edits)} {noun})."
+        case s.SuggestionsEqual(()) if result.passed:
+            return "No payments suggested."
         case check if result.passed:
             return f"{_label(check, name)}: {_value(result.actual, name)}"
         case _:

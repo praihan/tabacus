@@ -10,7 +10,6 @@ Related design
 """
 
 from casebook import (
-    PaymentKind,
     Steps,
     circle,
     day,
@@ -22,7 +21,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
@@ -43,7 +41,7 @@ def case_recipient_records_rent() -> Steps:
     yield expect(
         jo.is_settled(),
         maya.is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
         rent_payment.is_dated(paid_on),
         rent_payment.was_recorded_by(maya, at=recorded_at),
     )
@@ -63,7 +61,7 @@ def case_rent_across_midnight() -> Steps:
     yield expect(
         jo.owes(dollars(400)),
         maya.can_collect(dollars(400)),
-        group.suggests(suggested_payment(jo, maya, dollars(400))),
+        group.suggests(jo.pay(maya, dollars(400))),
     )
 
     receipt = payment("rent-paid")
@@ -77,9 +75,9 @@ def case_rent_across_midnight() -> Steps:
         receipt.was_recorded_by(maya, at=instant("2026-09-30 15:15Z")),
         group.has_history(rent, entry),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(400), sender=jo, recipient=maya),
+        group.payments_total(dollars(400), sender=jo, recipient=maya),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
 
@@ -107,7 +105,7 @@ def case_friday_cash_entered_last() -> Steps:
         group.has_history(bike, transfer_entry),
         jo.owes(dollars(35)),
         maya.can_collect(dollars(35)),
-        group.suggests(suggested_payment(jo, maya, dollars(35))),
+        group.suggests(jo.pay(maya, dollars(35))),
     )
 
     cash_entry = jo.pays(maya, dollars(35), on=friday, id=cash.id).recorded_by(
@@ -121,10 +119,10 @@ def case_friday_cash_entered_last() -> Steps:
         cash.is_dated(friday),
         cash.was_recorded_by(jo, at=recorded_monday),
         group.has_payment_count(2),
-        group.has_payment_total(dollars(100)),
-        group.has_payment_total(dollars(35), recorded_after=bank),
+        group.payments_total(dollars(100)),
+        group.payments_total(dollars(35), recorded_after=bank),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
 
@@ -173,11 +171,11 @@ def case_third_member_records_forgiveness() -> Steps:
     entry = ari.forgives(lin, dollars(5), on=friday, id=gift.id).recorded_by(pat, at=monday)
     yield entry.focus_on(lin)
     yield expect(
-        gift.has_kind(PaymentKind.FORGIVENESS),
+        gift.records_forgiveness(),
         gift.is_dated(friday),
         gift.was_recorded_by(pat, at=monday),
         group.has_history(ticket, entry),
-        group.has_payment_total(dollars(5), sender=lin, recipient=ari),
+        group.payments_total(dollars(5), sender=lin, recipient=ari),
         lin.owes(dollars(13)),
         ari.can_collect(dollars(13)),
         pat.is_settled(),
@@ -227,7 +225,7 @@ def case_two_twenty_dollar_payments() -> Steps:
     yield expect(
         group.has_history(ticket, first, second),
         group.has_payment_count(2),
-        group.has_payment_total(dollars(40), sender=jo, recipient=maya),
+        group.payments_total(dollars(40), sender=jo, recipient=maya),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )

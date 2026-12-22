@@ -22,7 +22,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import (
@@ -43,11 +42,11 @@ def case_correct_settled_rent() -> Steps:
     yield expect(
         jo.owes(dollars(50)),
         maya.can_collect(dollars(50)),
-        group.suggests(suggested_payment(jo, maya, dollars(50))),
+        group.suggests(jo.pay(maya, dollars(50))),
         rent_payment.has_applied_amount(dollars(350)),
         rent_payment.was_recorded_by(jo, at=instant("2026-10-01 17:00Z")),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(350)),
+        group.payments_total(dollars(350)),
     )
     yield settled_september_rent.steps[0].expect_rejection(
         because="Duplicate payment ID in this circle."
@@ -81,8 +80,8 @@ def case_wrong_recipient() -> Steps:
     yield expect(
         group.everyone_is_settled(),
         group.has_payment_count(2),
-        group.has_payment_total(dollars(50), sender=jo, recipient=maya),
-        group.has_payment_total(dollars(20), recorded_after=first),
+        group.payments_total(dollars(50), sender=jo, recipient=maya),
+        group.payments_total(dollars(20), recorded_after=first),
         first.was_recorded_by(jo),
     )
 
@@ -96,14 +95,14 @@ def case_correct_parties() -> Steps:
     for attempt, reason in (
         (deposit.correct(sender=jo), "A payment needs two distinct members."),
         (
-            deposit.correct(dollars(40), recipient=sam),
+            deposit.correct(applied_amount=dollars(40), recipient=sam),
             "Both payment members must belong to the circle.",
         ),
         (deposit.correct(cents(0)), "A payment amount must be a positive number of whole cents."),
         (deposit.correct(), "A payment correction needs at least one field."),
     ):
         yield attempt.recorded_by(jo, at=noon).expect_rejection(because=reason)
-    correction = deposit.correct(dollars(40), sender=jo, recipient=maya)
+    correction = deposit.correct(applied_amount=dollars(40), sender=jo, recipient=maya)
     yield correction.recorded_by(sam, at=noon).expect_rejection(
         because="The editor must belong to the circle."
     )
@@ -114,7 +113,7 @@ def case_correct_parties() -> Steps:
     yield fixed
     yield expect(
         group.has_history(initial, fixed),
-        group.has_payment_total(dollars(40), sender=jo, recipient=maya),
+        group.payments_total(dollars(40), sender=jo, recipient=maya),
         jo.can_collect(dollars(40)),
         maya.owes(dollars(40)),
     )
@@ -142,9 +141,9 @@ def case_revise_forgiveness() -> Steps:
     )
     yield gift.correct(dollars(45)).recorded_by(maya, at=noon).focus_on(jo)
     yield expect(
-        gift.has_kind(PaymentKind.FORGIVENESS),
+        gift.records_forgiveness(),
         gift.was_recorded_by(leo),
-        group.has_payment_total(dollars(45)),
+        group.payments_total(dollars(45)),
         jo.owes(dollars(5)),
         maya.can_collect(dollars(5)),
     )
@@ -181,12 +180,16 @@ def case_correct_payment_kind() -> Steps:
         .recorded_by(leo, at=noon)
         .expect_rejection(because=limit)
     )
-    yield expect(gift.has_kind(PaymentKind.ORDINARY), jo.can_collect(dollars(10)))
-    yield gift.correct(dollars(50), kind=PaymentKind.FORGIVENESS).recorded_by(leo, at=noon)
-    yield expect(gift.has_kind(PaymentKind.FORGIVENESS), group.everyone_is_settled())
-    yield gift.correct(dollars(60), kind=PaymentKind.ORDINARY).recorded_by(maya, at=noon)
+    yield expect(gift.is_ordinary(), jo.can_collect(dollars(10)))
+    yield gift.correct(applied_amount=dollars(50), kind=PaymentKind.FORGIVENESS).recorded_by(
+        leo, at=noon
+    )
+    yield expect(gift.records_forgiveness(), group.everyone_is_settled())
+    yield gift.correct(applied_amount=dollars(60), kind=PaymentKind.ORDINARY).recorded_by(
+        maya, at=noon
+    )
     yield expect(
-        gift.has_kind(PaymentKind.ORDINARY),
+        gift.is_ordinary(),
         gift.has_note("Ticket"),
         group.has_payment_count(1),
         jo.can_collect(dollars(10)),

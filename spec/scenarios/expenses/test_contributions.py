@@ -25,7 +25,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -48,7 +47,7 @@ def case_jo_paid_her_share() -> Steps:
         jo.is_settled(),
         maya.can_collect(dollars(30)),
         leo.owes(dollars(30)),
-        group.suggests(suggested_payment(leo, maya, dollars(30))),
+        group.suggests(leo.pay(maya, dollars(30))),
     )
 
 
@@ -62,7 +61,9 @@ def case_two_cards_on_first_entry() -> Steps:
     groceries = expense("groceries")
     saturday = day("2026-10-10")
     halves = equal_weights(maya, jo)
-    unchanged = expect(group.has_history(), group.everyone_is_settled(), group.suggests())
+    unchanged = expect(
+        group.has_empty_history(), group.everyone_is_settled(), group.suggests_no_payments()
+    )
 
     yield (
         groceries.costs(
@@ -98,7 +99,7 @@ def case_two_cards_on_first_entry() -> Steps:
         groceries.has_shares({maya: dollars(35), jo: cents(3_499)}),
         maya.owes(cents(1_501)),
         jo.can_collect(cents(1_501)),
-        group.suggests(suggested_payment(maya, jo, cents(1_501))),
+        group.suggests(maya.pay(jo, cents(1_501))),
     )
 
 
@@ -114,7 +115,9 @@ def case_takeout_for_three() -> Steps:
     sunday = day("2026-10-11")
     cards = {maya: dollars(40), jo: dollars(20)}
     diners = equal_weights(maya, jo, leo)
-    empty = expect(group.has_history(), group.everyone_is_settled(), group.suggests())
+    empty = expect(
+        group.has_empty_history(), group.everyone_is_settled(), group.suggests_no_payments()
+    )
 
     yield (
         dinner.costs(
@@ -133,7 +136,7 @@ def case_takeout_for_three() -> Steps:
         )
         .recorded_by(leo, at=instant("2026-10-11 19:01Z"))
         .expect_rejection(because="Every split participant must belong to the circle.")
-        .focus_on(jo, note="Dropping Sam would leave Jo owing another $10.")
+        .focus_on(jo, commentary="Dropping Sam would leave Jo owing another $10.")
     )
     yield empty
     for count in (0, -2):
@@ -157,7 +160,7 @@ def case_takeout_for_three() -> Steps:
         maya.can_collect(dollars(20)),
         jo.is_settled(),
         leo.owes(dollars(20)),
-        group.suggests(suggested_payment(leo, maya, dollars(20))),
+        group.suggests(leo.pay(maya, dollars(20))),
     )
 
 
@@ -179,14 +182,14 @@ def case_swapped_card_slips() -> Steps:
     yield expect(
         groceries.has_contributions(reversed_cards),
         halves,
-        group.suggests(suggested_payment(maya, jo, dollars(10))),
+        group.suggests(maya.pay(jo, dollars(10))),
     )
 
     sent = maya.pays(jo, dollars(10), on=saturday, id="difference").recorded_by(
         maya, at=instant("2026-10-10 14:30Z")
     )
     yield sent
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
     # The slips now list Jo first. Match each amount to the person who paid it.
     cards = {jo: dollars(50), maya: dollars(70)}
@@ -201,7 +204,7 @@ def case_swapped_card_slips() -> Steps:
         payment("difference").has_applied_amount(dollars(10)),
         maya.can_collect(dollars(20)),
         jo.owes(dollars(20)),
-        group.suggests(suggested_payment(jo, maya, dollars(20))),
+        group.suggests(jo.pay(maya, dollars(20))),
     )
 
 
@@ -221,7 +224,7 @@ def case_bowling_full_refund() -> Steps:
     correction = bowling.correct(final_cost=cents(0), contributions=amounts).recorded_by(
         maya, at=instant("2026-12-12 13:00Z")
     )
-    yield correction.focus_on(leo, note="The alley returned both players’ money to Maya.")
+    yield correction.focus_on(leo, commentary="The alley returned both players’ money to Maya.")
     yield expect(
         group.has_history(original, correction),
         bowling.has_contributions(amounts),
@@ -229,13 +232,15 @@ def case_bowling_full_refund() -> Steps:
         group.has_payment_count(0),
         maya.owes(dollars(10)),
         leo.can_collect(dollars(10)),
-        group.suggests(suggested_payment(maya, leo, dollars(10))),
+        group.suggests(maya.pay(leo, dollars(10))),
     )
 
     yield maya.pays(leo, dollars(10), on=saturday, id="leos-half").recorded_by(
         leo, at=instant("2026-12-12 14:00Z")
     )
-    yield expect(group.has_payment_count(1), group.everyone_is_settled(), group.suggests())
+    yield expect(
+        group.has_payment_count(1), group.everyone_is_settled(), group.suggests_no_payments()
+    )
 
 
 @scenario(id="expenses.bowling_partial_refund", start=circle("Bowling", members=(maya, leo)))
@@ -253,17 +258,17 @@ def case_bowling_partial_refund() -> Steps:
         contributions={maya: dollars(5), leo: dollars(15)},
         split=equal_weights(maya, leo),
     ).recorded_by(leo, at=instant("2026-12-12 12:00Z"))
-    yield expect(group.suggests(suggested_payment(maya, leo, dollars(5))))
+    yield expect(group.suggests(maya.pay(leo, dollars(5))))
     yield maya.pays(leo, dollars(5), on=saturday, id="settle").recorded_by(
         maya, at=instant("2026-12-12 14:00Z")
     )
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
 
     amounts = {maya: dollars(-10), leo: dollars(15)}
     yield (
         bowling.correct(final_cost=dollars(5), contributions=amounts)
         .recorded_by(maya, at=instant("2026-12-12 18:00Z"))
-        .focus_on(maya, note="The bowling alley returned $15 to Maya.")
+        .focus_on(maya, commentary="The bowling alley returned $15 to Maya.")
     )
     yield expect(
         bowling.has_contributions(amounts),
@@ -272,7 +277,7 @@ def case_bowling_partial_refund() -> Steps:
         payment("settle").has_applied_amount(dollars(5)),
         maya.owes(cents(750)),
         leo.can_collect(cents(750)),
-        group.suggests(suggested_payment(maya, leo, cents(750))),
+        group.suggests(maya.pay(leo, cents(750))),
     )
 
 
@@ -294,7 +299,7 @@ def case_refund_to_nonpayer() -> Steps:
     refund = lunch.correct(final_cost=dollars(8), contributions=amounts).recorded_by(
         jo, at=instant("2026-10-10 12:15Z")
     )
-    yield refund.focus_on(jo, note="Jo owes her $4 share plus the $2 she received.")
+    yield refund.focus_on(jo, commentary="Jo owes her $4 share plus the $2 she received.")
     yield expect(
         lunch.has_contributions(amounts),
         lunch.has_shares({maya: dollars(4), jo: dollars(4)}),

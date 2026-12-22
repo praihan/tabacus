@@ -5,7 +5,7 @@
     expense("dinner").costs(...)          Declare dinner's cost, contributions and split.
     jo.pays(maya, ...)                    Jo makes a payment to Maya.
     maya.forgives(jo, ...)                Maya forgives a fixed amount of Jo's debt.
-    suggested_payment(jo, maya, ...)      A suggested payment for group.suggests().
+    group.suggests(jo.pay(maya, ...))     Check that Tabacus suggests Jo pay Maya.
     payment("rent")                       A reference to a payment for checks.
 
 The first four expressions return drafts. Add the recorder and recording
@@ -56,6 +56,14 @@ class Member:
 
     id: int
     name: str = field(compare=False)
+
+    def pay(self, recipient: Member, amount: Money) -> SuggestedPayment:
+        """Describe one payment in the expected settlement plan.
+
+        Use group.suggests(jo.pay(maya, amount)) to check a suggestion.
+        Use jo.pays(maya, amount, on=..., id=...) to draft a payment.
+        """
+        return SuggestedPayment(self, recipient, amount)
 
     def pays(
         self,
@@ -144,22 +152,34 @@ class CurrentGroup:
         """Require every balance to be zero. Offsetting balances still fail this check."""
         return checks.EveryoneSettled()
 
-    def suggests(self, *suggestions: SuggestedPayment) -> checks.SuggestionsEqual:
+    def suggests(
+        self, first: SuggestedPayment, /, *others: SuggestedPayment
+    ) -> checks.SuggestionsEqual:
         """Check the complete settlement plan in member order.
 
         Members may make the suggested payments in any order.
-        Pass no suggestions to require an empty plan.
+        Use suggests_no_payments() to require an empty plan.
         """
-        return checks.SuggestionsEqual(suggestions)
+        return checks.SuggestionsEqual((first, *others))
 
-    def has_history(self, *edits: RecordedAction) -> checks.HistoryEquals:
+    def suggests_no_payments(self) -> checks.SuggestionsEqual:
+        """Require an empty settlement plan for the whole Circle."""
+        return checks.SuggestionsEqual(())
+
+    def has_history(
+        self, first: RecordedAction, /, *others: RecordedAction
+    ) -> checks.HistoryEquals:
         """Check the entire edit history in acceptance order, including fixture edits.
 
         Compare each normalized action, recorder and UTC recording instant.
         An invalid expected amount or weight fails the check with its reason
-        in the trace. Pass no edits to require an empty history.
+        in the trace. Use has_empty_history() to require an empty history.
         """
-        return checks.HistoryEquals(edits)
+        return checks.HistoryEquals((first, *others))
+
+    def has_empty_history(self) -> checks.HistoryEquals:
+        """Require no accepted edits, including during fixture setup."""
+        return checks.HistoryEquals(())
 
     def has_edit_count(self, count: int) -> checks.EditCountEquals:
         """Check the number of committed edits, including setup. Supply a nonnegative integer."""
@@ -189,7 +209,7 @@ class CurrentGroup:
         """
         return checks.PaymentCountEquals(count, sender, recipient, recorded_after)
 
-    def has_payment_total(
+    def payments_total(
         self,
         amount: Money,
         *,
@@ -204,9 +224,9 @@ class CurrentGroup:
         totals zero. An unknown member or boundary payment fails the check.
 
         >>> from casebook import dollars
-        >>> group.has_payment_total(dollars(120)).amount.cents
+        >>> group.payments_total(dollars(120)).amount.cents
         12000
-        >>> group.has_payment_total(dollars(-60))
+        >>> group.payments_total(dollars(-60))
         Traceback (most recent call last):
         ...
         ValueError: A gross payment total cannot be negative.
@@ -227,11 +247,6 @@ class SuggestedPayment:
     sender: Member
     recipient: Member
     amount: Money
-
-
-def suggested_payment(sender: Member, recipient: Member, amount: Money) -> SuggestedPayment:
-    """Describe one expected payment in the ordered plan passed to group.suggests()."""
-    return SuggestedPayment(sender, recipient, amount)
 
 
 type ShareWeights = frozendict[Member, int]
@@ -412,7 +427,7 @@ class Payment:
 
     def correct(
         self,
-        amount: Money | None = None,
+        applied_amount: Money | None = None,
         *,
         sender: Member | None = None,
         recipient: Member | None = None,
@@ -420,14 +435,21 @@ class Payment:
         kind: PaymentKind | None = None,
         note: str | None | KEEP_NOTE = KEEP_NOTE,
     ) -> Draft:
-        """Correct one or more fields together. Omit note to keep it or pass None to clear it.
+        """Correct the applied amount or other payment fields in one edit.
 
+        Omit note to keep the member's note or pass None to clear it.
         The original recorder and order are preserved. Changing only the
         date or note leaves accepted forgiveness intact.
         """
         return Draft(
             CorrectPayment(
-                self, amount, sender=sender, recipient=recipient, on=on, kind=kind, note=note
+                self,
+                applied_amount,
+                sender=sender,
+                recipient=recipient,
+                on=on,
+                kind=kind,
+                note=note,
             )
         )
 
@@ -443,9 +465,13 @@ class Payment:
         """Check the amount currently applied to the Circle, independent of the balance."""
         return checks.PaymentAmount(self, amount)
 
-    def has_kind(self, kind: PaymentKind) -> checks.PaymentKindEquals:
-        """Check whether the payment is ordinary or records forgiveness."""
-        return checks.PaymentKindEquals(self, kind)
+    def is_ordinary(self) -> checks.PaymentKindEquals:
+        """Require an ordinary payment, including an agreement to settle without a transfer."""
+        return checks.PaymentKindEquals(self, PaymentKind.ORDINARY)
+
+    def records_forgiveness(self) -> checks.PaymentKindEquals:
+        """Require a payment marked as debt forgiveness."""
+        return checks.PaymentKindEquals(self, PaymentKind.FORGIVENESS)
 
     def has_note(self, note: str | None) -> checks.PaymentNote:
         """Check the member's exact payment note. Pass None to require no note."""

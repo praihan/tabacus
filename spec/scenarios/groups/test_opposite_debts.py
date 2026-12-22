@@ -10,7 +10,6 @@ Related design
 
 from casebook import (
     GroupedSteps,
-    PaymentKind,
     circle,
     day,
     dollars,
@@ -24,7 +23,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -119,9 +117,9 @@ def case_offset_opposite_debts() -> GroupedSteps:
     )
     yield home(
         expect(
-            payment("desk-money").has_kind(PaymentKind.ORDINARY),
+            payment("desk-money").is_ordinary(),
             payment("desk-money").has_note(note),
-            group.has_payment_total(dollars(80), sender=jo, recipient=maya),
+            group.payments_total(dollars(80), sender=jo, recipient=maya),
             group.everyone_is_settled(),
         )
     )
@@ -133,9 +131,9 @@ def case_offset_opposite_debts() -> GroupedSteps:
     )
     yield studio(
         expect(
-            payment("keyboard-money").has_kind(PaymentKind.ORDINARY),
+            payment("keyboard-money").is_ordinary(),
             payment("keyboard-money").has_note(None),
-            group.has_payment_total(dollars(60), sender=maya, recipient=jo),
+            group.payments_total(dollars(60), sender=maya, recipient=jo),
             group.everyone_is_settled(),
         )
     )
@@ -210,8 +208,8 @@ def case_local_recipient_order() -> GroupedSteps:
         court_jo.can_collect(dollars(30)),
         court_lee.can_collect(dollars(30)),
         group.suggests(
-            suggested_payment(sam, court_jo, dollars(30)),
-            suggested_payment(ada, court_lee, dollars(30)),
+            sam.pay(court_jo, dollars(30)),
+            ada.pay(court_lee, dollars(30)),
         ),
     )
     yield court(tennis_plan)
@@ -234,8 +232,8 @@ def case_local_recipient_order() -> GroupedSteps:
             quiz_jo.can_collect(dollars(30)),
             quiz_lee.can_collect(dollars(30)),
             group.suggests(
-                suggested_payment(sam, quiz_lee, dollars(30)),
-                suggested_payment(ada, quiz_jo, dollars(30)),
+                sam.pay(quiz_lee, dollars(30)),
+                ada.pay(quiz_jo, dollars(30)),
             ),
         )
     )

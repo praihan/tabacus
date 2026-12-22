@@ -21,7 +21,6 @@ from casebook import (
     member,
     named_split,
     scenario,
-    suggested_payment,
 )
 
 ana, bo, lee = member("Ana", id=2), member("Bo", id=5), member("Lee", id=9)
@@ -67,7 +66,7 @@ def case_tool_hire() -> Steps:
         tools.has_contributions({maya: cents(1)}),
         tools.has_shares({maya: cents(1), jo: cents(0)}),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
     yield (
@@ -79,7 +78,7 @@ def case_tool_hire() -> Steps:
         group.has_payment_count(0),
         jo.owes(dollars(60)),
         maya.can_collect(dollars(60)),
-        group.suggests(suggested_payment(jo, maya, dollars(60))),
+        group.suggests(jo.pay(maya, dollars(60))),
     )
 
 
@@ -164,9 +163,7 @@ def case_two_distinct_remainders() -> Steps:
         bo.can_collect(cents(1429)),
         cy.owes(cents(1429)),
         dev.owes(cents(2286)),
-        group.suggests(
-            suggested_payment(cy, bo, cents(1429)), suggested_payment(dev, ana, cents(2286))
-        ),
+        group.suggests(cy.pay(bo, cents(1429)), dev.pay(ana, cents(2286))),
     )
 
 
@@ -189,7 +186,7 @@ def case_last_cent_tie() -> Steps:
             split={dev: 1, cy: 8, bo: 7, ana: 5},
         )
         .recorded_by(bo, at=instant("2026-05-09 12:00Z"))
-        .focus_on(bo, note="Bo's seven plants cost exactly $30.")
+        .focus_on(bo, commentary="Bo's seven plants cost exactly $30.")
     )
     yield expect(
         tray.has_contributions(cards),
@@ -198,7 +195,5 @@ def case_last_cent_tie() -> Steps:
         bo.is_settled(),
         cy.owes(cents(3429)),
         dev.owes(cents(428)),
-        group.suggests(
-            suggested_payment(cy, ana, cents(3429)), suggested_payment(dev, ana, cents(428))
-        ),
+        group.suggests(cy.pay(ana, cents(3429)), dev.pay(ana, cents(428))),
     )

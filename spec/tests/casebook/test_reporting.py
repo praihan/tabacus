@@ -6,7 +6,6 @@ import pytest
 
 from casebook import (
     GroupedSteps,
-    PaymentKind,
     Steps,
     cents,
     circle,
@@ -114,7 +113,7 @@ def test_render_a_result_without_running_a_story() -> None:
     assert "observed 'Jo owes $0.01'" in trace
 
 
-def test_trace_counts_changes_to_one_ledger_entry() -> None:
+def test_trace_counts_edits_to_one_ledger_entry() -> None:
     lunch = expense("lunch")
     at = instant("2026-09-01 12:00Z")
     bill = jo.pays_for(lunch.id, dollars(5), on=day("2026-09-01"), split={jo: 1})
@@ -123,8 +122,8 @@ def test_trace_counts_changes_to_one_ledger_entry() -> None:
 
     @scenario(id="test.changes", start=circle("Home", members=(jo,)))
     def story() -> Steps:
-        """One lunch and its correction make two changes."""
-        yield expect(group.has_history())
+        """One lunch and its correction make two edits."""
+        yield expect(group.has_empty_history(), group.suggests_no_payments())
         yield original
         yield expect(group.has_history(original))
         yield correction
@@ -133,9 +132,10 @@ def test_trace_counts_changes_to_one_ledger_entry() -> None:
     result = run(story)
     assert result.passed, render_failure(result)
     trace = render_trace(result)
-    assert "Edit history matches (0 changes)." in trace
-    assert "Edit history matches (1 change)." in trace
-    assert "Edit history matches (2 changes)." in trace
+    assert "The edit history is empty." in trace
+    assert "No payments suggested." in trace
+    assert "Edit history matches (1 edit)." in trace
+    assert "Edit history matches (2 edits)." in trace
 
 
 @pytest.mark.parametrize(("key", "observed"), [("lunch", "2026-09-02"), ("tea", "missing 'tea'")])
@@ -314,14 +314,15 @@ def test_payment_history_keeps_member_notes_and_forgiveness_separate_from_commen
             .recorded_by(cy, at=at)
             .expect_rejection(because="Forgiveness exceeds the current debt or available credit.")
         )
-        yield rest.with_note("Cy enters it for Ana.")
+        yield rest.with_commentary("Cy enters it for Ana.")
         yield expect(
             group.has_history(bill, part, rest),
-            payment("part").has_kind(PaymentKind.ORDINARY),
+            payment("part").is_ordinary(),
             payment("part").has_note("Cash"),
-            payment("rest").has_kind(PaymentKind.FORGIVENESS),
+            payment("rest").records_forgiveness(),
+            payment("rest").was_recorded_by(cy, at=at),
             payment("rest").has_note("My treat"),
-            group.has_payment_total(dollars(5), sender=bo, recipient=ana),
+            group.payments_total(dollars(5), sender=bo, recipient=ana),
         )
 
     result = run(story)
@@ -336,6 +337,7 @@ def test_payment_history_keeps_member_notes_and_forgiveness_separate_from_commen
     assert "rest: Ana forgave $1.00 of Bo’s debt" in trace
     assert "Payment note: 'My treat' (recorder Cy" in trace
     assert "rest payment kind: forgiveness" in trace
+    assert "rest original recorder: Cy at 2026-11-07T12:00:00Z" in trace
 
 
 def test_missing_payment_note_is_reported_separately_from_missing_payment() -> None:

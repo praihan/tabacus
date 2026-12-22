@@ -19,7 +19,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from casebook.execution import run
 from casebook.reporting import Names, failure_details, render_trace
@@ -255,10 +254,8 @@ def test_account_versions_include_totals_even_when_the_member_stays_settled() ->
 def test_distinguish_plan_order_amounts_and_recipients() -> None:
     base = fees(6).initial[None]
     a, b, c, *_ = base.balances
-    old = replace(
-        base, suggestions=(suggested_payment(a, b, cents(1)), suggested_payment(a, c, cents(9999)))
-    )
-    swapped = (suggested_payment(a, b, cents(9999)), suggested_payment(a, c, cents(1)))
+    old = replace(base, suggestions=(a.pay(b, cents(1)), a.pay(c, cents(9999))))
+    swapped = (a.pay(b, cents(9999)), a.pay(c, cents(1)))
     reordered = replace(old, suggestions=old.suggestions[::-1])
     # A reordered plan changes the displayed lines without switching counterparties.
     assert not changed_suggestions(old.suggestions, reordered.suggestions)
@@ -269,7 +266,7 @@ def test_distinguish_plan_order_amounts_and_recipients() -> None:
     assert "Collect $99.99 from A" in recipient
     assert changed_suggestions(old.suggestions, old.suggestions[1:]) == {old.suggestions[0]}
     assert changed_suggestions(old.suggestions, swapped) == {*old.suggestions, *swapped}
-    reversed_payment = suggested_payment(b, a, cents(1))
+    reversed_payment = b.pay(a, cents(1))
     assert changed_suggestions(old.suggestions[:1], (reversed_payment,)) == {
         old.suggestions[0],
         reversed_payment,
@@ -282,11 +279,11 @@ def test_plan_comparisons_preserve_member_and_sender_order() -> None:
     base = fees(6).initial[None]
     a, b, c, d, e, *_ = base.balances
     before = (
-        suggested_payment(b, e, cents(3)),
-        suggested_payment(b, d, cents(1)),
-        suggested_payment(a, d, cents(2)),
+        b.pay(e, cents(3)),
+        b.pay(d, cents(1)),
+        a.pay(d, cents(2)),
     )
-    after = (suggested_payment(c, d, cents(2)), suggested_payment(b, d, cents(1)))
+    after = (c.pay(d, cents(2)), b.pay(d, cents(1)))
     state = replace(base, suggestions=before)
 
     assert state.suggestions_for(b) == before[:2]
@@ -324,9 +321,7 @@ def test_only_the_failed_expectation_is_rendered_with_its_payment_filters() -> N
             group.has_payment_count(1, sender=jo, recipient=maya, recorded_after=deposit),
             part.was_recorded_by(maya),
             part.was_recorded_by(maya, at=NOON),
-            group.has_payment_total(
-                cents(12000), sender=jo, recipient=maya, recorded_after=deposit
-            ),
+            group.payments_total(cents(12000), sender=jo, recipient=maya, recorded_after=deposit),
         )
 
     result = run(story)

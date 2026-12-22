@@ -114,7 +114,9 @@ def test_revisit_corrected_and_deleted_entries(page: Page) -> None:
         yield jo.pays(maya, cents(400), on=SATURDAY, id=cash.id, note="Train").recorded_by(
             maya, at=NOON
         )
-        yield cash.correct(cents(500), note=None).recorded_by(jo, at=NOON).focus_on(jo)
+        yield (
+            cash.correct(applied_amount=cents(500), note=None).recorded_by(jo, at=NOON).focus_on(jo)
+        )
         yield terms.correct(on=day("2026-11-06")).recorded_by(jo, at=NOON)
         yield cash.delete().recorded_by(jo, at=NOON)
         yield expense("fare").delete().recorded_by(jo, at=NOON)

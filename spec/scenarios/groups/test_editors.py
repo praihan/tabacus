@@ -22,7 +22,6 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -57,9 +56,9 @@ def case_outsider_cannot_edit_parking() -> Steps:
         space.has_shares({maya: dollars(200), jo: dollars(200)}),
         paid.was_recorded_by(maya, at=recorded),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(225), sender=jo, recipient=maya),
+        group.payments_total(dollars(225), sender=jo, recipient=maya),
         jo.can_collect(dollars(25)),
-        group.suggests(suggested_payment(maya, jo, dollars(25))),
+        group.suggests(maya.pay(jo, dollars(25))),
         group.has_history(*entries),
     )
     yield unchanged
@@ -84,8 +83,8 @@ def case_member_corrects_split_then_charge() -> Steps:
         space.has_shares({maya: dollars(200), jo: dollars(200)}),
         paid.was_recorded_by(lee, at=recorded),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(225), sender=jo, recipient=maya),
-        group.suggests(suggested_payment(maya, jo, dollars(25))),
+        group.payments_total(dollars(225), sender=jo, recipient=maya),
+        group.suggests(maya.pay(jo, dollars(25))),
         group.has_history(*entries),
     )
 
@@ -94,7 +93,7 @@ def case_member_corrects_split_then_charge() -> Steps:
         space.has_shares({maya: dollars(250), jo: dollars(150)}),
         jo.can_collect(dollars(75)),
         lee.is_settled(),
-        group.suggests(suggested_payment(maya, jo, dollars(75))),
+        group.suggests(maya.pay(jo, dollars(75))),
     )
 
     yield price.focus_on(jo)
@@ -103,11 +102,11 @@ def case_member_corrects_split_then_charge() -> Steps:
         space.uses_definition(terms),
         space.has_shares({maya: dollars(375), jo: dollars(225)}),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(225), sender=jo, recipient=maya),
+        group.payments_total(dollars(225), sender=jo, recipient=maya),
         group.has_payment_count(0, sender=lee),
         group.has_payment_count(0, recipient=lee),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
         group.has_history(*entries, usage, price),
     )
 
@@ -126,12 +125,12 @@ def case_payment_after_both_corrections() -> Steps:
     yield agreement
     yield receipt
     yield first
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())
     yield price
     yield expect(
         space.has_shares({maya: dollars(300), jo: dollars(300)}),
         jo.owes(dollars(100)),
-        group.suggests(suggested_payment(jo, maya, dollars(100))),
+        group.suggests(jo.pay(maya, dollars(100))),
     )
     yield usage
     current = (
@@ -145,7 +144,7 @@ def case_payment_after_both_corrections() -> Steps:
         *current,
         jo.owes(dollars(25)),
         maya.can_collect(dollars(25)),
-        group.suggests(suggested_payment(jo, maya, dollars(25))),
+        group.suggests(jo.pay(maya, dollars(25))),
     )
 
     top_up = jo.pays(maya, dollars(25), on=day("2026-09-03"), id="top-up").recorded_by(
@@ -156,7 +155,7 @@ def case_payment_after_both_corrections() -> Steps:
         *current,
         group.has_history(agreement, receipt, first, price, usage, top_up),
         group.has_payment_count(2),
-        group.has_payment_total(dollars(225), sender=jo, recipient=maya),
+        group.payments_total(dollars(225), sender=jo, recipient=maya),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )

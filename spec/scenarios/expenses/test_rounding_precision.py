@@ -21,7 +21,6 @@ from casebook import (
     instant,
     member,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -39,9 +38,7 @@ def case_tied_unequal_weights() -> Steps:
     )
     yield expect(
         setup.has_shares({ana: cents(667), bo: cents(167), cy: cents(166)}),
-        group.suggests(
-            suggested_payment(ana, cy, cents(667)), suggested_payment(bo, cy, cents(167))
-        ),
+        group.suggests(ana.pay(cy, cents(667)), bo.pay(cy, cents(167))),
     )
 
 
@@ -66,7 +63,7 @@ def case_round_each_receipt() -> Steps:
     yield _purchase("laundry-detergent", jo, cents(499), shares).focus_on(maya)
     yield expect(
         group.has_balances({maya: cents(-1), jo: cents(1)}),
-        group.suggests(suggested_payment(maya, jo, cents(1))),
+        group.suggests(maya.pay(jo, cents(1))),
     )
 
 
@@ -76,4 +73,4 @@ def case_offsetting_receipts() -> Steps:
     shares = {maya: cents(250), jo: cents(250)}
     yield _purchase("dish-soap", maya, cents(500), shares)
     yield _purchase("laundry-detergent", jo, cents(500), shares)
-    yield expect(group.everyone_is_settled(), group.suggests())
+    yield expect(group.everyone_is_settled(), group.suggests_no_payments())

@@ -25,7 +25,6 @@ from casebook import (
     member,
     named_split,
     scenario,
-    suggested_payment,
 )
 
 ana, bo = member("Ana", id=1), member("Bo", id=2)
@@ -58,9 +57,7 @@ def case_restored_pool_fee() -> Steps:
         fee.uses_definition(terms),
         fee.has_contributions(cards),
         fee.has_shares({ana: dollars(50), bo: dollars(50)}),
-        group.suggests(
-            suggested_payment(ana, cy, dollars(50)), suggested_payment(bo, dev, dollars(50))
-        ),
+        group.suggests(ana.pay(cy, dollars(50)), bo.pay(dev, dollars(50))),
     )
     yield original
 
@@ -82,9 +79,7 @@ def case_restored_pool_fee() -> Steps:
         fee.uses_definition(terms),
         fee.has_contributions(lower),
         fee.has_shares({ana: dollars(50), bo: cents(4_999)}),
-        group.suggests(
-            suggested_payment(ana, dev, dollars(50)), suggested_payment(bo, cy, cents(4_999))
-        ),
+        group.suggests(ana.pay(dev, dollars(50)), bo.pay(cy, cents(4_999))),
     )
 
     restore = fee.correct(final_cost=dollars(100), contributions=cards).recorded_by(cy, at=recorded)
@@ -109,9 +104,7 @@ first_game = Fixture(
         ).recorded_by(dev, at=instant("2026-10-10 10:00Z")),
     ),
 )
-morning_only = expect(
-    ana.owes(dollars(10)), group.suggests(suggested_payment(ana, dev, dollars(10)))
-)
+morning_only = expect(ana.owes(dollars(10)), group.suggests(ana.pay(dev, dollars(10))))
 fee = cy.pays_for(second.id, dollars(20), on=saturday, split=evening)
 include_cy = terms.correct(weights=equal_weights(bo, cy))
 earlier, later = instant("2026-10-10 18:00Z"), instant("2026-10-10 18:01Z")
@@ -121,15 +114,13 @@ both_courts = expect(
     second.has_shares({bo: dollars(10), cy: dollars(10)}),
     group.has_balances({ana: dollars(-10), bo: dollars(-10), cy: dollars(10), dev: dollars(10)}),
     group.has_payment_count(0),
-    group.suggests(
-        suggested_payment(ana, cy, dollars(10)), suggested_payment(bo, dev, dollars(10))
-    ),
+    group.suggests(ana.pay(cy, dollars(10)), bo.pay(dev, dollars(10))),
 )
 
 
 @scenario(id="settlement.court_bill_last", start=first_game)
 def case_court_bill_last() -> Steps:
-    """Entering Cy's bill changes Ana's $10 recipient from Dev to Cy."""
+    """Ana still owes $10. Entering Cy's bill changes the suggested recipient from Dev to Cy."""
     yield morning_only
     yield include_cy.recorded_by(bo, at=earlier)
     yield morning_only
@@ -139,16 +130,14 @@ def case_court_bill_last() -> Steps:
 
 @scenario(id="settlement.court_split_last", start=first_game)
 def case_court_split_last() -> Steps:
-    """Adding Cy to the evening split changes Ana's $10 recipient from Dev to Cy."""
+    """Ana still owes $10. Adding Cy to the evening split changes the suggested recipient from Dev to Cy."""
     yield morning_only
     yield fee.recorded_by(cy, at=earlier)
     yield expect(
         second.has_shares({bo: dollars(20)}),
         ana.owes(dollars(10)),
         bo.owes(dollars(20)),
-        group.suggests(
-            suggested_payment(ana, dev, dollars(10)), suggested_payment(bo, cy, dollars(20))
-        ),
+        group.suggests(ana.pay(dev, dollars(10)), bo.pay(cy, dollars(20))),
     )
     yield include_cy.recorded_by(bo, at=later).focus_on(ana)
     yield both_courts

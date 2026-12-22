@@ -40,7 +40,7 @@ def forgiven_payment(note: str) -> RunResult:
         yield (
             maya.forgives(jo, cents(50), on=SATURDAY, id="rest", note=note)
             .recorded_by(jo, at=NOON)
-            .focus_on(jo, note="Jo recorded both entries.")
+            .focus_on(jo, commentary="Jo recorded both entries.")
         )
 
     result = run(story)

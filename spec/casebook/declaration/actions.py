@@ -7,7 +7,7 @@
                        ├── expect(...) ────────────┐
                        ├── expect_rejection(...) ──┤
                        ├── focus_on(...) ──────────┤
-                       └── with_note(...) ─────────┤
+                       └── with_commentary(...) ───┤
                                                    ▼
                                                ActionStep
 
@@ -182,13 +182,13 @@ class RecordedAction:
         """
         return ActionStep(Rejects(self, because))
 
-    def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
+    def focus_on(self, member: Member, *, commentary: str | None = None) -> ActionStep:
         """Open the replay at this attempt from the member's perspective."""
-        return ActionStep(self).focus_on(member, note=note)
+        return ActionStep(self).focus_on(member, commentary=commentary)
 
-    def with_note(self, text: str) -> ActionStep:
-        """Attach an explanation to this attempt without selecting a focus."""
-        return ActionStep(self).with_note(text)
+    def with_commentary(self, text: str) -> ActionStep:
+        """Attach story commentary to this attempt without selecting a focus."""
+        return ActionStep(self).with_commentary(text)
 
 
 @dataclass(frozen=True)
@@ -216,24 +216,24 @@ class ActionStep:
         """Append checks, preserving earlier checks, focus and commentary."""
         return replace(self, checks=(*self.checks, first, *others))
 
-    def focus_on(self, member: Member, *, note: str | None = None) -> ActionStep:
+    def focus_on(self, member: Member, *, commentary: str | None = None) -> ActionStep:
         """Mark this attempt for review from the member's perspective.
 
-        Preserve an existing note when note is omitted. A second focus
-        or a replacement note raises ValueError.
+        Omitting commentary preserves any existing text. A second focus
+        or an attempt to replace commentary raises ValueError.
         """
         if self.focus_member is not None:
             raise ValueError("A step may have only one focus.")
         focused = replace(self, focus_member=member)
-        return focused if note is None else focused.with_note(note)
+        return focused if commentary is None else focused.with_commentary(commentary)
 
-    def with_note(self, text: str) -> ActionStep:
+    def with_commentary(self, text: str) -> ActionStep:
         """Attach commentary while preserving the focus and checks.
 
-        Blank text or a second note raises ValueError.
+        Blank text or a second attempt to add commentary raises ValueError.
         """
         if not text.strip():
-            raise ValueError("Supply a nonempty note.")
+            raise ValueError("Supply nonempty commentary.")
         if self.commentary is not None:
-            raise ValueError("A step already has a note.")
+            raise ValueError("This step already has commentary.")
         return replace(self, commentary=text)

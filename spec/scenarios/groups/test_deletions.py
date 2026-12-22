@@ -21,7 +21,6 @@ from casebook import (
     member,
     payment,
     scenario,
-    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -61,9 +60,9 @@ def case_delete_duplicate_payment() -> Steps:
         cash.is_deleted(),
         payment("copy").has_applied_amount(dollars(20)),
         group.has_payment_count(1),
-        group.has_payment_total(dollars(20)),
+        group.payments_total(dollars(20)),
         group.everyone_is_settled(),
-        group.suggests(),
+        group.suggests_no_payments(),
     )
 
 
@@ -91,7 +90,7 @@ def case_delete_corrected_fare() -> Steps:
         cash.has_applied_amount(dollars(20)),
         jo.can_collect(dollars(20)),
         maya.owes(dollars(20)),
-        group.suggests(suggested_payment(maya, jo, dollars(20))),
+        group.suggests(maya.pay(jo, dollars(20))),
     )
 
 
@@ -111,7 +110,7 @@ def case_delete_forgiveness() -> Steps:
         gift.is_deleted(),
         group.has_history(bill, original, fix, removal),
         group.has_payment_count(0),
-        group.has_payment_total(dollars(0)),
+        group.payments_total(dollars(0)),
         maya.can_collect(dollars(20)),
         jo.owes(dollars(20)),
     )

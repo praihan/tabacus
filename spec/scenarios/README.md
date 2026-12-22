@@ -19,7 +19,7 @@ Jo owes Maya $400. She sends Maya $250.
 What should Tabacus show?
 
 ```python
-from casebook import Steps, day, dollars, expect, group, instant, scenario, suggested_payment
+from casebook import Steps, day, dollars, expect, group, instant, scenario
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 
@@ -38,7 +38,7 @@ def case_partial_payment() -> Steps:
     yield expect(
         jo.owes(dollars(150)),
         maya.can_collect(dollars(150)),
-        group.suggests(suggested_payment(jo, maya, dollars(150))),
+        group.suggests(jo.pay(maya, dollars(150))),
     )
 ```
 
