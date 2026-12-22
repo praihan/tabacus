@@ -113,7 +113,7 @@ The [rules for changing a definition](splits.md#changes) govern whether the dele
 
 ### History
 
-The **edit history** records every change the group accepts, including additions, corrections and deletions.
+The edit history records every change the group accepts, including additions, corrections and deletions.
 For each change, it records the following details.
 
 - The [account](groups.md#membership) that made the change.

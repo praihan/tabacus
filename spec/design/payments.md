@@ -143,7 +143,7 @@ They can change an ordinary payment to forgiveness or vice versa.
 The revised payment replaces the previous one in balance calculations.
 Other payments keep their applied amounts.
 
-If the result is forgiveness and the amount, parties or kind change, Tabacus checks the [forgiveness limit](#debt-forgiveness) against current balances **excluding the payment being corrected**.
+If the result is forgiveness and the amount, parties or kind change, Tabacus checks the [forgiveness limit](#debt-forgiveness) against current balances excluding the payment being corrected.
 This avoids counting the original payment against its own replacement.
 Changing only the date or note leaves the accepted amount intact, even if balances have since changed.
 

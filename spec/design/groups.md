@@ -54,7 +54,7 @@ These rules use one currency throughout.
 
 ### Identity
 
-A **group-member ID** uniquely identifies a member within one group.
+A group-member ID uniquely identifies a member within one group.
 
 Each member receives an ID when their membership is created and keeps it throughout that membership.
 The group never reuses an ID, even after the member is removed.
