@@ -25,7 +25,7 @@ from casebook import (
     member,
     named_split,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 ana, bo = member("Ana", id=1), member("Bo", id=2)
@@ -58,7 +58,9 @@ def case_restored_pool_fee() -> Steps:
         fee.uses_definition(terms),
         fee.has_contributions(cards),
         fee.has_shares({ana: dollars(50), bo: dollars(50)}),
-        group.suggests(transfer(ana, cy, dollars(50)), transfer(bo, dev, dollars(50))),
+        group.suggests(
+            suggested_payment(ana, cy, dollars(50)), suggested_payment(bo, dev, dollars(50))
+        ),
     )
     yield original
 
@@ -78,7 +80,9 @@ def case_restored_pool_fee() -> Steps:
         fee.uses_definition(terms),
         fee.has_contributions(lower),
         fee.has_shares({ana: dollars(50), bo: cents(4_999)}),
-        group.suggests(transfer(ana, dev, dollars(50)), transfer(bo, cy, cents(4_999))),
+        group.suggests(
+            suggested_payment(ana, dev, dollars(50)), suggested_payment(bo, cy, cents(4_999))
+        ),
     )
 
     restore = fee.correct(dollars(100), contributions=cards).recorded_by(cy, at=recorded)
@@ -103,7 +107,9 @@ first_game = Fixture(
         ).recorded_by(dev, at=instant("2026-10-10 10:00Z")),
     ),
 )
-morning_only = expect(ana.owes(dollars(10)), group.suggests(transfer(ana, dev, dollars(10))))
+morning_only = expect(
+    ana.owes(dollars(10)), group.suggests(suggested_payment(ana, dev, dollars(10)))
+)
 fee = cy.pays_for(second.id, dollars(20), on=saturday, split=evening)
 include_cy = terms.correct_to(weights=equal_shares(bo, cy))
 earlier, later = instant("2026-10-10 18:00Z"), instant("2026-10-10 18:01Z")
@@ -113,7 +119,9 @@ both_courts = expect(
     second.has_shares({bo: dollars(10), cy: dollars(10)}),
     group.has_balances({ana: dollars(-10), bo: dollars(-10), cy: dollars(10), dev: dollars(10)}),
     group.has_payment_count(0),
-    group.suggests(transfer(ana, cy, dollars(10)), transfer(bo, dev, dollars(10))),
+    group.suggests(
+        suggested_payment(ana, cy, dollars(10)), suggested_payment(bo, dev, dollars(10))
+    ),
 )
 
 
@@ -136,7 +144,9 @@ def case_court_split_last() -> Steps:
         second.has_shares({bo: dollars(20)}),
         ana.owes(dollars(10)),
         bo.owes(dollars(20)),
-        group.suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy, dollars(20))),
+        group.suggests(
+            suggested_payment(ana, dev, dollars(10)), suggested_payment(bo, cy, dollars(20))
+        ),
     )
     yield include_cy.recorded_by(bo, at=later).focus_on(ana)
     yield both_courts

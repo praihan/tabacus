@@ -24,7 +24,7 @@ from .splits import DefineSplit, ExactShares, SplitWeights
 
 
 @dataclass(frozen=True, order=True)
-class Transfer:
+class SuggestedPayment:
     """One suggested payment from a member who owes money to one who can collect.
 
     In a settlement plan the sender and recipient are distinct. They can settle
@@ -41,7 +41,7 @@ class Transfer:
             raise RuleViolation("A payment needs two distinct members.")
 
 
-def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
+def _settle(balances: Mapping[MemberId, int]) -> tuple[SuggestedPayment, ...]:
     """Build a settlement plan by repeatedly choosing the largest possible payment.
 
     The balances sum to zero. Positive balances represent money to collect,
@@ -58,7 +58,7 @@ def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
     # Work with positive amounts on both sides. Settled members play no part.
     debts = {member: -balance for member, balance in balances.items() if balance < 0}
     credits = {member: balance for member, balance in balances.items() if balance > 0}
-    plan: list[Transfer] = []
+    plan: list[SuggestedPayment] = []
 
     while debts:
         # The most anyone owes and the most anyone can collect
@@ -73,7 +73,7 @@ def _settle(balances: Mapping[MemberId, int]) -> tuple[Transfer, ...]:
         sender = min(member for member, debt in debts.items() if debt >= amount)
         recipient = min(member for member, credit in credits.items() if credit >= amount)
 
-        plan.append(Transfer(sender, recipient, PositiveCents(amount)))
+        plan.append(SuggestedPayment(sender, recipient, PositiveCents(amount)))
 
         # Account for this suggestion when choosing the next payment.
         # At least one of these two balances will reach zero.
@@ -108,7 +108,7 @@ class GroupView:
     and zero means they are settled in this Circle.
     """
 
-    suggested_payments: tuple[Transfer, ...]
+    suggested_payments: tuple[SuggestedPayment, ...]
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "expenses", frozendict(self.expenses))

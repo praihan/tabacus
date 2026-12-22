@@ -15,7 +15,7 @@ from itertools import groupby
 
 import htpy as h
 
-from casebook import Member, PaymentKind, Transfer
+from casebook import Member, PaymentKind, SuggestedPayment
 from casebook.declaration.actions import Pay
 from casebook.reporting import Names
 from casebook.results import PaymentFacts, Snapshot
@@ -89,13 +89,13 @@ def person(member: Member, name: Names) -> h.Element:
     ]
 
 
-def route(transfer: Transfer, name: Names) -> h.Element:
-    """Show a single suggested transfer from sender to recipient."""
+def route(suggestion: SuggestedPayment, name: Names) -> h.Element:
+    """Show a single suggested payment from sender to recipient."""
     return h.div(".route")[
-        person(transfer.sender, name),
+        person(suggestion.sender, name),
         h.span["→"],
-        person(transfer.recipient, name),
-        h.strong[money(transfer.amount.cents)],
+        person(suggestion.recipient, name),
+        h.strong[money(suggestion.amount.cents)],
     ]
 
 
@@ -119,7 +119,7 @@ def payment_details(payment: Pay | PaymentFacts, name: Names) -> h.Fragment:
 
 
 def suggested_routes(state: Snapshot, name: Names, heading: str) -> h.Element:
-    """List suggested transfers in plan order, including an explicit empty plan."""
+    """List suggested payments in plan order, including an explicit empty plan."""
     return h.div(".pairing")[
         h.h3[heading],
         [route(t, name) for t in state.suggestions] or h.div(".muted")["No payments suggested"],

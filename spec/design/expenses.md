@@ -5,7 +5,7 @@ scope: Charges, contributions, shares and refunds
 
 An **expense** records all or part of a merchant charge and how the group divides its cost.
 
-The **final cost** is the amount the group divides among participants.
+The **final cost** is the amount the group divides among participants after accounting for any [recorded refunds](#recording-a-refund).
 
 A member’s **contribution** is the net amount they paid toward the expense.
 A member’s **share** is the portion of the final cost allocated to them by the [split](splits.md).
@@ -15,6 +15,7 @@ A member’s **share** is the portion of the final cost allocated to them by the
 ### Recording
 
 Each expense belongs to [one group](groups.md#group-independence) and records a date, the final cost, [contributions](#payers-and-contributions) and a [split](splits.md).
+The final cost, contributions and allocated shares are in whole cents.
 The final cost must be zero or greater.
 
 The expense date is the calendar day the group assigns to the expense for accounting purposes.
@@ -55,9 +56,11 @@ A negative contribution means the member received more from the merchant than th
 
 **A correction can be saved only when contributions and shares each total the final cost.**
 
-| Recorded contributions | When the final cost changes |
+Members with zero or negative recorded contributions still count as contributors.
+
+| Recorded contributions | When only the final cost changes |
 | --- | --- |
-| One member | The designated payer automatically covers the revised cost. |
+| One member | That member automatically covers the revised cost. |
 | Multiple members | Each contribution stays fixed until edited. Members must revise the amounts to add up to the new final cost. |
 
 If members keep the same split, its method determines how shares change.
@@ -114,7 +117,10 @@ A refund is money or other value a merchant returns to a member.
 Members record a refund by editing the original expense to specify the amount returned and the member who received it.
 
 Tabacus reduces the final cost by the amount returned and reduces the recipient’s contribution by the same amount.
-The recipient’s contribution can become negative.
+The recipient’s contribution can become negative even if they originally paid nothing.
+
+Tabacus recalculates [proportional shares](splits.md#proportional-splits) automatically.
+To keep an [exact split](splits.md#exact-amounts), members must revise the amounts to match the reduced cost.
 
 Members can review the revised shares and change the split before saving.
 If the expense uses a named split, members can switch to a [one-off split](splits.md#agreements) without affecting other expenses.

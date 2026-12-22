@@ -26,7 +26,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -56,7 +56,7 @@ def case_same_name_reimbursement() -> Steps:
         tickets.has_contributions(cards),
         tickets.has_shares({lee: dollars(180)}),
         alex2.is_settled(),
-        group.suggests(transfer(lee, alex3, ticket)),
+        group.suggests(suggested_payment(lee, alex3, ticket)),
     )
 
     sent = lee.pays(alex3, ticket, on=saturday, id="ticket").recorded_by(
@@ -84,7 +84,7 @@ def case_same_name_reimbursement() -> Steps:
         lee.is_settled(),
         alex3.owes(ticket),
         alex2.can_collect(ticket),
-        group.suggests(transfer(alex3, alex2, ticket)),
+        group.suggests(suggested_payment(alex3, alex2, ticket)),
     )
 
     repay = alex3.pays(alex2, ticket, on=saturday, id="repay").recorded_by(
@@ -119,7 +119,7 @@ def case_choir_envelope() -> Steps:
     yield order
     yield expect(
         robes.has_shares({alex2: robe, alex3: robe}),
-        group.suggests(transfer(alex2, maya, robe), transfer(alex3, maya, robe)),
+        group.suggests(suggested_payment(alex2, maya, robe), suggested_payment(alex3, maya, robe)),
     )
 
     noon = instant("2026-09-05 12:00Z")
@@ -135,7 +135,7 @@ def case_choir_envelope() -> Steps:
         maya.can_collect(robe),
         alex2.is_settled(),
         alex3.owes(robe),
-        group.suggests(transfer(alex3, maya, robe)),
+        group.suggests(suggested_payment(alex3, maya, robe)),
     )
     yield half_counted
     yield (
@@ -207,7 +207,7 @@ def case_same_rent_definition_in_two_circles() -> GroupedSteps:
             flat.uses_definition(terms),
             flat.has_shares({maya: dollars(450), jo: dollars(450)}),
             jo.owes(dollars(450)),
-            group.suggests(transfer(jo, maya, dollars(450))),
+            group.suggests(suggested_payment(jo, maya, dollars(450))),
         )
     )
     yield studio(
@@ -218,7 +218,9 @@ def case_same_rent_definition_in_two_circles() -> GroupedSteps:
     studio_rent = expect(
         workspace.uses_definition(terms),
         workspace.has_shares({maya: dollars(300), jo: dollars(150), sam: dollars(150)}),
-        group.suggests(transfer(jo, maya, dollars(150)), transfer(sam, maya, dollars(150))),
+        group.suggests(
+            suggested_payment(jo, maya, dollars(150)), suggested_payment(sam, maya, dollars(150))
+        ),
     )
     yield studio(studio_rent)
 
@@ -232,7 +234,7 @@ def case_same_rent_definition_in_two_circles() -> GroupedSteps:
             flat.uses_definition(terms),
             flat.has_shares({maya: dollars(600), jo: dollars(300)}),
             jo.owes(dollars(300)),
-            group.suggests(transfer(jo, maya, dollars(300))),
+            group.suggests(suggested_payment(jo, maya, dollars(300))),
         )
     )
     yield studio(studio_rent)
@@ -262,7 +264,7 @@ def case_same_payment_id_in_two_circles() -> GroupedSteps:
     yield home(lamp)
     yield studio(mic)
     for select in (home, studio):
-        yield select(expect(group.suggests(transfer(jo, maya, dollars(60)))))
+        yield select(expect(group.suggests(suggested_payment(jo, maya, dollars(60)))))
 
     bank = payment("friday")
     noon, later = instant("2026-12-11 12:00Z"), instant("2026-12-11 12:05Z")
@@ -279,7 +281,7 @@ def case_same_payment_id_in_two_circles() -> GroupedSteps:
     yield home(for_lamp)
     yield home(lamp_paid)
     yield studio(
-        expect(group.has_payment_count(0), group.suggests(transfer(jo, maya, dollars(60))))
+        expect(group.has_payment_count(0), group.suggests(suggested_payment(jo, maya, dollars(60))))
     )
 
     yield studio(for_mic.focus_on(jo))
@@ -291,7 +293,7 @@ def case_same_payment_id_in_two_circles() -> GroupedSteps:
             group.has_payment_total(dollars(40), sender=jo, recipient=maya),
             jo.owes(dollars(20)),
             maya.can_collect(dollars(20)),
-            group.suggests(transfer(jo, maya, dollars(20))),
+            group.suggests(suggested_payment(jo, maya, dollars(20))),
         )
     )
     yield home(lamp_paid)

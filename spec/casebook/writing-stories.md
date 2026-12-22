@@ -73,7 +73,7 @@ from casebook import (
     instant,
     member,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 ana, bo = member("Ana", id=1), member("Bo", id=2)
@@ -103,7 +103,12 @@ Make the important starting facts visible to someone reading the scenario.
 
 ```python
 # Both stories start with the same suggested recipients.
-opening = expect(group.suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy, dollars(20))))
+opening = expect(
+    group.suggests(
+        suggested_payment(ana, dev, dollars(10)),
+        suggested_payment(bo, cy, dollars(20)),
+    )
+)
 ```
 
 ## Record actions and check consequences
@@ -143,7 +148,12 @@ def case_half() -> Steps:
     """
     yield opening
     yield pay_toward_lunch(dollars(10)).focus_on(ana, note="Bo pays half of his lunch bill.")
-    yield expect(group.suggests(transfer(ana, cy, dollars(10)), transfer(bo, dev, dollars(10))))
+    yield expect(
+        group.suggests(
+            suggested_payment(ana, cy, dollars(10)),
+            suggested_payment(bo, dev, dollars(10)),
+        )
+    )
 
 
 @scenario(id="lunch.below_half", start=bills)
@@ -151,7 +161,12 @@ def case_below_half() -> Steps:
     """Bo pays $9 and Ana's suggested recipient stays Dev."""
     yield opening
     yield pay_toward_lunch(dollars(9)).focus_on(ana)
-    yield expect(group.suggests(transfer(ana, dev, dollars(10)), transfer(bo, cy, dollars(11))))
+    yield expect(
+        group.suggests(
+            suggested_payment(ana, dev, dollars(10)),
+            suggested_payment(bo, cy, dollars(11)),
+        )
+    )
 ```
 
 Both stories check Ana's unchanged balance through `pay_toward_lunch()`.
@@ -231,16 +246,19 @@ yield expect(
 ```
 
 A payment's [applied amount](../design/payments.md#recording) is the
-amount the members count as paid in that Circle. If someone
-hands over $20 and only $18 counts, declare and check a payment of $18.
+amount that counts toward the Circle's balances. For an ordinary payment,
+the sender and recipient agree on this amount. If someone hands over $20
+and only $18 counts, declare and check a payment of $18.
 
-An agreement to [settle across Circles](../design/payments.md#recording)
+An agreement to [settle across Circles](../design/payments.md#settling-across-groups)
 uses an ordinary `pays(...)` entry in each Circle. Use `note=` for a
 member's explanation on the payment. Use `.with_note(...)` for commentary
 that belongs only to the story.
 
-Forgiveness counts toward payment totals. If Ana forgives Bo 50¢,
-Bo is the sender and Ana is the recipient, whoever records it.
+[Forgiveness](../design/payments.md#debt-forgiveness) counts toward payment
+totals. Ana can forgive Bo 50¢ without Bo's agreement. Bo is the sender and
+Ana is the recipient, whoever records it. Use the day Ana forgave the debt
+for `on`, even if someone records it later.
 
 ```python
 from casebook import PaymentKind
@@ -387,7 +405,7 @@ to work in different Circles.
 ## Keep stories reproducible
 
 - Supply explicit member IDs, dates and recording instants.
-- Distinguish the transfer or agreement date from when someone recorded the payment.
+- Distinguish the date of a transfer, agreement or forgiveness from when someone recorded it.
 - Express monetary amounts with `dollars()` or `cents()`. Use integers for weights and counts.
 - Give each story one clear purpose and a stable identity.
 - Record the reasoning behind consequential choices in the scenario description.

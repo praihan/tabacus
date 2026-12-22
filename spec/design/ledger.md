@@ -33,6 +33,12 @@ Edits and deletions belong to the history of the entry they affect.
 > If they later correct the agreement to 50/50, Jo’s share becomes $500.
 > Her $400 payment still counts, [leaving $100 due](balances.md#corrections).
 
+### Entry identity
+
+Each expense, payment and named split definition has an ID unique among entries of its kind within the group.
+Tabacus rejects attempts to add another entry of the same kind with the same ID, including retries after a correction.
+Matching details alone do not establish that two entries are duplicates.
+
 ### From entries to settlement
 
 For an expense using a [named split](splits.md#agreements), the expense date selects the applicable definition.
@@ -59,6 +65,9 @@ flowchart TD
 An entry’s date identifies a calendar day, which can differ from the day the group accepted the entry.
 For example, a member may [choose an expense date](expenses.md#expense-date) that differs from the day they enter it.
 The [edit history](#history) records the instant the group accepted each change.
+
+Expenses and payments affect current balances as soon as the group accepts them, even when dated in the future.
+The expense date determines which named split definition applies, regardless of when either entry was recorded.
 
 Entries on the same date follow the order in which they were added, with one exception.
 **A named split definition takes effect at the start of its effective date.**
@@ -127,6 +136,11 @@ Members must also review any changes to an entry before deleting it.
 If the entry has already been deleted, Tabacus informs the member and prevents further edits.
 
 Changes to other entries do not interrupt an edit.
+This can leave a preview out of date.
+For example, if another member revises a [named split](splits.md#changes) before an expense is saved, the resulting shares may differ from those [shown in the form](expenses.md#expense-date).
+
+We accept this limitation because we expect simultaneous edits to related entries to be rare.
+All validation rules still apply when saving.
 
 ## Deleting an entry
 

@@ -20,7 +20,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from casebook.execution import run
 from casebook.results import RunResult
@@ -74,7 +74,7 @@ def _utilities() -> Steps:
         groceries.has_shares({maya: dollars(15), jo: dollars(15)}),
         payment("january").has_amount(dollars(65)),
         jo.owes(dollars(25)),
-        group.suggests(transfer(jo, maya, dollars(25))),
+        group.suggests(suggested_payment(jo, maya, dollars(25))),
     )
 
 

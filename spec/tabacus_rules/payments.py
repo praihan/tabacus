@@ -1,4 +1,8 @@
-"""A payment records what two members agree to count as paid in one Circle.
+"""A payment records an amount counted as paid by one member to another in a Circle.
+
+For an ordinary payment, the sender and recipient agree on the applied
+amount. For forgiveness, the member giving up credit decides how much to
+forgive without needing the other member's agreement.
 
 An ordinary payment can reflect a transfer or an agreement to settle debts
 across groups. Each Circle records its own amount and settles independently.
@@ -31,8 +35,9 @@ class PaymentKind(Enum):
 class RecordPayment:
     """Record a fixed amount that counts as paid by the sender to the recipient.
 
-    Any Circle member can record the payment. For forgiveness, the sender
-    is the member whose debt is forgiven and the recipient forgives it.
+    Any Circle member can record the payment on behalf of the parties.
+    For forgiveness, the sender is the member whose debt is forgiven
+    and the recipient is the member who decided to forgive it.
     The app limits the amount when the member chooses Forgive debt.
 
     Both kinds increase the sender's balance and decrease the recipient's
@@ -44,12 +49,12 @@ class RecordPayment:
 
     payment_id: PaymentId
     date: CalendarDate
-    """The day the transfer took place or the agreement took effect."""
+    """The day the transfer took place, the agreement took effect or the debt was forgiven."""
 
     sender: MemberId
     recipient: MemberId
     amount_cents: PositiveCents
-    """The amount the members agree to count toward this Circle."""
+    """The amount in whole cents that counts toward this Circle's balances."""
 
     _: KW_ONLY
     kind: PaymentKind = PaymentKind.ORDINARY

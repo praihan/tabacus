@@ -19,7 +19,7 @@ from casebook import (
     instant,
     member,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -44,7 +44,7 @@ def case_two_matching_fares() -> Steps:
         group.has_history(first),
         outward.has_shares(shares),
         jo.owes(dollars(20)),
-        group.suggests(transfer(jo, maya, dollars(20))),
+        group.suggests(suggested_payment(jo, maya, dollars(20))),
     )
     duplicate = "Duplicate expense ID in this circle."
     for retry in (
@@ -69,7 +69,7 @@ def case_two_matching_fares() -> Steps:
         home.has_shares(shares),
         jo.owes(dollars(40)),
         maya.can_collect(dollars(40)),
-        group.suggests(transfer(jo, maya, dollars(40))),
+        group.suggests(suggested_payment(jo, maya, dollars(40))),
     )
 
     ride_home = home.correct(dollars(50)).recorded_by(jo, at=instant("2026-10-11 09:00Z"))
@@ -84,7 +84,7 @@ def case_two_matching_fares() -> Steps:
         outward.has_shares(shares),
         jo.owes(dollars(45)),
         maya.can_collect(dollars(45)),
-        group.suggests(transfer(jo, maya, dollars(45))),
+        group.suggests(suggested_payment(jo, maya, dollars(45))),
     )
 
     ride_out = outward.correct(dollars(60)).recorded_by(jo, at=instant("2026-10-11 09:01Z"))
@@ -97,7 +97,7 @@ def case_two_matching_fares() -> Steps:
         group.has_payment_count(0),
         jo.owes(dollars(55)),
         maya.can_collect(dollars(55)),
-        group.suggests(transfer(jo, maya, dollars(55))),
+        group.suggests(suggested_payment(jo, maya, dollars(55))),
     )
 
 
@@ -119,7 +119,11 @@ def case_retry_after_payer_correction() -> Steps:
     original = maya.pays_for(meal.id, dollars(90), on=friday, split=even)
     bill = original.recorded_by(maya, at=instant("2026-12-11 19:00Z"))
     yield bill
-    yield expect(group.suggests(transfer(jo, maya, dollars(30)), transfer(leo, maya, dollars(30))))
+    yield expect(
+        group.suggests(
+            suggested_payment(jo, maya, dollars(30)), suggested_payment(leo, maya, dollars(30))
+        )
+    )
 
     paid_at = instant("2026-12-11 19:30Z")
     paid_jo = jo.pays(maya, dollars(30), on=friday, id=meal.id).recorded_by(jo, at=paid_at)
@@ -146,7 +150,7 @@ def case_retry_after_payer_correction() -> Steps:
         jo.can_collect(dollars(20)),
         maya.owes(dollars(20)),
         leo.is_settled(),
-        group.suggests(transfer(maya, jo, dollars(20))),
+        group.suggests(suggested_payment(maya, jo, dollars(20))),
     )
     yield corrected
 

@@ -20,7 +20,7 @@ from .declaration.vocabulary import (
     NamedSplit,
     Payment,
     ShareWeights,
-    Transfer,
+    SuggestedPayment,
     circle,
     equal_shares,
     exact_shares,
@@ -29,7 +29,7 @@ from .declaration.vocabulary import (
     member,
     named_split,
     payment,
-    transfer,
+    suggested_payment,
 )
 
 __all__ = [
@@ -56,7 +56,7 @@ __all__ = [
     "Scenario",
     "ShareWeights",
     "Steps",
-    "Transfer",
+    "SuggestedPayment",
     "cents",
     "circle",
     "day",
@@ -72,5 +72,5 @@ __all__ = [
     "named_split",
     "payment",
     "scenario",
-    "transfer",
+    "suggested_payment",
 ]

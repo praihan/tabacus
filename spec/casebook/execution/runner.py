@@ -69,13 +69,11 @@ class _Run:
         """
         key = location.group_key
         adapter = self.groups[key]
-        before = adapter.snapshot
         member = step.focus_member
         if member is not None:
             if self.focused:
                 raise ValueError(f"{location.story_id} may have only one focus across all Circles.")
-            if member not in before.balances:
-                raise ValueError(f"Focus member {member.name} does not belong to {before.name}.")
+            adapter.validate_focus_member(member)
             self.focused = True
 
         match step.attempt:
@@ -90,8 +88,8 @@ class _Run:
             location,
             step.attempt,
             observation,
-            before,
-            self.groups[key].snapshot,
+            adapter,
+            self.groups[key],
             member,
             step.commentary,
         )

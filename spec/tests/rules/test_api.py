@@ -1,7 +1,10 @@
 """Python API contracts for the in-memory model. User-facing stories live in Casebook."""
 
+import copy
+import dataclasses
 import unittest
 from datetime import UTC, date, datetime, timedelta, timezone
+from unittest.mock import patch
 
 from tabacus_rules import (
     AddExpense,
@@ -11,6 +14,7 @@ from tabacus_rules import (
     DefinitionId,
     Edit,
     EditExpense,
+    EditSplitDefinition,
     ExactShares,
     ExpenseId,
     Instant,
@@ -24,7 +28,7 @@ from tabacus_rules import (
     SignedCents,
     SplitId,
     SplitWeights,
-    Transfer,
+    SuggestedPayment,
     explore,
 )
 
@@ -46,9 +50,43 @@ class CircleRules(unittest.TestCase):
         self.assertEqual(home.history, ())
 
     def test_factory_rejects_supplied_records_and_history(self) -> None:
-        for field in ("definitions", "expenses", "payments", "history", "_ledger"):
+        for field in ("definitions", "expenses", "payments", "history", "_ledger", "_state"):
             with self.subTest(field=field), self.assertRaises(TypeError):
                 Circle.create("Home", {maya: "Maya"}, **{field: ()})
+
+    def test_neither_constructor_nor_builder_accepts_assembled_state(self) -> None:
+        home = Circle.create("Home", {maya: "Maya"})
+        self.assertRaises(TypeError, Circle)
+        self.assertRaises(TypeError, Circle, home._state)
+        self.assertRaises(TypeError, Circle, _state=home._state)
+        self.assertRaises(TypeError, Circle._build, home._state)
+        self.assertRaises(TypeError, Circle._build, (home, home._state))
+
+    def test_builder_checks_both_the_editor_and_the_edit(self) -> None:
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        payment = RecordPayment(
+            PaymentId("rent"), CalendarDate(date(2026, 9, 12)), jo, maya, PositiveCents(40_000)
+        )
+        with self.assertRaisesRegex(RuleViolation, "The editor must belong"):
+            Circle._build((home, Edit(MemberId(99), payment, RECORDED_AT)))
+        edit = Edit(jo, payment, RECORDED_AT)
+        paid = Circle._build((home, edit))
+        with self.assertRaisesRegex(RuleViolation, "Duplicate payment ID"):
+            Circle._build((paid, edit))
+        self.assertEqual(home.history, ())
+        self.assertEqual(paid.history, (edit,))
+
+    def test_replacement_cannot_swap_members_or_state(self) -> None:
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        payment = RecordPayment(
+            PaymentId("rent"), CalendarDate(date(2026, 9, 12)), jo, maya, PositiveCents(40_000)
+        )
+        paid = home.with_change(payment, by=jo, recorded_at=RECORDED_AT)
+        for replace in (dataclasses.replace, copy.replace):
+            with self.subTest(module=replace.__module__, field="members"):
+                self.assertRaises(TypeError, replace, paid, members=frozendict({maya: "Maya"}))
+            with self.subTest(module=replace.__module__, field="state"):
+                self.assertRaises(TypeError, replace, paid, _state=home._state)
 
     def test_with_change_returns_a_new_snapshot_with_one_edit(self) -> None:
         home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
@@ -172,14 +210,49 @@ class ExactSharesRules(unittest.TestCase):
 
 
 class SettlementRules(unittest.TestCase):
-    """Value-type invariants of suggested transfers."""
+    """Value-type invariants of suggested payments."""
 
-    def test_a_transfer_requires_two_distinct_members(self) -> None:
+    def test_a_suggested_payment_requires_two_distinct_members(self) -> None:
         with self.assertRaisesRegex(RuleViolation, "two distinct members"):
-            Transfer(maya, maya, PositiveCents(100))
+            SuggestedPayment(maya, maya, PositiveCents(100))
 
 
 class SnapshotRules(unittest.TestCase):
+    def test_a_definition_id_is_unique_even_across_different_named_splits(self) -> None:
+        home = Circle.create("Home", {maya: "Maya"})
+        day = CalendarDate(date(2026, 9, 1))
+        weights = SplitWeights({maya: ShareWeight(1)})
+        rent = DefineSplit(SplitId("rent"), DefinitionId("initial"), day, weights)
+        home = home.with_change(rent, by=maya, recorded_at=RECORDED_AT)
+        meals = DefineSplit(SplitId("meals"), rent.definition_id, day, weights)
+        with self.assertRaisesRegex(RuleViolation, "Duplicate definition ID"):
+            home.with_change(meals, by=maya, recorded_at=RECORDED_AT)
+
+    def test_edits_skip_split_resolution_for_unrelated_expenses(self) -> None:
+        home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
+        day = CalendarDate(date(2026, 9, 1))
+        equal = SplitWeights({maya: ShareWeight(1), jo: ShareWeight(1)})
+        lunch = AddExpense(ExpenseId("lunch"), day, NonNegativeCents(400), maya, equal)
+        home = home.with_change(lunch, by=maya, recorded_at=RECORDED_AT)
+        rent = DefineSplit(SplitId("rent"), DefinitionId("september"), day, equal)
+        bill = AddExpense(ExpenseId("rent"), day, NonNegativeCents(100_000), maya, rent.split_id)
+        edits = (
+            rent,
+            bill,
+            EditExpense(bill.expense_id, NonNegativeCents(90_000)),
+            EditSplitDefinition(
+                rent.split_id, rent.definition_id, SplitWeights({jo: ShareWeight(1)})
+            ),
+            RecordPayment(PaymentId("rent"), day, jo, maya, PositiveCents(90_000)),
+        )
+        with patch.object(
+            AddExpense, "resolve_split", autospec=True, side_effect=AddExpense.resolve_split
+        ) as resolve:
+            for edit in edits:
+                home = home.with_change(edit, by=jo, recorded_at=RECORDED_AT)
+        resolved = [call.args[0].expense_id for call in resolve.call_args_list]
+        self.assertNotIn(lunch.expense_id, resolved)
+
     def test_contribution_inputs_cannot_change_a_bill_or_its_edit_history(self) -> None:
         home = Circle.create("Home", {maya: "Maya", jo: "Jo"})
         amounts = {maya: SignedCents(80), jo: SignedCents(20)}
@@ -254,5 +327,5 @@ class SnapshotRules(unittest.TestCase):
         self.assertEqual(updated.payments, paid.payments)
         self.assertIsInstance(updated.payments[0].amount_cents, PositiveCents)
         (suggestion,) = explore(updated).suggested_payments
-        self.assertEqual(suggestion, Transfer(jo, maya, PositiveCents(100)))
+        self.assertEqual(suggestion, SuggestedPayment(jo, maya, PositiveCents(100)))
         self.assertIsInstance(suggestion.amount_cents, PositiveCents)

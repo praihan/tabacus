@@ -18,7 +18,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 ana, bo, cy = (member(name, id=i) for i, name in enumerate(("Ana", "Bo", "Cy"), 1))
@@ -36,7 +36,7 @@ record = (
     group.has_payment_count(1),
     group.has_payment_total(dollars(30), sender=bo, recipient=cy),
 )
-bo_to_cy = transfer(bo, cy, dollars(30))
+bo_to_cy = suggested_payment(bo, cy, dollars(30))
 
 
 @scenario(id="payments.recorder_owes", start=concert)
@@ -46,7 +46,7 @@ def case_recorder_owes() -> Steps:
     yield tickets.charge(dollars(120), on=saturday, contributions=cards, split=seats).recorded_by(
         cy, at=noon
     )
-    ana_to_cy = transfer(ana, cy, dollars(30))
+    ana_to_cy = suggested_payment(ana, cy, dollars(30))
     yield expect(
         shares,
         ana.owes(dollars(30)),
@@ -71,7 +71,7 @@ def case_recorder_collects() -> Steps:
     yield tickets.charge(dollars(120), on=saturday, contributions=cards, split=seats).recorded_by(
         cy, at=noon
     )
-    bo_to_ana = transfer(bo, ana, dollars(30))
+    bo_to_ana = suggested_payment(bo, ana, dollars(30))
     yield expect(
         shares,
         ana.can_collect(dollars(30)),

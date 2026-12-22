@@ -3,10 +3,10 @@ scope: Transfers, recording payments, debt forgiveness, settling across groups, 
 ---
 # Payments
 
-A **payment** is a [ledger entry](ledger.md) recording an amount that two [members](groups.md#membership) agree to count as paid by one member to the other within a group.
+A **payment** is a [ledger entry](ledger.md) that counts an amount as paid by one [member](groups.md#membership) to another within a group.
 
 Payments typically involve a **transfer**, where money changes hands between members.
-Members may also agree to settle an amount without exchanging money.
+Members can also settle an amount without exchanging money, by agreement or through [debt forgiveness](#debt-forgiveness).
 
 A merchant charge belongs on an [expense](expenses.md).
 Members can record a reimbursement covering several expenses in the group as a single payment.
@@ -15,12 +15,16 @@ Members can record a reimbursement covering several expenses in the group as a s
 
 ### Recording
 
-Members record a payment when money changes hands or when they agree to count an amount as paid.
-The payment date is the calendar day the transfer took place or the agreement took effect.
+Members record an ordinary payment when money changes hands or when they agree to count an amount as paid.
 
-The **applied amount** is the amount the members agree to count toward the group’s balances.
+The **applied amount** is the amount of a payment that counts toward the group’s balances.
 The entry records the sender, recipient and applied amount, even when they differ from a [suggested payment](settlement.md).
 Each payment belongs to one group, even when [one transfer covers several groups](#settling-across-groups).
+
+| Payment | Who determines the applied amount | Payment date |
+| --- | --- | --- |
+| Ordinary payment | The sender and recipient agree on the amount. | The calendar day the transfer took place or the agreement took effect. |
+| [Debt forgiveness](#debt-forgiveness) | The member giving up credit chooses the amount within the [forgiveness limit](#forgive-debt). | The calendar day the debt was forgiven. |
 
 Any [group member with a linked account](ledger.md#who-can-change-the-ledger) may record a payment, including one between two other members.
 The [edit history](ledger.md#history) identifies who recorded the payment.
@@ -106,6 +110,9 @@ Each group continues to [settle independently](groups.md#group-independence).
 
 ### Debt forgiveness
 
+Because members give up their own [credit](balances.md#settlement-status), they may forgive a debt without the agreement of the member who owes it.
+Any [group member with a linked account](ledger.md#who-can-change-the-ledger) may record that decision, including on behalf of an [NPC](groups.md#members-without-linked-accounts).
+
 Forgiving a debt records a payment from the member who owes the amount to the member forgiving it.
 The payment is marked as forgiveness and affects balances in the same way as any other payment.
 
@@ -124,8 +131,7 @@ A later correction to an expense or split can [reopen either member’s balance]
 
 ### Duplicates
 
-Each payment has a payment ID that uniquely identifies it within its group.
-Tabacus rejects a retry with the same payment ID.
+Within a group, the [ledger](ledger.md#entry-identity) rejects a second payment with the same payment ID.
 Matching dates, parties and amounts alone cannot establish that two entries describe the same payment.
 
 Two entries with distinct IDs both count.
@@ -179,7 +185,8 @@ A transfer may have already taken place in a time zone where it is the following
 
 ### Forgive debt
 
-Members use *Forgive debt* to give up all or part of an amount they can collect from another member.
+With *Forgive debt*, a member gives up some or all of their [credit](balances.md#settlement-status) to reduce another member’s debt in the group.
+The [settlement plan](settlement.md#plans) need not pair the two members.
 
 Tabacus limits the amount to the smaller of what the other member owes and what the forgiving member can collect in the group.
 This prevents either member’s balance from changing direction as a result of forgiveness.

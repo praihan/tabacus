@@ -22,7 +22,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -59,7 +59,7 @@ def case_outsider_cannot_edit_parking() -> Steps:
         group.has_payment_count(1),
         group.has_payment_total(dollars(225), sender=jo, recipient=maya),
         jo.can_collect(dollars(25)),
-        group.suggests(transfer(maya, jo, dollars(25))),
+        group.suggests(suggested_payment(maya, jo, dollars(25))),
         group.has_history(*entries),
     )
     yield unchanged
@@ -85,7 +85,7 @@ def case_member_corrects_split_then_charge() -> Steps:
         paid.was_recorded_by(lee, at=recorded),
         group.has_payment_count(1),
         group.has_payment_total(dollars(225), sender=jo, recipient=maya),
-        group.suggests(transfer(maya, jo, dollars(25))),
+        group.suggests(suggested_payment(maya, jo, dollars(25))),
         group.has_history(*entries),
     )
 
@@ -94,7 +94,7 @@ def case_member_corrects_split_then_charge() -> Steps:
         space.has_shares({maya: dollars(250), jo: dollars(150)}),
         jo.can_collect(dollars(75)),
         lee.is_settled(),
-        group.suggests(transfer(maya, jo, dollars(75))),
+        group.suggests(suggested_payment(maya, jo, dollars(75))),
     )
 
     yield price.focus_on(jo)
@@ -131,7 +131,7 @@ def case_payment_after_both_corrections() -> Steps:
     yield expect(
         space.has_shares({maya: dollars(300), jo: dollars(300)}),
         jo.owes(dollars(100)),
-        group.suggests(transfer(jo, maya, dollars(100))),
+        group.suggests(suggested_payment(jo, maya, dollars(100))),
     )
     yield usage
     current = (
@@ -145,7 +145,7 @@ def case_payment_after_both_corrections() -> Steps:
         *current,
         jo.owes(dollars(25)),
         maya.can_collect(dollars(25)),
-        group.suggests(transfer(jo, maya, dollars(25))),
+        group.suggests(suggested_payment(jo, maya, dollars(25))),
     )
 
     top_up = jo.pays(maya, dollars(25), on=day("2026-09-03"), id="top-up").recorded_by(

@@ -21,7 +21,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -49,7 +49,11 @@ two_payments = (
 def check_in(*, lee_nights: int) -> Steps:
     """Both friends pay for lunch before check-in. Maya enters those payments at night."""
     yield lunch
-    yield expect(group.suggests(transfer(jo, maya, dollars(30)), transfer(lee, maya, dollars(30))))
+    yield expect(
+        group.suggests(
+            suggested_payment(jo, maya, dollars(30)), suggested_payment(lee, maya, dollars(30))
+        )
+    )
     yield rooms.charge(
         dollars(240),
         on=friday,
@@ -72,7 +76,7 @@ def case_lunch_after_check_in() -> Steps:
         jo.is_settled(),
         maya.owes(dollars(20)),
         lee.can_collect(dollars(20)),
-        group.suggests(transfer(maya, lee, dollars(20))),
+        group.suggests(suggested_payment(maya, lee, dollars(20))),
     )
     yield from_jo.focus_on(jo)
     yield expect(
@@ -80,7 +84,9 @@ def case_lunch_after_check_in() -> Steps:
         maya.owes(dollars(50)),
         jo.can_collect(dollars(30)),
         lee.can_collect(dollars(20)),
-        group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, lee, dollars(20))),
+        group.suggests(
+            suggested_payment(maya, jo, dollars(30)), suggested_payment(maya, lee, dollars(20))
+        ),
     )
     yield from_lee
     yield expect(
@@ -88,7 +94,9 @@ def case_lunch_after_check_in() -> Steps:
         maya.owes(dollars(80)),
         jo.can_collect(dollars(30)),
         lee.can_collect(dollars(50)),
-        group.suggests(transfer(maya, jo, dollars(30)), transfer(maya, lee, dollars(50))),
+        group.suggests(
+            suggested_payment(maya, jo, dollars(30)), suggested_payment(maya, lee, dollars(50))
+        ),
     )
 
 
@@ -105,7 +113,7 @@ def case_lee_stays_longer() -> Steps:
         maya.is_settled(),
         jo.can_collect(dollars(20)),
         lee.owes(dollars(20)),
-        group.suggests(transfer(lee, jo, dollars(20))),
+        group.suggests(suggested_payment(lee, jo, dollars(20))),
     )
     yield from_jo.focus_on(maya)
     yield expect(
@@ -113,7 +121,9 @@ def case_lee_stays_longer() -> Steps:
         maya.owes(dollars(30)),
         jo.can_collect(dollars(50)),
         lee.owes(dollars(20)),
-        group.suggests(transfer(maya, jo, dollars(30)), transfer(lee, jo, dollars(20))),
+        group.suggests(
+            suggested_payment(maya, jo, dollars(30)), suggested_payment(lee, jo, dollars(20))
+        ),
     )
     yield from_lee
     yield expect(
@@ -121,7 +131,9 @@ def case_lee_stays_longer() -> Steps:
         maya.owes(dollars(60)),
         jo.can_collect(dollars(50)),
         lee.can_collect(dollars(10)),
-        group.suggests(transfer(maya, jo, dollars(50)), transfer(maya, lee, dollars(10))),
+        group.suggests(
+            suggested_payment(maya, jo, dollars(50)), suggested_payment(maya, lee, dollars(10))
+        ),
     )
 
 
@@ -138,7 +150,7 @@ def case_lees_train_fare() -> Steps:
         maya, at=instant("2026-11-05 10:00Z")
     )
     yield show
-    yield expect(group.suggests(transfer(jo, maya, dollars(30))))
+    yield expect(group.suggests(suggested_payment(jo, maya, dollars(30))))
     train = jo.pays_for("train", dollars(90), on=day("2026-11-06"), split={lee: 1}).recorded_by(
         jo, at=instant("2026-11-06 07:00Z")
     )
@@ -148,7 +160,9 @@ def case_lees_train_fare() -> Steps:
         maya.can_collect(dollars(30)),
         jo.can_collect(dollars(60)),
         lee.owes(dollars(90)),
-        group.suggests(transfer(lee, maya, dollars(30)), transfer(lee, jo, dollars(60))),
+        group.suggests(
+            suggested_payment(lee, maya, dollars(30)), suggested_payment(lee, jo, dollars(60))
+        ),
     )
 
     sent = payment("paid-show")
@@ -165,7 +179,7 @@ def case_lees_train_fare() -> Steps:
         lee.owes(dollars(90)),
         maya.is_settled(),
         jo.can_collect(dollars(90)),
-        group.suggests(transfer(lee, jo, dollars(90))),
+        group.suggests(suggested_payment(lee, jo, dollars(90))),
     )
 
 
@@ -178,7 +192,7 @@ def case_three_movie_nights() -> Steps:
     yield ana.pays_for(
         "comedy", dollars(30), on=day("2026-10-02"), split=equal_shares(ana, bo)
     ).recorded_by(ana, at=instant("2026-10-02 18:00Z"))
-    yield expect(group.suggests(transfer(bo, ana, dollars(15))))
+    yield expect(group.suggests(suggested_payment(bo, ana, dollars(15))))
 
     yield bo.pays_for(
         "thriller", dollars(30), on=day("2026-10-09"), split=equal_shares(bo, cy)
@@ -187,7 +201,7 @@ def case_three_movie_nights() -> Steps:
         ana.can_collect(dollars(15)),
         bo.is_settled(),
         cy.owes(dollars(15)),
-        group.suggests(transfer(cy, ana, dollars(15))),
+        group.suggests(suggested_payment(cy, ana, dollars(15))),
     )
 
     yield (
@@ -213,5 +227,5 @@ def case_three_movie_nights() -> Steps:
         ana.owes(dollars(15)),
         bo.is_settled(),
         cy.can_collect(dollars(15)),
-        group.suggests(transfer(ana, cy, dollars(15))),
+        group.suggests(suggested_payment(ana, cy, dollars(15))),
     )

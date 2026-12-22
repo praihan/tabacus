@@ -76,7 +76,7 @@ def recorded_at(instant: Instant) -> str:
 
 
 def payment_label(payment: Pay | PaymentFacts, name: Names) -> str:
-    """Lead with the payer for an ordinary payment or the member forgiving the debt."""
+    """Lead with the sender for an ordinary payment or the member forgiving the debt."""
     match payment.kind:
         case PaymentKind.ORDINARY:
             return f"{name(payment.sender)} paid {name(payment.recipient)}"

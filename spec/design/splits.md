@@ -32,7 +32,7 @@ A one-off split stays independent even when its shares initially match the defau
 ### Participants
 
 A split may include the entire group or a subset of its members.
-A named split requires at least one participant.
+Every split requires at least one participant.
 
 Selecting *Everyone* adds all current group members to the split, including [Trip NPCs](groups.md#members-without-linked-accounts).
 The split retains those participants.
@@ -60,10 +60,14 @@ A weight of two gives a participant twice the unrounded share of someone with a 
 | *By shares* | Each participant has a positive whole-number weight. |
 | *By percentage* | Each participant covers the agreed percentage of the final cost. |
 
+For *By percentage*, each participant’s percentage must be greater than zero and have at most two decimal places.
+The percentages must total exactly 100%.
+Members can use *Equal* or *By shares* for proportions that cannot be expressed exactly at this precision, such as thirds.
+
 #### Exact amounts
 
 *By exact amount* is available only for [one-off splits](#agreements).
-An exact split requires at least one participant and assigns each a fixed amount of zero or more.
+An exact split assigns each participant a fixed amount of zero or more.
 A member assigned $0 remains a participant, even when the entire expense costs $0.
 
 If the final cost changes, members must revise the amounts to [add up to the new final cost](expenses.md#corrections).
@@ -124,16 +128,20 @@ Recalculating shares can [reopen a settled balance](balances.md#corrections).
 **In both Circles and Trips, a single change to a named split definition may affect at most 1,000 existing expenses.**
 Tabacus rejects the entire change if adding, editing, moving or deleting the definition would exceed this limit.
 
-Each undeleted expense that switches definitions or uses the definition being edited counts once, even if [rounding](#rounding) leaves its monetary shares unchanged.
-For example, adding a definition affects only expenses using that named split on or after its effective date.
+An undeleted expense counts if it switches definitions or if its participants or agreed proportions change.
+Each such expense counts once, even if [rounding](#rounding) leaves its monetary shares unchanged.
+
+Adding a definition affects only expenses using that named split on or after its effective date.
 The count stops before the next definition of the same split takes effect, if there is one.
+
+When only the effective date changes, expenses that keep the same definition need no recalculation and do not count.
 
 This limit [bounds the work of a single change](principles.md#bound-the-reach-of-recalculations) while leaving room to revise an agreement across years of household bills or an entire Trip.
 Members can keep using a split for more than 1,000 expenses and [correct individual expenses](expenses.md#corrections) regardless of their age.
 
 ## Showing affected expenses
 
-For a change within the [recalculation limit](#recalculation-limit), members can review the following details before saving.
+For a valid change, members can review the following details before saving.
 
 - The period the change applies to, including whether it has an end date.
 - How many existing expenses would have different shares.
@@ -141,7 +149,7 @@ For a change within the [recalculation limit](#recalculation-limit), members can
 
 Members can compare the current and proposed shares on individual expenses, even when the changes cancel out and balances stay the same.
 
-If a change exceeds the limit, Tabacus explains that it would affect more than 1,000 expenses.
+If a change exceeds the [recalculation limit](#recalculation-limit), Tabacus explains that it would affect more than 1,000 expenses.
 If Tabacus rejects a change because expenses would lose their applicable definition, it identifies those expenses.
 
 > [!example]- Covering September’s parking

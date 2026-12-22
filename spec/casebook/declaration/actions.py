@@ -38,10 +38,11 @@ lazy from .vocabulary import (
 
 @dataclass(frozen=True)
 class Pay:
-    """A payment applied to this Circle on the transfer or agreement date.
+    """An ordinary payment or debt forgiveness in this Circle.
 
-    The member's note belongs to the payment. ActionStep.commentary
-    belongs to the story that illustrates it.
+    The payment date is independent of when the payment is recorded.
+    The member's note belongs to the payment. ActionStep.commentary belongs
+    to the story that illustrates it.
     """
 
     id: str

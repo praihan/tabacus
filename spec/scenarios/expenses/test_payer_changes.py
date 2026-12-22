@@ -20,7 +20,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -50,14 +50,14 @@ def case_add_payer_before_increase() -> Steps:
     yield initial
     yield expect(
         van.has_contributions({maya: dollars(400)}),
-        group.suggests(transfer(jo, maya, dollars(200))),
+        group.suggests(suggested_payment(jo, maya, dollars(200))),
     )
     both_cards = van.correct(dollars(400), contributions=cards).recorded_by(jo, at=second)
     yield both_cards
     yield expect(
         van.has_contributions(cards),
         van.has_shares(original_shares),
-        group.suggests(transfer(jo, maya, dollars(50))),
+        group.suggests(suggested_payment(jo, maya, dollars(50))),
     )
     sent = jo.pays(maya, dollars(50), on=trip, id="paid").recorded_by(jo, at=before_fee)
     yield sent
@@ -84,7 +84,7 @@ def case_add_payer_before_increase() -> Steps:
         jo.can_collect(dollars(40)),
         maya.owes(dollars(40)),
         lee.is_settled(),
-        group.suggests(transfer(maya, jo, dollars(40))),
+        group.suggests(suggested_payment(maya, jo, dollars(40))),
     )
 
 
@@ -98,13 +98,15 @@ def case_remove_payer_before_increase() -> Steps:
         lee, at=first
     )
     yield initial
-    yield expect(van.has_contributions(cards), group.suggests(transfer(jo, maya, dollars(50))))
+    yield expect(
+        van.has_contributions(cards), group.suggests(suggested_payment(jo, maya, dollars(50)))
+    )
     sole = van.correct(dollars(400), contributions=maya).recorded_by(maya, at=second)
     yield sole
     yield expect(
         van.has_contributions({maya: dollars(400)}),
         van.has_shares(original_shares),
-        group.suggests(transfer(jo, maya, dollars(200))),
+        group.suggests(suggested_payment(jo, maya, dollars(200))),
     )
     paid = jo.pays(maya, dollars(200), on=trip, id="paid").recorded_by(jo, at=before_fee)
     yield paid
@@ -119,7 +121,7 @@ def case_remove_payer_before_increase() -> Steps:
         jo.owes(dollars(40)),
         maya.can_collect(dollars(40)),
         lee.is_settled(),
-        group.suggests(transfer(jo, maya, dollars(40))),
+        group.suggests(suggested_payment(jo, maya, dollars(40))),
     )
 
 
@@ -173,5 +175,5 @@ def case_hall_overtime() -> Steps:
         group.has_payment_total(dollars(100), sender=jo, recipient=maya),
         jo.can_collect(dollars(40)),
         maya.owes(dollars(40)),
-        group.suggests(transfer(maya, jo, dollars(40))),
+        group.suggests(suggested_payment(maya, jo, dollars(40))),
     )

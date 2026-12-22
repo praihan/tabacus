@@ -82,7 +82,7 @@ All Circle members have linked accounts.
 
 | Operation | Before | After |
 | --- | --- | --- |
-| Join as a new member | No spot | New spot with a linked account |
+| Join as a new member | Account not linked to a member of this Trip | New spot with a linked account |
 | Add an NPC | No spot | New NPC spot |
 | Claim a spot | NPC | Same member with a linked account |
 | Unclaim a spot | Member with a linked account | Same member as an NPC |

@@ -70,7 +70,7 @@ Choose the visual that shows the consequence.
 | --- | --- |
 | `"account"` | A member's balance before and after an action |
 | `"members"` | Balances across the Circle |
-| `"payments"` | Recorded transfers |
+| `"payments"` | Recorded payments, including forgiveness |
 | `"plan"` | Current settlement suggestions |
 | `"plan-change"` | The attempt that changed suggested recipients or amounts |
 

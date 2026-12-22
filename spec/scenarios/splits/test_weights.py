@@ -22,7 +22,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -51,7 +51,7 @@ def case_one_off_room_sizes() -> Steps:
         payment("advance").has_amount(dollars(800)),
         jo.can_collect(dollars(50)),
         maya.owes(dollars(50)),
-        group.suggests(transfer(maya, jo, dollars(50))),
+        group.suggests(suggested_payment(maya, jo, dollars(50))),
     )
 
 
@@ -77,7 +77,7 @@ def case_correct_room_sizes() -> Steps:
         bill.has_shares({maya: dollars(750), jo: dollars(1_050)}),
         jo.owes(dollars(250)),
         maya.can_collect(dollars(250)),
-        group.suggests(transfer(jo, maya, dollars(250))),
+        group.suggests(suggested_payment(jo, maya, dollars(250))),
     )
 
     correction = lease.correct_to({jo: 125, maya: 175}).recorded_by(
@@ -91,5 +91,5 @@ def case_correct_room_sizes() -> Steps:
         by_area,
         jo.can_collect(dollars(50)),
         maya.owes(dollars(50)),
-        group.suggests(transfer(maya, jo, dollars(50))),
+        group.suggests(suggested_payment(maya, jo, dollars(50))),
     )

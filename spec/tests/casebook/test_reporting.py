@@ -114,6 +114,30 @@ def test_render_a_result_without_running_a_story() -> None:
     assert "observed 'Jo owes $0.01'" in trace
 
 
+def test_trace_counts_changes_to_one_ledger_entry() -> None:
+    lunch = expense("lunch")
+    at = instant("2026-09-01 12:00Z")
+    bill = jo.pays_for(lunch.id, dollars(5), on=day("2026-09-01"), split={jo: 1})
+    original = bill.recorded_by(jo, at=at)
+    correction = lunch.correct(dollars(6)).recorded_by(jo, at=at)
+
+    @scenario(id="test.changes", start=circle("Home", members=(jo,)))
+    def story() -> Steps:
+        """One lunch and its correction make two changes."""
+        yield expect(group.has_history())
+        yield original
+        yield expect(group.has_history(original))
+        yield correction
+        yield expect(group.has_history(original, correction))
+
+    result = run(story)
+    assert result.passed, render_failure(result)
+    trace = render_trace(result)
+    assert "Edit history matches (0 changes)." in trace
+    assert "Edit history matches (1 change)." in trace
+    assert "Edit history matches (2 changes)." in trace
+
+
 def test_unrecordable_payment_shows_expected_edit_and_empty_history() -> None:
     jo, maya = member("Jo", id=1), member("Maya", id=2)
     payment = jo.pays(maya, cents(0), on=day("2026-09-01"), id="lunch").recorded_by(
@@ -134,7 +158,7 @@ def test_unrecordable_payment_shows_expected_edit_and_empty_history() -> None:
     assert "found (none)" in trace
 
 
-def test_boolean_weight_in_expected_history_cannot_match_one_recorded_share() -> None:
+def test_expected_boolean_weight_cannot_match_a_recorded_weight_of_one() -> None:
     jo = member("Jo", id=1)
     terms = named_split("rent").definition("september")
     on, at = day("2026-09-01"), instant("2026-09-01 09:00Z")
@@ -143,7 +167,7 @@ def test_boolean_weight_in_expected_history_cannot_match_one_recorded_share() ->
 
     @scenario(id="test.boolean_weight_history", start=circle("Home", members=(jo,)))
     def story() -> Steps:
-        """Compare a recorded share of one with an expected boolean weight."""
+        """Compare a recorded weight of one with an expected boolean weight."""
         yield recorded
         yield expect(group.has_history(expected))
 

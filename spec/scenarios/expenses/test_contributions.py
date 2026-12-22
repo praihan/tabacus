@@ -25,7 +25,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -48,7 +48,7 @@ def case_jo_paid_her_share() -> Steps:
         jo.is_settled(),
         maya.can_collect(dollars(30)),
         leo.owes(dollars(30)),
-        group.suggests(transfer(leo, maya, dollars(30))),
+        group.suggests(suggested_payment(leo, maya, dollars(30))),
     )
 
 
@@ -98,7 +98,7 @@ def case_two_cards_on_first_entry() -> Steps:
         groceries.has_shares({maya: dollars(35), jo: cents(3_499)}),
         maya.owes(cents(1_501)),
         jo.can_collect(cents(1_501)),
-        group.suggests(transfer(maya, jo, cents(1_501))),
+        group.suggests(suggested_payment(maya, jo, cents(1_501))),
     )
 
 
@@ -157,7 +157,7 @@ def case_takeout_for_three() -> Steps:
         maya.can_collect(dollars(20)),
         jo.is_settled(),
         leo.owes(dollars(20)),
-        group.suggests(transfer(leo, maya, dollars(20))),
+        group.suggests(suggested_payment(leo, maya, dollars(20))),
     )
 
 
@@ -179,7 +179,7 @@ def case_swapped_card_slips() -> Steps:
     yield expect(
         groceries.has_contributions(reversed_cards),
         halves,
-        group.suggests(transfer(maya, jo, dollars(10))),
+        group.suggests(suggested_payment(maya, jo, dollars(10))),
     )
 
     sent = maya.pays(jo, dollars(10), on=saturday, id="difference").recorded_by(
@@ -201,7 +201,7 @@ def case_swapped_card_slips() -> Steps:
         payment("difference").has_amount(dollars(10)),
         maya.can_collect(dollars(20)),
         jo.owes(dollars(20)),
-        group.suggests(transfer(jo, maya, dollars(20))),
+        group.suggests(suggested_payment(jo, maya, dollars(20))),
     )
 
 
@@ -229,7 +229,7 @@ def case_bowling_full_refund() -> Steps:
         group.has_payment_count(0),
         maya.owes(dollars(10)),
         leo.can_collect(dollars(10)),
-        group.suggests(transfer(maya, leo, dollars(10))),
+        group.suggests(suggested_payment(maya, leo, dollars(10))),
     )
 
     yield maya.pays(leo, dollars(10), on=saturday, id="leos-half").recorded_by(
@@ -253,7 +253,7 @@ def case_bowling_partial_refund() -> Steps:
         contributions={maya: dollars(5), leo: dollars(15)},
         split=equal_shares(maya, leo),
     ).recorded_by(leo, at=instant("2026-12-12 12:00Z"))
-    yield expect(group.suggests(transfer(maya, leo, dollars(5))))
+    yield expect(group.suggests(suggested_payment(maya, leo, dollars(5))))
     yield maya.pays(leo, dollars(5), on=saturday, id="settle").recorded_by(
         maya, at=instant("2026-12-12 14:00Z")
     )
@@ -272,5 +272,5 @@ def case_bowling_partial_refund() -> Steps:
         payment("settle").has_amount(dollars(5)),
         maya.owes(cents(750)),
         leo.can_collect(cents(750)),
-        group.suggests(transfer(maya, leo, cents(750))),
+        group.suggests(suggested_payment(maya, leo, cents(750))),
     )

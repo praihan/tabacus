@@ -20,7 +20,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
@@ -61,7 +61,7 @@ def case_rent_across_midnight() -> Steps:
     yield expect(
         jo.owes(dollars(400)),
         maya.can_collect(dollars(400)),
-        group.suggests(transfer(jo, maya, dollars(400))),
+        group.suggests(suggested_payment(jo, maya, dollars(400))),
     )
 
     receipt = payment("rent-paid")
@@ -105,7 +105,7 @@ def case_friday_cash_entered_last() -> Steps:
         group.has_history(bike, transfer_entry),
         jo.owes(dollars(35)),
         maya.can_collect(dollars(35)),
-        group.suggests(transfer(jo, maya, dollars(35))),
+        group.suggests(suggested_payment(jo, maya, dollars(35))),
     )
 
     cash_entry = jo.pays(maya, dollars(35), on=friday, id=cash.id).recorded_by(

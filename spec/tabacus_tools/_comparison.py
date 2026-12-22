@@ -25,7 +25,7 @@ This detects a copied snapshot even when all its fields agree and avoids
 comparing shared contents repeatedly.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import fields, is_dataclass
 from typing import TYPE_CHECKING
 
@@ -43,6 +43,13 @@ def _step_label(value: object) -> str | None:
     origin = f"fixture {location.story_id}" if location.phase == "fixture" else "scenario"
     circle = f" in {location.group_key}" if location.group_key is not None else ""
     return f"{origin} step {location.number}{circle}"
+
+
+def _evidence_fields(record: DataclassInstance) -> Iterable[str]:
+    """Compare an attempt's public snapshots independently of how Casebook stores them."""
+    if isinstance(record, AttemptResult):
+        return ("location", "step", "observation", "before", "after", "focus_member", "commentary")
+    return (field.name for field in fields(record))
 
 
 def _story_difference(first: RunResult, second: RunResult) -> str | None:
@@ -81,21 +88,21 @@ def _story_difference(first: RunResult, second: RunResult) -> str | None:
         return None
 
     def compare_records(left: DataclassInstance, right: object, path: str) -> str | None:
-        """Visit fields in declaration order and identify steps by their Casebook location."""
+        """Compare recorded evidence and identify steps by their Casebook location."""
         if label := _step_label(left):
             path = f"{label} — "
         elif path:
             path += "."
 
-        for field in fields(left):
-            a, b = getattr(left, field.name), getattr(right, field.name)
-            if isinstance(left, CheckResult) and field.name == "checked":
+        for name in _evidence_fields(left):
+            a, b = getattr(left, name), getattr(right, name)
+            if isinstance(left, CheckResult) and name == "checked":
                 # Name the parts of the check so a diagnostic explains which value changed.
                 labels = ("step", "observation.expected", "observation.actual")
-                for name, left_part, right_part in zip(labels, a, b, strict=True):
-                    if change := compare(left_part, right_part, path + name):
+                for label, left_part, right_part in zip(labels, a, b, strict=True):
+                    if change := compare(left_part, right_part, path + label):
                         return change
-            elif change := compare(a, b, path + field.name):
+            elif change := compare(a, b, path + name):
                 return change
         return None
 

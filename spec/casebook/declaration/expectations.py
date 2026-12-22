@@ -24,7 +24,7 @@ lazy from .vocabulary import (
     ExpenseRef,
     Member,
     Payment,
-    Transfer,
+    SuggestedPayment,
 )
 
 
@@ -52,7 +52,7 @@ class EveryoneSettled:
 class SuggestionsEqual:
     """Compare the complete settlement plan in order. An empty tuple expects no suggestions."""
 
-    transfers: tuple[Transfer, ...]
+    suggestions: tuple[SuggestedPayment, ...]
 
 
 @dataclass(frozen=True)
@@ -157,7 +157,7 @@ class PaymentNote:
 
 @dataclass(frozen=True)
 class PaymentDate:
-    """Check the day of the transfer or agreement."""
+    """Check the day of the transfer, agreement or debt forgiveness."""
 
     payment: Payment
     day: CalendarDate

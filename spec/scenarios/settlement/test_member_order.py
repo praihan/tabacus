@@ -21,7 +21,7 @@ from casebook import (
     instant,
     member,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 zoe, cy, dev = member("Zoe", id=2), member("Cy", id=3), member("Dev", id=4)
@@ -54,7 +54,7 @@ def case_two_digit_member_ids() -> Steps:
         alex.owes(hundred),
         cy.can_collect(hundred),
         dev.can_collect(hundred),
-        group.suggests(transfer(zoe, cy, hundred), transfer(alex, dev, hundred)),
+        group.suggests(suggested_payment(zoe, cy, hundred), suggested_payment(alex, dev, hundred)),
     )
 
     revised = {dev: dollars(200), cy: cents(20_001)}
@@ -64,7 +64,7 @@ def case_two_digit_member_ids() -> Steps:
     yield expect(
         dinner.has_contributions(revised),
         dinner.has_shares({zoe: extra, alex: hundred, cy: hundred, dev: hundred}),
-        group.suggests(transfer(zoe, cy, extra), transfer(alex, dev, hundred)),
+        group.suggests(suggested_payment(zoe, cy, extra), suggested_payment(alex, dev, hundred)),
     )
     yield zoe.pays(cy, extra, on=saturday, id="zoe").recorded_by(
         zoe, at=instant("2026-10-10 19:10Z")
@@ -91,7 +91,7 @@ def case_two_digit_member_ids() -> Steps:
         dev.owes(hundred),
         zoe.can_collect(hundred),
         alex.can_collect(hundred),
-        group.suggests(transfer(cy, zoe, hundred), transfer(dev, alex, hundred)),
+        group.suggests(suggested_payment(cy, zoe, hundred), suggested_payment(dev, alex, hundred)),
     )
 
 
@@ -113,7 +113,7 @@ def case_twelve_diners() -> Steps:
     ana, bo, *_, lee = diners
     pizza = expense("pizza")
     shares = dict.fromkeys(diners[:4], cents(834)) | dict.fromkeys(diners[4:], cents(833))
-    rest = tuple(transfer(person, ana, shares[person]) for person in diners[2:])
+    rest = tuple(suggested_payment(person, ana, shares[person]) for person in diners[2:])
     yield (
         ana.pays_for(pizza.id, dollars(100), on=saturday, split=equal_shares(*diners))
         .recorded_by(ana, at=instant("2026-10-10 18:00Z"))
@@ -124,7 +124,7 @@ def case_twelve_diners() -> Steps:
         ana.can_collect(cents(9_166)),
         bo.owes(cents(834)),
         lee.owes(cents(833)),
-        group.suggests(transfer(bo, ana, cents(834)), *rest),
+        group.suggests(suggested_payment(bo, ana, cents(834)), *rest),
     )
     yield bo.pays(ana, cents(834), on=saturday, id="first").recorded_by(
         bo, at=instant("2026-10-10 18:05Z")

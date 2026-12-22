@@ -74,6 +74,12 @@ def case_recalculation_limit() -> Steps:
     )
     change = revised.starts_on(day("2024-01-01"), weights=revised_weights)
     yield change.recorded_by(jo, at=instant("2026-10-01 12:02Z")).expect_rejection(because=reason)
+    # Switching all 1,001 expenses to a new definition counts even if it repeats 50/50.
+    yield (
+        revised.starts_on(day("2024-01-01"), weights=equal)
+        .recorded_by(jo, at=instant("2026-10-01 12:02:30Z"))
+        .expect_rejection(because=reason)
+    )
     yield expect(
         group.has_edit_count(1_006),
         fee.uses_definition(original),
@@ -99,4 +105,24 @@ def case_recalculation_limit() -> Steps:
         expense("toll-1").has_shares({maya: dollars(1), jo: dollars(3)}),
         fee.has_shares({maya: cents(1), jo: cents(0)}),
         jo.owes(dollars(3_004)),
+    )
+
+    # With 1,001 tolls, rescaling the same definition from 1:3 to 2:6 affects none.
+    last = expense("toll-1001")
+    yield maya.pays_for(last.id, dollars(4), on=day("2026-09-30"), split=tolls).recorded_by(
+        maya, at=instant("2026-10-01 12:06Z")
+    )
+    yield revised.correct_to(weights={jo: 6, maya: 2}).recorded_by(
+        jo, at=instant("2026-10-01 12:07Z")
+    )
+    yield (
+        revised.correct_to(weights={jo: 6})
+        .recorded_by(jo, at=instant("2026-10-01 12:08Z"))
+        .expect_rejection(because=reason)
+    )
+    yield expect(
+        group.has_edit_count(1_011),
+        last.uses_definition(revised),
+        last.has_shares({maya: dollars(1), jo: dollars(3)}),
+        jo.owes(dollars(3_007)),
     )

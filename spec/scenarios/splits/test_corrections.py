@@ -22,7 +22,7 @@ from casebook import (
     member,
     named_split,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import (
@@ -57,7 +57,7 @@ def case_correct_settled_rent() -> Steps:
         maya.can_collect(dollars(100)),
         rent_payment.has_amount(dollars(400)),
         september_expense.has_shares({maya: dollars(500), jo: dollars(500)}),
-        group.suggests(transfer(jo, maya, dollars(100))),
+        group.suggests(suggested_payment(jo, maya, dollars(100))),
     )
 
 
@@ -161,7 +161,7 @@ def case_omitted_housemate() -> Steps:
         maya.owes(dollars(30)),
         jo.can_collect(dollars(30)),
         lee.is_settled(),
-        group.suggests(transfer(maya, jo, dollars(30))),
+        group.suggests(suggested_payment(maya, jo, dollars(30))),
     )
 
     yield (
@@ -176,7 +176,9 @@ def case_omitted_housemate() -> Steps:
         maya.can_collect(dollars(10)),
         jo.can_collect(dollars(70)),
         lee.owes(dollars(80)),
-        group.suggests(transfer(lee, maya, dollars(10)), transfer(lee, jo, dollars(70))),
+        group.suggests(
+            suggested_payment(lee, maya, dollars(10)), suggested_payment(lee, jo, dollars(70))
+        ),
     )
 
 
@@ -201,7 +203,7 @@ def case_replace_one_rider() -> Steps:
     yield charge
     yield expect(
         bill.has_shares({maya: dollars(60), jo: dollars(60)}),
-        group.suggests(transfer(jo, maya, dollars(60))),
+        group.suggests(suggested_payment(jo, maya, dollars(60))),
     )
     sent = jo.pays(maya, dollars(60), on=october, id="my-half").recorded_by(
         jo, at=instant("2026-10-01 17:00Z")
@@ -234,7 +236,7 @@ def case_replace_one_rider() -> Steps:
         maya.is_settled(),
         jo.can_collect(dollars(60)),
         lee.owes(dollars(60)),
-        group.suggests(transfer(lee, jo, dollars(60))),
+        group.suggests(suggested_payment(lee, jo, dollars(60))),
     )
 
 
@@ -264,7 +266,9 @@ def case_winter_garage() -> Steps:
     yield expect(
         original_shares,
         rental.has_contributions(cards),
-        group.suggests(transfer(jo, maya, dollars(200)), transfer(jo, lee, dollars(100))),
+        group.suggests(
+            suggested_payment(jo, maya, dollars(200)), suggested_payment(jo, lee, dollars(100))
+        ),
     )
 
     include_lee = winter.correct_to(equal_shares(maya, jo, lee)).recorded_by(
@@ -273,14 +277,16 @@ def case_winter_garage() -> Steps:
     yield include_lee
     yield expect(
         rental.has_shares({maya: dollars(200), jo: dollars(200), lee: dollars(200)}),
-        group.suggests(transfer(jo, maya, dollars(200)), transfer(lee, maya, dollars(100))),
+        group.suggests(
+            suggested_payment(jo, maya, dollars(200)), suggested_payment(lee, maya, dollars(100))
+        ),
     )
     paid_on = day("2026-10-02")
     from_jo = jo.pays(maya, dollars(200), on=paid_on, id="jo").recorded_by(
         jo, at=instant("2026-10-02 08:00Z")
     )
     yield from_jo
-    yield expect(jo.is_settled(), group.suggests(transfer(lee, maya, dollars(100))))
+    yield expect(jo.is_settled(), group.suggests(suggested_payment(lee, maya, dollars(100))))
     from_lee = lee.pays(maya, dollars(100), on=paid_on, id="lee").recorded_by(
         lee, at=instant("2026-10-02 09:00Z")
     )
@@ -300,5 +306,7 @@ def case_winter_garage() -> Steps:
         lee.can_collect(dollars(200)),
         maya.owes(dollars(100)),
         jo.owes(dollars(100)),
-        group.suggests(transfer(maya, lee, dollars(100)), transfer(jo, lee, dollars(100))),
+        group.suggests(
+            suggested_payment(maya, lee, dollars(100)), suggested_payment(jo, lee, dollars(100))
+        ),
     )

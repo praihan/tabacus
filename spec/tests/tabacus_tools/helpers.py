@@ -1,5 +1,6 @@
 """Shared rent stories, finding files and interpretations for tool tests."""
 
+from dataclasses import dataclass
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,6 +10,7 @@ from casebook import (
     expect,
     scenario,
 )
+from casebook.results import Snapshot
 from scenarios.fixtures.maya_and_jo import jo
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
 from scenarios.splits.test_corrections import (
@@ -16,6 +18,13 @@ from scenarios.splits.test_corrections import (
     case_correction_stops_at_next_definition,
 )
 from tabacus_tools import replay, research
+
+
+@dataclass(frozen=True)
+class FixedSnapshot:
+    """Supply a recorded state when testing how tools handle altered evidence."""
+
+    snapshot: Snapshot
 
 
 def rent_record(

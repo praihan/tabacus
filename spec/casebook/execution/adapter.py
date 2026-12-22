@@ -20,8 +20,8 @@ consider a $10 expense with a single payer.
     Accepted edit     contributions=jo
     Expense facts     contributions={jo: dollars(10)}
 
-Expected history entries undergo the same normalization so equivalent
-declarations compare consistently with recorded edits.
+Expected changes undergo the same normalization so equivalent
+declarations compare consistently with recorded changes.
 """
 
 from collections.abc import Mapping
@@ -136,6 +136,11 @@ class CircleAdapter:
             model.Circle.create(start.name, {model.MemberId(m.id): m.name for m in start.members})
         )
 
+    def validate_focus_member(self, member: v.Member) -> None:
+        """Check the author's choice of member without calculating balances."""
+        if model.MemberId(member.id) not in self._circle.members:
+            raise ValueError(f"Focus member {member.name} does not belong to {self._circle.name}.")
+
     def attempt(self, action: actions.RecordedAction) -> tuple[CircleAdapter, Accepted | Rejected]:
         """Attempt an action and return the candidate adapter and observation.
 
@@ -157,7 +162,7 @@ class CircleAdapter:
         return candidate, Accepted(candidate._recorded_edit(successor.history[-1]))
 
     def _member(self, id: model.MemberId) -> v.Member:
-        # An expected history entry can name someone outside this group.
+        # An expected change can name someone outside this group.
         return v.Member(id, self._circle.members.get(id, str(id)))
 
     def _weights(self, weights: model.SplitWeights) -> v.ShareWeights:
@@ -260,9 +265,8 @@ class CircleAdapter:
         Read accepted edits from the ledger and calculated balances,
         shares and suggestions from the reference model's explore().
 
-        Repeated reads return the same snapshot object. AttemptResult.committed
-        relies on this identity to distinguish committed edits from
-        attempts that leave the ledger unchanged.
+        All attempts and checks referring to this state share the snapshot
+        calculated on first access, even when inspected after the run.
         """
         circle = self._circle
         view = model.explore(circle)
@@ -286,7 +290,9 @@ class CircleAdapter:
                 shares=self._amounts(breakdown.shares_cents),
             )
         suggestions = tuple(
-            v.Transfer(self._member(t.sender), self._member(t.recipient), cents(t.amount_cents))
+            v.SuggestedPayment(
+                self._member(t.sender), self._member(t.recipient), cents(t.amount_cents)
+            )
             for t in view.suggested_payments
         )
         return Snapshot(

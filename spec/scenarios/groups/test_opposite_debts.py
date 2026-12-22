@@ -24,7 +24,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -209,7 +209,10 @@ def case_local_recipient_order() -> GroupedSteps:
         ada.owes(dollars(30)),
         court_jo.can_collect(dollars(30)),
         court_lee.can_collect(dollars(30)),
-        group.suggests(transfer(sam, court_jo, dollars(30)), transfer(ada, court_lee, dollars(30))),
+        group.suggests(
+            suggested_payment(sam, court_jo, dollars(30)),
+            suggested_payment(ada, court_lee, dollars(30)),
+        ),
     )
     yield court(tennis_plan)
 
@@ -231,7 +234,8 @@ def case_local_recipient_order() -> GroupedSteps:
             quiz_jo.can_collect(dollars(30)),
             quiz_lee.can_collect(dollars(30)),
             group.suggests(
-                transfer(sam, quiz_lee, dollars(30)), transfer(ada, quiz_jo, dollars(30))
+                suggested_payment(sam, quiz_lee, dollars(30)),
+                suggested_payment(ada, quiz_jo, dollars(30)),
             ),
         )
     )

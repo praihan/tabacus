@@ -21,7 +21,7 @@ from casebook import (
     member,
     named_split,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 ana, bo, cy = member("Ana", id=1), member("Bo", id=2), member("Cy", id=3)
@@ -71,9 +71,9 @@ def case_print_jobs() -> Steps:
         ),
         group.has_payment_count(0),
         group.suggests(
-            transfer(ana, hal, slips[hal]),
-            transfer(bo, ivy, slips[ivy]),
-            transfer(cy, gus, slips[gus]),
+            suggested_payment(ana, hal, slips[hal]),
+            suggested_payment(bo, ivy, slips[ivy]),
+            suggested_payment(cy, gus, slips[gus]),
         ),
     )
 
@@ -101,7 +101,9 @@ def case_two_orders_one_split() -> Steps:
         posters.uses_definition(term),
         posters.has_shares(shares),
         posters.has_contributions({gus: cents(1998)}),
-        group.suggests(transfer(ana, gus, cents(500)), transfer(bo, gus, cents(1498))),
+        group.suggests(
+            suggested_payment(ana, gus, cents(500)), suggested_payment(bo, gus, cents(1498))
+        ),
     )
     amounts = {cy: cents(1000), gus: cents(998)}
     yield (
@@ -118,5 +120,7 @@ def case_two_orders_one_split() -> Steps:
         bo.owes(cents(2996)),
         cy.can_collect(cents(1000)),
         gus.can_collect(cents(2996)),
-        group.suggests(transfer(ana, cy, cents(1000)), transfer(bo, gus, cents(2996))),
+        group.suggests(
+            suggested_payment(ana, cy, cents(1000)), suggested_payment(bo, gus, cents(2996))
+        ),
     )

@@ -22,7 +22,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -56,21 +56,23 @@ corrected = expect(
     rent.uses_definition(terms),
     maya.owes(dollars(20)),
     jo.can_collect(dollars(20)),
-    group.suggests(transfer(maya, jo, dollars(20))),
+    group.suggests(suggested_payment(maya, jo, dollars(20))),
 )
 
 
 def paid_in_full() -> Steps:
     """Jo pays a $70 deposit and another $50. Maya sends the $20 excess back."""
-    yield expect(jo.owes(dollars(100)), group.suggests(transfer(jo, maya, dollars(100))))
+    yield expect(jo.owes(dollars(100)), group.suggests(suggested_payment(jo, maya, dollars(100))))
     yield jo.pays(maya, dollars(70), on=october, id="deposit").recorded_by(
         jo, at=instant("2026-10-01 11:00Z")
     )
-    yield expect(jo.owes(dollars(30)), group.suggests(transfer(jo, maya, dollars(30))))
+    yield expect(jo.owes(dollars(30)), group.suggests(suggested_payment(jo, maya, dollars(30))))
     yield jo.pays(maya, dollars(50), on=day("2026-10-02"), id="second").recorded_by(
         jo, at=instant("2026-10-02 12:00Z")
     )
-    yield expect(jo.can_collect(dollars(20)), group.suggests(transfer(maya, jo, dollars(20))))
+    yield expect(
+        jo.can_collect(dollars(20)), group.suggests(suggested_payment(maya, jo, dollars(20)))
+    )
     yield maya.pays(jo, dollars(20), on=day("2026-10-02"), id="back").recorded_by(
         maya, at=instant("2026-10-02 12:30Z")
     )

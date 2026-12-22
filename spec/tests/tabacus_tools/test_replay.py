@@ -33,7 +33,7 @@ from scenarios.splits.test_corrections import (
 )
 from tabacus_tools import replay
 
-from .helpers import unpaid_rent
+from .helpers import FixedSnapshot, unpaid_rent
 
 
 def test_accepted_ids_remain_unique_across_files(inbox: Path) -> None:
@@ -224,4 +224,36 @@ def test_replay_distinguishes_an_unchanged_snapshot_from_a_copy() -> None:
     assert replay.first_difference([result], [second]) == (
         f"{result.story_id} · scenario step {check.location.number} "
         "— before references a different snapshot."
+    )
+
+
+def test_replay_ignores_how_snapshots_are_stored() -> None:
+    result = _dinner()
+    (dinner,) = result.attempts
+    stored = replace(dinner, _after=FixedSnapshot(dinner.after))
+    same = replace(result, steps=(stored, *result.steps[1:]))
+    assert replay.first_difference([result], [same]) is None
+
+
+def test_replay_detects_changed_balances_after_the_same_edit() -> None:
+    result = _dinner()
+    (dinner,) = result.attempts
+    balances = frozendict({maya: dollars(1), jo: dollars(-1)})
+    revised = replace(dinner, _after=FixedSnapshot(replace(dinner.after, balances=balances)))
+    changed = replace(result, steps=(revised, *result.steps[1:]))
+    assert replay.first_difference([result], [changed]) == (
+        f"dinner · scenario step 1 — after.balances[member {maya.id}].cents changed."
+    )
+
+
+def test_replay_detects_a_copied_snapshot_after_a_rejection() -> None:
+    result = run(case_rejected_edit_preserves_settlement)
+    trial = result.focus
+    assert trial is not None and isinstance(trial.observation, Rejected)
+    assert trial.before is trial.after
+    copied = replace(trial, _after=FixedSnapshot(replace(trial.after)))
+    changed = replace(result, steps=tuple(copied if s is trial else s for s in result.steps))
+    assert replay.first_difference([result], [changed]) == (
+        f"{result.story_id} · scenario step {trial.location.number} "
+        "— after references a different snapshot."
     )

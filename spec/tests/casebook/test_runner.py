@@ -1,9 +1,11 @@
 """Regression tests for the Casebook runner."""
 
 from typing import assert_type
+from unittest.mock import patch
 
 import pytest
 
+import tabacus_rules as rules
 from casebook import (
     Expectations,
     Fixture,
@@ -47,6 +49,44 @@ from .home_and_studio import (
 )
 
 
+def test_only_requested_ledger_states_are_calculated_and_each_is_cached() -> None:
+    bill = expense("electricity")
+
+    @scenario(id="test.deferred_snapshots", start=home_utilities_due)
+    def story() -> Steps:
+        """Jo settles the bill before Maya corrects it from $80 to $90."""
+        yield pay_utilities.focus_on(jo)
+        yield bill.correct(dollars(90)).recorded_by(maya, at=instant("2026-09-13 12:00Z"))
+
+    with patch.object(rules, "explore", wraps=rules.explore) as explore:
+
+        def calculated_history_lengths() -> list[int]:
+            return [len(call.args[0].history) for call in explore.call_args_list]
+
+        result = run(story)
+        assert result.passed and all(attempt.committed for attempt in result.attempts)
+        assert not any(calculated_history_lengths())
+
+        explore.reset_mock()
+        assert result.final[None].balances[jo] == dollars(-5)
+        assert calculated_history_lengths() == [len(result.attempts)]
+
+        explore.reset_mock()
+        assert result.focus is not None
+        focused = result.at_focus()[None]
+        assert focused.balances[jo] == cents(0)
+        assert calculated_history_lengths() == [len(focused.history)]
+
+        original = result.recorded_step(bill).after
+        assert original.expenses[bill.id].cost == dollars(80)
+
+        explore.reset_mock()
+        assert result.focus.before is original
+        assert result.focus.after is focused
+        assert result.attempts[-1].after is result.final[None]
+        explore.assert_not_called()
+
+
 def test_annotations_stay_on_executed_actions_and_out_of_the_ledger() -> None:
     @scenario(id="test.annotated", start=home_utilities_due)
     def annotated() -> Steps:
@@ -70,14 +110,14 @@ def test_annotations_stay_on_executed_actions_and_out_of_the_ledger() -> None:
 
 def test_recorded_step_distinguishes_a_payment_from_a_corrected_fixture_expense() -> None:
     bill = expense("electricity")
-    transfer = payment("electricity")
+    reimbursement = payment("electricity")
     date = day("2026-09-12")
     noon = instant("2026-09-12 12:00Z")
 
     @scenario(id="test.recorded_step", start=home_utilities_due)
     def story() -> Steps:
         """The expense and payment share an ID. Only the expense is corrected."""
-        yield jo.pays(maya, dollars(40), on=date, id=transfer.id).recorded_by(jo, at=noon)
+        yield jo.pays(maya, dollars(40), on=date, id=reimbursement.id).recorded_by(jo, at=noon)
         yield bill.correct(dollars(90)).recorded_by(maya, at=noon)
 
     result = run(story)
@@ -86,7 +126,7 @@ def test_recorded_step_distinguishes_a_payment_from_a_corrected_fixture_expense(
     assert original is result.attempts[1] and original.location.phase == "fixture"
     assert original.after.expenses[bill.id].cost == dollars(80)
     assert result.final[None].expenses[bill.id].cost == dollars(90)
-    assert result.recorded_step(transfer) is result.attempts[2]
+    assert result.recorded_step(reimbursement) is result.attempts[2]
 
 
 def test_commentary_alone_keeps_an_ordinary_replay_unfocused() -> None:

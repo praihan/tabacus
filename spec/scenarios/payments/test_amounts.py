@@ -1,4 +1,4 @@
-"""Payments and forgiveness reduce a debt by the agreed amount.
+"""Ordinary payments and forgiveness count toward balances at their applied amounts.
 
 Paying more than is owed gives the sender a credit.
 
@@ -29,7 +29,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 from scenarios.fixtures.september_rent_60_40 import september_rent_due
@@ -47,7 +47,7 @@ def case_partial_payment() -> Steps:
     yield expect(
         jo.owes(dollars(150)),
         maya.can_collect(dollars(150)),
-        group.suggests(transfer(jo, maya, dollars(150))),
+        group.suggests(suggested_payment(jo, maya, dollars(150))),
     )
 
 
@@ -63,7 +63,7 @@ def case_overpayment() -> Steps:
     yield expect(
         jo.can_collect(dollars(20)),
         maya.owes(dollars(20)),
-        group.suggests(transfer(maya, jo, dollars(20))),
+        group.suggests(suggested_payment(maya, jo, dollars(20))),
     )
 
     yield maya.pays(jo, dollars(20), on=day("2026-10-01"), id="return-credit").recorded_by(
@@ -111,7 +111,7 @@ def case_forgiven_lunch() -> Steps:
         rest.has_amount(cents(50)),
         ana.owes(cents(50)),
         bo.can_collect(cents(50)),
-        group.suggests(transfer(ana, bo, cents(50))),
+        group.suggests(suggested_payment(ana, bo, cents(50))),
     )
 
 
@@ -145,7 +145,7 @@ def case_festival_gift() -> Steps:
         group.has_payment_total(dollars(40), sender=bo, recipient=ana),
         bo.owes(dollars(60)),
         ana.can_collect(dollars(60)),
-        group.suggests(transfer(bo, ana, dollars(60))),
+        group.suggests(suggested_payment(bo, ana, dollars(60))),
     )
     yield cash_only
 
@@ -171,7 +171,7 @@ def case_festival_gift() -> Steps:
         group.has_payment_total(dollars(80), sender=bo, recipient=ana),
         bo.owes(dollars(20)),
         ana.can_collect(dollars(20)),
-        group.suggests(transfer(bo, ana, dollars(20))),
+        group.suggests(suggested_payment(bo, ana, dollars(20))),
     )
 
 
@@ -206,7 +206,9 @@ def case_water_park() -> Steps:
         bo.owes(dollars(60)),
         cy.can_collect(dollars(40)),
         dev.can_collect(dollars(60)),
-        group.suggests(transfer(ana, cy, dollars(40)), transfer(bo, dev, dollars(60))),
+        group.suggests(
+            suggested_payment(ana, cy, dollars(40)), suggested_payment(bo, dev, dollars(60))
+        ),
     )
 
     treat = payment("treat")
@@ -227,7 +229,9 @@ def case_water_park() -> Steps:
         *forgiven,
         ana.owes(dollars(40)),
         bo.owes(dollars(20)),
-        group.suggests(transfer(ana, dev, dollars(40)), transfer(bo, dev, dollars(20))),
+        group.suggests(
+            suggested_payment(ana, dev, dollars(40)), suggested_payment(bo, dev, dollars(20))
+        ),
     )
 
     yield season.correct_to(equal_shares(ana, bo)).recorded_by(bo, at=instant("2026-09-05 16:00Z"))
@@ -237,7 +241,7 @@ def case_water_park() -> Steps:
         *forgiven,
         ana.owes(dollars(60)),
         bo.is_settled(),
-        group.suggests(transfer(ana, dev, dollars(60))),
+        group.suggests(suggested_payment(ana, dev, dollars(60))),
     )
 
 
@@ -255,7 +259,9 @@ def case_sixty_for_the_court() -> Steps:
         maya.can_collect(dollars(80)),
         jo.owes(dollars(40)),
         lee.owes(dollars(40)),
-        group.suggests(transfer(jo, maya, dollars(40)), transfer(lee, maya, dollars(40))),
+        group.suggests(
+            suggested_payment(jo, maya, dollars(40)), suggested_payment(lee, maya, dollars(40))
+        ),
     )
 
     yield (
@@ -270,7 +276,9 @@ def case_sixty_for_the_court() -> Steps:
         maya.can_collect(dollars(20)),
         jo.can_collect(dollars(20)),
         lee.owes(dollars(40)),
-        group.suggests(transfer(lee, maya, dollars(20)), transfer(lee, jo, dollars(20))),
+        group.suggests(
+            suggested_payment(lee, maya, dollars(20)), suggested_payment(lee, jo, dollars(20))
+        ),
     )
 
 
@@ -303,7 +311,7 @@ def case_credit_covers_parking() -> Steps:
     yield expect(
         jo.can_collect(dollars(10)),
         maya.owes(dollars(10)),
-        group.suggests(transfer(maya, jo, dollars(10))),
+        group.suggests(suggested_payment(maya, jo, dollars(10))),
     )
 
     yield parking.focus_on(jo)
@@ -312,7 +320,7 @@ def case_credit_covers_parking() -> Steps:
         payment("cash").has_amount(dollars(50)),
         jo.is_settled(),
         maya.owes(dollars(20)),
-        group.suggests(transfer(maya, lee, dollars(20))),
+        group.suggests(suggested_payment(maya, lee, dollars(20))),
     )
 
 
@@ -323,7 +331,7 @@ def case_debt_carries_into_parking() -> Steps:
     yield expect(
         jo.owes(dollars(10)),
         maya.can_collect(dollars(10)),
-        group.suggests(transfer(jo, maya, dollars(10))),
+        group.suggests(suggested_payment(jo, maya, dollars(10))),
     )
 
     yield parking.focus_on(jo)
@@ -332,5 +340,5 @@ def case_debt_carries_into_parking() -> Steps:
         payment("cash").has_amount(dollars(30)),
         maya.is_settled(),
         jo.owes(dollars(20)),
-        group.suggests(transfer(jo, lee, dollars(20))),
+        group.suggests(suggested_payment(jo, lee, dollars(20))),
     )

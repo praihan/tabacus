@@ -8,18 +8,21 @@ import sys
 from pathlib import Path
 
 from casebook import expense, payment
-from scenarios.settlement.test_plans import ana
-from tabacus_tools import replay, viewer
+from casebook.execution import run
+from scenarios.settlement.test_plans import (
+    ana,
+    case_below_half_keeps_recipients,
+    case_half_payment_changes_both_recipients,
+)
+from tabacus_tools import viewer
 
 TITLE = "Who gets Ana's $10?"
 
 
 def settlement_story() -> tuple[tuple[viewer.Case, viewer.Case], viewer.Narrative]:
     """Use the same original attempts for the chapter destinations and the case links."""
-    half, part = replay.run_scenarios(
-        "settlement.half_payment_changes_both_recipients",
-        "settlement.below_half_keeps_recipients",
-    )
+    half = run(case_half_payment_changes_both_recipients)
+    part = run(case_below_half_keeps_recipients)
     for result in (half, part):
         if not result.passed:
             raise ValueError(f"{result.story_id} failed at {result.steps[-1].location}.")
@@ -64,7 +67,7 @@ def settlement_story() -> tuple[tuple[viewer.Case, viewer.Case], viewer.Narrativ
                     "suggests she pay Cy instead of Dev."
                 ),
                 caption=(
-                    "Both pairings take two transfers. Ana comes first by sender ID, "
+                    "Both pairings take two payments. Ana comes first by sender ID, "
                     "and Cy has the lower recipient ID."
                 ),
                 caption_label="Why Cy?",
@@ -78,7 +81,7 @@ def settlement_story() -> tuple[tuple[viewer.Case, viewer.Case], viewer.Narrativ
                     "Bo still owes $11. Ana still owes $10, and Tabacus keeps her paired with Dev."
                 ),
                 caption=(
-                    "Only the original pairing settles everyone in two transfers. "
+                    "Only the original pairing settles everyone in two payments. "
                     "Dev can collect exactly $10 and Cy can collect $11."
                 ),
                 caption_label="Why Dev?",

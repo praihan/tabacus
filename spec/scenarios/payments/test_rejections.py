@@ -17,7 +17,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -71,7 +71,7 @@ def case_both_parties_must_belong() -> Steps:
         jo.owes(dollars(60)),
         maya.can_collect(dollars(60)),
         lee.is_settled(),
-        group.suggests(transfer(jo, maya, dollars(60))),
+        group.suggests(suggested_payment(jo, maya, dollars(60))),
     )
     yield due
 

@@ -18,14 +18,14 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from casebook.execution import run
 from casebook.reporting import Names, failure_details, render_trace
 from scenarios.fixtures.maya_and_jo import jo, maya
 from tabacus_tools import viewer
 from tabacus_tools.viewer._changes import (
-    changed_transfers,
+    changed_suggestions,
     member_account,
     share_changes,
     suggested_senders,
@@ -56,7 +56,7 @@ def test_render_is_deterministic_and_never_reruns_the_story() -> None:
 
 
 def test_fragment_limit_counts_utf8_bytes() -> None:
-    result = payments(79)
+    result = payments(1)
     extra = 1_000_000 - len(viewer.render(result, title="X").encode())
     title = "X" + "£" * (extra // 2) + "x" * (extra % 2)
     assert len(viewer.render(result, title=title).encode()) == 1_000_000
@@ -221,32 +221,38 @@ def test_account_versions_include_totals_even_when_the_member_stays_settled() ->
 def test_distinguish_plan_order_amounts_and_recipients() -> None:
     base = fees(6).initial[None]
     a, b, c, *_ = base.balances
-    old = replace(base, suggestions=(transfer(a, b, cents(1)), transfer(a, c, cents(9999))))
-    swapped = (transfer(a, b, cents(9999)), transfer(a, c, cents(1)))
+    old = replace(
+        base, suggestions=(suggested_payment(a, b, cents(1)), suggested_payment(a, c, cents(9999)))
+    )
+    swapped = (suggested_payment(a, b, cents(9999)), suggested_payment(a, c, cents(1)))
     reordered = replace(old, suggestions=old.suggestions[::-1])
     # A reordered plan changes the displayed lines without switching counterparties.
-    assert not changed_transfers(old.suggestions, reordered.suggestions)
+    assert not changed_suggestions(old.suggestions, reordered.suggestions)
     assert member_account(old, a) != member_account(reordered, a)
     sender = str(member_row([(member_account(old, a), {})], Names(old)))
     recipient = str(member_row([(member_account(old, c), {})], Names(old)))
     assert sender.index("Pay B $0.01") < sender.index("Pay C $99.99")
     assert "Collect $99.99 from A" in recipient
-    assert changed_transfers(old.suggestions, old.suggestions[1:]) == {old.suggestions[0]}
-    assert changed_transfers(old.suggestions, swapped) == {*old.suggestions, *swapped}
-    reversed_payment = transfer(b, a, cents(1))
-    assert changed_transfers(old.suggestions[:1], (reversed_payment,)) == {
+    assert changed_suggestions(old.suggestions, old.suggestions[1:]) == {old.suggestions[0]}
+    assert changed_suggestions(old.suggestions, swapped) == {*old.suggestions, *swapped}
+    reversed_payment = suggested_payment(b, a, cents(1))
+    assert changed_suggestions(old.suggestions[:1], (reversed_payment,)) == {
         old.suggestions[0],
         reversed_payment,
     }
-    assert changed_transfers((), old.suggestions) == set(old.suggestions)
-    assert changed_transfers(old.suggestions, ()) == set(old.suggestions)
+    assert changed_suggestions((), old.suggestions) == set(old.suggestions)
+    assert changed_suggestions(old.suggestions, ()) == set(old.suggestions)
 
 
 def test_plan_comparisons_preserve_member_and_sender_order() -> None:
     base = fees(6).initial[None]
     a, b, c, d, e, *_ = base.balances
-    before = (transfer(b, e, cents(3)), transfer(b, d, cents(1)), transfer(a, d, cents(2)))
-    after = (transfer(c, d, cents(2)), transfer(b, d, cents(1)))
+    before = (
+        suggested_payment(b, e, cents(3)),
+        suggested_payment(b, d, cents(1)),
+        suggested_payment(a, d, cents(2)),
+    )
+    after = (suggested_payment(c, d, cents(2)), suggested_payment(b, d, cents(1)))
     state = replace(base, suggestions=before)
 
     assert state.suggestions_for(b) == before[:2]

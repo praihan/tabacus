@@ -17,7 +17,7 @@ import htpy as h
 from casebook.reporting import Names
 from casebook.results import Rejected
 
-from .._changes import changed_transfers, share_changes, suggested_senders
+from .._changes import changed_suggestions, share_changes, suggested_senders
 from .._formatting import event_title, money, record_label, unchanged_reason
 from .._timeline import Stop, Timeline
 from .common import plain, tokens
@@ -31,9 +31,9 @@ def _evidence(stop: Stop) -> h.Element:
     old, new = stop.before, stop.state
     senders = suggested_senders(old.suggestions, new.suggestions)
     balances = (m for m, v in new.balances.items() if old.balances[m] != v)
-    transfers = changed_transfers(old.suggestions, new.suggestions)
-    changed_senders = {t.sender for t in transfers}
-    changed_plans = changed_senders | {t.recipient for t in transfers}
+    changed = changed_suggestions(old.suggestions, new.suggestions)
+    changed_senders = {s.sender for s in changed}
+    changed_plans = changed_senders | {s.recipient for s in changed}
     return h.div(
         ".member-change",
         aria_live="polite",

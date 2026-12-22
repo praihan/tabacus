@@ -22,7 +22,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -88,7 +88,7 @@ def case_volunteer_rate() -> Steps:
         group.has_payment_total(dollars(90), sender=sol, recipient=rae),
         sol.can_collect(dollars(90)),
         rae.owes(dollars(90)),
-        group.suggests(transfer(rae, sol, dollars(90))),
+        group.suggests(suggested_payment(rae, sol, dollars(90))),
     )
 
 

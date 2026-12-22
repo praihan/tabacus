@@ -16,7 +16,7 @@ from collections.abc import Iterator
 
 import htpy as h
 
-from casebook import Member, Transfer
+from casebook import Member, SuggestedPayment
 from casebook.reporting import Names
 from casebook.results import Snapshot
 
@@ -51,12 +51,12 @@ def account_versions(stops: list[Stop], member: Member) -> Iterator[AccountVersi
             yield account, {"data-from": first.position, "data-until": until}
 
 
-def _suggestion(transfer: Transfer, member: Member, name: Names) -> h.Element:
-    """Group comparisons read only .pay lines to count each transfer once."""
-    amount = money(transfer.amount.cents)
-    if transfer.sender == member:
-        return h.dd(".pay")[f"Pay {name(transfer.recipient)} {amount}"]
-    return h.dd(".collect")[f"Collect {amount} from {name(transfer.sender)}"]
+def _suggestion(suggestion: SuggestedPayment, member: Member, name: Names) -> h.Element:
+    """Group comparisons read only .pay lines to count each suggestion once."""
+    amount = money(suggestion.amount.cents)
+    if suggestion.sender == member:
+        return h.dd(".pay")[f"Pay {name(suggestion.recipient)} {amount}"]
+    return h.dd(".collect")[f"Collect {amount} from {name(suggestion.sender)}"]
 
 
 def _details(version: AccountVersion, name: Names) -> h.Element:

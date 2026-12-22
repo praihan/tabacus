@@ -21,7 +21,7 @@ from casebook import (
     member,
     named_split,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 ana, bo, lee = member("Ana", id=2), member("Bo", id=5), member("Lee", id=9)
@@ -79,7 +79,7 @@ def case_tool_hire() -> Steps:
         group.has_payment_count(0),
         jo.owes(dollars(60)),
         maya.can_collect(dollars(60)),
-        group.suggests(transfer(jo, maya, dollars(60))),
+        group.suggests(suggested_payment(jo, maya, dollars(60))),
     )
 
 
@@ -164,7 +164,9 @@ def case_two_distinct_remainders() -> Steps:
         bo.can_collect(cents(1429)),
         cy.owes(cents(1429)),
         dev.owes(cents(2286)),
-        group.suggests(transfer(cy, bo, cents(1429)), transfer(dev, ana, cents(2286))),
+        group.suggests(
+            suggested_payment(cy, bo, cents(1429)), suggested_payment(dev, ana, cents(2286))
+        ),
     )
 
 
@@ -196,5 +198,7 @@ def case_last_cent_tie() -> Steps:
         bo.is_settled(),
         cy.owes(cents(3429)),
         dev.owes(cents(428)),
-        group.suggests(transfer(cy, ana, cents(3429)), transfer(dev, ana, cents(428))),
+        group.suggests(
+            suggested_payment(cy, ana, cents(3429)), suggested_payment(dev, ana, cents(428))
+        ),
     )

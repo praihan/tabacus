@@ -1,8 +1,9 @@
 """CalendarDate is the day assigned to a ledger entry. Instant marks when the
 group accepted a change.
 
-A payment's date is the day of the transfer or the day the agreement took
-effect. The payment counts toward balances as soon as it is recorded.
+A payment's date is the day the transfer took place, the agreement took
+effect or the debt was forgiven. The payment counts toward balances as
+soon as it is recorded.
 
 Related design
 

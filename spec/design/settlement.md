@@ -61,7 +61,8 @@ Members with zero balances have no influence on the plan.
 > | 3 | Bo | Flo | $40 |
 > | 4 | Ana | Eli | $10 |
 
-Members may make the suggested payments in any order.
+The steps determine which payments Tabacus suggests.
+Members may make those payments in any order.
 Each [recorded payment](payments.md#recording) specifies the sender, recipient and applied amount, even when they differ from the suggestion.
 
 > [!example]- One payment settles a chain of debts
@@ -138,7 +139,7 @@ Paying a different amount can therefore change another member’s suggested reci
 > They typically record substantial late expenses as soon as they discover them, complete the original plan’s transfers and then settle any remaining balances.
 > They may resolve minor expenses informally outside Tabacus.
 >
-> Members may agree to forgive small outstanding amounts or simply let them carry forward.
+> Members may [forgive small outstanding amounts](payments.md#debt-forgiveness) or simply let them carry forward.
 > They may find repeated reminders about these amounts frustrating.
 
 ### Design priorities

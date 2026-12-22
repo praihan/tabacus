@@ -24,11 +24,12 @@ from .ids import DefinitionId, ExpenseId, MemberId, SplitId
 
 @final
 class ShareWeight(int):
-    """A positive whole number of shares assigned to one participant.
+    """A participant's positive whole-number weight in a proportional split.
 
-    Two shares carry twice the weight of one before rounding. Leave a member out
-    of the split to give them no share. Construct a weight from a plain integer
-    of at least one or an existing ShareWeight. Other inputs raise RuleViolation.
+    Weight 2 gives twice the unrounded share of weight 1. A participant's
+    share can round to zero. Omit a member to exclude them from the split.
+    Construct a weight from a plain integer of at least one or an existing
+    ShareWeight. Other inputs raise RuleViolation.
     """
 
     def __new__(cls, value: int) -> Self:
@@ -52,7 +53,7 @@ class SplitWeights(Mapping[MemberId, ShareWeight]):
     >>> from tabacus_rules import MemberId, ShareWeight, SplitWeights
     >>> jo = MemberId(1)
     >>> agreed = {jo: ShareWeight(2)}
-    >>> weights = SplitWeights(agreed)
+    >>> weights = SplitWeights(weights=agreed)
     >>> agreed.clear()
     >>> weights[jo]
     2
@@ -60,11 +61,11 @@ class SplitWeights(Mapping[MemberId, ShareWeight]):
 
     _weights: frozendict[MemberId, ShareWeight]
 
-    def __init__(self, shares: Mapping[MemberId, ShareWeight]) -> None:
-        weights = frozendict(shares)
-        if not weights:
+    def __init__(self, weights: Mapping[MemberId, ShareWeight]) -> None:
+        by_member = frozendict(weights)
+        if not by_member:
             raise RuleViolation("A split needs at least one participant.")
-        object.__setattr__(self, "_weights", weights)
+        object.__setattr__(self, "_weights", by_member)
 
     def __getitem__(self, member: MemberId) -> ShareWeight:
         return self._weights[member]
@@ -77,6 +78,14 @@ class SplitWeights(Mapping[MemberId, ShareWeight]):
 
     def __hash__(self) -> int:
         return hash(self._weights)
+
+    def has_same_proportions(self, other: SplitWeights) -> bool:
+        """Compare each participant's exact fraction of the total, so 1:3 and 2:6 agree."""
+        if self.keys() != other.keys():
+            return False
+        total = sum(self.values())
+        other_total = sum(other.values())
+        return all(weight * other_total == other[member] * total for member, weight in self.items())
 
 
 @final

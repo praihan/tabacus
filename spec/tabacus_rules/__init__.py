@@ -1,8 +1,9 @@
 """Tabacus calculates how members share expenses and settle their balances within a Circle.
 
 An expense records a final cost, signed contributions, and how members agreed to
-share it. A payment records an amount two members count as paid. A named split
-defines weights that can apply to several expenses from a given date.
+share it. A payment records how much counts as paid by one member to another,
+including any amount forgiven. A named split defines weights that can apply
+to several expenses from a given date.
 
 Start with Circle.create(name, members). Submit each change through
 circle.with_change(change, by=member, recorded_at=instant). It returns the next
@@ -18,7 +19,7 @@ expenses, payments, and balances modules explain the corresponding rules.
 
 from ._amounts import NonNegativeCents, PositiveCents, SignedCents
 from ._errors import RuleViolation
-from .balances import GroupView, Transfer, explore
+from .balances import GroupView, SuggestedPayment, explore
 from .dates import CalendarDate, Instant
 from .expenses import AddExpense, EditExpense, ExpenseContributions, ExpenseSplit, ExpenseView
 from .groups import Change, Circle, Edit
@@ -54,6 +55,6 @@ __all__ = [
     "SignedCents",
     "SplitId",
     "SplitWeights",
-    "Transfer",
+    "SuggestedPayment",
     "explore",
 ]

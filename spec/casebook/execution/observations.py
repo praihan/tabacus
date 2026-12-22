@@ -58,7 +58,7 @@ def _invalid_check(check: Never) -> Never:
 def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
     """Return (check, expected, actual) without changing the Circle.
 
-    Normalize expected history entries through canonical_edit().
+    Normalize the changes in the expected history through canonical_edit().
     Preserve the original declaration for reporting.
 
     >>> from casebook import circle, member, payment
@@ -81,8 +81,8 @@ def observe(adapter: CircleAdapter, check: s.Check) -> Checked:
             return check, expected, state.history
         case s.EditCountEquals(count):
             return check, count, len(state.history)
-        case s.SuggestionsEqual(transfers):
-            return check, transfers, state.suggestions
+        case s.SuggestionsEqual(suggestions):
+            return check, suggestions, state.suggestions
         case s.SharesEqual(expense, amounts):
             facts = state.expenses.get(expense.id)
             return check, amounts, Missing(expense.id) if facts is None else facts.shares

@@ -19,7 +19,7 @@ from casebook import (
     member,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 
 jo, maya, leo = member("Jo", id=1), member("Maya", id=2), member("Leo", id=3)
@@ -41,7 +41,7 @@ def both_bills() -> Steps:
         jo.owes(fare),
         maya.can_collect(fare),
         leo.is_settled(),
-        group.suggests(transfer(jo, maya, fare)),
+        group.suggests(suggested_payment(jo, maya, fare)),
     )
 
     yield leo.pays_for("dinner", meal, on=friday, split=equal_shares(jo, maya)).recorded_by(
@@ -51,7 +51,7 @@ def both_bills() -> Steps:
         jo.owes(dollars(140)),
         maya.can_collect(dollars(60)),
         leo.can_collect(meal),
-        group.suggests(transfer(jo, maya, dollars(60)), transfer(jo, leo, meal)),
+        group.suggests(suggested_payment(jo, maya, dollars(60)), suggested_payment(jo, leo, meal)),
     )
 
 
@@ -74,7 +74,7 @@ def case_ticket_after_dinner() -> Steps:
         jo.owes(share),
         maya.owes(share),
         leo.can_collect(meal),
-        group.suggests(transfer(jo, leo, share), transfer(maya, leo, share)),
+        group.suggests(suggested_payment(jo, leo, share), suggested_payment(maya, leo, share)),
         ticket.has_amount(fare),
         ticket.was_paid_on(thursday),
         ticket.was_recorded_by(maya, at=recorded_at),
@@ -114,7 +114,7 @@ def case_full_debt_to_one_recipient() -> Steps:
         jo.is_settled(),
         maya.owes(meal),
         leo.can_collect(meal),
-        group.suggests(transfer(maya, leo, meal)),
+        group.suggests(suggested_payment(maya, leo, meal)),
     )
 
 
@@ -134,5 +134,7 @@ def case_overpayment_to_one_recipient() -> Steps:
         jo.can_collect(dollars(10)),
         maya.owes(dollars(90)),
         leo.can_collect(meal),
-        group.suggests(transfer(maya, jo, dollars(10)), transfer(maya, leo, meal)),
+        group.suggests(
+            suggested_payment(maya, jo, dollars(10)), suggested_payment(maya, leo, meal)
+        ),
     )

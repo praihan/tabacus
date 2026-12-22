@@ -23,11 +23,12 @@ from casebook.reporting import Names
 from casebook.results import Accepted, RunResult
 from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
 from tabacus_tools import viewer
-from tabacus_tools.viewer._changes import changed_transfers, member_account, share_changes
+from tabacus_tools.viewer._changes import changed_suggestions, member_account, share_changes
 from tabacus_tools.viewer._formatting import day_label, event_title, money, recorded_at
 from tabacus_tools.viewer._timeline import Timeline
 from tabacus_tools.viewer.components.splits import splits
 
+from .helpers import FixedSnapshot
 from .viewer_samples import NOON, SATURDAY, payments
 
 
@@ -53,11 +54,12 @@ def test_interleaved_steps_attach_to_their_own_circle() -> None:
 
 def test_starting_check_and_repeated_trials_preserve_the_ledger() -> None:
     a, b = member("A", id=1), member("B", id=2)
+    club = circle("Club", members=(a, b))
     trial = a.pays(a, cents(1), on=SATURDAY, id="self").recorded_by(b, at=NOON)
     rejected = trial.expect_rejection(because="A payment needs two distinct members.")
     accepted = a.pays(b, cents(1), on=SATURDAY, id="real").recorded_by(b, at=NOON)
 
-    @scenario(id="test.trials", start=circle("Club", members=(a, b)))
+    @scenario(id="test.trials", start=club)
     def story() -> Steps:
         """Two expected rejections and an unexpectedly accepted trial."""
         yield expect(group.everyone_is_settled())
@@ -74,13 +76,13 @@ def test_starting_check_and_repeated_trials_preserve_the_ledger() -> None:
     for stop in stops:
         assert stop.state is result.initial[None]
         assert member_account(stop.before, a) == member_account(stop.state, a)
-        assert not changed_transfers(stop.before.suggestions, stop.state.suggestions)
+        assert not changed_suggestions(stop.before.suggestions, stop.state.suggestions)
         assert not list(share_changes(stop)) and not stop.state.payments
     for i, attempt in enumerate(result.attempts, 1):
         assert timeline.resolve(viewer.Focus(attempt, member=b)).stop is stops[i]
         assert "tried" in event_title(stops[i], Names(stops[i].state))
 
-    bad = replace(result.attempts[-1], after=replace(result.final[None]))
+    bad = replace(result.attempts[-1], _after=FixedSnapshot(replace(result.final[None])))
     with pytest.raises(ValueError, match="cannot commit"):
         viewer.render(replace(result, steps=(*result.steps[:-1], bad)))
 

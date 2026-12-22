@@ -90,7 +90,7 @@ def test_snapshot_keeps_the_dated_rent_definition_and_one_off_lunch_weights() ->
 
     @scenario(id="test.expense_splits", start=september_rent_due)
     def story() -> Steps:
-        """Maya pays for lunch with a one-off split of two shares to one."""
+        """Maya pays for lunch with a one-off split using weights of two and one."""
         yield maya.pays_for(lunch.id, dollars(9), on=day("2026-09-28"), split=weights).recorded_by(
             maya, at=instant("2026-09-28 19:00Z")
         )

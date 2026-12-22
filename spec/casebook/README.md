@@ -44,8 +44,14 @@ The [runner](execution/runner.py) applies actions through a
 - A `CheckResult` compares an expectation with a recorded observation.
 
 Execution stops at the first failed verdict. The resulting
-[`RunResult`](results.py) preserves every executed step and its
-snapshots, including the failure.
+[`RunResult`](results.py) preserves every executed step, including
+the failure.
+
+Casebook validates each action immediately and keeps the immutable
+Circle state at each step. The first check or reader to inspect that
+state calculates its **snapshot**. Later readers share the same snapshot.
+Reading the final balances skips intermediate snapshots while leaving
+every earlier step available for inspection.
 
 Import declaration helpers from [`casebook`](__init__.py).
 [Writing Casebook stories](writing-stories.md) explains how to use them.

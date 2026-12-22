@@ -12,9 +12,9 @@
 RunResult.steps records every attempt and check the runner reached.
 Snapshot.history contains only edits committed to that Circle.
 
-Snapshots are immutable and shared across steps. A committed edit
-produces a new snapshot. Checks, rejections and discarded trials
-reuse the previous one.
+Each committed edit preserves a new immutable Circle state. Casebook
+calculates its snapshot on first access. Checks, rejections and
+discarded trials share the same snapshot as the preceding state.
 
 Reporting, research and visualization inspect the same recorded
 objects without executing the story again.
@@ -22,7 +22,7 @@ objects without executing the story again.
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal
+from typing import Literal, Protocol
 
 from tabacus_rules.dates import CalendarDate, Instant
 from tabacus_rules.payments import PaymentKind
@@ -38,7 +38,7 @@ from .declaration.vocabulary import (
     Member,
     Payment,
     ShareWeights,
-    Transfer,
+    SuggestedPayment,
 )
 
 
@@ -63,7 +63,7 @@ class PaymentFacts:
     recipient: Member
     amount: Money
     day: CalendarDate
-    """The day the transfer took place or the agreement took effect."""
+    """The day the transfer took place, the agreement took effect or the debt was forgiven."""
 
     recording: Recording
     kind: PaymentKind
@@ -95,7 +95,7 @@ class ExpenseFacts:
         return self.split if isinstance(self.split, DatedDefinition) else None
 
 
-type Suggestions = tuple[Transfer, ...]
+type Suggestions = tuple[SuggestedPayment, ...]
 """The Circle's suggested payments in display order. An empty tuple means no payments are due."""
 
 type History = tuple[RecordedAction, ...]
@@ -136,7 +136,7 @@ class Snapshot:
     def payments(self) -> frozendict[str, PaymentFacts]:
         """Look up accepted payments by ID, in the order the Circle recorded them.
 
-        Each payment and its recording details come from the same history entry.
+        Each payment and its recording details come from the same recorded change.
         Later expense corrections leave those entries intact.
         """
         payments = {}
@@ -186,7 +186,7 @@ class Missing:
 
 @dataclass(frozen=True)
 class UnrecordableEdit:
-    """An expected history entry that the financial rules could never accept."""
+    """An expected change that the financial rules could never accept."""
 
     edit: RecordedAction
     reason: str
@@ -227,6 +227,15 @@ class Location:
     """The local group key, or None for a single unkeyed start."""
 
 
+class _SnapshotSource(Protocol):
+    """One immutable Circle state, shared by all steps that observe it."""
+
+    @property
+    def snapshot(self) -> Snapshot:
+        """Calculate the snapshot on first access and reuse it thereafter."""
+        ...
+
+
 @dataclass(frozen=True)
 class AttemptResult:
     """An attempted action, the Circle's response and the resulting ledger.
@@ -245,8 +254,8 @@ class AttemptResult:
     location: Location
     step: RecordedAction | s.Rejects
     observation: Accepted | Rejected
-    before: Snapshot
-    after: Snapshot
+    _before: _SnapshotSource
+    _after: _SnapshotSource
     focus_member: Member | None = None
     """The member whose perspective opens this story, set on at most one attempt."""
 
@@ -254,9 +263,19 @@ class AttemptResult:
     """The author's explanation of this attempt. It has no effect on the verdict."""
 
     @property
+    def before(self) -> Snapshot:
+        """The Circle's snapshot just before this attempt."""
+        return self._before.snapshot
+
+    @property
+    def after(self) -> Snapshot:
+        """The resulting snapshot, identical to before when the attempt did not commit."""
+        return self._after.snapshot
+
+    @property
     def committed(self) -> bool:
-        """Whether the attempt advanced the ledger to a new snapshot."""
-        return self.after is not self.before
+        """Whether the ledger advanced, without calculating either snapshot."""
+        return self._after is not self._before
 
     @property
     def edit(self) -> RecordedAction:
@@ -325,7 +344,7 @@ class CheckResult:
 
     @property
     def expected(self) -> Fact:
-        """The value the story expects, with any history entries normalized."""
+        """The value the story expects, with any expected changes normalized."""
         return self.checked[1]
 
     @property
@@ -425,11 +444,15 @@ class RunResult:
         return next((step for step in self.attempts if step.focus_member is not None), None)
 
     def _states_through(self, stop: AttemptResult | None = None) -> Groups:
-        states = dict(self.initial)
+        """Find each Circle's last attempt before requesting any snapshots."""
+        last: dict[str | None, AttemptResult] = {}
         for attempt in self.attempts:
-            states[attempt.location.group_key] = attempt.after
+            last[attempt.location.group_key] = attempt
             if attempt is stop:
                 break
+        states = dict(self.initial)
+        for key, attempt in last.items():
+            states[key] = attempt.after
         return frozendict(states)
 
     @cached_property

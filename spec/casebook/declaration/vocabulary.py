@@ -1,11 +1,11 @@
 """Declare actions and checks using the vocabulary of a Circle.
 
-    Expression                   Meaning
-    jo.pays_for(...)             Jo covers a merchant charge in full.
-    jo.pays(maya, ...)           Jo makes a payment to Maya.
-    maya.forgives(jo, ...)       Maya forgives a fixed amount of Jo's debt.
-    transfer(jo, maya, ...)      A suggested payment for group.suggests().
-    payment("rent")              A reference to a payment for checks.
+    Expression                            Meaning
+    jo.pays_for(...)                      Jo covers a merchant charge in full.
+    jo.pays(maya, ...)                    Jo makes a payment to Maya.
+    maya.forgives(jo, ...)                Maya forgives a fixed amount of Jo's debt.
+    suggested_payment(jo, maya, ...)      A suggested payment for group.suggests().
+    payment("rent")                       A reference to a payment for checks.
 
 The first three expressions return drafts. Add the recorder and recording
 instant with recorded_by() before yielding them.
@@ -72,10 +72,11 @@ class Member:
         id: str,
         note: str | None = None,
     ) -> Draft:
-        """Forgive a fixed amount of another member's debt on the agreement date.
+        """Forgive a fixed amount of another member's debt on the specified date.
 
-        The payment runs from the debtor to the member forgiving the debt.
-        Supply the recorder separately with recorded_by().
+        The member giving up credit chooses the amount. The payment runs
+        from the debtor to that member. Any Circle member can record the
+        decision with recorded_by().
         """
         return Draft(Pay(id, debtor, self, amount, on, kind=PaymentKind.FORGIVENESS, note=note))
 
@@ -131,9 +132,9 @@ class CurrentGroup:
         """Require every balance to be zero. Offsetting balances still fail this check."""
         return checks.EveryoneSettled()
 
-    def suggests(self, *payments: Transfer) -> checks.SuggestionsEqual:
-        """Check the complete settlement plan in order. Pass no transfers for an empty plan."""
-        return checks.SuggestionsEqual(payments)
+    def suggests(self, *suggestions: SuggestedPayment) -> checks.SuggestionsEqual:
+        """Check the complete settlement plan in order. Pass no suggestions for an empty plan."""
+        return checks.SuggestionsEqual(suggestions)
 
     def has_history(self, *edits: RecordedAction) -> checks.HistoryEquals:
         """Check the entire edit history in acceptance order, including fixture edits.
@@ -203,21 +204,21 @@ group = CurrentGroup()
 
 
 @dataclass(frozen=True)
-class Transfer:
-    """One suggested settlement payment. A suggestion leaves the ledger unchanged."""
+class SuggestedPayment:
+    """One suggested payment. A suggestion leaves the ledger unchanged."""
 
     sender: Member
     recipient: Member
     amount: Money
 
 
-def transfer(sender: Member, recipient: Member, amount: Money) -> Transfer:
+def suggested_payment(sender: Member, recipient: Member, amount: Money) -> SuggestedPayment:
     """Describe one expected payment in the ordered plan passed to group.suggests()."""
-    return Transfer(sender, recipient, amount)
+    return SuggestedPayment(sender, recipient, amount)
 
 
 type ShareWeights = frozendict[Member, int]
-"""Relative weights before rounding. Weight 2 gives twice the share of weight 1."""
+"""Relative weights. Weight 2 gives twice the unrounded share of weight 1."""
 
 type AmountsByMember = frozendict[Member, Money]
 """Contributions, allocated shares or signed balances keyed by member."""
@@ -383,7 +384,7 @@ class Payment:
         return checks.PaymentNote(self, note)
 
     def was_paid_on(self, day: CalendarDate) -> checks.PaymentDate:
-        """Check the transfer or agreement date, even if recorded later."""
+        """Check the date of the transfer, agreement or forgiveness, even if recorded later."""
         return checks.PaymentDate(self, day)
 
     @overload

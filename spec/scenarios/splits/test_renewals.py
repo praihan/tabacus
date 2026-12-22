@@ -26,7 +26,7 @@ from casebook import (
     named_split,
     payment,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -92,7 +92,7 @@ def case_correct_middle_month() -> Steps:
         oct_bill.has_shares({maya: dollars(400), jo: dollars(600)}),
         maya.can_collect(dollars(100)),
         jo.owes(dollars(100)),
-        group.suggests(transfer(jo, maya, dollars(100))),
+        group.suggests(suggested_payment(jo, maya, dollars(100))),
     )
 
     # November's terms do not free up October 1 for a second definition.
@@ -107,7 +107,7 @@ def case_correct_middle_month() -> Steps:
         *unchanged,
         oct_bill.has_shares({maya: dollars(400), jo: dollars(600)}),
         jo.owes(dollars(100)),
-        group.suggests(transfer(jo, maya, dollars(100))),
+        group.suggests(suggested_payment(jo, maya, dollars(100))),
     )
 
 
@@ -160,7 +160,7 @@ before_correction = expect(
     october.has_shares(half_each),
     jo.can_collect(dollars(150)),
     maya.owes(dollars(150)),
-    group.suggests(transfer(maya, jo, dollars(150))),
+    group.suggests(suggested_payment(maya, jo, dollars(150))),
 )
 
 
@@ -195,7 +195,7 @@ def case_renew_on_bill_date() -> Steps:
         october.has_shares(half_each),
         jo.can_collect(dollars(50)),
         maya.owes(dollars(50)),
-        group.suggests(transfer(maya, jo, dollars(50))),
+        group.suggests(suggested_payment(maya, jo, dollars(50))),
     )
 
 
@@ -207,7 +207,7 @@ def case_renew_day_after() -> Steps:
         october.has_shares(corrected),
         jo.owes(dollars(50)),
         maya.can_collect(dollars(50)),
-        group.suggests(transfer(jo, maya, dollars(50))),
+        group.suggests(suggested_payment(jo, maya, dollars(50))),
     )
 
 
@@ -246,7 +246,7 @@ def case_part_time_office() -> Steps:
         first.has_shares(equal_cost),
         second.has_shares(equal_cost),
         *unchanged,
-        group.suggests(transfer(jo, maya, dollars(900))),
+        group.suggests(suggested_payment(jo, maya, dollars(900))),
     )
     yield jo.pays(maya, dollars(900), on=day("2026-11-02"), id="paid").recorded_by(
         jo, at=instant("2026-11-02 11:00Z")
@@ -269,5 +269,5 @@ def case_part_time_office() -> Steps:
         group.has_payment_total(dollars(900), sender=jo, recipient=maya),
         jo.can_collect(dollars(300)),
         maya.owes(dollars(300)),
-        group.suggests(transfer(maya, jo, dollars(300))),
+        group.suggests(suggested_payment(maya, jo, dollars(300))),
     )

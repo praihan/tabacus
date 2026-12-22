@@ -16,7 +16,8 @@ from casebook import (
 from casebook.execution import run
 from casebook.results import RunResult
 from scenarios.fixtures.maya_and_jo import jo, maya
-from tabacus_tools import replay, viewer
+from scenarios.groups.test_opposite_debts import case_two_receipts_named_paint
+from tabacus_tools import viewer
 from tabacus_tools.viewer.examples import rent
 from tabacus_tools.viewer.examples.expenses import TITLE as EXPENSE_TITLE
 from tabacus_tools.viewer.examples.expenses import expense_story
@@ -142,7 +143,7 @@ def fragments() -> dict[str, str]:
     expenses = bills()
     utilities = expense_story()
     rent_cases = rent.rent_cases()
-    (paint,) = replay.run_scenarios("groups.same_expense_id_in_two_circles")
+    paint = run(case_two_receipts_named_paint)
     comparison = viewer.Narrative(
         chapters=(
             viewer.Chapter(six, title="Six", narration="Six", visual="members"),

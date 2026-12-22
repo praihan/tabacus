@@ -9,8 +9,8 @@ from casebook import Steps, circle, day, expect, group, instant, named_split, sc
 from scenarios.fixtures.maya_and_jo import jo, maya
 
 
-@scenario(id="splits.participants_need_positive_shares", start=circle("Home", members=(maya, jo)))
-def case_participants_need_positive_shares() -> Steps:
+@scenario(id="splits.participants_need_positive_weights", start=circle("Home", members=(maya, jo)))
+def case_participants_need_positive_weights() -> Steps:
     """A named agreement needs at least one participant and a positive weight for each"""
     september_rent_terms = named_split("rent").definition("rent-september")
 

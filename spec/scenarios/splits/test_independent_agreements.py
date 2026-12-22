@@ -29,7 +29,7 @@ from casebook import (
     instant,
     named_split,
     scenario,
-    transfer,
+    suggested_payment,
 )
 from scenarios.fixtures.maya_and_jo import jo, maya
 
@@ -78,7 +78,7 @@ def correct_one_agreement(terms: DatedDefinition) -> Steps:
         half_rent,
         half_power,
         jo.owes(dollars(150)),
-        group.suggests(transfer(jo, maya, dollars(150))),
+        group.suggests(suggested_payment(jo, maya, dollars(150))),
     )
     entry = terms.correct_to(weights={maya: 3, jo: 1}).recorded_by(
         jo, at=instant("2026-10-02 12:00Z")
@@ -97,7 +97,7 @@ def case_correct_rent_only() -> Steps:
         half_power,
         maya.owes(dollars(100)),
         jo.can_collect(dollars(100)),
-        group.suggests(transfer(maya, jo, dollars(100))),
+        group.suggests(suggested_payment(maya, jo, dollars(100))),
     )
 
 
@@ -110,7 +110,7 @@ def case_correct_power_only() -> Steps:
         meter.has_shares({maya: dollars(150), jo: dollars(50)}),
         jo.owes(dollars(100)),
         maya.can_collect(dollars(100)),
-        group.suggests(transfer(jo, maya, dollars(100))),
+        group.suggests(suggested_payment(jo, maya, dollars(100))),
     )
 
 
@@ -152,7 +152,7 @@ def case_power_needs_its_own_terms() -> Steps:
         meter.uses_definition(old_terms),
         meter.has_shares({maya: dollars(150), jo: dollars(50)}),
         jo.owes(dollars(50)),
-        group.suggests(transfer(jo, maya, dollars(50))),
+        group.suggests(suggested_payment(jo, maya, dollars(50))),
     )
 
     # The later start date still governs October even though September was entered last.
@@ -164,7 +164,7 @@ def case_power_needs_its_own_terms() -> Steps:
         next_bill.uses_definition(power_terms),
         next_bill.has_shares({maya: dollars(50), jo: dollars(150)}),
         jo.owes(dollars(200)),
-        group.suggests(transfer(jo, maya, dollars(200))),
+        group.suggests(suggested_payment(jo, maya, dollars(200))),
     )
 
 
@@ -208,7 +208,7 @@ def case_one_off_after_charge_correction() -> Steps:
         bill.has_shares({maya: dollars(500), jo: dollars(500)}),
         jo.owes(dollars(50)),
         maya.can_collect(dollars(50)),
-        group.suggests(transfer(jo, maya, dollars(50))),
+        group.suggests(suggested_payment(jo, maya, dollars(50))),
     )
     yield equal_rent
 
@@ -269,5 +269,5 @@ def case_one_off_breakfast() -> Steps:
         lunch.uses_definition(terms),
         lunch.has_shares({maya: dollars(20), jo: dollars(10)}),
         jo.owes(dollars(10)),
-        group.suggests(transfer(jo, maya, dollars(10))),
+        group.suggests(suggested_payment(jo, maya, dollars(10))),
     )

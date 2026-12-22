@@ -5,11 +5,11 @@ The viewer reads these facts from Casebook and totals the recorded activity
 for display. Settlement calculations stay in tabacus_rules.
 
 Keep suggestions in recorded order for display. To highlight changes,
-compare the transfers themselves.
+compare the suggested payments themselves.
 
     Before                       After
-    Ana pays Dev $10             Bo pays Cy $20
-    Bo pays Cy $20               Ana pays Dev $10
+    Ana to Dev $10               Bo to Cy $20
+    Bo to Cy $20                 Ana to Dev $10
 
 Reordering alone leaves everyone's suggested payments unchanged.
 A new recipient changes the sender's plan even if the amount stays
@@ -24,7 +24,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import assert_never
 
-from casebook import Member, Money, PaymentKind, Transfer
+from casebook import Member, Money, PaymentKind, SuggestedPayment
 from casebook.results import Snapshot, Suggestions
 
 from ._timeline import Stop
@@ -70,10 +70,10 @@ def suggested_senders(before: Suggestions, after: Suggestions) -> tuple[Member, 
     return tuple(dict.fromkeys(t.sender for t in (*before, *after)))
 
 
-def changed_transfers(before: Suggestions, after: Suggestions) -> set[Transfer]:
-    """Return each transfer whose occurrence count changed, including removals.
+def changed_suggestions(before: Suggestions, after: Suggestions) -> set[SuggestedPayment]:
+    """Return each suggestion whose occurrence count changed, including removals.
 
-    A new sender, recipient or amount replaces the old transfer. Reordering
+    A new sender, recipient or amount replaces the old suggestion. Reordering
     alone leaves the set empty.
     """
     old, new = Counter(before), Counter(after)

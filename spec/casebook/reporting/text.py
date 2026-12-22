@@ -144,7 +144,7 @@ def _value(value: object, name: Names) -> str:
             return "No note"
         case Missing():
             return f"missing {value.subject!r}"
-        case v.Transfer():
+        case v.SuggestedPayment():
             return f"{name(value.sender)} to {name(value.recipient)} {_money(value.amount)}"
         case UnrecordableEdit():
             return f"{_action(value.edit, name)} (invalid edit: {value.reason})"
@@ -285,7 +285,8 @@ def _describe_check(result: CheckResult, name: Names) -> str:
         case s.EveryoneSettled():
             return _describe_settlement(result, name)
         case s.HistoryEquals(actions) if result.passed:
-            return f"Edit history matches ({len(actions)} entries)."
+            noun = "change" if len(actions) == 1 else "changes"
+            return f"Edit history matches ({len(actions)} {noun})."
         case check if result.passed:
             return f"{_label(check, name)}: {_value(result.actual, name)}"
         case _:
